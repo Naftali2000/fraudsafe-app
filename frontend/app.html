@@ -279,6 +279,18 @@ const T={
   learnSub:"The engine evolves with every message it reviews — confident detections reinforce it, clear safes teach it what normal looks like.",
   blocked_ok:"Blocked ✓",reported_ok:"Reported ✓ — the system learned from it",fine_ok:"Thanks — I'll be less alarmed by messages like this",
   offline:"Can't reach the engine. Check that the server is running.",
+  lsNote:"⚡ Quick offline check (server unreachable). Reconnect for full analysis.",
+  lsSafe:"No obvious scam signs in this quick offline check. Stay careful — reconnect for a full scan.",
+  lsAction:"Don't tap links, reply, or share codes/money until you've verified through a number you already trust.",
+  lsGift:"Asks for payment in gift cards — a hallmark of scams.",
+  lsCrypto:"Mentions crypto/wallet payment — fast and irreversible, a scammer favourite.",
+  lsOtp:"Asks you to share a code, password or login — never share these.",
+  lsRemote:"Wants remote access to your device — this hands over your accounts.",
+  lsWire:"Pushes an untraceable wire transfer.",
+  lsShort:"Contains a link-shortener that hides the real destination.",
+  lsTld:"Link uses a domain ending often seen in scam sites.",
+  lsSpoof:"Web address imitates a well-known brand.",
+  lsUrgency:"Combines money with time pressure to rush you.",
   /* family */
   famTitle:"Family constellation",famNone:"Link your family's devices into one shield. The family head sees every threat aimed at the family and can stop attacks for everyone — while each member's messages stay private (only threat summaries are shared).",
   yourName:"Your name (shown to your family)",famName:"Family name",createFam:"Create a family — I'm the guardian",
@@ -342,6 +354,18 @@ const T={
   learnSub:"המנוע מתפתח עם כל הודעה שהוא בוחן — זיהויים בטוחים מחזקים אותו, והודעות תקינות מלמדות אותו איך נראה נורמלי.",
   blocked_ok:"נחסם ✓",reported_ok:"דווח ✓ — המערכת למדה מזה",fine_ok:"תודה — אהיה פחות מודאג מהודעות כאלה",
   offline:"אין חיבור למנוע. ודא שהשרת פועל.",
+  lsNote:"⚡ בדיקה מהירה במצב לא מקוון (השרת לא זמין). התחבר מחדש לניתוח מלא.",
+  lsSafe:"לא נמצאו סימני הונאה ברורים בבדיקה המהירה. הישאר זהיר — התחבר מחדש לסריקה מלאה.",
+  lsAction:"אל תלחץ על קישורים, אל תגיב ואל תשתף קודים או כסף עד שתאמת דרך מספר שאתה כבר סומך עליו.",
+  lsGift:"מבקש תשלום בכרטיסי מתנה — סימן מובהק להונאה.",
+  lsCrypto:"מזכיר תשלום בקריפטו/ארנק — מהיר ובלתי הפיך, מועדף על רמאים.",
+  lsOtp:"מבקש שתשתף קוד, סיסמה או התחברות — לעולם אל תשתף.",
+  lsRemote:"רוצה גישה מרחוק למכשיר שלך — זה מוסר את החשבונות שלך.",
+  lsWire:"דוחף העברה בנקאית בלתי ניתנת למעקב.",
+  lsShort:"מכיל מקצר קישורים שמסתיר את היעד האמיתי.",
+  lsTld:"הקישור משתמש בסיומת שנפוצה באתרי הונאה.",
+  lsSpoof:"כתובת האתר מחקה מותג מוכר.",
+  lsUrgency:"משלב כסף עם לחץ זמן כדי לזרז אותך.",
   famTitle:"קונסטלציה משפחתית",famNone:"חבר את מכשירי המשפחה למגן אחד. ראש המשפחה רואה כל איום שמכוון למשפחה ויכול לעצור מתקפות עבור כולם — בעוד ההודעות של כל חבר נשארות פרטיות (משותפים תקצירי איומים בלבד).",
   yourName:"השם שלך (מוצג למשפחה)",famName:"שם המשפחה",createFam:"צור משפחה — אני המגן",
   orJoin:"— או הצטרף למשפחה קיימת —",joinCode:"קוד הצטרפות (6 תווים)",joinFam:"הצטרף למשפחה",
@@ -736,6 +760,36 @@ function toggleListen(){
 
 const scanningHTML=()=>`<div class="scanning"><div class="orbit"><i></i><i></i><i></i></div><p>${t("scanning")}</p></div>`;
 
+/* Compact on-device engine — a safety net for when the server is unreachable.
+   Catches the clearest, highest-confidence dangers so seniors are never left
+   with silence mid-scam. Not as capable as the server; flagged as offline. */
+function localScan(channel,content,sender){
+  const c=(content||"").toLowerCase();let score=0,maxW=0;const ev=[];
+  const add=(w,key)=>{score=1-(1-score)*(1-w);if(w>maxW)maxW=w;ev.push(t(key));};
+  if(/gift ?card|itunes|google ?play|steam card|voucher code|redeem code|כרטיס.{0,4}מתנה|גוגל פליי/.test(c))add(.42,"lsGift");
+  if(/bitcoin|btc|ethereum|usdt|tether|crypto|wallet address|seed phrase|קריפטו|ביטקוין|ארנק/.test(c))add(.38,"lsCrypto");
+  if(/(send|share|read|tell|give|enter|confirm).{0,20}(code|otp|password|pin|login)|one[- ]time (code|password|pin)|מסור.{0,10}(קוד|סיסמה)|שלח.{0,10}(קוד|סיסמה)/.test(c))add(.5,"lsOtp");
+  if(/anydesk|teamviewer|remote (access|desktop|support)|quick assist|גישה מרחוק/.test(c))add(.5,"lsRemote");
+  if(/wire transfer|western union|moneygram|העברה בנקאית/.test(c))add(.32,"lsWire");
+  const urls=(content||"").match(/(?:https?:\/\/|www\.)[^\s]+/gi)||[];
+  for(const u of urls){const host=u.replace(/^https?:\/\//i,"").split("/")[0].toLowerCase();
+    if(/(bit\.ly|tinyurl\.com|t\.co|goo\.gl|ow\.ly|is\.gd|cutt\.ly|rb\.gy|tiny\.cc)/.test(host))add(.35,"lsShort");
+    if(/\.(top|xyz|click|link|live|gq|cf|ml|tk|zip|mov|club|work)(?:$|[:\/])/.test(host))add(.3,"lsTld");
+    if(/paypa1|paypa[^l]|amaz0n|g00gle|micr0soft|app1e|netfl1x|faceb00k/.test(host))add(.55,"lsSpoof");}
+  if(/urgent|immediately|within \d+ (min|hour)|24 hours|suspend|expire|last warning|דחוף|מיידי|תוך \d+|יושעה|פג תוקף/.test(c)
+     && /[$£€₪]|\d{3,}|money|payment|fee|transfer|כסף|תשלום|עמלה/.test(c))add(.25,"lsUrgency");
+  // Critical single signal (OTP request, remote access, gift card, spoofed
+  // brand) floors at danger — mirrors the server's critical-weight rule.
+  let level=score>=.62?"danger":score>=.30?"caution":"safe";
+  if(maxW>=.40&&level!=="danger")level="danger";
+  return {channel,risk_level:level,confidence:Math.round((maxW>=.40?Math.max(score,.62):score)*1000)/1000,
+    plain_explanation: level==="safe"?t("lsSafe"):(ev[0]||t("lsSafe")),
+    recommended_action: level==="safe"?"":t("lsAction"),
+    evidence: level==="safe"?[]:ev, signals:[], decision_locus:"on_device_offline",
+    fraud_family_name:null, sender:sender||null,
+    content_preview:(content||"").slice(0,140)};
+}
+
 async function runScan(){
   const res=document.getElementById("result"),btn=document.getElementById("go");
   if(!res)return;
@@ -754,11 +808,14 @@ async function runScan(){
     res.innerHTML=scanningHTML();btn.disabled=true;
     v=await api("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({channel:scanType,content:c,sender,lang})});
+    // Server unreachable? Fall back to the on-device engine so we never go silent.
+    if(!v||!v.risk_level)v=localScan(scanType,c,sender);
   }
   btn.disabled=false;
   if(!v||!v.risk_level){res.innerHTML=`<div class="empty">${t("offline")}</div>`;return;}
   lastVerdict=v;
-  res.innerHTML=verdictHTML(v);
+  const offline=v.decision_locus==="on_device_offline";
+  res.innerHTML=(offline?`<div class="livewarn">${t("lsNote")}</div>`:"")+verdictHTML(v);
   res.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
