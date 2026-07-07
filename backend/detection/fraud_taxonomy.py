@@ -27,7 +27,7 @@ from __future__ import annotations
 # Cross-cutting money-movement tells. Almost every scam ends at one of these;
 # their presence sharply raises confidence regardless of family.
 PAYMENT_RAILS = {
-    "gift_card": r"\b(gift ?card|itunes|google play|steam card|amazon card|voucher code|redeem code)\b",
+    "gift_card": r"\b(gift ?card|itunes|google play|steam card|amazon card|voucher code|redeem code)\b|כרטיס(י|ים)?\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\s?פליי|קוד\s?מימוש",
     "wire": r"\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\b",
     "crypto": r"\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\b",
     # "bit" (the Israeli payment app) is matched only as the Hebrew ביט (with an
@@ -35,8 +35,15 @@ PAYMENT_RAILS = {
     # the bare English word "bit" is far too common.
     "p2p_app": r"\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app)\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
     "prepaid": r"\b(prepaid|reload|greendot|paysafe|steam wallet)\b",
-    "bank_details": r"\b(account number|card number|cvv|pin|expiry|full card details|online banking)\b",
-    "otp": r"\b(one[- ]time (code|password|pin)|otp|verification code|\d[- ]?digit code|security code)\b",
+    "bank_details": r"\b(account number|card number|cvv|full card details|expiry date|"
+                    r"online banking (password|login|credentials|details)|banking (password|credentials))\b",
+    # OTP THEFT = a request to REVEAL a code, not the informational delivery of
+    # one. "Your verification code is 481920" (legit inbound OTP) must NOT match;
+    # "read/send me the code" (scam) must. So a solicitation verb is required.
+    "otp": (r"\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat)"
+            r"(\s+me|\s+us)?(\s+the|\s+your|\s+a)?(\s+\d+[- ]?digit)?(\s+one[- ]time)?"
+            r"(\s+verification|\s+security)?\s+(code|otp|pin|password)\b"
+            r"|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד"),
     "remote_access": r"\b(anydesk|teamviewer|remote (access|desktop|support)|quick assist|screen share)\b",
 }
 
@@ -97,7 +104,8 @@ FAMILIES = [
         "base_weight": 0.5,
         "patterns": [r"\b(you('?ve| have) won|winning notification|lucky winner|claim your (prize|winnings|reward)|"
                      r"lottery|sweepstake|raffle|ballot|promo(tion)? draw|microsoft award|coca[- ]?cola award)\b",
-                     r"\b(processing fee|release fee|claim fee|handling charge) .{0,20}(prize|winnings)\b"],
+                     r"\b(processing fee|release fee|claim fee|handling charge) .{0,20}(prize|winnings)\b",
+                     r"זכית\b|זכייה|הגרלה|פרס.{0,10}(כספי|גדול)?|ממש את הפרס|דמי\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?"],
         "payment_rails": ["gift_card", "wire", "prepaid"], "tactics": ["reward", "urgency"],
         "action": "lottery_prize",
         "explain_en": "It says you won a lottery or prize you never entered, then asks for a fee to release it. You can't win what you never entered.",
@@ -119,10 +127,14 @@ FAMILIES = [
         "id": "smishing_delivery", "name": "Fake parcel / delivery",
         "category": "impersonation", "era": (2013, True), "channels": ["text"],
         "base_weight": 0.42,
-        "patterns": [r"\b(parcel|package|shipment|delivery|courier|redeliver|re[- ]?schedule delivery|"
-                     r"held at (our )?(depot|warehouse|customs)|address (is )?(incomplete|invalid)|"
-                     r"(customs|shipping|redelivery|service) (fee|charge)|track your (order|package|parcel))\b",
-                     r"\b(royal mail|usps|fedex|ups|dhl|an post|evri|hermes|dpd)\b.{0,40}(fee|pay|link|track)"],
+        # A bare "your package was delivered" is a legit notice — require the
+        # scam context (a fee, a link, held/reschedule) near the parcel word.
+        "patterns": [r"\b(parcel|package|shipment|delivery|courier)\b.{0,45}"
+                     r"(fee|pay\b|charge|customs|held|re[- ]?deliver|re[- ]?schedul|"
+                     r"verify|confirm|incomplete|invalid|https?://|bit\.ly|update your)",
+                     r"\b(re[- ]?schedule delivery|redelivery|held at (our )?(depot|warehouse|customs)|"
+                     r"address (is )?(incomplete|invalid)|(customs|shipping|redelivery|service) (fee|charge))\b",
+                     r"\b(royal mail|usps|fedex|ups|dhl|an post|evri|hermes|dpd)\b.{0,40}(fee|pay|link|track|deliver)"],
         "payment_rails": ["bank_details", "p2p_app"], "tactics": ["urgency", "reward"],
         "action": "delivery_parcel",
         "explain_en": "A fake delivery notice asks for a small fee or your details to 'release' a parcel — one of today's most common scam texts.",
@@ -224,7 +236,9 @@ FAMILIES = [
         "patterns": [r"\b(grandma|grandpa|nan|mum|mom|dad)\b.{0,30}(it'?s me|new number|in trouble|accident|"
                      r"arrested|hospital|bail|need money|don'?t tell)\b",
                      r"\b(i (lost|broke|dropped) my phone|this is my new number|save my new number|"
-                     r"i'?m in (trouble|jail|hospital)|need (money|help) (urgently|right now))\b"],
+                     r"i'?m in (trouble|jail|hospital)|need (money|help) (urgently|right now))\b",
+                     r"(סבתא|סבא|אמא|אבא).{0,20}(זה אני|זו אני|מספר חדש|בצרה|תאונה|בבית חולים)|"
+                     r"אני בצרה|צריך .{0,12}(עכשיו|דחוף|מיד)|(שלחי|שלח|תשלח).{0,15}(כסף|קודים)"],
         "payment_rails": ["gift_card", "wire", "p2p_app"], "tactics": ["fear", "urgency", "secrecy", "trust_build"],
         "action": "impersonation:bank",
         "explain_en": "Someone claims to be a relative in trouble on a 'new number' needing money fast and secretly. Call your family member on their real number to check.",
