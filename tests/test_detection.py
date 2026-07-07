@@ -129,6 +129,35 @@ def test_evasion_obfuscation_is_caught():
         assert v.risk_level != "safe", f"obfuscated scam slipped through: {msg}"
 
 
+def test_conversation_long_con_escalation():
+    from backend.detection.conversation import ConversationTracker
+    from backend.detection import orchestrator
+    # isolate a fresh tracker so other tests don't bleed in
+    orig = orchestrator.CONVO
+    orchestrator.CONVO = ConversationTracker()
+    try:
+        sender = "+1 555 314 2020"
+        # 1) innocent friendly opener — should not be danger on its own
+        orchestrator.analyze(AnalyzeRequest(channel="social", sender=sender,
+            content="Hi! Is this Sarah? Oh sorry, wrong number — but you seem lovely, want to chat?"))
+        # 2) later, a crypto money ask from the SAME sender
+        v = orchestrator.analyze(AnalyzeRequest(channel="social", sender=sender,
+            content="I've been making great returns trading crypto, I can help you start, just send some to this wallet"))
+        assert any(s.detector.startswith("conversation:") for s in v.signals), \
+            "the sender's history should raise a long-con conversation signal"
+    finally:
+        orchestrator.CONVO = orig
+
+
+def test_conversation_ignores_unrelated_senders():
+    from backend.detection.conversation import ConversationTracker
+    t = ConversationTracker()
+    t.record("+15550001111", ["trust_build"], "pig_butchering", [], "caution")
+    # a different sender's money ask must NOT inherit the first sender's history
+    sig = t.assess("+15559998888", [], None, ["crypto"])
+    assert sig is None
+
+
 def test_evasion_does_not_flag_normal_text():
     # ordinary messages with numbers must not be de-leeted into false positives
     for msg in ["See you at 7 for dinner", "I have 4 tickets for the show",

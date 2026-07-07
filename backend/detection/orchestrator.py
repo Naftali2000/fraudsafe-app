@@ -13,6 +13,7 @@ import os
 from ..schema import AnalyzeRequest, Verdict, Signal
 from . import llm_intent, vision, engine
 from .adaptive import MODEL as ADAPTIVE
+from .conversation import TRACKER as CONVO
 from .. import i18n
 
 # Confidence thresholds, tuned conservatively against a false-positive budget.
@@ -70,6 +71,17 @@ def analyze(req: AnalyzeRequest) -> Verdict:
     result = engine.analyze(text, channel=req.channel, sender=req.sender,
                             lang=req.lang, adaptive=ADAPTIVE)
     signals: list[Signal] = list(result["signals"])
+
+    # Multi-message layer: does this message + the sender's history form a
+    # long-con arc (trust-building earlier, a money ask now)? Uses only detected
+    # signals per message, never stored text.
+    convo = CONVO.assess(req.sender, result.get("tactics"), result.get("family"),
+                         result.get("rails"))
+    if convo:
+        signals.append(convo)
+    CONVO.record(req.sender, result.get("tactics"), result.get("family"),
+                 result.get("rails"), "pending")
+
     engine_conf = _fuse_confidence(signals)
 
     # Layer 8: LLM adjudication — only for the hard cases (hybrid escalation).
