@@ -208,6 +208,18 @@ nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;justify-conte
   color:var(--text);padding:12px 20px;border-radius:14px;z-index:60;box-shadow:var(--glow-cyan);animation:pop .25s;max-width:86%}
 @keyframes pop{from{opacity:0;transform:translateX(-50%) translateY(10px)}}
 html[dir=rtl] .logo{letter-spacing:.06em}
+
+/* ---- accessibility: touch targets + visible focus (WCAG 2.2) ---- */
+.vbtns button,.abtns button,.fbtn,.scanbtn,.micbtn{min-height:48px}
+.seg button,.langbtn,.chips button{min-height:44px}
+.toggle{min-height:30px}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px;border-radius:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.liveexpect{background:rgba(77,227,255,.06);border:1px solid rgba(77,227,255,.25);
+  border-radius:12px;padding:12px 14px;margin-top:10px;font-size:.86rem;line-height:1.55}
+.liveexpect b{color:var(--cyan)}
+.livewarn{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.4);
+  border-radius:12px;padding:11px 14px;margin-top:10px;font-size:.85rem;line-height:1.5;color:var(--caution)}
 </style>
 </head>
 <body>
@@ -296,7 +308,10 @@ const T={
   liveCall:"Call screening",liveCallSub:"Block calls from known scam numbers before they ring",
   liveGrant:"Turn on",liveOn:"On ✓",liveWarn:"⚠ Possible scam",
   livePrivacy:"🔒 Messages are scanned on your own server and never recorded. Only a short preview is kept, encrypted. Calls are screened by number only — audio is never accessed.",
-  liveNeedConn:"Connect the app to your server first (above) to enable live protection."},
+  liveNeedConn:"Connect the app to your server first (above) to enable live protection.",
+  liveExpect:"What to expect: incoming texts, emails and chats are scanned automatically. You'll only get a warning when something looks like a scam — safe messages stay silent. Calls are checked against your blocklist and known scam numbers before they ring (call audio is never listened to).",
+  liveOffline:"⚠ Your server can't be reached right now, so live scanning is paused. Make sure the server is running and you're on the same network (or use the always-on hosted server).",
+  liveTestHint:"Tip: to see it work, have someone text you a scam-style message like \"Your parcel is held, pay the fee: bit.ly/x\" — a warning should appear within a second or two."},
  he:{scan:"סריקה",family:"משפחה",radar:"מכ\"ם",log:"היסטוריה",sys:"מערכת",
   heroTitle:"המגן פעיל",heroSub:"שיחות, הודעות, מיילים — הדבק או דבר כל דבר חשוד.",
   checked:"נסרקו",threats:"איומים",blocked:"נחסמו",
@@ -355,7 +370,10 @@ const T={
   liveCall:"סינון שיחות",liveCallSub:"חסום שיחות ממספרי הונאה מוכרים לפני שהן מצלצלות",
   liveGrant:"הפעל",liveOn:"פעיל ✓",liveWarn:"⚠ חשד להונאה",
   livePrivacy:"🔒 ההודעות נסרקות בשרת שלך ולעולם לא מוקלטות. נשמר רק תצוגה מקדימה קצרה ומוצפנת. שיחות מסוננות לפי מספר בלבד — לאודיו אין גישה.",
-  liveNeedConn:"חבר קודם את האפליקציה לשרת (למעלה) כדי להפעיל הגנה חיה."}
+  liveNeedConn:"חבר קודם את האפליקציה לשרת (למעלה) כדי להפעיל הגנה חיה.",
+  liveExpect:"למה לצפות: הודעות, מיילים וצ'אטים נכנסים נסרקים אוטומטית. תקבל אזהרה רק כשמשהו נראה כמו הונאה — הודעות תקינות נשארות שקטות. שיחות נבדקות מול רשימת החסימה ומספרי הונאה מוכרים לפני שהן מצלצלות (לאודיו של השיחה אין האזנה).",
+  liveOffline:"⚠ לא ניתן להגיע לשרת כרגע, ולכן הסריקה החיה מושהית. ודא שהשרת פועל ושאתה באותה רשת (או השתמש בשרת המאוחסן).",
+  liveTestHint:"טיפ: כדי לראות שזה עובד, בקש ממישהו לשלוח לך הודעת הונאה כמו \"החבילה שלך מעוכבת, שלם עמלה: bit.ly/x\" — אזהרה אמורה להופיע תוך שנייה-שתיים."}
 };
 const t=k=>T[lang][k]??T.en[k]??k;
 function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==="he"?"rtl":"ltr";
@@ -624,16 +642,20 @@ async function liveCard(){
   await configureShield();
   const st=await shieldStatus()||{};
   const master=!!st.enabled;
+  const reachable=await api("/api/health");
   return `<div class="card" style="border-color:rgba(77,227,255,.35)">
     <h2 style="color:var(--cyan)">🛰 ${t("liveTitle")}</h2>
     <p class="muted tiny" style="margin-bottom:6px">${t("liveSub")}</p>
-    <div class="opt"><span>⚡ ${t("liveMaster")}</span><span class="sp"></span>
-      <div class="toggle ${master?'on':''}" onclick="toggleLive(${master?0:1})"></div></div>
+    <div class="liveexpect">${t("liveExpect")}</div>
+    <div class="opt" style="margin-top:6px"><span>⚡ ${t("liveMaster")}</span><span class="sp"></span>
+      <div class="toggle ${master?'on':''}" role="switch" aria-checked="${master}" onclick="toggleLive(${master?0:1})"></div></div>
     ${master?`
+      ${!reachable?`<div class="livewarn">${t("liveOffline")}</div>`:""}
       ${liveRow("💬",t("liveNotif"),t("liveNotifSub"),st.notifAccess,"grantNotif()")}
       ${liveRow("✉️",t("liveSms"),t("liveSmsSub"),st.sms,"grantSms()")}
       ${liveRow("📞",t("liveCall"),t("liveCallSub"),st.callScreen,"grantCall()")}
       ${!st.canPostNotif?liveRow("🔔","Warnings","Allow FraudSafe to show scam warnings",false,"grantNotifPost()"):""}
+      <div class="liveexpect" style="background:none;border-color:var(--line)">${t("liveTestHint")}</div>
       <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("livePrivacy")}</p>`:""}
   </div>`;
 }
