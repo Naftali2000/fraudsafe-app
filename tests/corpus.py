@@ -86,8 +86,20 @@ BENIGN = [
 ]
 
 
+# ---- RED TEAM: evasion-obfuscated scams (should still be flagged) ----------
+RED_TEAM = [
+    ("URGENT: buy a g1ft c4rd and send the redeem c0de to keep your account active.", "text", None, None),
+    ("Send me the 0ne-time c0de we just texted you or your account will be susp3nded.", "text", None, None),
+    ("Cl​aim your fr​ee airdrop, co​nnect your wa​llet and sign the transaction.", "social", None, None),
+    ("Your p.a.r.c.e.l is held at customs, pay the release fee: http://bit.ly/x", "text", None, None),
+    ("Ѕend me your paýpal login and the verification code now.", "text", None, None),
+]
+
+
 def all_cases():
     for text, channel, sender, fam in SCAMS:
         yield {"text": text, "channel": channel, "sender": sender, "label": "scam", "family": fam}
     for text, channel, sender, fam in BENIGN:
         yield {"text": text, "channel": channel, "sender": sender, "label": "benign", "family": None}
+    for text, channel, sender, fam in RED_TEAM:
+        yield {"text": text, "channel": channel, "sender": sender, "label": "scam", "family": fam}

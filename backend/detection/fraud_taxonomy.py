@@ -41,8 +41,8 @@ PAYMENT_RAILS = {
     # one. "Your verification code is 481920" (legit inbound OTP) must NOT match;
     # "read/send me the code" (scam) must. So a solicitation verb is required.
     "otp": (r"\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat)"
-            r"(\s+me|\s+us)?(\s+the|\s+your|\s+a)?(\s+\d+[- ]?digit)?(\s+one[- ]time)?"
-            r"(\s+verification|\s+security)?\s+(code|otp|pin|password)\b"
+            r"(\s+me|\s+us)?(\s+the|\s+your|\s+a)?(\s+[\w-]+){0,3}?"
+            r"\s+(code|otp|passcode|pin|password|login|username|credentials)\b"
             r"|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד"),
     "remote_access": r"\b(anydesk|teamviewer|remote (access|desktop|support)|quick assist|screen share)\b",
 }

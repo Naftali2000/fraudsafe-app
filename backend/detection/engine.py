@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 
 from ..schema import Signal
-from . import url_intel
+from . import url_intel, normalize
 from .fraud_taxonomy import FAMILIES, PAYMENT_RAILS, TACTIC_SIGNALS, FAMILY_BY_ID
 
 # ---- Compile once ---------------------------------------------------------
@@ -113,8 +113,16 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
     text = text or ""
     signals: list[Signal] = []
 
+    # Anti-evasion: search patterns against BOTH the original and a de-obfuscated
+    # copy (homoglyphs/zero-width/leetspeak stripped). \x01 keeps the two apart so
+    # no pattern matches across the seam. If de-obfuscation changed nothing, the
+    # extra half is identical and costs almost nothing.
+    norm = normalize.for_matching(text)
+    hay = text if norm == text else (text + "\x01" + norm)
+    evaded = norm != text
+
     # 1. Taxonomy
-    fam_scores = _match_families(text)
+    fam_scores = _match_families(hay)
     top_family = None
     if fam_scores:
         f, score, hits = fam_scores[0]
@@ -126,7 +134,7 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
                                   text_en=f2["explain_en"], text_he=f2["explain_he"]))
 
     # 2. Payment rails
-    rails = [name for name, reg in _RAILS.items() if reg.search(text)]
+    rails = [name for name, reg in _RAILS.items() if reg.search(hay)]
     for name in rails:
         en, he = _RAIL_TEXT[name]
         signals.append(Signal(detector="payment:" + name, weight=_RAIL_WEIGHT[name],
@@ -135,9 +143,15 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
     # 3. Tactic signals
     tactics = []
     for name, (reg, w, en, he) in _TACTICS.items():
-        if reg.search(text):
+        if reg.search(hay):
             tactics.append(name)
             signals.append(Signal(detector="tactic:" + name, weight=w, text_en=en, text_he=he))
+
+    # Evasion is itself a scam tell — obfuscated wording is not how real senders write.
+    if evaded and (top_family or rails or tactics):
+        signals.append(Signal(detector="struct:evasion", weight=0.2,
+            text_en="Uses hidden or disguised characters (look-alike letters, invisible spaces, or number-for-letter tricks) to dodge filters.",
+            text_he="משתמש בתווים מוסתרים או מוסווים (אותיות דומות, רווחים בלתי נראים או ספרות במקום אותיות) כדי לעקוף מסננים."))
 
     # 4. URL intelligence
     if channel == "url":

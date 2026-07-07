@@ -113,6 +113,30 @@ def test_otp_request_is_danger():
     assert v.risk_level == "danger", f"OTP-theft scam scored {v.risk_level}"
 
 
+def test_evasion_obfuscation_is_caught():
+    from backend.detection import normalize
+    # de-obfuscation normalizes each trick (unambiguous primitives)
+    assert "card" in normalize.for_matching("c4rd").lower()          # leet 4->a
+    assert "gift" in normalize.for_matching("g.i.f.t").lower()       # spaced letters
+    assert "send" in normalize.for_matching("Ѕ​end").lower()    # cyrillic S + zero-width
+    assert "otp" in normalize.for_matching("0tp").lower()            # leet 0->o
+    assert "paypal" in normalize.for_matching("paýpal").lower()      # diacritic strip
+    # and the engine still flags obfuscated scams
+    for msg in ["URGENT: buy a g1ft c4rd and send the redeem c0de now",
+                "Send me the 0ne-time c0de or your account will be susp3nded",
+                "Your p.a.r.c.e.l is held at customs, pay the fee: http://bit.ly/x"]:
+        v = analyze(AnalyzeRequest(channel="text", content=msg))
+        assert v.risk_level != "safe", f"obfuscated scam slipped through: {msg}"
+
+
+def test_evasion_does_not_flag_normal_text():
+    # ordinary messages with numbers must not be de-leeted into false positives
+    for msg in ["See you at 7 for dinner", "I have 4 tickets for the show",
+                "Call me back at 5 please", "Room 305, third floor"]:
+        v = analyze(AnalyzeRequest(channel="text", content=msg))
+        assert v.risk_level == "safe", f"normal text false-flagged: {msg}"
+
+
 def test_advance_fee_classified():
     r = engine.analyze("I am the attorney to the late Mr. Adams. As next of kin you "
                        "will receive 4.5 million USD; a small transfer fund fee applies.")
