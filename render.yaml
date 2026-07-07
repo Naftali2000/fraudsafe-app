@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: fraudsafe
+    runtime: python
+    # "starter" = always-on 24/7 + persistent disk (family data survives deploys).
+    # Change to "free" to try it at no cost: sleeps after 15 min idle (first
+    # request takes ~1 min to wake) and the disk section must be removed.
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    disk:
+      name: fraudsafe-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.4"
+      - key: FRAUDSAFE_DATA_DIR
+        value: /var/data
+      - key: FRAUDSAFE_SECRET
+        generateValue: true   # encryption key for data at rest — Render generates it once
+      - key: ANTHROPIC_API_KEY
+        sync: false           # set in the Render dashboard to enable the AI layer (optional)

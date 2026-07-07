@@ -1,0 +1,310 @@
+"""FraudSafe — API + mobile web app.
+
+Run:  python -m uvicorn backend.main:app --reload   (from the fraudsafe-app/ folder)
+Then open http://127.0.0.1:8000  (mobile-style app) — works on a phone too.
+
+Security model: every data endpoint requires a device identity (X-Device-Id +
+X-Device-Token headers, issued once by /api/register). All stored data is
+encrypted at rest and scoped to the device — or shared with the family guardian
+through the consent-based family endpoints.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+
+def _load_dotenv() -> None:
+    """Minimal .env loader (no dependency): KEY=value lines into os.environ."""
+    env_path = Path(__file__).resolve().parent.parent / ".env"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, val = line.partition("=")
+        key, val = key.strip(), val.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = val
+
+
+_load_dotenv()
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from .schema import (
+    AnalyzeRequest, BlockRequest, ReportRequest, FeedbackRequest,
+    RegisterRequest, RenameRequest,
+    FamilyCreateRequest, FamilyJoinRequest, FamilyBlockRequest, AlertActionRequest,
+)
+from .detection import orchestrator
+from . import store, security
+
+app = FastAPI(title="FraudSafe", version="3.0.0")
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+# The Android app (Capacitor) serves its UI from the device and calls this API
+# cross-origin. Auth is header-token based (no cookies), so these local-shell
+# origins are safe to allow.
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost", "https://localhost", "capacitor://localhost",
+                   "ionic://localhost"],
+    allow_methods=["*"],
+    allow_headers=["Content-Type", "X-Device-Id", "X-Device-Token"],
+)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for k, v in security.SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    return response
+
+
+def _auth(request: Request,
+          x_device_id: str | None, x_device_token: str | None) -> dict:
+    """Verify the device identity and apply rate limiting."""
+    key = x_device_id or (request.client.host if request.client else "anon")
+    if not security.LIMITER.allow(key):
+        raise HTTPException(status_code=429, detail="Too many requests — slow down.")
+    dev = store.verify_device(x_device_id or "", x_device_token or "")
+    if not dev:
+        raise HTTPException(status_code=401, detail="Unknown or invalid device credentials.")
+    return dev
+
+
+class ImageRequest(BaseModel):
+    image_b64: str
+    media_type: str = "image/png"
+    lang: str = "en"
+
+
+# ---- identity ---------------------------------------------------------------
+@app.post("/api/register")
+def register(req: RegisterRequest, request: Request):
+    ip = request.client.host if request.client else "anon"
+    if not security.REGISTER_LIMITER.allow(ip):
+        raise HTTPException(status_code=429, detail="Too many registrations.")
+    return store.register_device(req.name)
+
+
+@app.post("/api/rename")
+def rename(req: RenameRequest, request: Request,
+           x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    store.rename_device(dev["id"], req.name)
+    return {"ok": True}
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok",
+            "llm_enabled": bool(os.environ.get("ANTHROPIC_API_KEY")),
+            "security": {"data_at_rest": security.encryption_status(),
+                         "auth": "device-token", "rate_limited": True}}
+
+
+# ---- analysis ---------------------------------------------------------------
+@app.post("/api/analyze")
+def analyze(req: AnalyzeRequest, request: Request,
+            x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    # Known attacker? Instant verdict — the shield already learned this one.
+    hit = store.blocked_match(dev["id"], req.sender, req.content or "")
+    verdict = orchestrator.blocked_verdict(req, hit) if hit else orchestrator.analyze(req)
+    store.add_log(verdict, dev["id"])
+    return verdict.model_dump()
+
+
+# ~10 MB of image data once base64 overhead (~4/3) is accounted for.
+MAX_IMAGE_B64_CHARS = 14_000_000
+
+
+@app.post("/api/analyze-image")
+def analyze_image(req: ImageRequest, request: Request,
+                  x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    if len(req.image_b64) > MAX_IMAGE_B64_CHARS:
+        raise HTTPException(status_code=413, detail="Image too large (max ~10 MB).")
+    verdict = orchestrator.analyze_image(req.image_b64, req.media_type, req.lang)
+    store.add_log(verdict, dev["id"])
+    return verdict.model_dump()
+
+
+# ---- per-device data ----------------------------------------------------------
+@app.get("/api/log")
+def get_log(request: Request,
+            x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    return {"entries": store.get_log(dev["id"])}
+
+
+@app.post("/api/block")
+def block(req: BlockRequest, request: Request,
+          x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    store.add_block(req.target, req.verdict_id, dev["id"])
+    return {"ok": True, "blocklist": store.get_blocklist(dev["id"])}
+
+
+@app.get("/api/blocklist")
+def blocklist(request: Request,
+              x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    return {"blocklist": store.get_blocklist(dev["id"])}
+
+
+@app.post("/api/report")
+def report(req: ReportRequest, request: Request,
+           x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    record = store.add_report(req.target, req.verdict_id, req.to_authority, dev["id"])
+    # Feed the adaptive learning layer: a reported scam strengthens its indicators
+    # and joins a campaign cluster.
+    campaign = None
+    if req.content:
+        from .detection.adaptive import MODEL as ADAPTIVE
+        campaign = ADAPTIVE.ingest_report(req.content, req.fraud_family)
+    return {"ok": True, "report": record, "campaign": campaign and campaign.get("id")}
+
+
+@app.post("/api/feedback")
+def feedback(req: FeedbackRequest, request: Request,
+             x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    store.set_user_action(req.verdict_id, "marked_safe" if req.was_actually_fine else "confirmed_scam", dev["id"])
+    if req.content:
+        from .detection.adaptive import MODEL as ADAPTIVE
+        ADAPTIVE.ingest_feedback(req.content, req.was_actually_fine)
+    return {"ok": True}
+
+
+@app.get("/api/stats")
+def stats(request: Request,
+          x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    return store.stats(dev["id"])
+
+
+# ---- family (guardian constellation) ------------------------------------------
+@app.get("/api/family")
+def family(request: Request,
+           x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    view = store.family_view(dev["id"])
+    return {"family": view, "device_name": dev["name"]}
+
+
+@app.post("/api/family/create")
+def family_create(req: FamilyCreateRequest, request: Request,
+                  x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    try:
+        store.create_family(dev["id"], req.family_name)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"ok": True, "family": store.family_view(dev["id"])}
+
+
+@app.post("/api/family/join")
+def family_join(req: FamilyJoinRequest, request: Request,
+                x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    try:
+        store.join_family(dev["id"], req.code)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"ok": True, "family": store.family_view(dev["id"])}
+
+
+@app.post("/api/family/leave")
+def family_leave(request: Request,
+                 x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    store.leave_family(dev["id"])
+    return {"ok": True}
+
+
+@app.post("/api/family/block")
+def family_block(req: FamilyBlockRequest, request: Request,
+                 x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    """Guardian 'stop the attack': block the target for every family member."""
+    dev = _auth(request, x_device_id, x_device_token)
+    try:
+        store.family_block(dev["id"], req.target, req.alert_id)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"ok": True, "family": store.family_view(dev["id"])}
+
+
+@app.post("/api/family/dismiss")
+def family_dismiss(req: AlertActionRequest, request: Request,
+                   x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = _auth(request, x_device_id, x_device_token)
+    store.dismiss_alert(dev["id"], req.alert_id)
+    return {"ok": True, "family": store.family_view(dev["id"])}
+
+
+# ---- public, non-personal endpoints --------------------------------------------
+@app.get("/api/coverage")
+def coverage():
+    """What the detection engine covers — families, era span, learning stats."""
+    from .detection import engine
+    from .detection.adaptive import MODEL as ADAPTIVE
+    return {"engine": engine.coverage(), "learning": ADAPTIVE.stats(),
+            "campaigns": ADAPTIVE.active_campaigns()}
+
+
+# Community threat radar — anonymized, aggregated "campaigns spiking now".
+# In production this is fed by the Community Threat Intel service; here it's a
+# representative, locale-aware feed for the demo.
+@app.get("/api/community")
+def community(lang: str = "en"):
+    feed_en = [
+        {"title": "Fake parcel 'customs fee' texts", "trend": "+38% today", "area": "nationwide", "severity": "danger"},
+        {"title": "Bank 'unusual login' voice calls", "trend": "+21% this week", "area": "your area", "severity": "danger"},
+        {"title": "Crypto 'investment advisor' DMs", "trend": "+12% this week", "area": "nationwide", "severity": "caution"},
+        {"title": "AI voice 'grandchild in trouble' calls", "trend": "rising", "area": "seniors targeted", "severity": "danger"},
+        {"title": "Fake toll-road payment links", "trend": "+9% today", "area": "your area", "severity": "caution"},
+    ]
+    feed_he = [
+        {"title": "הודעות 'דמי מכס' מזויפות על חבילה", "trend": "+38% היום", "area": "ארצי", "severity": "danger"},
+        {"title": "שיחות 'כניסה חריגה' מהבנק", "trend": "+21% השבוע", "area": "באזורך", "severity": "danger"},
+        {"title": "הודעות 'יועץ השקעות' בקריפטו", "trend": "+12% השבוע", "area": "ארצי", "severity": "caution"},
+        {"title": "שיחות AI 'הנכד בצרה'", "trend": "במגמת עלייה", "area": "קשישים ממוקדים", "severity": "danger"},
+        {"title": "קישורי תשלום כביש אגרה מזויפים", "trend": "+9% היום", "area": "באזורך", "severity": "caution"},
+    ]
+    # "demo": clients should label this feed as illustrative example data.
+    return {"campaigns": feed_he if lang == "he" else feed_en, "demo": True}
+
+
+# ---- Mobile web app (served at /) -----------------------------------------
+@app.get("/")
+def index():
+    return FileResponse(FRONTEND_DIR / "app.html")
+
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return FileResponse(FRONTEND_DIR / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def service_worker():
+    # Must be served from the root so it can control the whole app scope.
+    return FileResponse(FRONTEND_DIR / "sw.js", media_type="application/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+if FRONTEND_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")

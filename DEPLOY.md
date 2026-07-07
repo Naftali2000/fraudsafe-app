@@ -1,0 +1,56 @@
+# FraudSafe — 24/7 server for family & friends
+
+Goal: a server that's always on, reachable from anywhere (mobile data, other homes),
+so you can hand out `FraudSafe.apk` and everyone just connects. The repo is already
+prepared: `render.yaml` describes the whole deployment.
+
+## One-time setup (~15 minutes)
+
+### 1. Put the project on GitHub
+
+1. Create a free account at https://github.com (if you don't have one).
+2. Install **GitHub Desktop** — https://desktop.github.com (easiest on Windows).
+3. In GitHub Desktop: **File → Add local repository** → choose the
+   `fraudsafe-app` folder (the git repository is already initialized and committed).
+4. Click **Publish repository** — keep "Private" ticked. Done.
+
+### 2. Deploy on Render
+
+1. Create a free account at https://render.com — sign up **with GitHub**.
+2. Click **New + → Blueprint**, pick your `fraudsafe-app` repository.
+3. Render reads `render.yaml` and shows the "fraudsafe" service. Click **Apply**.
+   - The config uses the **starter** plan (~$7/mo): truly 24/7 with a persistent
+     disk, so family data survives restarts and deploys.
+   - To test free first: in `render.yaml` change `plan: starter` → `plan: free`
+     and delete the `disk:` block (free tier sleeps after 15 min idle and its
+     data resets on each deploy — fine for a quick trial, not for real use).
+4. Optional: in the service's **Environment** tab, add `ANTHROPIC_API_KEY` to turn
+   on the AI deep-scan layer.
+5. Wait for the first deploy (a few minutes). You get a stable address like:
+   **`https://fraudsafe.onrender.com`**
+
+Security is already handled: the deployment auto-generates `FRAUDSAFE_SECRET`
+(the encryption key for all stored data), every device registers with its own
+secret token, and traffic is HTTPS end to end.
+
+### 3. Point the phones at it
+
+Everyone installs `FraudSafe.apk` and enters the Render address on the Connect
+screen (e.g. `fraudsafe.onrender.com` — no port needed). That's it: each phone is
+its own device, families join with the 6-letter code, guardians get alerts.
+
+## Pushing updates from afar
+
+Two layers, two answers:
+
+- **Backend & detection updates** (new scam rules, engine improvements, API):
+  edit code → commit in GitHub Desktop → **Push**. Render redeploys automatically
+  within minutes. **Every phone gets the new detection instantly** — no app update,
+  because scanning happens on the server.
+- **UI updates**: the APK bundles the UI, so today a UI change means rebuilding
+  (`android-app\build-apk.bat`) and re-sending the APK. Once your Render URL
+  exists, there's a better mode: set `"server": { "url": "https://YOUR-URL" }` in
+  `android-app/capacitor.config.json` and rebuild ONE last APK — from then on the
+  app loads its UI live from the server, so **UI updates also deploy from afar**
+  with a simple git push, no reinstalls ever. (Trade-off: the app then needs
+  internet to open.) Ask Claude to flip this once your URL exists.

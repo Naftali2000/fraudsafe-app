@@ -1,0 +1,155 @@
+"""LLM adjudication layer.
+
+The on-device engine (engine.py + taxonomy) decides the clear-cut cases cheaply.
+This layer brings in a Claude model **only for the hard ones** — ambiguous scores,
+novel/emerging wording, or high-stakes messages — and gives the model the engine's
+own read (classified family, tactics, payment rails, novelty) as context so it can:
+
+  • CONFIRM a scam and sharpen the reason/action,
+  • REFINE the fraud family (or name one the taxonomy missed),
+  • DOWNGRADE a false positive (recognise a genuine message the rules over-flagged).
+
+Design notes:
+  • Escalation is decided by the orchestrator; this module just answers when asked.
+  • Model tiering: a fast model for most calls, a stronger model for the hardest
+    (very novel / high-stakes) cases.
+  • No key / SDK / network → returns {"used": False} and the engine stands alone.
+  • The raw API call is isolated in _raw_call() so the fusion logic is unit-testable
+    with a mock.
+"""
+from __future__ import annotations
+
+import json
+import os
+
+from ..schema import Signal
+
+MODEL = os.environ.get("FRAUDSAFE_MODEL", "claude-haiku-4-5-20251001")
+MODEL_HARD = os.environ.get("FRAUDSAFE_MODEL_HARD", "claude-sonnet-4-6")
+
+SYSTEM = """You are the senior adjudication layer of FraudSafe, an anti-scam guardian for
+ordinary, often vulnerable people (seniors, teens, the stressed). A fast on-device engine
+has already screened the message and given you its read. Your job is to make the final,
+calibrated judgement — you may CONFIRM, REFINE, or (important) OVERTURN a false alarm when
+the message is actually legitimate.
+
+You know these fraud families: advance_fee_419, lottery_prize, phishing_bank, delivery,
+gov_tax, tech_support, romance, pig_butchering, investment, crypto_giveaway, bec,
+family_emergency, otp_theft, sim_swap, sextortion, ransomware_lure, job_scam, rental_scam,
+charity_disaster, refund_overpay, subscription_trap, quishing, deepfake_voice, toll_fine,
+account_verify_2fa, debt_collection, utility_impersonation, non_delivery, loan_grant,
+recovery, fake_invoice, safe_account, il_bituach_leumi, il_post, il_police_fine,
+il_marketplace, loyalty_points, health_insurance, prize_spin,
+task_scam, wallet_drainer, social_media_phish, celeb_endorsement, booking_travel.
+Use "other" for a real scam that fits none, or "legitimate" if it is NOT a scam.
+
+Return ONLY one compact JSON object, no prose:
+{
+  "is_scam": true,
+  "scam_likelihood": 0.0,          // 0..1, your calibrated probability it's a scam
+  "verdict_family": "otp_theft",   // one id above, "other", or "legitimate"
+  "overturn_false_positive": false,// true ONLY if the engine flagged it but it's genuinely safe
+  "reason_en": "one short, calm, plain sentence a worried person can act on",
+  "reason_he": "the same sentence in natural Hebrew",
+  "action_en": "one clear thing to do",
+  "action_he": "the same action in Hebrew",
+  "key_signals": ["short human-readable reason", "..."]  // 1-3
+}
+Be calibrated and fair: do not cry wolf on ordinary messages, and do not clear a message
+that asks for a one-time code, a gift-card/crypto/wire payment, remote access, or login
+details — those are dangerous regardless. Output nothing except the JSON object."""
+
+
+_client_cache = None
+
+
+def _client():
+    """Build the Anthropic client once and reuse it across requests."""
+    global _client_cache
+    if _client_cache is not None:
+        return _client_cache
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        return None
+    try:
+        import anthropic
+        _client_cache = anthropic.Anthropic(api_key=key)
+    except Exception:
+        return None
+    return _client_cache
+
+
+def _raw_call(client, model: str, user_prompt: str) -> str:
+    """Isolated API call (mock this in tests). Returns the model's text."""
+    msg = client.messages.create(
+        model=model, max_tokens=500, system=SYSTEM,
+        messages=[{"role": "user", "content": user_prompt}],
+    )
+    return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text").strip()
+
+
+def _parse(raw: str) -> dict | None:
+    if not raw:
+        return None
+    if raw.startswith("```"):
+        raw = raw.strip("`")
+        raw = raw[raw.find("{"):]
+    try:
+        return json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+    except (json.JSONDecodeError, ValueError):
+        return None
+
+
+def _pick_model(engine_result: dict) -> str:
+    """Hardest cases (very novel, or nothing recognised but risky) get the stronger model."""
+    novelty = engine_result.get("novelty", 0.0)
+    if novelty >= 0.7 or (not engine_result.get("family") and engine_result.get("rails")):
+        return MODEL_HARD
+    return MODEL
+
+
+def adjudicate(text: str, channel: str, engine_result: dict, lang: str = "en") -> dict:
+    """Ask the model to adjudicate, given the engine's context. Returns a dict with
+    at least {"used": bool}; when used, includes the fields above."""
+    client = _client()
+    if client is None or not (text or "").strip():
+        return {"used": False}
+
+    context = {
+        "engine_family": engine_result.get("family"),
+        "engine_family_name": engine_result.get("family_name"),
+        "tactics_detected": engine_result.get("tactics", []),
+        "payment_rails_detected": engine_result.get("rails", []),
+        "novelty_0to1": engine_result.get("novelty", 0.0),
+    }
+    prompt = (f"Channel: {channel}\n"
+              f"On-device engine read: {json.dumps(context, ensure_ascii=False)}\n"
+              f"Message:\n\"\"\"\n{text}\n\"\"\"")
+    model = _pick_model(engine_result)
+    try:
+        raw = _raw_call(client, model, prompt)
+        data = _parse(raw)
+    except Exception:
+        return {"used": False}
+    if not data:
+        return {"used": False}
+
+    data["used"] = True
+    data["model"] = model
+    return data
+
+
+def to_signals(adj: dict, lang: str = "en") -> list[Signal]:
+    """Turn an adjudication into evidence signals for the log / 'Tell me more'."""
+    out: list[Signal] = []
+    if not adj.get("used"):
+        return out
+    like = float(adj.get("scam_likelihood", 0.0) or 0.0)
+    if adj.get("is_scam") and like > 0:
+        out.append(Signal(detector="llm", weight=max(0.0, min(1.0, like)),
+            text_en=adj.get("reason_en") or "AI adjudication assessed this as likely fraudulent.",
+            text_he=adj.get("reason_he") or "הכרעת ה-AI העריכה זאת כחשוד כהונאה."))
+    for ev in (adj.get("key_signals") or [])[:3]:
+        if isinstance(ev, str) and ev.strip():
+            out.append(Signal(detector="llm", weight=0.0, text_en=ev.strip(), text_he=ev.strip()))
+    return out

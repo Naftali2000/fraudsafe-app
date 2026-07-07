@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#030614">
+<title>FraudSafe — Scam Shield</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<style>
+:root{
+  --bg:#030614; --panel:rgba(16,24,52,.55); --panel2:rgba(22,32,66,.65);
+  --line:rgba(120,160,255,.16); --line2:rgba(120,160,255,.3);
+  --text:#e8eeff; --muted:#8b9bc7;
+  --cyan:#4de3ff; --violet:#8b7bff; --safe:#34d399; --caution:#fbbf24; --danger:#fb7185;
+  --ch-text:#4de3ff; --ch-email:#8b7bff; --ch-url:#60a5fa; --ch-call:#fb923c; --ch-social:#f472b6; --ch-image:#34d399;
+  --glow-cyan:0 0 24px rgba(77,227,255,.25); --fs:16px;
+  --grad:linear-gradient(135deg,var(--cyan),var(--violet));
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{font-size:var(--fs)}
+body{
+  font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+  background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden;
+}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:
+  radial-gradient(60% 45% at 20% 0%,rgba(80,60,180,.28),transparent 65%),
+  radial-gradient(50% 40% at 85% 15%,rgba(20,140,200,.18),transparent 60%),
+  radial-gradient(70% 55% at 50% 110%,rgba(120,40,160,.16),transparent 60%),var(--bg);}
+#stars{position:fixed;inset:0;z-index:-1;width:100%;height:100%}
+#app{max-width:520px;margin:0 auto;padding:0 16px 100px;min-height:100vh}
+
+/* ---- header ---- */
+header{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20;
+  padding:calc(18px + env(safe-area-inset-top,0px)) 2px 14px;
+  background:linear-gradient(180deg,var(--bg) 72%,transparent);backdrop-filter:blur(6px)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.22em;font-size:1.02rem;text-transform:uppercase}
+.logo .shield{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 30% 30%,rgba(77,227,255,.35),rgba(139,123,255,.2));
+  border:1px solid var(--line2);box-shadow:var(--glow-cyan);font-size:17px}
+.logo .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.spacer{flex:1}
+.orb{display:flex;align-items:center;gap:7px;font-size:.72rem;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+.orb .dot{width:9px;height:9px;border-radius:50%;background:var(--safe);box-shadow:0 0 10px var(--safe);animation:pulse 2.4s infinite}
+.orb.off .dot{background:var(--muted);box-shadow:none;animation:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+.langbtn{border:1px solid var(--line2);background:var(--panel);color:var(--text);border-radius:10px;
+  padding:7px 12px;font-weight:700;cursor:pointer;font-size:.85rem}
+
+/* ---- cards / common ---- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;
+  backdrop-filter:blur(12px);margin-bottom:14px;box-shadow:0 8px 30px rgba(0,0,10,.35)}
+.card h2{font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2::before{content:"";width:18px;height:1px;background:var(--grad)}
+.muted{color:var(--muted)} .tiny{font-size:.78rem}
+button{font-family:inherit}
+
+/* ---- hero ---- */
+.hero{text-align:center;padding:26px 18px}
+.hero .halo{width:104px;height:104px;margin:0 auto 14px;border-radius:50%;position:relative;display:grid;place-items:center;font-size:44px;
+  background:radial-gradient(circle at 35% 30%,rgba(77,227,255,.25),rgba(10,14,34,.6));border:1px solid var(--line2);box-shadow:var(--glow-cyan)}
+.hero .halo::before,.hero .halo::after{content:"";position:absolute;inset:-12px;border-radius:50%;
+  border:1px solid rgba(77,227,255,.25);border-top-color:transparent;border-bottom-color:transparent;animation:spin 9s linear infinite}
+.hero .halo::after{inset:-24px;border-color:rgba(139,123,255,.18);border-left-color:transparent;border-right-color:transparent;animation-duration:14s;animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hero h1{font-size:1.32rem;margin-bottom:4px}
+.statrow{display:flex;gap:10px;margin-top:16px}
+.stat{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
+.stat b{display:block;font-size:1.3rem}
+.stat.c-scan b{color:var(--cyan)} .stat.c-threat b{color:var(--danger)} .stat.c-block b{color:var(--caution)}
+.stat span{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+
+/* ---- scan ---- */
+.seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--panel2);
+  color:var(--muted);padding:9px 14px;border-radius:999px;font-weight:700;cursor:pointer;font-size:.86rem;transition:.15s}
+.seg button.on{color:#04101c;border-color:transparent}
+textarea,input[type=text]{width:100%;background:rgba(6,10,26,.7);border:1px solid var(--line);border-radius:14px;color:var(--text);
+  padding:14px;font-size:1rem;font-family:inherit;resize:vertical;outline:none;transition:border .2s}
+textarea:focus,input[type=text]:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(77,227,255,.12)}
+textarea{min-height:110px}
+.field{margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.chips button{border:1px solid var(--line2);background:transparent;color:var(--cyan);border-radius:999px;padding:7px 13px;font-size:.8rem;cursor:pointer}
+.chips button:active{background:rgba(77,227,255,.12)}
+.scanbtn{width:100%;border:0;border-radius:16px;padding:17px;font-size:1.06rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+  background:var(--grad);color:#04101c;cursor:pointer;box-shadow:0 0 30px rgba(77,227,255,.35);transition:transform .12s}
+.scanbtn:active{transform:scale(.98)}
+.scanbtn:disabled{opacity:.5;box-shadow:none}
+.dropzone{border:1.5px dashed var(--line2);border-radius:16px;padding:26px;text-align:center;color:var(--muted);cursor:pointer;margin-bottom:12px}
+.dropzone img{max-width:100%;border-radius:12px;margin-top:12px;border:1px solid var(--line)}
+.micbtn{width:100%;border:1px solid rgba(251,146,60,.5);background:rgba(251,146,60,.1);color:var(--ch-call);
+  border-radius:14px;padding:13px;font-weight:700;cursor:pointer;font-size:.95rem;margin-bottom:10px}
+.micbtn.live{background:rgba(251,113,133,.15);border-color:var(--danger);color:var(--danger);animation:pulse 1.2s infinite}
+
+/* ---- scanning animation ---- */
+.scanning{display:flex;flex-direction:column;align-items:center;padding:34px 0;gap:18px}
+.orbit{width:90px;height:90px;position:relative}
+.orbit i{position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:var(--cyan);animation:spin 1s linear infinite}
+.orbit i:nth-child(2){inset:12px;border-top-color:var(--violet);animation-duration:1.6s;animation-direction:reverse}
+.orbit i:nth-child(3){inset:24px;border-top-color:var(--safe);animation-duration:2.2s}
+.scanning p{letter-spacing:.18em;text-transform:uppercase;font-size:.75rem;color:var(--muted);animation:pulse 1.4s infinite}
+
+/* ---- verdict (risk-tinted container) ---- */
+.verdict{text-align:center;border-radius:18px;padding:18px 14px;margin-top:18px;border:1px solid var(--line)}
+.verdict.v-danger{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.06);box-shadow:0 0 34px rgba(251,113,133,.16)}
+.verdict.v-caution{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.05);box-shadow:0 0 30px rgba(251,191,36,.12)}
+.verdict.v-safe{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.05);box-shadow:0 0 30px rgba(52,211,153,.12)}
+.gauge{width:148px;height:148px;border-radius:50%;margin:6px auto 14px;display:grid;place-items:center}
+.gauge .inner{width:118px;height:118px;border-radius:50%;background:rgba(5,9,24,.92);display:grid;place-items:center}
+.gauge b{font-size:1.7rem;display:block}
+.gauge span{font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.badge{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 18px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.82rem;margin-bottom:12px}
+.badge.safe{background:rgba(52,211,153,.14);color:var(--safe);border:1px solid rgba(52,211,153,.4)}
+.badge.caution{background:rgba(251,191,36,.13);color:var(--caution);border:1px solid rgba(251,191,36,.4)}
+.badge.danger{background:rgba(251,113,133,.14);color:var(--danger);border:1px solid rgba(251,113,133,.45);animation:pulse 1.8s infinite}
+.explain{font-size:1.05rem;line-height:1.55;margin:6px 0 14px}
+.action{display:flex;gap:10px;text-align:start;border-radius:14px;padding:14px;font-weight:600;line-height:1.5}
+.action.a-danger{background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.4)}
+.action.a-danger .ar{color:var(--danger)}
+.action.a-caution{background:rgba(251,191,36,.09);border:1px solid rgba(251,191,36,.4)}
+.action.a-caution .ar{color:var(--caution)}
+.action.a-safe{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.35)}
+.action.a-safe .ar{color:var(--safe)}
+.action .ar{font-size:1.2rem}
+.famchip{display:inline-block;margin-top:12px;border:1px solid var(--line2);border-radius:999px;padding:6px 14px;font-size:.78rem;color:var(--muted)}
+.evbox{text-align:start;margin-top:14px}
+.evbox li{list-style:none;display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);line-height:1.45;font-size:.92rem}
+.evbox li .w{flex:none;margin-top:5px;width:9px;height:9px;border-radius:50%}
+.w.hi{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+.w.mid{background:var(--caution);box-shadow:0 0 8px var(--caution)}
+.w.lo{background:var(--violet)}
+.vbtns{display:flex;gap:8px;margin-top:16px}
+.vbtns button{flex:1;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:13px;padding:12px 6px;font-weight:700;cursor:pointer;font-size:.86rem}
+.vbtns button.warn{color:var(--danger);border-color:rgba(251,113,133,.4)}
+.vbtns button.ok{color:var(--safe);border-color:rgba(52,211,153,.4)}
+.locus{margin-top:12px;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+
+/* ---- lists / rows ---- */
+.row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .sig{width:10px;height:10px;border-radius:50%;margin-top:6px;flex:none}
+.sig.danger{background:var(--danger);box-shadow:0 0 10px var(--danger)}
+.sig.caution{background:var(--caution);box-shadow:0 0 10px var(--caution)}
+.sig.safe{background:var(--safe);box-shadow:0 0 10px var(--safe)}
+.row .g{flex:1;min-width:0}
+.row .t{font-weight:600;line-height:1.4}
+.row .s{color:var(--muted);font-size:.8rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trend{color:var(--cyan);font-size:.8rem;font-weight:700;flex:none}
+.empty{text-align:center;color:var(--muted);padding:30px 0;line-height:1.6}
+.chch{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:.68rem;
+  letter-spacing:.06em;text-transform:uppercase;font-weight:700;border:1px solid}
+
+/* ---- family ---- */
+.codebox{background:rgba(6,10,26,.7);border:1px dashed var(--line2);border-radius:14px;padding:14px;text-align:center;margin:10px 0}
+.codebox b{font-size:1.6rem;letter-spacing:.5em;color:var(--cyan);text-shadow:0 0 14px rgba(77,227,255,.4)}
+.rolechip{border-radius:999px;padding:3px 10px;font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.rolechip.head{background:rgba(251,191,36,.14);color:var(--caution);border:1px solid rgba(251,191,36,.4)}
+.rolechip.member{background:rgba(77,227,255,.1);color:var(--cyan);border:1px solid rgba(77,227,255,.3)}
+.alertcard{border:1px solid rgba(251,113,133,.5);background:rgba(251,113,133,.07);border-radius:14px;padding:13px;margin-bottom:10px}
+.alertcard .t{font-weight:700}
+.abtns{display:flex;gap:8px;margin-top:10px}
+.abtns button{flex:1;border-radius:11px;padding:10px 6px;font-weight:700;cursor:pointer;font-size:.84rem}
+.abtns .stopbtn{border:0;background:linear-gradient(135deg,#fb7185,#f43f5e);color:#fff;box-shadow:0 0 18px rgba(251,113,133,.35)}
+.abtns .dis{border:1px solid var(--line2);background:transparent;color:var(--muted)}
+.mrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+.mrow:first-of-type{border-top:0}
+.mrow .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none;
+  background:radial-gradient(circle at 30% 30%,rgba(77,227,255,.3),rgba(139,123,255,.18));border:1px solid var(--line2)}
+.mrow .nums{display:flex;gap:10px;font-size:.8rem;font-weight:700}
+.mrow .nums .n1{color:var(--cyan)} .mrow .nums .n2{color:var(--danger)} .mrow .nums .n3{color:var(--caution)}
+.fbtn{width:100%;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:13px;
+  padding:13px;font-weight:700;cursor:pointer;font-size:.95rem;margin-top:8px}
+.fbtn.primary{border:0;background:var(--grad);color:#04101c;box-shadow:var(--glow-cyan)}
+.notice{display:flex;gap:10px;align-items:flex-start;background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.35);
+  border-radius:12px;padding:11px;margin-bottom:8px;font-size:.9rem;line-height:1.45}
+
+/* ---- system ---- */
+.opt{display:flex;align-items:center;gap:10px;padding:13px 0;border-top:1px solid var(--line)}
+.opt:first-of-type{border-top:0}
+.opt .sp{flex:1}
+.toggle{width:52px;height:30px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);position:relative;cursor:pointer}
+.toggle::after{content:"";position:absolute;top:3px;inset-inline-start:4px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:.2s}
+.toggle.on{background:rgba(77,227,255,.2);border-color:var(--cyan)}
+.toggle.on::after{inset-inline-start:24px;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:.92rem}
+.kv:first-of-type{border-top:0}
+.kv b{color:var(--cyan);text-align:end}
+.seccard{border-color:rgba(52,211,153,.4)}
+.seccard .kv b{color:var(--safe)}
+
+/* ---- tab bar ---- */
+nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;justify-content:center;pointer-events:none}
+.tabbar{pointer-events:auto;display:flex;gap:2px;padding:7px;border-radius:20px;width:100%;max-width:488px;
+  margin:0 16px calc(14px + env(safe-area-inset-bottom,0px));
+  background:rgba(10,16,38,.85);border:1px solid var(--line2);backdrop-filter:blur(16px);box-shadow:0 10px 40px rgba(0,0,10,.5)}
+.tab{flex:1;border:0;background:transparent;color:var(--muted);border-radius:14px;padding:10px 1px;cursor:pointer;position:relative;
+  display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
+.tab .ic{font-size:1.22rem}
+.tab.on{color:var(--cyan);background:rgba(77,227,255,.1);box-shadow:inset 0 0 0 1px rgba(77,227,255,.3)}
+.tab .bdg{position:absolute;top:6px;inset-inline-end:16%;width:10px;height:10px;border-radius:50%;
+  background:var(--danger);box-shadow:0 0 10px var(--danger);animation:pulse 1.4s infinite}
+
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:rgba(10,18,40,.95);border:1px solid var(--line2);
+  color:var(--text);padding:12px 20px;border-radius:14px;z-index:60;box-shadow:var(--glow-cyan);animation:pop .25s;max-width:86%}
+@keyframes pop{from{opacity:0;transform:translateX(-50%) translateY(10px)}}
+html[dir=rtl] .logo{letter-spacing:.06em}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div id="app">
+  <header>
+    <div class="logo"><span class="shield">🛡</span><span>Fraud<span class="grad">Safe</span></span></div>
+    <div class="spacer"></div>
+    <div class="orb" id="aiOrb"><span class="dot"></span><span id="aiOrbTxt">…</span></div>
+    <button class="langbtn" id="langBtn" onclick="toggleLang()">עב</button>
+  </header>
+  <main id="screen"></main>
+</div>
+<nav><div class="tabbar" id="tabbar"></div></nav>
+
+<script>
+/* ================= starfield ================= */
+const cv=document.getElementById("stars"),cx=cv.getContext("2d");let stars=[];
+function seedStars(){cv.width=innerWidth;cv.height=innerHeight;stars=Array.from({length:Math.min(180,innerWidth/4)},()=>({
+  x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.4+.3,tw:Math.random()*Math.PI*2,sp:.02+Math.random()*.05}));}
+function drawStars(){cx.clearRect(0,0,cv.width,cv.height);
+  for(const s of stars){const a=.35+.5*Math.abs(Math.sin(s.tw+=s.sp));cx.globalAlpha=a;cx.fillStyle="#cfe4ff";
+    cx.beginPath();cx.arc(s.x,s.y,s.r,0,7);cx.fill();}
+  cx.globalAlpha=1;requestAnimationFrame(drawStars);}
+addEventListener("resize",seedStars);seedStars();requestAnimationFrame(drawStars);
+
+/* ================= i18n ================= */
+let lang=localStorage.getItem("fs_lang")||"en";
+const T={
+ en:{scan:"Scan",family:"Family",radar:"Radar",log:"History",sys:"System",
+  heroTitle:"Shield active",heroSub:"Calls, texts, emails, DMs — paste or speak anything suspicious.",
+  checked:"Scanned",threats:"Threats",blocked:"Blocked",
+  scanTitle:"Threat scanner",
+  ch_text:"Message",ch_email:"Email",ch_url:"Link",ch_call:"Call",ch_social:"Social",ch_image:"Image",
+  phMsg:"Paste the text or message here…",phUrl:"Paste the link here…",
+  phEmail:"Paste the email body here…",phCall:"What did the caller say? Type it, or press Listen during the call…",
+  phSocial:"Paste the DM / social-media message here…",
+  phSender:"Sender (optional): phone / email / handle",phCaller:"Caller number (optional)",
+  listen:"Listen to a live call",stopListen:"Stop listening & scan",noMic:"Live listening isn't supported in this browser — type what the caller said.",
+  initScan:"Initiate scan",scanning:"Deep scan in progress",
+  dropzone:"Tap to add a screenshot or photo",
+  safe:"All clear",caution:"Be careful",danger:"Threat detected",risk:"risk",
+  actionT:"What to do now",trace:"Signal trace",block:"Block",report:"Report",fine:"It was fine",
+  onDevice:"verdict: on-device engine",cloud:"verdict: AI deep analysis",
+  famSince:"scam family known since",novel:"novel pattern",
+  radarTitle:"Community threat radar",radarSub:"What's spiking around you — anonymized community intelligence.",
+  demoTag:"example data",campTitle:"Live campaign clusters",campSub:"Groups of similar scams the system linked together on its own.",
+  covTitle:"Engine coverage",covFam:"fraud families",covSince:"tracked since",covInd:"self-learned indicators",covObs:"messages reviewed",
+  logTitle:"Scan history",logEmpty:"Nothing scanned yet.\nEverything you check appears here with its full reasoning.",
+  sysTitle:"System core",aiOn:"AI deep-scan online",aiOff:"AI offline — engine mode",
+  bigText:"Large text",language:"Language: English",deviceName:"This device's name",save:"Save",
+  secTitle:"Data protection",sec1:"Encryption at rest",sec2:"Access control",sec3:"Abuse protection",
+  sec1v:"All logs & family data encrypted (AES)",sec2v:"Per-device secret token",sec3v:"Rate-limited API",
+  secNote:"Your scans never leave this system. Family members see threat summaries only — never your full messages.",
+  learnTitle:"Adaptive learning",
+  li_ind:"learned indicators",li_rep:"confirmed reports",li_obs:"messages self-reviewed",li_vocab:"scam vocabulary",li_ben:"benign vocabulary",li_camp:"campaign clusters",
+  learnSub:"The engine evolves with every message it reviews — confident detections reinforce it, clear safes teach it what normal looks like.",
+  blocked_ok:"Blocked ✓",reported_ok:"Reported ✓ — the system learned from it",fine_ok:"Thanks — I'll be less alarmed by messages like this",
+  offline:"Can't reach the engine. Check that the server is running.",
+  /* family */
+  famTitle:"Family constellation",famNone:"Link your family's devices into one shield. The family head sees every threat aimed at the family and can stop attacks for everyone — while each member's messages stay private (only threat summaries are shared).",
+  yourName:"Your name (shown to your family)",famName:"Family name",createFam:"Create a family — I'm the guardian",
+  orJoin:"— or join an existing family —",joinCode:"6-letter join code",joinFam:"Join family",
+  guardian:"Guardian",youTag:"you",members:"Members",famShield:"Family shield",
+  codeShare:"Share this code with your family so they can join:",
+  famTally:"Frauds caught by your family",famChecked:"messages checked",
+  alerts:"Live attack alerts",alertsSub:"Danger verdicts on your family's devices. Stop the attack to block the sender for everyone.",
+  stopAtk:"Stop this attack",dismiss:"Dismiss",stopped_ok:"Attack stopped — blocked for the whole family ✓",
+  famThreats:"Family threat feed",famBlocklist:"Family-wide blocklist",blockedBy:"blocked by",
+  manualBlock:"Block a sender / number / link for everyone…",blockFam:"Block for family",
+  noticesT:"Guardian actions",noticeTxt:"blocked for the whole family by",
+  leaveFam:"Leave family",noAlerts:"No live alerts — your constellation is quiet.",
+  privateNote:"🔒 Members' full messages are never shared — the guardian sees threat summaries only.",
+  sampleT:"try:",
+  err_code:"That code didn't match a family.",err_generic:"That didn't work — try again.",
+  connTitle:"Connect your shield",
+  connSub:"This app talks to your FraudSafe server — the computer running start.bat on your Wi-Fi, or your hosted server. Enter its address once.",
+  connPh:"e.g.  192.168.1.20:8000",connBtn:"Connect",connOk:"Connected ✓",
+  connFail:"Couldn't reach a FraudSafe server at that address. Check the address and that the server is running.",
+  serverAddr:"Server address",connHint:"The address is shown in the black window when the server starts."},
+ he:{scan:"סריקה",family:"משפחה",radar:"מכ\"ם",log:"היסטוריה",sys:"מערכת",
+  heroTitle:"המגן פעיל",heroSub:"שיחות, הודעות, מיילים — הדבק או דבר כל דבר חשוד.",
+  checked:"נסרקו",threats:"איומים",blocked:"נחסמו",
+  scanTitle:"סורק איומים",
+  ch_text:"הודעה",ch_email:"אימייל",ch_url:"קישור",ch_call:"שיחה",ch_social:"רשת חברתית",ch_image:"תמונה",
+  phMsg:"הדבק כאן את הטקסט או ההודעה…",phUrl:"הדבק כאן את הקישור…",
+  phEmail:"הדבק כאן את גוף האימייל…",phCall:"מה אמר המתקשר? הקלד, או לחץ על האזנה בזמן השיחה…",
+  phSocial:"הדבק כאן את ההודעה מהרשת החברתית…",
+  phSender:"שולח (רשות): טלפון / אימייל / כינוי",phCaller:"מספר המתקשר (רשות)",
+  listen:"האזן לשיחה חיה",stopListen:"עצור האזנה וסרוק",noMic:"האזנה חיה לא נתמכת בדפדפן זה — הקלד את מה שהמתקשר אמר.",
+  initScan:"הפעל סריקה",scanning:"סריקת עומק מתבצעת",
+  dropzone:"הקש כדי להוסיף צילום מסך או תמונה",
+  safe:"הכול נקי",caution:"היזהר",danger:"זוהה איום",risk:"סיכון",
+  actionT:"מה לעשות עכשיו",trace:"עקבות האיתות",block:"חסום",report:"דווח",fine:"זה היה בסדר",
+  onDevice:"הכרעה: מנוע מקומי",cloud:"הכרעה: ניתוח AI מעמיק",
+  famSince:"משפחת הונאה מוכרת מאז",novel:"דפוס חדשני",
+  radarTitle:"מכ\"ם איומים קהילתי",radarSub:"מה מתפרץ סביבך — מודיעין קהילתי אנונימי.",
+  demoTag:"נתוני דוגמה",campTitle:"אשכולות מתקפה חיים",campSub:"קבוצות של הונאות דומות שהמערכת קישרה בעצמה.",
+  covTitle:"כיסוי המנוע",covFam:"משפחות הונאה",covSince:"במעקב מאז",covInd:"אינדיקטורים שנלמדו",covObs:"הודעות שנסקרו",
+  logTitle:"היסטוריית סריקות",logEmpty:"עוד לא נסרק דבר.\nכל מה שתבדוק יופיע כאן עם הנימוק המלא.",
+  sysTitle:"ליבת המערכת",aiOn:"סריקת AI מקוונת",aiOff:"AI כבוי — מצב מנוע",
+  bigText:"טקסט גדול",language:"שפה: עברית",deviceName:"שם המכשיר הזה",save:"שמור",
+  secTitle:"הגנת מידע",sec1:"הצפנה במנוחה",sec2:"בקרת גישה",sec3:"הגנה מניצול",
+  sec1v:"כל היומנים ונתוני המשפחה מוצפנים (AES)",sec2v:"אסימון סודי לכל מכשיר",sec3v:"הגבלת קצב ל-API",
+  secNote:"הסריקות שלך לא עוזבות את המערכת. בני משפחה רואים תקצירי איומים בלבד — לעולם לא את ההודעות המלאות שלך.",
+  learnTitle:"למידה אדפטיבית",
+  li_ind:"אינדיקטורים שנלמדו",li_rep:"דיווחים מאומתים",li_obs:"הודעות שנסקרו עצמאית",li_vocab:"אוצר מילים של הונאות",li_ben:"אוצר מילים תקין",li_camp:"אשכולות מתקפה",
+  learnSub:"המנוע מתפתח עם כל הודעה שהוא בוחן — זיהויים בטוחים מחזקים אותו, והודעות תקינות מלמדות אותו איך נראה נורמלי.",
+  blocked_ok:"נחסם ✓",reported_ok:"דווח ✓ — המערכת למדה מזה",fine_ok:"תודה — אהיה פחות מודאג מהודעות כאלה",
+  offline:"אין חיבור למנוע. ודא שהשרת פועל.",
+  famTitle:"קונסטלציה משפחתית",famNone:"חבר את מכשירי המשפחה למגן אחד. ראש המשפחה רואה כל איום שמכוון למשפחה ויכול לעצור מתקפות עבור כולם — בעוד ההודעות של כל חבר נשארות פרטיות (משותפים תקצירי איומים בלבד).",
+  yourName:"השם שלך (מוצג למשפחה)",famName:"שם המשפחה",createFam:"צור משפחה — אני המגן",
+  orJoin:"— או הצטרף למשפחה קיימת —",joinCode:"קוד הצטרפות (6 תווים)",joinFam:"הצטרף למשפחה",
+  guardian:"מגן",youTag:"אתה",members:"חברים",famShield:"מגן משפחתי",
+  codeShare:"שתף את הקוד עם המשפחה כדי שיצטרפו:",
+  famTally:"הונאות שנתפסו על ידי המשפחה",famChecked:"הודעות שנבדקו",
+  alerts:"התראות מתקפה חיות",alertsSub:"פסיקות סכנה במכשירי המשפחה. עצור את המתקפה כדי לחסום את השולח עבור כולם.",
+  stopAtk:"עצור את המתקפה",dismiss:"סגור",stopped_ok:"המתקפה נעצרה — נחסם לכל המשפחה ✓",
+  famThreats:"עדכון איומים משפחתי",famBlocklist:"רשימת חסימה משפחתית",blockedBy:"נחסם ע\"י",
+  manualBlock:"חסום שולח / מספר / קישור עבור כולם…",blockFam:"חסום למשפחה",
+  noticesT:"פעולות המגן",noticeTxt:"נחסם לכל המשפחה על ידי",
+  leaveFam:"עזוב משפחה",noAlerts:"אין התראות חיות — הקונסטלציה שלך שקטה.",
+  privateNote:"🔒 ההודעות המלאות של החברים לעולם לא משותפות — המגן רואה תקצירי איומים בלבד.",
+  sampleT:"נסה:",
+  err_code:"הקוד לא תואם לאף משפחה.",err_generic:"זה לא עבד — נסה שוב.",
+  connTitle:"חבר את המגן שלך",
+  connSub:"האפליקציה מתקשרת עם שרת FraudSafe — המחשב שמריץ את start.bat ברשת ה-Wi-Fi שלך, או שרת מאוחסן. הזן את הכתובת פעם אחת.",
+  connPh:"לדוגמה  192.168.1.20:8000",connBtn:"התחבר",connOk:"מחובר ✓",
+  connFail:"לא ניתן להגיע לשרת FraudSafe בכתובת הזו. בדוק את הכתובת ושהשרת פועל.",
+  serverAddr:"כתובת השרת",connHint:"הכתובת מוצגת בחלון השחור כשהשרת עולה."}
+};
+const t=k=>T[lang][k]??T.en[k]??k;
+function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==="he"?"rtl":"ltr";
+  document.getElementById("langBtn").textContent=lang==="he"?"EN":"עב";}
+function toggleLang(){lang=lang==="en"?"he":"en";localStorage.setItem("fs_lang",lang);applyLang();renderTabs();render();}
+
+/* samples per channel */
+const SAMPLES={
+ en:{text:[["Bank alert","ALERT: Your bank account has been suspended due to unusual activity. Verify within 24 hours: http://secure-barlcays-verify.top/login"],
+     ["Parcel fee","Your parcel is held at customs. Pay the $2.99 release fee: http://bit.ly/3xYzQ"],
+     ["Normal text","Hi mom, running 20 minutes late for dinner tonight — see you soon ❤️"]],
+  email:[["Booking scam","Booking.com: your reservation will be cancelled. The property has requested additional verification — confirm your card within 12 hours."],
+     ["Prize email","Congratulations! You are our lucky winner. Claim your prize by paying a small processing fee via Western Union."]],
+  url:[["Fake login","http://paypa1-secure.top/login"],["Shortener","https://bit.ly/3xYzQ"]],
+  call:[["Bank fraud call","This is the fraud team at your bank. Your account is being drained right now. Stay on the line, don't hang up, and read me the 6-digit code we just sent you."],
+     ["Grandchild call","Grandma it's me, I'm in trouble and I need $2000 right now. Please don't tell mom. Buy Google Play gift cards and send me the codes."]],
+  social:[["Task job DM","Earn $300-$600 a day rating hotels from your phone! Easy daily tasks, no experience. Message me on WhatsApp to start."],
+     ["Crypto DM","Claim your free airdrop! Connect your wallet and sign the transaction before it expires."]]},
+ he:{text:[["התראת בנק","התראה: חשבונך הוגבל עקב פעילות חריגה. אמת תוך 24 שעות: http://secure-leumi-verify.top/login"],
+     ["דמי מכס","החבילה שלך מעוכבת במכס. שלם דמי שחרור של 9.90 ₪: http://bit.ly/3xYzQ"],
+     ["הודעה רגילה","היי אמא, מאחרת ב-20 דקות לארוחת ערב — נתראה בקרוב ❤️"]],
+  email:[["הונאת הזמנה","ההזמנה שלך תבוטל. המלון ביקש אימות נוסף — אמת את הכרטיס תוך 12 שעות."],
+     ["מייל פרס","מזל טוב! זכית בפרס. ממש אותו בתשלום עמלת טיפול קטנה."]],
+  url:[["התחברות מזויפת","http://paypa1-secure.top/login"],["מקצר","https://bit.ly/3xYzQ"]],
+  call:[["שיחת הונאת בנק","כאן צוות ההונאות של הבנק. מרוקנים לך את החשבון ברגעים אלה. הישאר על הקו, אל תנתק, ומסור לי את הקוד בן 6 הספרות ששלחנו."],
+     ["נכד בצרה","סבתא זו אני, אני בצרה וצריך 2000 ₪ עכשיו. בבקשה אל תספרי לאמא. קני כרטיסי גוגל פליי ושלחי לי את הקודים."]],
+  social:[["עבודת משימות","הרווח 500 ₪ ביום מדירוג מלונות מהנייד! משימות פשוטות, בלי ניסיון. תכתוב לי בוואטסאפ."],
+     ["הודעת קריפטו","ממש את האירדרופ החינמי! חבר את הארנק וחתום על העסקה לפני שתפוג."]]}
+};
+
+/* ================= device identity + api ================= */
+/* In the browser the API is same-origin. In the Android app (Capacitor) the UI
+   is served from the device, so the user connects it to their FraudSafe server
+   (home PC on the same Wi-Fi, or a hosted deployment) once. */
+const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+let API=localStorage.getItem("fs_api")||"";
+const apiUrl=p=>API?API.replace(/\/+$/,"")+p:p;
+let dev=null;try{dev=JSON.parse(localStorage.getItem("fs_dev"))||null;}catch(e){}
+async function ensureDevice(){
+  if(dev&&dev.id&&dev.token)return dev;
+  try{
+    const r=await fetch(apiUrl("/api/register"),{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name:NATIVE?"My Android":"My phone"})});
+    if(!r.ok)throw 0;
+    const d=await r.json();
+    dev={id:d.device_id,token:d.token,name:d.name};
+    localStorage.setItem("fs_dev",JSON.stringify(dev));
+  }catch(e){dev=null;}
+  return dev;
+}
+async function api(path,opts){
+  opts=opts||{};opts.headers=Object.assign({},opts.headers,
+    dev?{"X-Device-Id":dev.id,"X-Device-Token":dev.token}:{});
+  try{const r=await fetch(apiUrl(path),opts);if(!r.ok)throw 0;return await r.json();}
+  catch(e){return null;}}
+async function setServer(url){
+  url=(url||"").trim().replace(/\/+$/,"");
+  if(url&&!/^https?:\/\//i.test(url))url="http://"+url;
+  try{const r=await fetch((url||"")+"/api/health");if(!r.ok)throw 0;}
+  catch(e){return false;}
+  API=url;localStorage.setItem("fs_api",API);
+  dev=null;localStorage.removeItem("fs_dev");   // register freshly against this server
+  await ensureDevice();
+  return true;
+}
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(msg){const d=document.createElement("div");d.className="toast";d.textContent=msg;
+  document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
+
+/* ================= state ================= */
+let tab="scan",scanType="text",lastImage=null,lastVerdict=null,lastContent="",alertCount=0;
+const CH={text:{ic:"💬",c:"var(--ch-text)"},email:{ic:"✉️",c:"var(--ch-email)"},url:{ic:"🔗",c:"var(--ch-url)"},
+          call:{ic:"📞",c:"var(--ch-call)"},social:{ic:"📱",c:"var(--ch-social)"},image:{ic:"📸",c:"var(--ch-image)"}};
+const chChip=ch=>{const m=CH[ch]||CH.text;
+  return `<span class="chch" style="color:${m.c};border-color:${m.c}">${m.ic} ${t("ch_"+ch)}</span>`;};
+
+/* ================= screens ================= */
+function heroCard(st){return `
+  <div class="card hero">
+    <div class="halo">🛡</div>
+    <h1>${t("heroTitle")}</h1>
+    <p class="muted">${t("heroSub")}</p>
+    <div class="statrow">
+      <div class="stat c-scan"><b>${st?st.checked:"–"}</b><span>${t("checked")}</span></div>
+      <div class="stat c-threat"><b>${st?st.threats:"–"}</b><span>${t("threats")}</span></div>
+      <div class="stat c-block"><b>${st?st.blocked:"–"}</b><span>${t("blocked")}</span></div>
+    </div>
+  </div>`;}
+
+const PH={text:"phMsg",email:"phEmail",url:"phUrl",call:"phCall",social:"phSocial"};
+
+async function scanScreen(){
+  const st=await api("/api/stats");
+  const segs=Object.keys(CH).map(k=>{const m=CH[k];
+    return `<button class="${k===scanType?'on':''}" style="${k===scanType?`background:${m.c};box-shadow:0 0 18px ${m.c}55`:""}"
+      onclick="setType('${k}')">${m.ic} ${t("ch_"+k)}</button>`;}).join("");
+  const samples=(SAMPLES[lang][scanType]||[]);
+  const chips=samples.length?`<div class="chips">${samples.map((s,i)=>
+    `<button onclick="fillSample(${i})">${esc(s[0])}</button>`).join("")}<span class="tiny muted" style="align-self:center">${t("sampleT")}</span></div>`:"";
+  return `${heroCard(st)}
+  <div class="card">
+    <h2>${t("scanTitle")}</h2>
+    <div class="seg">${segs}</div>
+    ${scanType==="image"?`
+      <div class="dropzone" onclick="document.getElementById('file').click()"><div id="dz">📸 ${t("dropzone")}</div></div>
+      <input type="file" id="file" accept="image/*" hidden onchange="pickImage(this)">`:`
+      ${scanType==="call"?`<button class="micbtn" id="mic" onclick="toggleListen()">🎙 ${t("listen")}</button>`:""}
+      <div class="field"><textarea id="content" placeholder="${t(PH[scanType])}"></textarea></div>
+      <div class="field"><input type="text" id="sender" placeholder="${scanType==='call'?t('phCaller'):t('phSender')}"></div>
+      ${chips}`}
+    <button class="scanbtn" id="go" onclick="runScan()">⌖ ${t("initScan")}</button>
+    <div id="result"></div>
+  </div>`;}
+
+/* ---- family ---- */
+async function familyScreen(){
+  const d=await api("/api/family");
+  if(!d)return `<div class="card"><h2>${t("famTitle")}</h2><div class="empty">${t("offline")}</div></div>`;
+  const f=d.family;
+  if(!f){
+    return `<div class="card">
+      <h2>${t("famTitle")}</h2>
+      <p class="muted" style="line-height:1.6;margin-bottom:14px">${t("famNone")}</p>
+      <div class="field"><input type="text" id="myName" placeholder="${t("yourName")}" value="${esc(d.device_name||"")}"></div>
+      <div class="field"><input type="text" id="famName" placeholder="${t("famName")}"></div>
+      <button class="fbtn primary" onclick="createFamily()">🛡 ${t("createFam")}</button>
+      <p class="muted tiny" style="text-align:center;margin:14px 0 6px">${t("orJoin")}</p>
+      <div class="field"><input type="text" id="joinCode" placeholder="${t("joinCode")}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"></div>
+      <button class="fbtn" onclick="joinFamily()">🔗 ${t("joinFam")}</button>
+    </div>`;}
+
+  const isHead=f.role==="head";
+  alertCount=(f.alerts||[]).length;renderTabs();
+
+  const membersHtml=f.members.map(m=>`
+    <div class="mrow">
+      <div class="av">${esc((m.name||"?")[0].toUpperCase())}</div>
+      <div class="g" style="flex:1;min-width:0">
+        <div style="font-weight:700">${esc(m.name)} ${m.is_you?`<span class="tiny muted">· ${t("youTag")}</span>`:""}</div>
+        <div class="nums"><span class="n1">${m.checked} ${t("checked").toLowerCase()}</span>
+          <span class="n2">${m.threats} ${t("threats").toLowerCase()}</span>
+          <span class="n3">${m.blocked} ${t("blocked").toLowerCase()}</span></div>
+      </div>
+      <span class="rolechip ${m.role==='head'?'head':'member'}">${m.role==='head'?'🛡 '+t("guardian"):t("family")}</span>
+    </div>`).join("");
+
+  const alertsHtml=isHead?`
+    <div class="card" style="border-color:rgba(251,113,133,.4)">
+      <h2 style="color:var(--danger)">🚨 ${t("alerts")}</h2>
+      <p class="muted tiny" style="margin-bottom:10px">${t("alertsSub")}</p>
+      ${(f.alerts||[]).length?f.alerts.map(a=>`
+        <div class="alertcard">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <span class="sig ${esc(a.risk)}" style="width:10px;height:10px;border-radius:50%"></span>
+            <span class="t">${esc(a.member)}</span>${chChip(a.channel)}
+            ${a.family?`<span class="tiny muted">· ${esc(a.family)}</span>`:""}
+          </div>
+          ${a.target?`<div class="tiny" style="margin-top:6px;color:var(--danger);font-weight:700">${esc(a.target)}</div>`:""}
+          <div class="tiny muted" style="margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.preview)}</div>
+          <div class="abtns">
+            ${a.target?`<button class="stopbtn" onclick="stopAttack('${esc(a.id)}','${esc(a.target).replace(/'/g,"\\'")}')">🛡 ${t("stopAtk")}</button>`:""}
+            <button class="dis" onclick="dismissAlert('${esc(a.id)}')">${t("dismiss")}</button>
+          </div>
+        </div>`).join(""):`<div class="empty tiny">${t("noAlerts")}</div>`}
+    </div>`:"";
+
+  const threatsHtml=(isHead&&f.threats.length)?`
+    <div class="card"><h2>${t("famThreats")}</h2>
+      ${f.threats.map(x=>`<div class="row"><span class="sig ${esc(x.risk)}"></span>
+        <div class="g"><div class="t">${esc(x.member)} ${chChip(x.channel)} ${x.family?`<span class="tiny muted">· ${esc(x.family)}</span>`:""}</div>
+        <div class="s">${esc(x.target||x.preview)}</div></div></div>`).join("")}
+      <p class="tiny muted" style="margin-top:10px">${t("privateNote")}</p>
+    </div>`:"";
+
+  const noticesHtml=(f.notices||[]).length?`
+    <div class="card"><h2>${t("noticesT")}</h2>
+      ${f.notices.map(n=>`<div class="notice"><span>🛡</span><span><b>${esc(n.target)}</b> — ${t("noticeTxt")} <b>${esc(n.by)}</b></span></div>`).join("")}
+    </div>`:"";
+
+  const shieldHtml=isHead?`
+    <div class="card"><h2>${t("famShield")}</h2>
+      <div class="field"><input type="text" id="famBlockTarget" placeholder="${t("manualBlock")}"></div>
+      <button class="fbtn" style="color:var(--danger);border-color:rgba(251,113,133,.4)" onclick="famBlockManual()">🚫 ${t("blockFam")}</button>
+      ${(f.blocklist||[]).map(b=>`<div class="row"><span class="sig danger"></span>
+        <div class="g"><div class="t">${esc(b.target)}</div><div class="s">${t("blockedBy")} ${esc(b.by)}</div></div></div>`).join("")}
+    </div>`:"";
+
+  return `
+  <div class="card">
+    <h2>✦ ${esc(f.name)} <span class="rolechip ${isHead?'head':'member'}">${isHead?'🛡 '+t("guardian"):t("family")}</span></h2>
+    <div class="statrow" style="margin-top:4px">
+      <div class="stat c-threat"><b>${f.tally.threats}</b><span>${t("famTally")}</span></div>
+      <div class="stat c-scan"><b>${f.tally.checked}</b><span>${t("famChecked")}</span></div>
+    </div>
+    ${isHead?`<p class="muted tiny" style="margin-top:12px">${t("codeShare")}</p>
+    <div class="codebox"><b>${esc(f.code)}</b></div>`:""}
+  </div>
+  ${alertsHtml}
+  ${threatsHtml}
+  ${noticesHtml}
+  <div class="card"><h2>${t("members")}</h2>${membersHtml}</div>
+  ${shieldHtml}
+  <p style="text-align:center;margin:4px 0 10px"><button class="langbtn" style="color:var(--muted)" onclick="leaveFamily()">${t("leaveFam")}</button></p>`;}
+
+async function radarScreen(){
+  const [com,cov]=await Promise.all([api("/api/community?lang="+lang),api("/api/coverage")]);
+  let rows=`<div class="empty">${t("offline")}</div>`;
+  if(com&&com.campaigns) rows=com.campaigns.map(c=>`<div class="row"><span class="sig ${esc(c.severity)}"></span>
+    <div class="g"><div class="t">${esc(c.title)}</div><div class="s">${esc(c.area)}</div></div>
+    <span class="trend">${esc(c.trend)}</span></div>`).join("");
+  let camps="";
+  if(cov&&cov.campaigns&&cov.campaigns.length){
+    camps=`<div class="card"><h2>${t("campTitle")}</h2><p class="muted tiny" style="margin-bottom:8px">${t("campSub")}</p>
+      ${cov.campaigns.map(c=>`<div class="row"><span class="sig caution"></span><div class="g">
+        <div class="t">${esc(c.family||t("novel"))}</div><div class="s">${esc(c.sample)}</div></div>
+        <span class="trend">×${esc(c.count)}</span></div>`).join("")}</div>`;}
+  let covCard="";
+  if(cov&&cov.engine){const e=cov.engine,l=cov.learning||{};
+    covCard=`<div class="card"><h2>${t("covTitle")}</h2>
+      <div class="kv"><span>${t("covFam")}</span><b>${esc(e.families)}</b></div>
+      <div class="kv"><span>${t("covSince")}</span><b>${esc(e.since)} → ${esc(e.through)}</b></div>
+      <div class="kv"><span>${t("covInd")}</span><b>${esc(l.learned_indicators??0)}</b></div>
+      <div class="kv"><span>${t("covObs")}</span><b>${esc(l.messages_observed??0)}</b></div></div>`;}
+  return `<div class="card"><h2>${t("radarTitle")} ${com&&com.demo?`<span class="tiny" style="letter-spacing:0;text-transform:none;color:var(--caution)">· ${t("demoTag")}</span>`:""}</h2>
+    <p class="muted tiny" style="margin-bottom:8px">${t("radarSub")}</p>${rows}</div>${camps}${covCard}`;}
+
+async function logScreen(){
+  const d=await api("/api/log");
+  if(!d||!d.entries||!d.entries.length) return `<div class="card"><h2>${t("logTitle")}</h2>
+    <div class="empty">${esc(t("logEmpty")).replace("\n","<br>")}</div></div>`;
+  const rows=d.entries.slice(0,40).map(e=>{const v=e.verdict;return `
+    <div class="row"><span class="sig ${esc(v.risk_level)}"></span><div class="g">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">${chChip(v.channel)}
+        ${e.user_action?`<span class="trend">${esc(e.user_action)}</span>`:""}</div>
+      <div class="t">${esc(v.plain_explanation)}</div>
+      <div class="s">${esc(v.sender||v.content_preview||"")}</div></div></div>`;}).join("");
+  return `<div class="card"><h2>${t("logTitle")}</h2>${rows}</div>`;}
+
+async function sysScreen(){
+  const [h,cov]=await Promise.all([api("/api/health"),api("/api/coverage")]);
+  const l=(cov&&cov.learning)||{};
+  const sec=(h&&h.security)||{};
+  const big=document.documentElement.style.getPropertyValue("--fs")==="19px";
+  return `<div class="card"><h2>${t("sysTitle")}</h2>
+    <div class="opt"><span>${h&&h.llm_enabled?"🟢 "+t("aiOn"):"⚪ "+t("aiOff")}</span></div>
+    <div class="opt"><span>🌐 ${t("language")}</span><span class="sp"></span>
+      <button class="langbtn" onclick="toggleLang()">${lang==="he"?"English":"עברית"}</button></div>
+    <div class="opt"><span>🔍 ${t("bigText")}</span><span class="sp"></span>
+      <div class="toggle ${big?'on':''}" onclick="toggleBig(this)"></div></div>
+    <div class="opt"><span>📟 ${t("deviceName")}</span><span class="sp"></span>
+      <input type="text" id="devName" value="${esc(dev?dev.name:"")}" style="max-width:140px;padding:8px 10px;font-size:.9rem">
+      <button class="langbtn" onclick="saveName()">${t("save")}</button></div>
+    ${NATIVE?`<div class="opt"><span>🛰 ${t("serverAddr")}</span><span class="sp"></span>
+      <input type="text" id="srvAddr2" value="${esc(API)}" style="max-width:170px;padding:8px 10px;font-size:.85rem"
+        autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button class="langbtn" onclick="saveServer()">${t("save")}</button></div>`:""}
+  </div>
+  <div class="card seccard"><h2 style="color:var(--safe)">🔐 ${t("secTitle")}</h2>
+    <div class="kv"><span>${t("sec1")}</span><b>${sec.data_at_rest==="encrypted_at_rest"?"✓ "+t("sec1v"):"⚠ reduced"}</b></div>
+    <div class="kv"><span>${t("sec2")}</span><b>✓ ${t("sec2v")}</b></div>
+    <div class="kv"><span>${t("sec3")}</span><b>✓ ${t("sec3v")}</b></div>
+    <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("secNote")}</p>
+  </div>
+  <div class="card"><h2>${t("learnTitle")}</h2>
+    <p class="muted tiny" style="margin-bottom:10px">${t("learnSub")}</p>
+    <div class="kv"><span>${t("li_ind")}</span><b>${esc(l.learned_indicators??0)}</b></div>
+    <div class="kv"><span>${t("li_rep")}</span><b>${esc(l.reports_seen??0)}</b></div>
+    <div class="kv"><span>${t("li_obs")}</span><b>${esc(l.messages_observed??0)}</b></div>
+    <div class="kv"><span>${t("li_vocab")}</span><b>${esc(l.scam_vocab??0)}</b></div>
+    <div class="kv"><span>${t("li_ben")}</span><b>${esc(l.benign_vocab??0)}</b></div>
+    <div class="kv"><span>${t("li_camp")}</span><b>${esc(l.campaigns??0)}</b></div>
+  </div>`;}
+
+/* ================= scan logic ================= */
+function setType(k){scanType=k;stopListening();render();}
+function fillSample(i){const s=SAMPLES[lang][scanType][i];const c=document.getElementById("content");if(c&&s){c.value=s[1];c.focus();}}
+function toggleBig(el){const on=el.classList.toggle("on");document.documentElement.style.setProperty("--fs",on?"19px":"16px");}
+function pickImage(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{lastImage=rd.result;const dz=document.getElementById("dz");
+    dz.textContent="📸";const img=document.createElement("img");img.src=rd.result;dz.appendChild(img);};
+  rd.readAsDataURL(f);}
+
+/* live call listening (Web Speech API) */
+let rec=null,listening=false;
+function stopListening(){if(rec&&listening){try{rec.stop();}catch(e){}}listening=false;}
+function toggleListen(){
+  const btn=document.getElementById("mic");
+  if(listening){stopListening();runScan();return;}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast(t("noMic"));return;}
+  rec=new SR();rec.lang=lang==="he"?"he-IL":"en-US";rec.continuous=true;rec.interimResults=true;
+  const ta=document.getElementById("content");const base=ta.value?ta.value+" ":"";
+  let finals="";
+  rec.onresult=e=>{let inter="";finals="";
+    for(let i=0;i<e.results.length;i++){const r=e.results[i];
+      if(r.isFinal)finals+=r[0].transcript+" ";else inter+=r[0].transcript;}
+    ta.value=(base+finals+inter).trim();};
+  rec.onend=()=>{listening=false;const b=document.getElementById("mic");
+    if(b){b.classList.remove("live");b.innerHTML="🎙 "+t("listen");}};
+  rec.onerror=()=>{listening=false;};
+  try{rec.start();listening=true;btn.classList.add("live");btn.innerHTML="⏹ "+t("stopListen");}
+  catch(e){toast(t("noMic"));}
+}
+
+const scanningHTML=()=>`<div class="scanning"><div class="orbit"><i></i><i></i><i></i></div><p>${t("scanning")}</p></div>`;
+
+async function runScan(){
+  const res=document.getElementById("result"),btn=document.getElementById("go");
+  if(!res)return;
+  let v=null;
+  if(scanType==="image"){
+    if(!lastImage)return;
+    res.innerHTML=scanningHTML();btn.disabled=true;
+    v=await api("/api/analyze-image",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({image_b64:lastImage,lang})});
+    lastContent="[image]";
+  }else{
+    const c=(document.getElementById("content").value||"").trim();
+    if(!c)return;
+    lastContent=c;
+    const sender=(document.getElementById("sender").value||"").trim()||null;
+    res.innerHTML=scanningHTML();btn.disabled=true;
+    v=await api("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({channel:scanType,content:c,sender,lang})});
+  }
+  btn.disabled=false;
+  if(!v||!v.risk_level){res.innerHTML=`<div class="empty">${t("offline")}</div>`;return;}
+  lastVerdict=v;
+  res.innerHTML=verdictHTML(v);
+  res.scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function traceHTML(v){
+  const items=[];const seen=new Set();
+  for(const s of (v.signals||[]).slice().sort((a,b)=>b.weight-a.weight)){
+    const txt=(lang==="he"&&s.text_he)?s.text_he:s.text_en;
+    if(!txt||seen.has(txt))continue;seen.add(txt);
+    const cls=s.weight>=0.4?"hi":s.weight>=0.2?"mid":"lo";
+    items.push(`<li><span class="w ${cls}"></span>${esc(txt)}</li>`);
+  }
+  if(!items.length)(v.evidence||[]).forEach(e=>items.push(`<li><span class="w lo"></span>${esc(e)}</li>`));
+  return items.join("");
+}
+
+function verdictHTML(v){
+  const lvl=["safe","caution","danger"].includes(v.risk_level)?v.risk_level:"caution";
+  const pct=Math.round((v.confidence||0)*100);
+  const col=lvl==="danger"?"var(--danger)":lvl==="caution"?"var(--caution)":"var(--safe)";
+  const icon=lvl==="danger"?"⚠":lvl==="caution"?"◈":"✓";
+  const ev=lvl!=="safe"?traceHTML(v):"";
+  const fam=v.fraud_family_name?`<span class="famchip">🧬 ${esc(v.fraud_family_name)}${v.family_since?` · ${t("famSince")} ${esc(v.family_since)}`:""}</span>`:"";
+  return `<div class="verdict v-${lvl}">
+    ${chChip(v.channel)}
+    <div class="gauge" style="background:conic-gradient(${col} ${pct}%,rgba(120,160,255,.12) 0)">
+      <div class="inner"><div style="text-align:center"><b style="color:${col}">${pct}%</b><span>${t("risk")}</span></div></div></div>
+    <div class="badge ${lvl}">${icon} ${t(lvl)}</div>
+    <p class="explain">${esc(v.plain_explanation)}</p>
+    ${v.recommended_action?`<div class="action a-${lvl}"><span class="ar">➤</span><span><b>${t("actionT")}:</b> ${esc(v.recommended_action)}</span></div>`:""}
+    ${fam}
+    ${ev?`<div class="evbox"><h2 style="font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:6px 0">${t("trace")}</h2><ul>${ev}</ul></div>`:""}
+    ${lvl!=="safe"?`<div class="vbtns">
+      <button class="warn" onclick="doBlock()">🚫 ${t("block")}</button>
+      <button class="warn" onclick="doReport()">📡 ${t("report")}</button>
+      <button class="ok" onclick="doFine()">✓ ${t("fine")}</button></div>`:""}
+    <div class="locus">${v.decision_locus==="cloud_escalated"?"☁ "+t("cloud"):"⬡ "+t("onDevice")}</div>
+  </div>`;}
+
+async function doBlock(){if(!lastVerdict)return;
+  await api("/api/block",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({target:lastVerdict.sender||lastVerdict.content_preview||"unknown",verdict_id:lastVerdict.id})});
+  toast(t("blocked_ok"));}
+async function doReport(){if(!lastVerdict)return;
+  await api("/api/report",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({target:lastVerdict.sender||lastVerdict.content_preview||"unknown",verdict_id:lastVerdict.id,
+      to_authority:false,content:lastContent,fraud_family:lastVerdict.fraud_family})});
+  toast(t("reported_ok"));}
+async function doFine(){if(!lastVerdict)return;
+  await api("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({verdict_id:lastVerdict.id,was_actually_fine:true,content:lastContent})});
+  toast(t("fine_ok"));}
+
+/* ---- family actions ---- */
+async function createFamily(){
+  const name=(document.getElementById("myName").value||"").trim();
+  const fname=(document.getElementById("famName").value||"").trim();
+  if(name)await saveNameQuiet(name);
+  const r=await api("/api/family/create",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({family_name:fname||"My family"})});
+  if(!r){toast(t("err_generic"));return;}
+  render();}
+async function joinFamily(){
+  const name=(document.getElementById("myName").value||"").trim();
+  const code=(document.getElementById("joinCode").value||"").trim();
+  if(!code)return;
+  if(name)await saveNameQuiet(name);
+  const r=await api("/api/family/join",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({code})});
+  if(!r){toast(t("err_code"));return;}
+  render();}
+async function leaveFamily(){
+  await api("/api/family/leave",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  alertCount=0;renderTabs();render();}
+async function stopAttack(alertId,target){
+  const r=await api("/api/family/block",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({target,alert_id:alertId})});
+  if(r){toast(t("stopped_ok"));render();}else toast(t("err_generic"));}
+async function dismissAlert(alertId){
+  await api("/api/family/dismiss",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({alert_id:alertId})});
+  render();}
+async function famBlockManual(){
+  const tgt=(document.getElementById("famBlockTarget").value||"").trim();
+  if(!tgt)return;
+  const r=await api("/api/family/block",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({target:tgt})});
+  if(r){toast(t("stopped_ok"));render();}else toast(t("err_generic"));}
+async function saveNameQuiet(name){
+  await api("/api/rename",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name})});
+  if(dev){dev.name=name;localStorage.setItem("fs_dev",JSON.stringify(dev));}}
+async function saveName(){
+  const name=(document.getElementById("devName").value||"").trim();
+  if(!name)return;await saveNameQuiet(name);toast("✓");}
+async function saveServer(){
+  const url=(document.getElementById("srvAddr2").value||"").trim();
+  if(!url)return;
+  const ok=await setServer(url);
+  toast(ok?t("connOk"):t("connFail"));
+  if(ok)render();}
+
+/* ================= router ================= */
+const TABS=[["scan","⌖"],["family","✦"],["radar","📡"],["log","🗂"],["sys","⚙"]];
+const screens={scan:scanScreen,family:familyScreen,radar:radarScreen,log:logScreen,sys:sysScreen};
+function renderTabs(){document.getElementById("tabbar").innerHTML=TABS.map(([k,ic])=>
+  `<button class="tab ${k===tab?'on':''}" onclick="go('${k}')"><span class="ic">${ic}</span>${t(k)}
+   ${(k==="family"&&alertCount>0)?'<span class="bdg"></span>':""}</button>`).join("");}
+function go(k){tab=k;stopListening();renderTabs();render();}
+async function render(){const el=document.getElementById("screen");
+  if(NATIVE&&!API){el.innerHTML=connectScreen();return;}
+  el.innerHTML=scanningHTML();
+  el.innerHTML=await screens[tab]();}
+
+/* first-run on Android: point the app at your FraudSafe server */
+function connectScreen(){return `
+  <div class="card hero">
+    <div class="halo">🛰</div>
+    <h1>${t("connTitle")}</h1>
+    <p class="muted" style="line-height:1.6;margin-top:6px">${t("connSub")}</p>
+  </div>
+  <div class="card">
+    <h2>${t("serverAddr")}</h2>
+    <div class="field"><input type="text" id="srvAddr" placeholder="${t("connPh")}" value="${esc(API)}"
+      autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <button class="fbtn primary" onclick="doConnect()">🛰 ${t("connBtn")}</button>
+    <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("connHint")}</p>
+  </div>`;}
+async function doConnect(){
+  const url=(document.getElementById("srvAddr").value||"").trim();
+  if(!url)return;
+  const ok=await setServer(url);
+  if(!ok){toast(t("connFail"));return;}
+  toast(t("connOk"));
+  const h=await api("/api/health");
+  document.getElementById("aiOrbTxt").textContent=h?(h.llm_enabled?"AI":"CORE"):"OFF";
+  document.getElementById("aiOrb").classList.toggle("off",!h);
+  if(pendingShare){const p=pendingShare;pendingShare=null;runShared(p);return;}
+  go("scan");
+}
+
+/* alert polling: light check so the guardian sees attacks fast */
+async function pollAlerts(){
+  const d=await api("/api/family");
+  const n=d&&d.family&&d.family.role==="head"?(d.family.alerts||[]).length:0;
+  if(n!==alertCount){alertCount=n;renderTabs();}
+}
+
+/* ================= share target (Android) =================
+   Native code calls window.__fsShare(text) when the user shares a message
+   to FraudSafe from another app. We open the scanner and analyze it
+   immediately. If the app isn't connected to a server yet, the text waits
+   in memory until the user connects. */
+let pendingShare=null;
+window.__fsShare=function(text){
+  if(!text)return false;
+  if(NATIVE&&!API){pendingShare=text;render();return true;}
+  runShared(text);
+  return true;
+};
+async function runShared(text){
+  tab="scan";scanType="text";renderTabs();
+  await render();
+  const c=document.getElementById("content");
+  if(!c)return;
+  c.value=text;
+  runScan();
+}
+
+/* ================= boot ================= */
+async function boot(){
+  applyLang();renderTabs();
+  await ensureDevice();
+  render();
+  const h=await api("/api/health");
+  const orb=document.getElementById("aiOrb");
+  document.getElementById("aiOrbTxt").textContent=h?(h.llm_enabled?"AI":"CORE"):"OFF";
+  if(!h)orb.classList.add("off");
+  pollAlerts();setInterval(pollAlerts,45000);
+  // The service worker is for the installable web app; the Android app ships
+  // its own bundled shell, so skip it there.
+  if(!NATIVE&&"serviceWorker" in navigator){try{navigator.serviceWorker.register("/sw.js");}catch(e){}}
+}
+boot();
+</script>
+</body>
+</html>

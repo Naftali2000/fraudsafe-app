@@ -1,0 +1,13 @@
+{
+  "appId": "com.fraudsafe.app",
+  "appName": "FraudSafe",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "backgroundColor": "#030614",
+    "adjustMarginsForEdgeToEdge": "force"
+  }
+}

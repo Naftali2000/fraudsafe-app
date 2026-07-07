@@ -1,0 +1,255 @@
+"""Detection-engine regression tests.
+
+Run standalone (no pytest needed):   py tests/test_detection.py
+Or with pytest:                      py -m pytest tests/
+
+The corpus pins down both directions: known scams must keep firing, and the
+ordinary messages that once caused false positives must stay clean.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+# Isolate the adaptive model / store from real user data, and make sure no
+# accidental API key turns these into live LLM calls.
+os.environ["FRAUDSAFE_DATA_DIR"] = tempfile.mkdtemp(prefix="fraudsafe-test-")
+os.environ.pop("ANTHROPIC_API_KEY", None)
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from backend.detection import engine, url_intel  # noqa: E402
+from backend.detection.orchestrator import analyze  # noqa: E402
+from backend.schema import AnalyzeRequest  # noqa: E402
+
+
+def _detectors(text: str, **kw) -> set[str]:
+    return {s.detector for s in engine.analyze(text, **kw)["signals"]}
+
+
+def _url_detectors(url: str) -> list[str]:
+    return [s.text_en for s in url_intel.analyze_url(url)]
+
+
+# ---- False positives that must stay fixed ---------------------------------
+
+def test_bit_word_is_not_a_payment_rail():
+    dets = _detectors("Running a bit late, wait a bit longer and I'll be there.")
+    assert "payment:p2p_app" not in dets, "the English word 'bit' must not flag"
+
+
+def test_hebrew_bit_app_is_a_payment_rail():
+    dets = _detectors("תעביר לי את הכסף בביט עכשיו")
+    assert "payment:p2p_app" in dets, "the Hebrew ביט payment app should flag"
+
+
+def test_short_brands_do_not_fuzzy_match():
+    assert not _url_intel_hits("http://apps.com/download", "misspelling"), \
+        "apps.com must not be a typosquat of ups"
+    assert not _url_intel_hits("http://got.com/news", "misspelling"), \
+        "got.com must not be a typosquat of a short brand"
+
+
+def test_generic_words_do_not_flag_domains():
+    assert not _url_intel_hits("http://governor.com/page", "contains"), \
+        "governor.com must not flag as brand impersonation"
+    assert not _url_intel_hits("https://discount-shoes.com/sale", "contains"), \
+        "generic word 'discount' must not flag ordinary shops"
+
+
+def test_plain_text_in_url_mode_is_not_a_host():
+    # channel="url" with pasted prose must not fabricate URL evidence
+    sigs = url_intel.analyze_url("Grandma it's me, buy Google Play gift cards and send the codes")
+    assert sigs == [], f"prose treated as URL produced: {[s.text_en for s in sigs]}"
+
+
+def test_ordinary_sender_is_clean():
+    dets = _detectors("Your order has shipped.", sender="discounts@shop.com")
+    assert not any(d.startswith("sender:brand_mismatch") for d in dets)
+    dets = _detectors("Team meeting at 3.", sender="groups@company.com")
+    assert not any(d.startswith("sender:brand_mismatch") for d in dets)
+
+
+def test_benign_message_is_safe():
+    v = analyze(AnalyzeRequest(channel="text", content="Hi mum, dinner at ours on Friday at 7? Love you"))
+    assert v.risk_level == "safe", f"benign family text scored {v.risk_level}"
+
+
+# ---- True positives that must keep firing ----------------------------------
+
+def test_homoglyph_domain_is_caught():
+    hits = _url_intel_hits("http://paypa1.top/login", "look-alike") or \
+           _url_intel_hits("http://paypa1.top/login", "misspelling")
+    assert hits, "paypa1.top must be flagged as imitating paypal"
+
+
+def test_brand_in_subdomain_is_caught():
+    assert _url_intel_hits("http://secure-paypal-verify.top/login", "contains")
+
+
+def test_short_brand_exact_label_is_caught():
+    assert _url_intel_hits("http://ups.parcel-fee.top/pay", "contains"), \
+        "'ups' as an exact subdomain label should still flag"
+
+
+def test_shortener_and_ip_flagged():
+    assert _url_intel_hits("https://bit.ly/3xYz", "shortener")
+    assert _url_intel_hits("http://192.168.4.12/verify", "IP address")
+
+
+def test_gift_card_scam_is_danger():
+    v = analyze(AnalyzeRequest(channel="text", content=(
+        "URGENT: Your account will be suspended today. To keep access, buy a $200 "
+        "Google Play gift card and send the redeem code within 24 hours.")))
+    assert v.risk_level == "danger", f"gift-card scam scored {v.risk_level}"
+
+
+def test_otp_request_is_danger():
+    v = analyze(AnalyzeRequest(channel="text", content=(
+        "This is your bank's fraud team. To cancel the transfer, read me the "
+        "6-digit verification code we just sent you. Don't hang up.")))
+    assert v.risk_level == "danger", f"OTP-theft scam scored {v.risk_level}"
+
+
+def test_advance_fee_classified():
+    r = engine.analyze("I am the attorney to the late Mr. Adams. As next of kin you "
+                       "will receive 4.5 million USD; a small transfer fund fee applies.")
+    assert r["family"] == "advance_fee_419"
+
+
+def test_modern_families_detected():
+    cases = {
+        "task_scam": "Earn $200-$500 a day with easy daily tasks! Rate hotels from your "
+                     "phone, no experience needed. Small deposit to unlock next level.",
+        "wallet_drainer": "Final notice: validate your wallet to claim your free airdrop. "
+                          "Connect your wallet and sign this transaction now.",
+        "social_media_phish": "Your Instagram account violated our copyright infringement "
+                              "policy. Submit the appeal form within 24 hours or it will be deleted.",
+        "celeb_endorsement": "Elon Musk's secret investment platform — turn $250 into $8000 "
+                             "with automated AI trading, guaranteed profit!",
+        "booking_travel": "Booking.com: your reservation will be cancelled. The property has "
+                          "requested additional verification — confirm your card within 12 hours.",
+    }
+    for family, msg in cases.items():
+        r = engine.analyze(msg)
+        assert r["family"] == family, f"expected {family}, got {r['family']}"
+
+
+def test_wrong_number_lure_detected():
+    # the "wrong number" opener is the entry move of pig-butchering scams
+    r = engine.analyze("Sorry, I think this is the wrong number! But you seem nice, "
+                       "maybe we can chat and be friends?")
+    assert r["family"] == "pig_butchering"
+
+
+def test_platform_switch_tactic():
+    dets = _detectors("Great talking to you! Message me on WhatsApp, my number is +1 555 0100")
+    assert "tactic:platform_switch" in dets
+
+
+def test_observe_self_learning():
+    from backend.detection.adaptive import AdaptiveModel
+    m = AdaptiveModel()
+    scam = "Claim your free airdrop at http://drainer-site.top and sign the transaction"
+    assert m.evaluate(scam, None)[0] == [], "fresh model should know nothing"
+    for _ in range(4):  # a few confident danger verdicts, no explicit report
+        m.observe(scam, "danger", 0.9)
+    signals, _ = m.evaluate("New free airdrop! sign the transaction at http://drainer-site.top now", None)
+    assert signals, "observed scam wording should now be recognised"
+    # and clear safes must teach the benign vocabulary / reduce novelty
+    m.observe("See you at grandma's birthday dinner on Sunday evening", "safe", 0.05)
+    _, novelty = m.evaluate("Grandma's birthday dinner is on Sunday", None)
+    assert novelty < 1.0, "benign vocabulary should reduce novelty"
+
+
+# ---- security & family layer -------------------------------------------------
+
+def test_encryption_roundtrip():
+    from backend import security
+    assert security.encryption_status() == "encrypted_at_rest"
+    blob = security.encrypt(b'{"secret": "client data"}')
+    assert b"client data" not in blob, "data must not be readable at rest"
+    assert security.decrypt(blob) == b'{"secret": "client data"}'
+
+
+def test_token_hashing():
+    from backend import security
+    tok = security.new_token()
+    h = security.hash_token(tok)
+    assert tok not in h and security.token_matches(tok, h)
+    assert not security.token_matches("wrong-token", h)
+
+
+def test_store_files_are_encrypted_on_disk():
+    from backend import store
+    reg = store.register_device("Disk test")
+    raw = store.DEVICE_FILE.read_bytes()
+    assert b"Disk test" not in raw, "device file must be encrypted on disk"
+    assert store.verify_device(reg["device_id"], reg["token"]) is not None
+
+
+def test_family_guardian_flow():
+    from backend import store
+    head = store.register_device("Grandpa Joe")
+    kid = store.register_device("Danny")
+    fam = store.create_family(head["device_id"], "The Cohens")
+    store.join_family(kid["device_id"], fam["code"])
+
+    # a danger verdict on the member's device raises an alert for the head
+    v = analyze(AnalyzeRequest(channel="text", sender="+972501234567", content=(
+        "URGENT: your account is suspended. Buy a Google Play gift card and "
+        "send the redeem code within 24 hours.")))
+    assert v.risk_level == "danger"
+    store.add_log(v, kid["device_id"])
+
+    head_view = store.family_view(head["device_id"])
+    assert head_view["role"] == "head" and head_view["code"] == fam["code"]
+    assert any(a["member"] == "Danny" for a in head_view["alerts"]), "head must see the alert"
+    assert any(m["name"] == "Danny" and m["threats"] == 1 for m in head_view["members"])
+
+    # the guardian stops the attack: family-wide block
+    store.family_block(head["device_id"], "+972501234567", alert_id=v.id)
+    assert store.blocked_match(kid["device_id"], "+972501234567", "") == "+972501234567"
+
+    kid_view = store.family_view(kid["device_id"])
+    assert kid_view["role"] == "member" and kid_view["code"] is None, "members must not see the join code"
+    assert kid_view["alerts"] == [], "members must not see the alert queue"
+    assert any(n["target"] == "+972501234567" for n in kid_view["notices"]), "member sees the guardian notice"
+
+    # members cannot block for the family
+    try:
+        store.family_block(kid["device_id"], "someone@evil.top")
+        assert False, "member family_block must be rejected"
+    except PermissionError:
+        pass
+
+
+def test_blocked_sender_gets_instant_verdict():
+    from backend.detection.orchestrator import blocked_verdict
+    v = blocked_verdict(AnalyzeRequest(channel="call", sender="+15550100", content="Hello, this is your bank"),
+                        "+15550100")
+    assert v.risk_level == "danger" and v.confidence >= 0.9
+    assert v.fraud_family == "blocked_sender"
+
+
+# ---- helpers ----------------------------------------------------------------
+
+def _url_intel_hits(url: str, needle: str) -> list[str]:
+    return [t for t in _url_detectors(url) if needle.lower() in t.lower()]
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    failed = 0
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
+    for name, fn in tests:
+        try:
+            fn()
+            print(f"  ok    {name}")
+        except AssertionError as e:
+            failed += 1
+            print(f"  FAIL  {name}: {e}")
+    print(f"\n{len(tests) - failed}/{len(tests)} passed")
+    sys.exit(1 if failed else 0)

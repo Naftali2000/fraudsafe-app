@@ -1,0 +1,17 @@
+{
+  "name": "fraudsafe-android",
+  "version": "3.0.0",
+  "private": true,
+  "description": "FraudSafe Android app — Capacitor wrapper around the FraudSafe shield UI",
+  "scripts": {
+    "copy-www": "node copy-www.js",
+    "sync": "node copy-www.js && npx cap sync android",
+    "open": "npx cap open android",
+    "apk": "node copy-www.js && npx cap sync android && cd android && gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.4.1",
+    "@capacitor/cli": "^8.4.1",
+    "@capacitor/core": "^8.4.1"
+  }
+}
