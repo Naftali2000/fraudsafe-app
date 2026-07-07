@@ -149,6 +149,32 @@ def test_conversation_long_con_escalation():
         orchestrator.CONVO = orig
 
 
+def test_adaptive_review_gate_resists_poisoning():
+    from backend.detection.adaptive import AdaptiveModel
+    m = AdaptiveModel()
+    # a single crafted message (even repeated) must NOT promote its generic tokens
+    poison = "totally normal friendly harmless everyday chitchat message"
+    for _ in range(5):
+        m.ingest_report(poison)          # same text -> same hash -> no corroboration
+    assert all(not w.startswith("t:normal") for w in m.weights) or \
+        "t:normal" not in m.weights, "repeated single message must not poison weights"
+    tok_promoted = [w for w in m.weights if w.startswith("t:")]
+    assert tok_promoted == [], "generic tokens need 2 distinct reports before promotion"
+    # two DISTINCT reports sharing a token DO promote it (genuine corroboration)
+    m.ingest_report("claim your prize voucher at scam-alpha dot info now")
+    m.ingest_report("urgent: claim your prize before it expires, pay a fee")
+    assert any(w == "t:prize" or w == "t:claim" for w in m.weights), \
+        "a token seen in two distinct reports should be promoted"
+
+
+def test_adaptive_promotes_specific_indicators_immediately():
+    from backend.detection.adaptive import AdaptiveModel
+    m = AdaptiveModel()
+    # a reported scam URL is specific/high-signal -> promoted from one report
+    m.ingest_report("pay here now http://evil-scam-domain.top/pay")
+    assert any(w.startswith("u:") for w in m.weights), "reported scam URL should promote at once"
+
+
 def test_conversation_ignores_unrelated_senders():
     from backend.detection.conversation import ConversationTracker
     t = ConversationTracker()

@@ -87,7 +87,8 @@ def _indicators(text: str) -> list[str]:
 class AdaptiveModel:
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self.weights: dict[str, float] = {}      # indicator -> learned weight
+        self.weights: dict[str, float] = {}      # indicator -> learned weight (promoted)
+        self.pending: dict[str, list] = {}       # indicator -> distinct report hashes awaiting corroboration
         self.vocab: dict[str, int] = {}          # scam-token -> times seen
         self.benign_vocab: dict[str, int] = {}   # benign-token -> times seen
         self.campaigns: list[dict] = []          # active campaign clusters
@@ -101,6 +102,7 @@ class AdaptiveModel:
         try:
             d = json.loads(_MODEL_FILE.read_text(encoding="utf-8"))
             self.weights = d.get("weights", {})
+            self.pending = d.get("pending", {})
             self.vocab = d.get("vocab", {})
             self.benign_vocab = d.get("benign_vocab", {})
             self.campaigns = d.get("campaigns", [])
@@ -119,8 +121,11 @@ class AdaptiveModel:
         if len(self.benign_vocab) > 8000:
             top = sorted(self.benign_vocab.items(), key=lambda x: x[1], reverse=True)[:6000]
             self.benign_vocab = dict(top)
+        if len(self.pending) > 6000:
+            self.pending = dict(list(self.pending.items())[-4000:])
         _MODEL_FILE.write_text(json.dumps({
-            "weights": self.weights, "vocab": self.vocab, "benign_vocab": self.benign_vocab,
+            "weights": self.weights, "pending": self.pending,
+            "vocab": self.vocab, "benign_vocab": self.benign_vocab,
             "campaigns": self.campaigns[-100:],
             "reports_seen": self.reports_seen, "false_positives": self.false_positives,
             "messages_observed": self.messages_observed,
@@ -128,11 +133,31 @@ class AdaptiveModel:
 
     # ---- learning ----
     def ingest_report(self, text: str, family: str | None = None) -> dict:
-        """A confirmed scam: strengthen its indicators and cluster it."""
+        """A confirmed scam: strengthen its indicators and cluster it.
+
+        Review gate against model-poisoning: SPECIFIC indicators (a reported
+        scam URL, wallet, phone, handle) are high-signal and promoted at once.
+        GENERIC word/bigram indicators — the vector an attacker would use to
+        slowly shift the model — are only promoted after corroboration by TWO
+        DISTINCT reported messages, so a single crafted (or repeated) message
+        can't move production weights on its own.
+        """
         with self._lock:
             inds = _indicators(text)
+            import hashlib as _h
+            rhash = _h.sha256((text or "").strip().lower().encode()).hexdigest()[:12]
             for ind in inds:
-                self.weights[ind] = min(MAX_WEIGHT, self.weights.get(ind, 0.0) + LEARN_RATE)
+                if ind.startswith(("u:", "w:", "h:", "p:")):     # specific -> promote now
+                    self.weights[ind] = min(MAX_WEIGHT, self.weights.get(ind, 0.0) + LEARN_RATE)
+                    self.pending.pop(ind, None)
+                    continue
+                seen = self.pending.get(ind, [])                 # generic -> require corroboration
+                if rhash not in seen:
+                    seen.append(rhash)
+                self.pending[ind] = seen[-5:]
+                if len(set(seen)) >= 2:
+                    self.weights[ind] = min(MAX_WEIGHT, self.weights.get(ind, 0.0) + LEARN_RATE)
+                    self.pending.pop(ind, None)
             for t in _tokens(text):
                 self.vocab[t] = self.vocab.get(t, 0) + 1
             self.reports_seen += 1
@@ -245,7 +270,7 @@ class AdaptiveModel:
 
     def stats(self) -> dict:
         return {"learned_indicators": len(self.weights), "scam_vocab": len(self.vocab),
-                "benign_vocab": len(self.benign_vocab),
+                "benign_vocab": len(self.benign_vocab), "pending_review": len(self.pending),
                 "reports_seen": self.reports_seen, "false_positives": self.false_positives,
                 "messages_observed": self.messages_observed,
                 "campaigns": len(self.campaigns)}
