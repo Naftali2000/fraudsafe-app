@@ -76,7 +76,7 @@ def register_device(name: str) -> dict:
         token = security.new_token()
         dev = {"id": security.new_device_id(), "token_hash": security.hash_token(token),
                "name": (name or "My device")[:40], "family_id": None, "role": None,
-               "created_at": time.time()}
+               "created_at": time.time(), "token_issued_at": time.time()}
         devices.append(dev)
         _write(DEVICE_FILE, devices)
         return {"device_id": dev["id"], "token": token, "name": dev["name"]}
@@ -87,8 +87,28 @@ def verify_device(device_id: str, token: str) -> dict | None:
         return None
     for d in _read(DEVICE_FILE):
         if d["id"] == device_id and security.token_matches(token, d["token_hash"]):
+            if security.token_expired(d.get("token_issued_at")):
+                return None                 # token past its TTL — device must re-register
             return d
     return None
+
+
+def refresh_token(device_id: str, old_token: str) -> dict | None:
+    """Rotate to a fresh token given a still-valid one, so a long-lived device
+    never has to re-register. Returns the new token once."""
+    with _lock:
+        dev = verify_device(device_id, old_token)
+        if not dev:
+            return None
+        token = security.new_token()
+        devices = _read(DEVICE_FILE)
+        for d in devices:
+            if d["id"] == device_id:
+                d["token_hash"] = security.hash_token(token)
+                d["token_issued_at"] = time.time()
+        _write(DEVICE_FILE, devices)
+        return {"device_id": device_id, "token": token,
+                "should_refresh": False}
 
 
 def rename_device(device_id: str, name: str) -> None:

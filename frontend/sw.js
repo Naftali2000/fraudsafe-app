@@ -2,7 +2,7 @@
    Navigations (the app HTML) are network-first so deployed updates reach
    users immediately; static assets are cache-first; API calls always go to
    the network so verdicts are never stale. */
-const CACHE = "fraudsafe-v5";
+const CACHE = "fraudsafe-v7";
 const SHELL = [
   "/",
   "/manifest.webmanifest",

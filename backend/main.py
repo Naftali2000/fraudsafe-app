@@ -104,11 +104,27 @@ def rename(req: RenameRequest, request: Request,
     return {"ok": True}
 
 
+@app.post("/api/refresh")
+def refresh(request: Request,
+            x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    """Rotate this device's token before it expires. The app calls this on start
+    when the current token is getting old."""
+    if not security.LIMITER.allow(x_device_id or "anon"):
+        raise HTTPException(status_code=429, detail="Too many requests.")
+    result = store.refresh_token(x_device_id or "", x_device_token or "")
+    if not result:
+        raise HTTPException(status_code=401, detail="Invalid or expired device credentials.")
+    return result
+
+
 @app.get("/api/health")
-def health():
+def health(x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    dev = store.verify_device(x_device_id or "", x_device_token or "") if x_device_id else None
     return {"status": "ok",
             "llm_enabled": bool(os.environ.get("ANTHROPIC_API_KEY")),
+            "token_should_refresh": bool(dev and security.token_should_refresh(dev.get("token_issued_at"))),
             "security": {"data_at_rest": security.encryption_status(),
+                         "key_source": security.key_source(),
                          "auth": "device-token", "rate_limited": True}}
 
 
@@ -218,6 +234,9 @@ def family_create(req: FamilyCreateRequest, request: Request,
 def family_join(req: FamilyJoinRequest, request: Request,
                 x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
     dev = _auth(request, x_device_id, x_device_token)
+    # Dedicated brute-force guard on the join code (separate from the general limit).
+    if not security.JOIN_LIMITER.allow(dev["id"]):
+        raise HTTPException(status_code=429, detail="Too many join attempts — wait a while and try again.")
     try:
         store.join_family(dev["id"], req.code)
     except ValueError as e:

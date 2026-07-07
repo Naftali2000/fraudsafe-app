@@ -250,7 +250,7 @@ const T={
   initScan:"Initiate scan",scanning:"Deep scan in progress",
   dropzone:"Tap to add a screenshot or photo",
   safe:"All clear",caution:"Be careful",danger:"Threat detected",risk:"risk",
-  actionT:"What to do now",trace:"Signal trace",block:"Block",report:"Report",fine:"It was fine",
+  actionT:"What to do now",trace:"Signal trace",block:"Block",report:"Report",fine:"It was fine",readAloud:"Read aloud",
   onDevice:"verdict: on-device engine",cloud:"verdict: AI deep analysis",
   famSince:"scam family known since",novel:"novel pattern",
   radarTitle:"Community threat radar",radarSub:"What's spiking around you — anonymized community intelligence.",
@@ -287,7 +287,16 @@ const T={
   connSub:"This app talks to your FraudSafe server — the computer running start.bat on your Wi-Fi, or your hosted server. Enter its address once.",
   connPh:"e.g.  192.168.1.20:8000",connBtn:"Connect",connOk:"Connected ✓",
   connFail:"Couldn't reach a FraudSafe server at that address. Check the address and that the server is running.",
-  serverAddr:"Server address",connHint:"The address is shown in the black window when the server starts."},
+  serverAddr:"Server address",connHint:"The address is shown in the black window when the server starts.",
+  liveTitle:"Live protection",
+  liveSub:"Scan incoming messages and calls automatically, the moment they arrive — across every app.",
+  liveMaster:"Live auto-scan",
+  liveNotif:"Message monitoring",liveNotifSub:"WhatsApp, SMS, email, social — reads incoming notifications",
+  liveSms:"Text messages (SMS)",liveSmsSub:"Scan every SMS the instant it arrives",
+  liveCall:"Call screening",liveCallSub:"Block calls from known scam numbers before they ring",
+  liveGrant:"Turn on",liveOn:"On ✓",liveWarn:"⚠ Possible scam",
+  livePrivacy:"🔒 Messages are scanned on your own server and never recorded. Only a short preview is kept, encrypted. Calls are screened by number only — audio is never accessed.",
+  liveNeedConn:"Connect the app to your server first (above) to enable live protection."},
  he:{scan:"סריקה",family:"משפחה",radar:"מכ\"ם",log:"היסטוריה",sys:"מערכת",
   heroTitle:"המגן פעיל",heroSub:"שיחות, הודעות, מיילים — הדבק או דבר כל דבר חשוד.",
   checked:"נסרקו",threats:"איומים",blocked:"נחסמו",
@@ -301,7 +310,7 @@ const T={
   initScan:"הפעל סריקה",scanning:"סריקת עומק מתבצעת",
   dropzone:"הקש כדי להוסיף צילום מסך או תמונה",
   safe:"הכול נקי",caution:"היזהר",danger:"זוהה איום",risk:"סיכון",
-  actionT:"מה לעשות עכשיו",trace:"עקבות האיתות",block:"חסום",report:"דווח",fine:"זה היה בסדר",
+  actionT:"מה לעשות עכשיו",trace:"עקבות האיתות",block:"חסום",report:"דווח",fine:"זה היה בסדר",readAloud:"הקרא בקול",
   onDevice:"הכרעה: מנוע מקומי",cloud:"הכרעה: ניתוח AI מעמיק",
   famSince:"משפחת הונאה מוכרת מאז",novel:"דפוס חדשני",
   radarTitle:"מכ\"ם איומים קהילתי",radarSub:"מה מתפרץ סביבך — מודיעין קהילתי אנונימי.",
@@ -337,7 +346,16 @@ const T={
   connSub:"האפליקציה מתקשרת עם שרת FraudSafe — המחשב שמריץ את start.bat ברשת ה-Wi-Fi שלך, או שרת מאוחסן. הזן את הכתובת פעם אחת.",
   connPh:"לדוגמה  192.168.1.20:8000",connBtn:"התחבר",connOk:"מחובר ✓",
   connFail:"לא ניתן להגיע לשרת FraudSafe בכתובת הזו. בדוק את הכתובת ושהשרת פועל.",
-  serverAddr:"כתובת השרת",connHint:"הכתובת מוצגת בחלון השחור כשהשרת עולה."}
+  serverAddr:"כתובת השרת",connHint:"הכתובת מוצגת בחלון השחור כשהשרת עולה.",
+  liveTitle:"הגנה חיה",
+  liveSub:"סרוק הודעות ושיחות נכנסות אוטומטית, ברגע שהן מגיעות — בכל האפליקציות.",
+  liveMaster:"סריקה אוטומטית חיה",
+  liveNotif:"ניטור הודעות",liveNotifSub:"וואטסאפ, SMS, אימייל, רשתות — קורא התראות נכנסות",
+  liveSms:"הודעות טקסט (SMS)",liveSmsSub:"סרוק כל SMS ברגע שהוא מגיע",
+  liveCall:"סינון שיחות",liveCallSub:"חסום שיחות ממספרי הונאה מוכרים לפני שהן מצלצלות",
+  liveGrant:"הפעל",liveOn:"פעיל ✓",liveWarn:"⚠ חשד להונאה",
+  livePrivacy:"🔒 ההודעות נסרקות בשרת שלך ולעולם לא מוקלטות. נשמר רק תצוגה מקדימה קצרה ומוצפנת. שיחות מסוננות לפי מספר בלבד — לאודיו אין גישה.",
+  liveNeedConn:"חבר קודם את האפליקציה לשרת (למעלה) כדי להפעיל הגנה חיה."}
 };
 const t=k=>T[lang][k]??T.en[k]??k;
 function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==="he"?"rtl":"ltr";
@@ -401,11 +419,28 @@ async function setServer(url){
   API=url;localStorage.setItem("fs_api",API);
   dev=null;localStorage.removeItem("fs_dev");   // register freshly against this server
   await ensureDevice();
+  configureShield();initShieldEvents();          // give the live services the new server+token
   return true;
 }
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(msg){const d=document.createElement("div");d.className="toast";d.textContent=msg;
   document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
+
+/* ================= native live-protection shield ================= */
+const Shield=()=>(NATIVE&&window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.FraudSafeShield)||null;
+async function configureShield(){
+  const s=Shield();
+  if(!s||!API||!dev)return;
+  try{await s.configure({apiBase:API,deviceId:dev.id,token:dev.token});}catch(e){}
+}
+async function shieldStatus(){const s=Shield();if(!s)return null;try{return await s.getStatus();}catch(e){return null;}}
+function initShieldEvents(){
+  const s=Shield();if(!s)return;
+  try{s.addListener("liveVerdict",v=>{
+    const m=CH[v.channel]||CH.text;
+    toast(`${v.risk==="danger"?"⚠":"◈"} ${t("liveWarn")}${v.app?" · "+v.app:""}`);
+  });}catch(e){}
+}
 
 /* ================= state ================= */
 let tab="scan",scanType="text",lastImage=null,lastVerdict=null,lastContent="",alertCount=0;
@@ -576,11 +611,45 @@ async function logScreen(){
       <div class="s">${esc(v.sender||v.content_preview||"")}</div></div></div>`;}).join("");
   return `<div class="card"><h2>${t("logTitle")}</h2>${rows}</div>`;}
 
+function liveRow(icon,title,sub,on,fn){
+  return `<div class="opt" style="align-items:flex-start">
+    <span style="font-size:1.2rem">${icon}</span>
+    <div class="sp"><div style="font-weight:600">${title}</div><div class="tiny muted">${sub}</div></div>
+    ${on?`<span class="rolechip member" style="background:rgba(52,211,153,.14);color:var(--safe);border-color:rgba(52,211,153,.4)">${t("liveOn")}</span>`
+        :`<button class="langbtn" style="color:var(--cyan)" onclick="${fn}">${t("liveGrant")}</button>`}</div>`;
+}
+async function liveCard(){
+  if(!Shield())return "";           // browser / non-native: no live layer
+  if(!API){return `<div class="card"><h2>🛰 ${t("liveTitle")}</h2><p class="muted tiny">${t("liveNeedConn")}</p></div>`;}
+  await configureShield();
+  const st=await shieldStatus()||{};
+  const master=!!st.enabled;
+  return `<div class="card" style="border-color:rgba(77,227,255,.35)">
+    <h2 style="color:var(--cyan)">🛰 ${t("liveTitle")}</h2>
+    <p class="muted tiny" style="margin-bottom:6px">${t("liveSub")}</p>
+    <div class="opt"><span>⚡ ${t("liveMaster")}</span><span class="sp"></span>
+      <div class="toggle ${master?'on':''}" onclick="toggleLive(${master?0:1})"></div></div>
+    ${master?`
+      ${liveRow("💬",t("liveNotif"),t("liveNotifSub"),st.notifAccess,"grantNotif()")}
+      ${liveRow("✉️",t("liveSms"),t("liveSmsSub"),st.sms,"grantSms()")}
+      ${liveRow("📞",t("liveCall"),t("liveCallSub"),st.callScreen,"grantCall()")}
+      ${!st.canPostNotif?liveRow("🔔","Warnings","Allow FraudSafe to show scam warnings",false,"grantNotifPost()"):""}
+      <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("livePrivacy")}</p>`:""}
+  </div>`;
+}
+async function toggleLive(on){const s=Shield();if(!s)return;try{await s.setEnabled({enabled:!!on});}catch(e){}
+  if(on){try{await s.requestNotifPost();}catch(e){}}render();}
+async function grantNotif(){const s=Shield();if(s){try{await s.openNotificationAccess();}catch(e){}}}
+async function grantSms(){const s=Shield();if(s){try{await s.requestSms();}catch(e){}setTimeout(render,600);}}
+async function grantCall(){const s=Shield();if(s){try{await s.requestCallScreening();}catch(e){}setTimeout(render,800);}}
+async function grantNotifPost(){const s=Shield();if(s){try{await s.requestNotifPost();}catch(e){}setTimeout(render,600);}}
+
 async function sysScreen(){
   const [h,cov]=await Promise.all([api("/api/health"),api("/api/coverage")]);
   const l=(cov&&cov.learning)||{};
   const sec=(h&&h.security)||{};
   const big=document.documentElement.style.getPropertyValue("--fs")==="19px";
+  const live=await liveCard();
   return `<div class="card"><h2>${t("sysTitle")}</h2>
     <div class="opt"><span>${h&&h.llm_enabled?"🟢 "+t("aiOn"):"⚪ "+t("aiOff")}</span></div>
     <div class="opt"><span>🌐 ${t("language")}</span><span class="sp"></span>
@@ -595,6 +664,7 @@ async function sysScreen(){
         autocapitalize="off" autocorrect="off" spellcheck="false">
       <button class="langbtn" onclick="saveServer()">${t("save")}</button></div>`:""}
   </div>
+  ${live}
   <div class="card seccard"><h2 style="color:var(--safe)">🔐 ${t("secTitle")}</h2>
     <div class="kv"><span>${t("sec1")}</span><b>${sec.data_at_rest==="encrypted_at_rest"?"✓ "+t("sec1v"):"⚠ reduced"}</b></div>
     <div class="kv"><span>${t("sec2")}</span><b>✓ ${t("sec2v")}</b></div>
@@ -695,6 +765,7 @@ function verdictHTML(v){
       <div class="inner"><div style="text-align:center"><b style="color:${col}">${pct}%</b><span>${t("risk")}</span></div></div></div>
     <div class="badge ${lvl}">${icon} ${t(lvl)}</div>
     <p class="explain">${esc(v.plain_explanation)}</p>
+    <button class="langbtn" style="margin:0 auto 12px;display:inline-flex;gap:6px;align-items:center" onclick="speakVerdict()" aria-label="${t("readAloud")}">🔊 ${t("readAloud")}</button>
     ${v.recommended_action?`<div class="action a-${lvl}"><span class="ar">➤</span><span><b>${t("actionT")}:</b> ${esc(v.recommended_action)}</span></div>`:""}
     ${fam}
     ${ev?`<div class="evbox"><h2 style="font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:6px 0">${t("trace")}</h2><ul>${ev}</ul></div>`:""}
@@ -718,6 +789,14 @@ async function doFine(){if(!lastVerdict)return;
   await api("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({verdict_id:lastVerdict.id,was_actually_fine:true,content:lastContent})});
   toast(t("fine_ok"));}
+function speakVerdict(){
+  if(!lastVerdict||!window.speechSynthesis)return;
+  const v=lastVerdict;
+  const parts=[t(v.risk_level),v.plain_explanation,v.recommended_action?t("actionT")+": "+v.recommended_action:""];
+  const u=new SpeechSynthesisUtterance(parts.filter(Boolean).join(". "));
+  u.lang=lang==="he"?"he-IL":"en-US";u.rate=0.95;
+  window.speechSynthesis.cancel();window.speechSynthesis.speak(u);
+}
 
 /* ---- family actions ---- */
 async function createFamily(){
@@ -844,7 +923,14 @@ async function boot(){
   const orb=document.getElementById("aiOrb");
   document.getElementById("aiOrbTxt").textContent=h?(h.llm_enabled?"AI":"CORE"):"OFF";
   if(!h)orb.classList.add("off");
+  // Silently rotate the device token when it's getting old (before it expires).
+  if(h&&h.token_should_refresh&&dev){
+    const r=await api("/api/refresh",{method:"POST"});
+    if(r&&r.token){dev.token=r.token;localStorage.setItem("fs_dev",JSON.stringify(dev));configureShield();}
+  }
   pollAlerts();setInterval(pollAlerts,45000);
+  // Hand the native live-protection services this device's server + token.
+  if(API&&dev){configureShield();initShieldEvents();}
   // The service worker is for the installable web app; the Android app ships
   // its own bundled shell, so skip it there.
   if(!NATIVE&&"serviceWorker" in navigator){try{navigator.serviceWorker.register("/sw.js");}catch(e){}}

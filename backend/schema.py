@@ -6,12 +6,25 @@ Technical Architecture doc (section 3.3).
 """
 from __future__ import annotations
 
+import re
 from enum import Enum
 from typing import Literal, Optional
 from datetime import datetime, timezone
 import uuid
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+MAX_CONTENT = 20_000        # generous for a long email; rejects abuse payloads
+MAX_SENDER = 128
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _clean(s: str | None, cap: int) -> str | None:
+    """Strip control characters and cap length on free-text client input."""
+    if s is None:
+        return None
+    s = _CONTROL.sub("", s).strip()
+    return s[:cap]
 
 
 def _now_iso() -> str:
@@ -30,10 +43,22 @@ Lang = Literal["en", "he"]
 class AnalyzeRequest(BaseModel):
     """Incoming content to be checked, plus context."""
     channel: Channel = "text"
+    # Sanitized (control chars stripped) and capped by the validators below,
+    # which truncate rather than reject so a long paste still gets scanned.
     content: str = Field(..., description="Raw message/email body, or a URL.")
     sender: Optional[str] = Field(None, description="Phone number, email, or handle.")
     lang: Lang = "en"
     panic: bool = Field(False, description="Set when triggered from the panic button.")
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def _clean_content(cls, v) -> str:
+        return _clean(str(v) if v is not None else "", MAX_CONTENT) or ""
+
+    @field_validator("sender", mode="before")
+    @classmethod
+    def _clean_sender(cls, v) -> str | None:
+        return _clean(v if v is None else str(v), MAX_SENDER)
 
 
 class Signal(BaseModel):
@@ -73,44 +98,44 @@ class LogEntry(BaseModel):
 
 
 class BlockRequest(BaseModel):
-    target: str                              # number / sender / url
-    verdict_id: Optional[str] = None
+    target: str = Field(..., max_length=MAX_SENDER)   # number / sender / url
+    verdict_id: Optional[str] = Field(None, max_length=64)
 
 
 class ReportRequest(BaseModel):
-    target: str
-    verdict_id: Optional[str] = None
+    target: str = Field(..., max_length=MAX_SENDER)
+    verdict_id: Optional[str] = Field(None, max_length=64)
     to_authority: bool = False
-    content: Optional[str] = None             # the scam text, so the model can learn from it
-    fraud_family: Optional[str] = None
+    content: Optional[str] = Field(None, max_length=MAX_CONTENT)   # scam text, so the model can learn
+    fraud_family: Optional[str] = Field(None, max_length=64)
 
 
 class FeedbackRequest(BaseModel):
-    verdict_id: str
+    verdict_id: str = Field(..., max_length=64)
     was_actually_fine: bool                  # the "this was fine" signal (active learning)
-    content: Optional[str] = None            # the message text, to update learned weights
+    content: Optional[str] = Field(None, max_length=MAX_CONTENT)   # message text, to update weights
 
 
 class RegisterRequest(BaseModel):
-    name: str = "My device"
+    name: str = Field("My device", max_length=40)
 
 
 class RenameRequest(BaseModel):
-    name: str
+    name: str = Field(..., max_length=40)
 
 
 class FamilyCreateRequest(BaseModel):
-    family_name: str
+    family_name: str = Field(..., max_length=40)
 
 
 class FamilyJoinRequest(BaseModel):
-    code: str
+    code: str = Field(..., max_length=12)
 
 
 class FamilyBlockRequest(BaseModel):
-    target: str
-    alert_id: Optional[str] = None
+    target: str = Field(..., max_length=MAX_SENDER)
+    alert_id: Optional[str] = Field(None, max_length=64)
 
 
 class AlertActionRequest(BaseModel):
-    alert_id: str
+    alert_id: str = Field(..., max_length=64)

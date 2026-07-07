@@ -19,3 +19,12 @@ android-app/android/.idea/
 # logs & scratch
 *.log
 *-log.txt
+
+# built app packages
+*.apk
+*.aab
+
+# release signing secrets — NEVER commit these
+android-app/*.keystore
+android-app/android/keystore.properties
+

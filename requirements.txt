@@ -1,5 +1,6 @@
-fastapi>=0.138,<1
-uvicorn[standard]>=0.49,<1
-pydantic>=2.13,<3
-anthropic>=0.112,<1
-cryptography>=42,<46
+# Pinned exact versions for reproducible, auditable builds (run `pip-audit` in CI).
+fastapi==0.138.1
+uvicorn[standard]==0.49.0
+pydantic==2.13.4
+anthropic==0.112.0
+cryptography==45.0.7

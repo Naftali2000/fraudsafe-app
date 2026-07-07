@@ -33,6 +33,37 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Live protection: read incoming notifications from messaging apps -->
+        <service
+            android:name=".MsgNotificationListener"
+            android:label="FraudSafe live message scan"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Live protection: screen incoming calls against the scam blocklist -->
+        <service
+            android:name=".CallScreener"
+            android:permission="android.permission.BIND_SCREENING_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+
+        <!-- Live protection: scan incoming SMS as it arrives -->
+        <receiver
+            android:name=".SmsReceiver"
+            android:permission="android.permission.BROADCAST_SMS"
+            android:exported="true">
+            <intent-filter android:priority="900">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <!-- Permissions -->
@@ -41,4 +72,10 @@
     <!-- Live call listening (speech transcription in the Call scanner) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Live protection: incoming SMS + warning notifications.
+         Deliberately minimal: RECEIVE_SMS only (we read the arriving broadcast,
+         never the stored inbox, so READ_SMS is not requested); call screening
+         needs no permission — it's granted via the call-screening ROLE. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

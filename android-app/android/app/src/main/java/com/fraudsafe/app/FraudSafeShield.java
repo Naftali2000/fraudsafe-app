@@ -1,0 +1,127 @@
+package com.fraudsafe.app;
+
+import android.Manifest;
+import android.app.role.RoleManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.provider.Settings;
+
+import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationManagerCompat;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+/**
+ * Bridge between the FraudSafe web UI and the native live-protection services.
+ *
+ * The UI calls configure() once connected (server + device token), then the
+ * background services can scan on their own. The UI also reads status and opens
+ * the OS permission screens for the three channels, and receives a "liveVerdict"
+ * event to show an in-app warning when the app happens to be open.
+ */
+@CapacitorPlugin(name = "FraudSafeShield")
+public class FraudSafeShield extends Plugin {
+
+    private static FraudSafeShield instance;
+
+    @Override
+    public void load() {
+        instance = this;
+        Scanner.ensureChannel(getContext());
+    }
+
+    /** Called by the services to forward a verdict to the WebView, if it's open. */
+    static void emit(String risk, String channel, String appLabel, String sender, String explain) {
+        if (instance == null) return;
+        JSObject o = new JSObject();
+        o.put("risk", risk);
+        o.put("channel", channel);
+        o.put("app", appLabel);
+        o.put("sender", sender);
+        o.put("explain", explain);
+        instance.notifyListeners("liveVerdict", o);
+    }
+
+    @PluginMethod
+    public void configure(PluginCall call) {
+        Prefs.save(getContext(),
+                call.getString("apiBase", ""),
+                call.getString("deviceId", ""),
+                call.getString("token", ""));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setEnabled(PluginCall call) {
+        Prefs.setEnabled(getContext(), call.getBoolean("enabled", false));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void getStatus(PluginCall call) {
+        Context c = getContext();
+        JSObject r = new JSObject();
+        r.put("enabled", Prefs.enabled(c));
+        r.put("configured", Prefs.configured(c));
+        r.put("notifAccess", NotificationManagerCompat.getEnabledListenerPackages(c)
+                .contains(c.getPackageName()));
+        r.put("sms", ActivityCompat.checkSelfPermission(c, Manifest.permission.RECEIVE_SMS)
+                == PackageManager.PERMISSION_GRANTED);
+        r.put("callScreen", callScreeningHeld());
+        r.put("canPostNotif", Build.VERSION.SDK_INT < 33
+                || ActivityCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS)
+                    == PackageManager.PERMISSION_GRANTED);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void openNotificationAccess(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void requestSms(PluginCall call) {
+        if (getActivity() != null) {
+            ActivityCompat.requestPermissions(getActivity(),
+                    new String[]{Manifest.permission.RECEIVE_SMS}, 7801);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void requestNotifPost(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && getActivity() != null) {
+            ActivityCompat.requestPermissions(getActivity(),
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7802);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void requestCallScreening(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 29 && getActivity() != null) {
+            RoleManager rm = (RoleManager) getContext().getSystemService(Context.ROLE_SERVICE);
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)
+                    && !rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
+                Intent i = rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING);
+                getActivity().startActivityForResult(i, 7803);
+            }
+        }
+        call.resolve();
+    }
+
+    private boolean callScreeningHeld() {
+        if (Build.VERSION.SDK_INT < 29) return false;
+        RoleManager rm = (RoleManager) getContext().getSystemService(Context.ROLE_SERVICE);
+        return rm != null && rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING);
+    }
+}

@@ -36,12 +36,26 @@ _KEY_FILE = _DATA_DIR / ".fraudsafe.key"
 
 _fernet = None
 _fernet_lock = threading.Lock()
+_key_source = "none"
+
+
+def _restrict(path: Path) -> None:
+    """Best-effort lock down the key file to the owner only (0600 / owner-ACL)."""
+    try:
+        if os.name == "posix":
+            os.chmod(path, 0o600)
+        else:  # Windows: reset ACLs to just the current user
+            import getpass
+            os.system(f'icacls "{path}" /inheritance:r /grant:r "{getpass.getuser()}:F" >nul 2>&1')
+    except Exception:
+        pass
 
 
 def _get_fernet():
-    """Build the Fernet cipher once. Key priority: env var, then key file,
-    then generate-and-persist so data survives restarts."""
-    global _fernet
+    """Build the Fernet cipher once. Key priority: env var (recommended — key
+    lives outside the data disk), then a restricted-permission key file,
+    generated on first run so data survives restarts."""
+    global _fernet, _key_source
     if _fernet is not None or not _HAVE_CRYPTO:
         return _fernet
     with _fernet_lock:
@@ -52,14 +66,26 @@ def _get_fernet():
             # Accept any secret string: derive a stable urlsafe key from it.
             import base64
             key = base64.urlsafe_b64encode(hashlib.sha256(env.encode()).digest())
+            _key_source = "env"
         elif _KEY_FILE.exists():
             key = _KEY_FILE.read_bytes().strip()
+            _restrict(_KEY_FILE)
+            _key_source = "file"
         else:
             key = Fernet.generate_key()
             _DATA_DIR.mkdir(parents=True, exist_ok=True)
             _KEY_FILE.write_bytes(key)
+            _restrict(_KEY_FILE)
+            _key_source = "file"
         _fernet = Fernet(key)
         return _fernet
+
+
+def key_source() -> str:
+    """Where the encryption key came from: 'env' (strongest — key not on the
+    data disk), 'file' (local key file, owner-restricted), or 'none'."""
+    _get_fernet()
+    return _key_source
 
 
 def encrypt(data: bytes) -> bytes:
@@ -83,6 +109,25 @@ def encryption_status() -> str:
 
 
 # ---- device tokens ---------------------------------------------------------
+# Tokens expire so a leaked token can't grant access forever. The app refreshes
+# silently while a token is still valid (see /api/refresh); an expired token is
+# rejected and the device re-registers.
+TOKEN_TTL_SECONDS = 90 * 24 * 3600          # 90 days
+TOKEN_REFRESH_AFTER = 30 * 24 * 3600        # app should refresh once older than 30 days
+
+
+def token_expired(issued_at: float | int | None) -> bool:
+    if not issued_at:
+        return False                        # legacy device with no timestamp — grandfathered
+    return (time.time() - float(issued_at)) > TOKEN_TTL_SECONDS
+
+
+def token_should_refresh(issued_at: float | int | None) -> bool:
+    if not issued_at:
+        return True
+    return (time.time() - float(issued_at)) > TOKEN_REFRESH_AFTER
+
+
 def new_device_id() -> str:
     return secrets.token_hex(8)
 
@@ -124,6 +169,9 @@ class RateLimiter:
 
 LIMITER = RateLimiter(limit=120, window=60)
 REGISTER_LIMITER = RateLimiter(limit=10, window=300)  # registration is rarer
+# Family join codes are 6 chars (~2^28); a strict limiter makes brute force
+# infeasible — a handful of tries per device per hour, well below any attack rate.
+JOIN_LIMITER = RateLimiter(limit=8, window=3600)
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
