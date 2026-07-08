@@ -25,6 +25,9 @@ jobs:
       - name: Evaluation harness — enforce precision/recall/false-positive budget
         run: python tests/eval_harness.py
 
+      - name: Verdict text quality gate — reading level, no jargon, imperative
+        run: python tests/test_verdict_quality.py
+
       - name: Audit dependencies for known CVEs
         run: |
           pip install pip-audit

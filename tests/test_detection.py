@@ -167,6 +167,18 @@ def test_adaptive_review_gate_resists_poisoning():
         "a token seen in two distinct reports should be promoted"
 
 
+def test_adaptive_many_devices_same_text_no_poison():
+    # 50 attacker-controlled devices all reporting the SAME benign text must not
+    # promote its tokens — corroboration is by distinct message, not report count.
+    from backend.detection.adaptive import AdaptiveModel
+    m = AdaptiveModel()
+    benign = "your bank statement is ready to view online"
+    for _ in range(50):
+        m.ingest_report(benign)
+    assert not any(w.startswith("t:statement") or w.startswith("t:ready") for w in m.weights), \
+        "many devices repeating one text must not poison the model"
+
+
 def test_adaptive_promotes_specific_indicators_immediately():
     from backend.detection.adaptive import AdaptiveModel
     m = AdaptiveModel()

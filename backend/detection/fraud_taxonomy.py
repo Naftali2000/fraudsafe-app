@@ -145,7 +145,7 @@ FAMILIES = [
                      r"\b(royal mail|usps|fedex|ups|dhl|an post|evri|hermes|dpd)\b.{0,40}(fee|pay|link|track|deliver)"],
         "payment_rails": ["bank_details", "p2p_app"], "tactics": ["urgency", "reward"],
         "action": "delivery_parcel",
-        "explain_en": "A fake delivery notice asks for a small fee or your details to 'release' a parcel — one of today's most common scam texts.",
+        "explain_en": "A fake delivery text asks for a small fee or your details to free a parcel. It is one of the most common scams today.",
         "explain_he": "הודעת משלוח מזויפת מבקשת עמלה קטנה או את הפרטים שלך כדי 'לשחרר' חבילה — מהודעות ההונאה הנפוצות ביותר כיום.",
     },
     {
@@ -160,7 +160,7 @@ FAMILIES = [
                      r"suspend|legal action|gift ?card|back tax)"],
         "payment_rails": ["gift_card", "wire", "crypto", "prepaid"], "tactics": ["authority", "fear", "urgency"],
         "action": "impersonation:government",
-        "explain_en": "It impersonates a tax office or government body threatening fines or arrest unless you pay now. Agencies never demand payment this way.",
+        "explain_en": "It pretends to be the tax office. It threatens a fine or arrest unless you pay now. Real offices never do this.",
         "explain_he": "זה מתחזה לרשות מס או גוף ממשלתי ומאיים בקנסות או מעצר אם לא תשלם עכשיו. רשויות לעולם לא דורשות תשלום כך.",
     },
     {
@@ -199,7 +199,7 @@ FAMILIES = [
                      r"withdraw your profit|small (deposit|fee) to (unlock|withdraw))\b"],
         "payment_rails": ["crypto", "p2p_app"], "tactics": ["trust_build", "reward", "scarcity"],
         "action": "payment_redirection",
-        "explain_en": "A friendly 'wrong number' chat slowly steers you toward a fake crypto-investment app that shows fake profits you can never withdraw.",
+        "explain_en": "A friendly 'wrong number' chat slowly leads you to a fake crypto app. It shows fake profits you can never take out.",
         "explain_he": "צ'אט ידידותי של 'טעות במספר' מנווט אותך לאט לעבר אפליקציית השקעות קריפטו מזויפת שמציגה רווחים מזויפים שלעולם לא תוכל למשוך.",
     },
     {
@@ -275,7 +275,7 @@ FAMILIES = [
                      r"activate (your )?(new|e)?sim|network upgrade requires|your number will be (deactivated|ported))\b"],
         "payment_rails": ["otp", "bank_details"], "tactics": ["authority", "urgency"],
         "action": "credential_otp",
-        "explain_en": "It tries to get you to authorise moving your phone number to a new SIM — a SIM-swap that lets them intercept your codes.",
+        "explain_en": "It tries to move your phone number to a new SIM card. Then they can steal the codes that are sent to you.",
         "explain_he": "זה מנסה לגרום לך לאשר העברת מספר הטלפון לסים חדש — החלפת סים שמאפשרת להם ליירט את הקודים שלך.",
     },
     {
@@ -299,7 +299,7 @@ FAMILIES = [
                      r"your (files|documents) (have been|are) encrypted|download to (view|unlock))\b"],
         "payment_rails": ["crypto"], "tactics": ["urgency", "authority"],
         "action": "_danger",
-        "explain_en": "It pushes you to open an attachment or enable macros — a common way to install malware or ransomware. Don't open unexpected attachments.",
+        "explain_en": "It pushes you to open a file you did not expect. Opening it can put a virus on your device. Do not open it.",
         "explain_he": "זה דוחף אותך לפתוח קובץ מצורף או להפעיל מאקרו — דרך נפוצה להתקין תוכנה זדונית או כופרה. אל תפתח קבצים מצורפים לא צפויים.",
     },
     {
@@ -312,7 +312,7 @@ FAMILIES = [
                      r"reshipping|process payments on our behalf|mystery shopper)\b"],
         "payment_rails": ["crypto", "wire", "gift_card", "bank_details"], "tactics": ["reward", "trust_build"],
         "action": "payment_redirection",
-        "explain_en": "It offers easy high pay for simple tasks or a job you didn't apply for, then asks for money or your bank details, or uses you to move stolen funds.",
+        "explain_en": "It offers easy high pay for a job you did not apply for. Then it asks for money or your bank details. Real jobs never do this.",
         "explain_he": "זה מציע שכר גבוה קל למשימות פשוטות או עבודה שלא הגשת אליה מועמדות, ואז מבקש כסף או פרטי בנק, או מנצל אותך להעברת כספים גנובים.",
     },
     {
@@ -325,7 +325,7 @@ FAMILIES = [
                      r"pay (via|with|through) (gift ?card|zelle|wire) to (reserve|confirm))\b"],
         "payment_rails": ["wire", "p2p_app", "gift_card"], "tactics": ["urgency", "trust_build", "scarcity"],
         "action": "payment_redirection",
-        "explain_en": "A too-good listing wants a deposit before you can view it, or the 'buyer' overpays and asks for a refund — classic marketplace/rental fraud.",
+        "explain_en": "A cheap listing wants a deposit before you can see it. Or a buyer overpays and asks for money back. Both are common frauds.",
         "explain_he": "מודעה טובה מדי מבקשת פיקדון לפני שתוכל לראות, או ש'הקונה' משלם ביתר ומבקש החזר — הונאת שוק/השכרה קלאסית.",
     },
     {
@@ -350,7 +350,7 @@ FAMILIES = [
                      r"install .{0,15}(to process|for) (the|your) refund)\b"],
         "payment_rails": ["remote_access", "bank_details"], "tactics": ["reward", "authority"],
         "action": "remote_access",
-        "explain_en": "It claims you're owed a refund, then gets you into online banking or remote access and tricks you into 'returning' an overpayment that never happened.",
+        "explain_en": "It says you are owed a refund. Then it tricks you into paying back money you were never sent. There was no refund.",
         "explain_he": "זה טוען שמגיע לך החזר, ואז מכניס אותך לבנקאות מקוונת או גישה מרחוק ומרמה אותך 'להחזיר' תשלום ביתר שמעולם לא קרה.",
     },
     {
@@ -431,7 +431,7 @@ FAMILIES = [
                      r"energy (rebate|grant|refund) .{0,15}(claim|apply))\b"],
         "payment_rails": ["bank_details", "gift_card", "p2p_app"], "tactics": ["fear", "urgency", "authority"],
         "action": "impersonation:government",
-        "explain_en": "It threatens to cut off your utilities within hours unless you pay immediately. Providers give notice in writing and won't demand instant payment.",
+        "explain_en": "It threatens to cut off your power or water within hours unless you pay now. Real providers warn you in writing first.",
         "explain_he": "זה מאיים לנתק את השירותים שלך תוך שעות אם לא תשלם מיד. ספקים נותנים הודעה בכתב ולא דורשים תשלום מיידי.",
     },
     {
@@ -443,7 +443,7 @@ FAMILIES = [
                      r"\b(pay (via|with) (gift ?card|zelle|crypto|wire) .{0,15}(to (reserve|hold|ship)))\b"],
         "payment_rails": ["p2p_app", "gift_card", "crypto", "wire"], "tactics": ["scarcity", "reward", "trust_build"],
         "action": "payment_redirection",
-        "explain_en": "It sells an item (pet, tickets, gadget) far too cheaply and wants payment by untraceable means up front — the goods never arrive.",
+        "explain_en": "It sells a pet or item far too cheaply and wants payment up front. The item never arrives.",
         "explain_he": "זה מוכר פריט (חיה, כרטיסים, גאדג'ט) בזול מדי ומבקש תשלום מראש בשיטות בלתי ניתנות למעקב — הסחורה לעולם לא מגיעה.",
     },
     {
@@ -506,7 +506,7 @@ FAMILIES = [
                      r"\b(bituach leumi|national insurance)\b.{0,30}(grant|refund|update|claim|link)"],
         "payment_rails": ["bank_details"], "tactics": ["authority", "reward", "urgency"],
         "action": "impersonation:government",
-        "explain_en": "It impersonates Israel's National Insurance (Bituach Leumi) offering a grant or refund via a link to harvest your bank details. The agency doesn't collect details this way.",
+        "explain_en": "It pretends to be Bituach Leumi and offers a grant or refund through a link. The link steals your bank details. The real office never does this.",
         "explain_he": "מתחזה לביטוח הלאומי ומציע מענק או החזר דרך קישור כדי לגנוב את פרטי הבנק שלך. המוסד אינו גובה פרטים כך.",
     },
     {
@@ -531,7 +531,7 @@ FAMILIES = [
                      r"צו.{0,10}(מעצר|בית משפט)|תשלום.{0,10}(דו.?ח|קנס).{0,15}(מיידי|היום)"],
         "payment_rails": ["bank_details", "p2p_app"], "tactics": ["authority", "fear", "urgency"],
         "action": "impersonation:government",
-        "explain_en": "It impersonates the Israel Police or a traffic-fine authority demanding immediate payment via a link. Real fines aren't collected by text link.",
+        "explain_en": "It pretends to be the police or a traffic fine and tells you to pay now through a link. Real fines are never paid by a text link.",
         "explain_he": "מתחזה למשטרת ישראל או לרשות דוחות ודורש תשלום מיידי דרך קישור. קנסות אמיתיים אינם נגבים בקישור בהודעה.",
     },
     {
@@ -597,7 +597,7 @@ FAMILIES = [
                      r"משימות פשוטות|הרווח \d+.{0,10}ביום|לייקים בתשלום|עבודה מהבית.{0,20}(בלי ניסיון|מהנייד)"],
         "payment_rails": ["crypto", "p2p_app"], "tactics": ["reward", "trust_build", "scarcity"],
         "action": "payment_redirection",
-        "explain_en": "A 'paid tasks' job that pays small amounts first, then demands you deposit money to 'unlock' bigger earnings — the deposit is the scam.",
+        "explain_en": "A 'paid tasks' job pays a little at first. Then it asks you to deposit money to earn more. The deposit is the scam.",
         "explain_he": "'עבודת משימות' שמשלמת סכומים קטנים בהתחלה, ואז דורשת הפקדה כדי 'לשחרר' רווחים גדולים — ההפקדה היא ההונאה.",
     },
     {
@@ -611,7 +611,7 @@ FAMILIES = [
                      r"חבר את הארנק|ביטול.{0,10}ארנק|משפט (השחזור|הזרע)"],
         "payment_rails": ["crypto"], "tactics": ["urgency", "reward", "fear"],
         "action": "credential_otp",
-        "explain_en": "It wants you to connect your wallet, sign a transaction, or enter a seed phrase for an 'airdrop' or 'verification' — doing so hands over everything in the wallet.",
+        "explain_en": "It wants you to connect your wallet or enter your secret wallet words. Doing so hands over everything in your wallet.",
         "explain_he": "רוצה שתחבר ארנק, תחתום על עסקה או תזין משפט שחזור בשביל 'אירדרופ' או 'אימות' — פעולה כזו מוסרת את כל תוכן הארנק.",
     },
     {
@@ -639,7 +639,7 @@ FAMILIES = [
                      r"(אלון מאסק|מפורסם|איש עסקים מפורסם).{0,30}(השקעה|פלטפורמה)|הפוך \d+.{0,10}ל-?\d+"],
         "payment_rails": ["crypto", "wire"], "tactics": ["authority", "reward", "scarcity"],
         "action": "payment_redirection",
-        "explain_en": "A fake (often AI-generated) celebrity endorsement for a 'guaranteed' trading platform. Celebrities don't recommend investments; the platform pockets your deposit.",
+        "explain_en": "A fake celebrity advert promises a sure-win trading app. Celebrities do not do this. The app just keeps your money.",
         "explain_he": "המלצת סלבריטי מזויפת (לרוב מיוצרת ב-AI) על פלטפורמת מסחר 'מובטחת'. סלבריטאים לא ממליצים על השקעות; הפלטפורמה גוזלת את ההפקדה.",
     },
     {
