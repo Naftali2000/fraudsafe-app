@@ -71,8 +71,6 @@ public class FraudSafeShield extends Plugin {
         r.put("configured", Prefs.configured(c));
         r.put("notifAccess", NotificationManagerCompat.getEnabledListenerPackages(c)
                 .contains(c.getPackageName()));
-        r.put("sms", ActivityCompat.checkSelfPermission(c, Manifest.permission.RECEIVE_SMS)
-                == PackageManager.PERMISSION_GRANTED);
         r.put("callScreen", callScreeningHeld());
         r.put("canPostNotif", Build.VERSION.SDK_INT < 33
                 || ActivityCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS)
@@ -85,15 +83,6 @@ public class FraudSafeShield extends Plugin {
         Intent i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(i);
-        call.resolve();
-    }
-
-    @PluginMethod
-    public void requestSms(PluginCall call) {
-        if (getActivity() != null) {
-            ActivityCompat.requestPermissions(getActivity(),
-                    new String[]{Manifest.permission.RECEIVE_SMS}, 7801);
-        }
         call.resolve();
     }
 

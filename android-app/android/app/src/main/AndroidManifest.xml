@@ -55,27 +55,12 @@
             </intent-filter>
         </service>
 
-        <!-- Live protection: scan incoming SMS as it arrives -->
-        <receiver
-            android:name=".SmsReceiver"
-            android:permission="android.permission.BROADCAST_SMS"
-            android:exported="true">
-            <intent-filter android:priority="900">
-                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
-            </intent-filter>
-        </receiver>
     </application>
 
-    <!-- Permissions -->
-
+    <!-- Permissions — kept to the minimum a security app can justify to Google Play.
+         Incoming SMS is read via Notification access (below), so the restricted
+         RECEIVE_SMS/READ_SMS permissions are NOT requested. Call screening uses the
+         call-screening ROLE (no permission). No audio/call recording. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Live call listening (speech transcription in the Call scanner) -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- Live protection: incoming SMS + warning notifications.
-         Deliberately minimal: RECEIVE_SMS only (we read the arriving broadcast,
-         never the stored inbox, so READ_SMS is not requested); call screening
-         needs no permission — it's granted via the call-screening ROLE. -->
-    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

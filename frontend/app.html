@@ -706,7 +706,6 @@ async function liveCard(){
     ${master?`
       ${!reachable?`<div class="livewarn">${t("liveOffline")}</div>`:""}
       ${liveRow("💬",t("liveNotif"),t("liveNotifSub"),st.notifAccess,"grantNotif()")}
-      ${liveRow("✉️",t("liveSms"),t("liveSmsSub"),st.sms,"grantSms()")}
       ${liveRow("📞",t("liveCall"),t("liveCallSub"),st.callScreen,"grantCall()")}
       ${!st.canPostNotif?liveRow("🔔","Warnings","Allow FraudSafe to show scam warnings",false,"grantNotifPost()"):""}
       <button class="fbtn" style="margin-top:12px" onclick="testLive()">🔔 ${t("liveTest")}</button>
@@ -717,7 +716,6 @@ async function liveCard(){
 async function toggleLive(on){const s=Shield();if(!s)return;try{await s.setEnabled({enabled:!!on});}catch(e){}
   if(on){try{await s.requestNotifPost();}catch(e){}}render();}
 async function grantNotif(){const s=Shield();if(s){try{await s.openNotificationAccess();}catch(e){}}}
-async function grantSms(){const s=Shield();if(s){try{await s.requestSms();}catch(e){}setTimeout(render,600);}}
 async function grantCall(){const s=Shield();if(s){try{await s.requestCallScreening();}catch(e){}setTimeout(render,800);}}
 async function grantNotifPost(){const s=Shield();if(s){try{await s.requestNotifPost();}catch(e){}setTimeout(render,600);}}
 async function testLive(){

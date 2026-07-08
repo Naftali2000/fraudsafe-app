@@ -6,9 +6,12 @@ even when the app is closed. Three channels, all built on sanctioned Android API
 
 | Channel | How | What it does |
 |---|---|---|
-| **Message monitoring** | Notification access (`NotificationListenerService`) | Reads incoming notifications from WhatsApp, Telegram, Messenger, Instagram, Viber, Snapchat, Gmail, Outlook, and SMS apps — scans the text live. One permission covers nearly every channel. |
-| **Text messages (SMS)** | `RECEIVE_SMS` broadcast | Scans every SMS the instant it lands (stitches multipart texts). |
+| **Message monitoring** | Notification access (`NotificationListenerService`) | Reads incoming notifications from WhatsApp, Telegram, Messenger, Instagram, Viber, Snapchat, Gmail, Outlook, **and SMS apps** — scans the text live. One permission covers nearly every channel, including text messages. |
 | **Call screening** | Call-screening role (`CallScreeningService`) | Checks the caller's number against the user's + family guardian's blocklist *before the phone rings*, and silently rejects known scam numbers. |
+
+> SMS is covered by Message monitoring (SMS apps post notifications we read), so
+> FraudSafe does **not** request the restricted `RECEIVE_SMS` permission — this
+> keeps it approvable on the Play Store with no loss of coverage.
 
 When a scam is detected, FraudSafe raises a heads-up warning notification
 (red for danger, amber for caution) with the plain-language reason and the one

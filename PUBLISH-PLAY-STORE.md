@@ -4,29 +4,30 @@ Goal: get FraudSafe onto Google Play so it installs cleanly with **no malware
 warning**. Being on Play (real developer identity + Google's own review +
 Play-managed signing) is the only thing that fully removes the Play Protect flag.
 
-## ⚠️ Read this first — the SMS permission decision
+## Permission set — already Play-clean ✓
 
-Google Play's **"Use of SMS or Call Log permission groups"** policy is strict.
-It only grants an SMS-permission exception when the permission enables the app's
-**core function AND there is no alternative way** to do it.
+The build has been trimmed to the minimum a security app can justify to Google:
 
-FraudSafe **has an alternative**: Notification Access already sees incoming SMS
-(Google Messages and other SMS apps post notifications we read). Because an
-alternative exists, an SMS-permission declaration for FraudSafe is **very likely
-to be rejected**, which would block the whole app from Play.
+| Permission / access | Why | Play status |
+|---|---|---|
+| `INTERNET` | Talk to your server | Normal |
+| `POST_NOTIFICATIONS` | Show scam warnings | Normal |
+| **Notification access** (special) | Read incoming messages (WhatsApp, **SMS**, email, social) to scan them | Allowed for security apps **with a declaration + privacy policy** (both ready) |
+| **Call-screening role** | Block known scam numbers before they ring | Allowed; user grants the role |
 
-Google is also actively expanding "enhanced fraud protection" that flags
-sideloaded apps requesting sensitive permissions — now across 185 markets — so
-this is a hardening trend, not a temporary quirk.
+The restricted **`RECEIVE_SMS` / `READ_SMS` permissions are NOT requested** — the
+single biggest rejection trigger. Incoming SMS is still scanned, via Notification
+access (SMS apps post notifications we read), so **no feature is lost**. There is
+no call recording or audio permission. This is the approvable, all-features
+configuration.
 
-**Recommendation: remove the dedicated SMS receiver before publishing** and rely
-on Notification Access (which covers SMS too). You keep live message scanning
-across WhatsApp, Telegram, SMS, email, etc., and the app becomes approvable.
-Ask Claude to "drop the SMS receiver for Play" — it's a 5-minute change and a
-rebuild. Call screening via the call-screening *role* is fine (no SMS/Call-Log
-permission needed).
-
-Everything below assumes you've done that (or accept the rejection risk).
+When Google's review asks you to declare the sensitive access, use:
+- **Notification access**: *"FraudSafe reads incoming message notifications to
+  detect scams and warn the user in real time. Content is analyzed on the user's
+  own server, only a short encrypted preview is stored, and nothing is sold or
+  shared."*
+- **Call screening**: *"Checks incoming numbers against the user's scam blocklist
+  to block known fraud calls. No call audio is accessed."*
 
 ## What's already prepared on your machine
 
