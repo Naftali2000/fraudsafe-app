@@ -275,6 +275,8 @@ const T={
   secTitle:"Data protection",sec1:"Encryption at rest",sec2:"Access control",sec3:"Abuse protection",
   sec1v:"All logs & family data encrypted (AES)",sec2v:"Per-device secret token",sec3v:"Rate-limited API",
   secNote:"Your scans never leave this system. Family members see threat summaries only — never your full messages.",
+  appFp:"This app's fingerprint",
+  appFpNote:"A genuine FraudSafe shows a fingerprint matching the one published at the official download page. If it doesn't match, this copy was tampered with — remove it.",
   learnTitle:"Adaptive learning",
   li_ind:"learned indicators",li_rep:"confirmed reports",li_obs:"messages self-reviewed",li_vocab:"scam vocabulary",li_ben:"benign vocabulary",li_camp:"campaign clusters",
   learnSub:"The engine evolves with every message it reviews — confident detections reinforce it, clear safes teach it what normal looks like.",
@@ -356,6 +358,8 @@ const T={
   secTitle:"הגנת מידע",sec1:"הצפנה במנוחה",sec2:"בקרת גישה",sec3:"הגנה מניצול",
   sec1v:"כל היומנים ונתוני המשפחה מוצפנים (AES)",sec2v:"אסימון סודי לכל מכשיר",sec3v:"הגבלת קצב ל-API",
   secNote:"הסריקות שלך לא עוזבות את המערכת. בני משפחה רואים תקצירי איומים בלבד — לעולם לא את ההודעות המלאות שלך.",
+  appFp:"טביעת האצבע של האפליקציה",
+  appFpNote:"אפליקציית FraudSafe אמיתית מציגה טביעת אצבע התואמת לזו שמפורסמת בעמוד ההורדה הרשמי. אם היא לא תואמת, העותק שונה — הסר אותו.",
   learnTitle:"למידה אדפטיבית",
   li_ind:"אינדיקטורים שנלמדו",li_rep:"דיווחים מאומתים",li_obs:"הודעות שנסקרו עצמאית",li_vocab:"אוצר מילים של הונאות",li_ben:"אוצר מילים תקין",li_camp:"אשכולות מתקפה",
   learnSub:"המנוע מתפתח עם כל הודעה שהוא בוחן — זיהויים בטוחים מחזקים אותו, והודעות תקינות מלמדות אותו איך נראה נורמלי.",
@@ -735,6 +739,8 @@ async function sysScreen(){
   const sec=(h&&h.security)||{};
   const big=document.documentElement.style.getPropertyValue("--fs")==="19px";
   const live=await liveCard();
+  let fp="";
+  if(Shield()){try{const r=await Shield().getAppFingerprint();fp=(r&&r.sha256)||"";}catch(e){}}
   return `<div class="card"><h2>${t("sysTitle")}</h2>
     <div class="opt"><span>${h&&h.llm_enabled?"🟢 "+t("aiOn"):"⚪ "+t("aiOff")}</span></div>
     <div class="opt"><span>🌐 ${t("language")}</span><span class="sp"></span>
@@ -754,6 +760,9 @@ async function sysScreen(){
     <div class="kv"><span>${t("sec1")}</span><b>${sec.data_at_rest==="encrypted_at_rest"?"✓ "+t("sec1v"):"⚠ reduced"}</b></div>
     <div class="kv"><span>${t("sec2")}</span><b>✓ ${t("sec2v")}</b></div>
     <div class="kv"><span>${t("sec3")}</span><b>✓ ${t("sec3v")}</b></div>
+    ${fp?`<div class="kv" style="flex-direction:column;align-items:flex-start;gap:4px"><span>${t("appFp")}</span>
+      <b style="font-size:.6rem;word-break:break-all;color:var(--cyan);text-align:start">${esc(fp)}</b></div>
+      <p class="tiny muted" style="margin-top:6px;line-height:1.5">${t("appFpNote")}</p>`:""}
     <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("secNote")}</p>
   </div>
   <div class="card"><h2>${t("learnTitle")}</h2>

@@ -107,6 +107,36 @@ public class FraudSafeShield extends Plugin {
     }
 
     @PluginMethod
+    public void getAppFingerprint(PluginCall call) {
+        // The SHA-256 of the running app's signing certificate — lets the user
+        // confirm this really is a genuine FraudSafe by comparing it to the
+        // published value, without any external tool.
+        JSObject o = new JSObject();
+        try {
+            android.content.pm.PackageManager pm = getContext().getPackageManager();
+            String pkg = getContext().getPackageName();
+            byte[] cert;
+            if (Build.VERSION.SDK_INT >= 28) {
+                android.content.pm.PackageInfo pi = pm.getPackageInfo(
+                        pkg, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+                cert = pi.signingInfo.getApkContentsSigners()[0].toByteArray();
+            } else {
+                android.content.pm.PackageInfo pi = pm.getPackageInfo(
+                        pkg, android.content.pm.PackageManager.GET_SIGNATURES);
+                cert = pi.signatures[0].toByteArray();
+            }
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(cert);
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02X:", b));
+            if (sb.length() > 0) sb.setLength(sb.length() - 1);
+            o.put("sha256", sb.toString());
+        } catch (Exception e) {
+            o.put("sha256", "");
+        }
+        call.resolve(o);
+    }
+
+    @PluginMethod
     public void runSelfTest(PluginCall call) {
         new Thread(() -> {
             String result = Scanner.selfTest(getContext());
