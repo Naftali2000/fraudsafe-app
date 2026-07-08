@@ -8,3 +8,11 @@ for /L %%i in (1,1,40) do (
   )
   timeout /t 1 >nul
 )
+REM Server never came up in 40s — tell the user instead of failing silently.
+echo(
+echo   FraudSafe could not start within 40 seconds.
+echo   Look at the black "FraudSafe Server" window for an error message,
+echo   then close both windows and run start.bat again.
+echo   If it keeps happening, make sure Python is installed and try once more.
+echo(
+pause

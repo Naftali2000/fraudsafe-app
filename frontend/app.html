@@ -877,10 +877,13 @@ function verdictHTML(v){
   const icon=lvl==="danger"?"⚠":lvl==="caution"?"◈":"✓";
   const ev=lvl!=="safe"?traceHTML(v):"";
   const fam=v.fraud_family_name?`<span class="famchip">🧬 ${esc(v.fraud_family_name)}${v.family_since?` · ${t("famSince")} ${esc(v.family_since)}`:""}</span>`:"";
-  return `<div class="verdict v-${lvl}">
+  // role=alert + aria-atomic makes a screen reader announce the whole verdict
+  // (risk level, why, and what to do) the instant it appears.
+  const spoken=`${t(lvl)}. ${v.plain_explanation}. ${v.recommended_action||""}`;
+  return `<div class="verdict v-${lvl}" role="alert" aria-atomic="true" aria-label="${esc(spoken)}">
     ${chChip(v.channel)}
-    <div class="gauge" style="background:conic-gradient(${col} ${pct}%,rgba(120,160,255,.12) 0)">
-      <div class="inner"><div style="text-align:center"><b style="color:${col}">${pct}%</b><span>${t("risk")}</span></div></div></div>
+    <div class="gauge" role="img" aria-label="${pct}% ${t("risk")}" style="background:conic-gradient(${col} ${pct}%,rgba(120,160,255,.12) 0)">
+      <div class="inner" aria-hidden="true"><div style="text-align:center"><b style="color:${col}">${pct}%</b><span>${t("risk")}</span></div></div></div>
     <div class="badge ${lvl}">${icon} ${t(lvl)}</div>
     <p class="explain">${esc(v.plain_explanation)}</p>
     <button class="langbtn" style="margin:0 auto 12px;display:inline-flex;gap:6px;align-items:center" onclick="speakVerdict()" aria-label="${t("readAloud")}">🔊 ${t("readAloud")}</button>
