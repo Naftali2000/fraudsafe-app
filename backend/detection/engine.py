@@ -26,7 +26,8 @@ _RAILS = {k: re.compile(v, re.I) for k, v in PAYMENT_RAILS.items()}
 _TACTICS = {k: (re.compile(v[0], re.I), v[1], v[2], v[3]) for k, v in TACTIC_SIGNALS.items()}
 
 _RAIL_WEIGHT = {"gift_card": 0.42, "crypto": 0.38, "wire": 0.32, "p2p_app": 0.30,
-                "prepaid": 0.36, "bank_details": 0.35, "otp": 0.50, "remote_access": 0.50}
+                "prepaid": 0.36, "bank_details": 0.35, "otp": 0.50, "remote_access": 0.50,
+                "credential_harvest": 0.46}
 _RAIL_TEXT = {
     "gift_card": ("Asks for payment in gift cards — a hallmark of scams; no real business is paid this way.",
                   "מבקש תשלום בכרטיסי מתנה — סימן מובהק להונאה; אף עסק אמיתי לא מקבל תשלום כך."),
@@ -44,6 +45,8 @@ _RAIL_TEXT = {
             "מבקש קוד חד-פעמי / אימות — המפתח לחשבון שלך. לעולם אל תשתף."),
     "remote_access": ("Wants you to install remote-access software or share your screen — this hands over your device.",
                       "רוצה שתתקין תוכנת גישה מרחוק או תשתף מסך — זה מוסר את המכשיר שלך."),
+    "credential_harvest": ("Asks you to reveal your password or login — never share these; real staff never ask.",
+                           "מבקש שתחשוף את הסיסמה או ההתחברות שלך — לעולם אל תשתף; גורם אמיתי לעולם לא מבקש."),
 }
 
 # Brands checked against sender addresses. Only names of 5+ characters are used
@@ -107,6 +110,42 @@ def _structural_signals(text: str, lang: str) -> list[Signal]:
     return sig
 
 
+# Inbound OTP DELIVERY (a code being given to the user) — legitimate, must not alarm.
+_OTP_DELIVERY = re.compile(
+    r"(your |is your )?(verification|security|one[- ]time|login|access|2fa|two[- ]?factor)?\s?"
+    r"(code|otp|passcode)[:\s]+[a-z]?-?\d{3,}"
+    r"|\b[a-z]?-?\d{3,6}\s+is your\b"
+    r"|\bcode is[:\s]+\d{3,}", re.I)
+# Legitimate security/service notice language.
+_LEGIT_NOTICE = re.compile(
+    r"no (further )?action (is )?(needed|required)|if this was you|"
+    r"do not reply to this|no action is needed|will never (call|ask|email)", re.I)
+_MONEY_RAILS = {"gift_card", "crypto", "wire", "p2p_app", "prepaid"}
+
+
+def _damp_false_positives(signals, text, rails, top_family, has_url):
+    """Remove weak alarm signals that legitimate messages trip. Conservative: only
+    fires with no money rail, no credential/OTP-theft ask, and no flagged URL —
+    i.e. exactly the shape of a real notice, never a real scam."""
+    money = bool(_MONEY_RAILS & set(rails))
+    theft = "otp" in rails or "credential_harvest" in rails or "remote_access" in rails
+    if money or theft or has_url:
+        return signals
+    low = text or ""
+    # legit inbound OTP delivery: drop urgency/secrecy/emerging + any 2FA family
+    if _OTP_DELIVERY.search(low):
+        signals = [s for s in signals if s.detector not in
+                   ("tactic:secrecy", "tactic:urgency", "adaptive:emerging")
+                   and not s.detector.startswith("taxonomy:account_verify_2fa")]
+    # legit security notice ("no action needed", "if this was you"): drop the
+    # family + authority/fear signals that would otherwise raise a false danger
+    if _LEGIT_NOTICE.search(low):
+        signals = [s for s in signals if not s.detector.startswith("taxonomy:")
+                   and s.detector not in ("tactic:authority", "tactic:fear",
+                                          "tactic:urgency", "adaptive:emerging")]
+    return signals
+
+
 def analyze(text: str, channel: str = "text", sender: str | None = None,
             lang: str = "en", adaptive=None) -> dict:
     """Run all layers. Returns signals + classification metadata."""
@@ -153,15 +192,23 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
             text_en="Uses hidden or disguised characters (look-alike letters, invisible spaces, or number-for-letter tricks) to dodge filters.",
             text_he="משתמש בתווים מוסתרים או מוסווים (אותיות דומות, רווחים בלתי נראים או ספרות במקום אותיות) כדי לעקוף מסננים."))
 
-    # 4. URL intelligence
-    if channel == "url":
-        signals += url_intel.analyze_url(text)
-    else:
-        signals += url_intel.analyze_text_urls(text)
+    # 4. URL intelligence — on the original AND the de-obfuscated text, so a
+    # leetspeak/homoglyph domain (amaz0n-verify.click) is caught too.
+    url_sigs = url_intel.analyze_url(text) if channel == "url" else url_intel.analyze_text_urls(text)
+    if evaded:
+        extra = url_intel.analyze_url(norm) if channel == "url" else url_intel.analyze_text_urls(norm)
+        seen_u = {s.text_en for s in url_sigs}
+        url_sigs += [s for s in extra if s.text_en not in seen_u]
+    signals += url_sigs
+    has_url = bool(url_sigs)
 
     # 5. Sender heuristics + 6. structural
     signals += _sender_signals(sender, lang)
     signals += _structural_signals(text, lang)
+
+    # 6b. Benign dampers — suppress the weak signals that legitimate messages trip,
+    # so a real OTP delivery or "no action needed" security notice stays SAFE.
+    signals = _damp_false_positives(signals, text, rails, top_family, has_url)
 
     # 7. Adaptive learned indicators + novelty
     novelty = 0.0

@@ -28,22 +28,29 @@ from __future__ import annotations
 # their presence sharply raises confidence regardless of family.
 PAYMENT_RAILS = {
     "gift_card": r"\b(gift ?card|itunes|google play|steam card|amazon card|voucher code|redeem code)\b|כרטיס(י|ים)?\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\s?פליי|קוד\s?מימוש",
-    "wire": r"\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\b",
+    "wire": r"\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\b"
+            r"|\bwire\s+(the\s+|your\s+)?(balance|funds|money|payment)\b"
+            r"|\b(transfer|move|send)\s+(the\s+|your\s+)?(balance|funds|money|savings|payment)\s+(to|via|now|today)\b",
     "crypto": r"\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\b",
     # "bit" (the Israeli payment app) is matched only as the Hebrew ביט (with an
     # optional ב/ל/מ prefix, e.g. בביט "in Bit") or with explicit app context —
     # the bare English word "bit" is far too common.
     "p2p_app": r"\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app)\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
     "prepaid": r"\b(prepaid|reload|greendot|paysafe|steam wallet)\b",
-    "bank_details": r"\b(account number|card number|cvv|full card details|expiry date|"
+    "bank_details": r"\b(account number|card number|cvv|full card details|card details|expiry date|"
                     r"online banking (password|login|credentials|details)|banking (password|credentials))\b",
-    # OTP THEFT = a request to REVEAL a code, not the informational delivery of
-    # one. "Your verification code is 481920" (legit inbound OTP) must NOT match;
-    # "read/send me the code" (scam) must. So a solicitation verb is required.
-    "otp": (r"\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat)"
+    # OTP THEFT = a request to REVEAL/enter a one-time code, not the informational
+    # delivery of one. "Your verification code is 481920" (legit inbound OTP) must
+    # NOT match; "read/send/reply me the code" (scam) must. Solicitation verb req'd.
+    "otp": (r"\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\s+with)?)"
             r"(\s+me|\s+us)?(\s+the|\s+your|\s+a)?(\s+[\w-]+){0,3}?"
-            r"\s+(code|otp|passcode|pin|password|login|username|credentials)\b"
+            r"\s+(code|otp|passcode|pin)\b"
             r"|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד"),
+    # Credential harvest = asking you to REVEAL a password/login (not "enter it on
+    # your login screen", which is legitimate UI language — reveal verbs only).
+    "credential_harvest": (r"\b(send|share|give|tell|forward|provide|read)(\s+me|\s+us)?(\s+your|\s+the)?"
+            r"(\s+[\w-]+){0,2}?\s+(password|login|username|passphrase|credentials)\b"
+            r"|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)"),
     "remote_access": r"\b(anydesk|teamviewer|remote (access|desktop|support)|quick assist|screen share)\b",
 }
 
@@ -115,9 +122,10 @@ FAMILIES = [
         "id": "phishing_bank", "name": "Bank / account phishing",
         "category": "impersonation", "era": (1996, True), "channels": ["email", "text"],
         "base_weight": 0.45,
-        "patterns": [r"\b(verify your (account|identity|details)|confirm your (password|login|account)|"
+        "patterns": [r"\b(verify your (account|identity|details)|confirm your (password|login|account|identity|details)|"
                      r"account (has been )?(locked|suspended|limited|on hold|restricted)|unusual (activity|sign[- ]?in|login)|"
-                     r"update your (details|information|payment)|re[- ]?activate|secure your account|log ?in to (verify|confirm))\b"],
+                     r"update your (details|information|payment|card|payment method)|re[- ]?activate|secure your account|"
+                     r"log ?in to (verify|confirm))\b"],
         "payment_rails": ["bank_details", "otp"], "tactics": ["authority", "urgency", "fear"],
         "action": "impersonation:bank",
         "explain_en": "It pretends to be your bank and pushes you to 'verify' or 'unlock' your account via a link. Banks never do this.",
@@ -144,9 +152,12 @@ FAMILIES = [
         "id": "gov_impersonation_tax", "name": "Tax / government impersonation",
         "category": "impersonation", "era": (2000, True), "channels": ["call", "text", "email"],
         "base_weight": 0.48,
-        "patterns": [r"\b(irs|hmrc|tax (office|refund|owed|due)|social security (number|administration)|"
-                     r"national insurance|benefits? (office|suspended)|customs (duty|charge)|"
-                     r"outstanding (tax|fine|debt)|court (summons|order)|arrest warrant|deportation)\b"],
+        # Require a THREAT/PAYMENT context — a bare "HMRC: your return was received,
+        # no action needed" (legitimate) must not trip the family.
+        "patterns": [r"\b(arrest warrant|court (summons|order)|deportation|outstanding (tax|fine|debt))\b",
+                     r"\b(irs|hmrc|tax office|social security|national insurance|customs|benefits? office)\b"
+                     r".{0,45}(pay|owe|fine|penalt|arrest|warrant|immediately|press \d|verify|click|"
+                     r"suspend|legal action|gift ?card|back tax)"],
         "payment_rails": ["gift_card", "wire", "crypto", "prepaid"], "tactics": ["authority", "fear", "urgency"],
         "action": "impersonation:government",
         "explain_en": "It impersonates a tax office or government body threatening fines or arrest unless you pay now. Agencies never demand payment this way.",
@@ -390,7 +401,7 @@ FAMILIES = [
     {
         "id": "account_verify_2fa", "name": "Login / '2FA reset' phishing",
         "category": "account_takeover", "era": (2012, True), "channels": ["email", "text"],
-        "base_weight": 0.4,
+        "base_weight": 0.38,   # below the critical floor: a bare login-notice is caution, not danger
         "patterns": [r"\b(new (sign[- ]?in|login|device) (detected|to your account)|"
                      r"was this you\??|reset your (password|2fa|two[- ]?factor)|"
                      r"your (apple id|google account|facebook|instagram|paypal) (was|has been) (locked|limited|disabled))\b"],
@@ -476,10 +487,12 @@ FAMILIES = [
         "id": "safe_account", "name": "'Safe account' / APP transfer fraud",
         "category": "impersonation", "era": (2016, True), "channels": ["call", "text"],
         "base_weight": 0.55,
-        "patterns": [r"\b(move (your )?(money|funds) to a (safe|secure|holding) account|"
-                     r"transfer (your )?(money|funds|savings) (for your )?(safety|security|protection)|"
-                     r"your account (is|has been) compromised .{0,25}(move|transfer)|"
-                     r"we('?ll| will) keep your money safe|your money is at risk .{0,25}(transfer|move))\b"],
+        "patterns": [r"\b(move|transfer|send) (your )?(money|funds|savings|balance|cash) to "
+                     r"(a|the|this|our|your)?\s?(new )?(safe|secure|holding|protected|different) account\b",
+                     r"\btransfer (your )?(money|funds|savings|balance) (for your )?(safety|security|protection)\b",
+                     r"\bfor your (safety|security),? (please )?(move|transfer)\b",
+                     r"\byour account (is|has been) compromised .{0,25}(move|transfer)\b",
+                     r"\b(we('?ll| will) keep your money safe|your money is at risk .{0,25}(transfer|move))\b"],
         "payment_rails": ["wire", "bank_details"], "tactics": ["authority", "fear", "urgency", "secrecy"],
         "action": "impersonation:bank",
         "explain_en": "Someone posing as your bank or police says your account is compromised and tells you to move your money to a 'safe account'. That account is theirs. Banks never do this.",
@@ -500,8 +513,11 @@ FAMILIES = [
         "id": "il_post", "name": "Israel Post / delivery (Hebrew)",
         "category": "impersonation", "era": (2019, True), "channels": ["text"],
         "base_weight": 0.42,
-        "patterns": [r"דואר ישראל|חבילה.{0,15}(ממתינה|מעוכבת|בבית הדואר)|דמי.{0,10}(מכס|משלוח)|"
-                     r"עדכן.{0,10}כתובת.{0,10}(למסירה|משלוח)|החבילה שלך.{0,15}(ממתינה|מעוכבת)"],
+        # A plain "your package was delivered, thanks" (legitimate) must not match —
+        # require a held/fee/payment/link context.
+        "patterns": [r"חבילה.{0,15}(ממתינה|מעוכבת|בבית הדואר)|דמי.{0,10}(מכס|משלוח|שחרור)|"
+                     r"עדכן.{0,10}כתובת.{0,10}(למסירה|משלוח)|החבילה שלך.{0,15}(ממתינה|מעוכבת|תשלום|מכס)|"
+                     r"דואר ישראל.{0,30}(תשלום|דמי|קישור|לחץ|עדכן|מכס|http)"],
         "payment_rails": ["bank_details"], "tactics": ["urgency"],
         "action": "delivery_parcel",
         "explain_en": "A Hebrew fake 'Israel Post' text says a parcel is held and asks for a customs fee or your details. Check on the official Israel Post app or site.",
