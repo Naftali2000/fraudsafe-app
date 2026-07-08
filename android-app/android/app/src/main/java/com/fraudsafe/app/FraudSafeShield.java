@@ -107,6 +107,16 @@ public class FraudSafeShield extends Plugin {
     }
 
     @PluginMethod
+    public void runSelfTest(PluginCall call) {
+        new Thread(() -> {
+            String result = Scanner.selfTest(getContext());
+            JSObject o = new JSObject();
+            o.put("result", result);
+            call.resolve(o);
+        }).start();
+    }
+
+    @PluginMethod
     public void requestCallScreening(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 29 && getActivity() != null) {
             RoleManager rm = (RoleManager) getContext().getSystemService(Context.ROLE_SERVICE);

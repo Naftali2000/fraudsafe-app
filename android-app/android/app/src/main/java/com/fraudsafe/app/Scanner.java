@@ -68,6 +68,31 @@ final class Scanner {
         });
     }
 
+    /**
+     * Diagnostic: runs the FULL live pipeline once against a known scam sample and
+     * reports where it stands, so the user can see if live protection actually
+     * works end to end. Returns: not_configured | server_unreachable | safe | the
+     * risk level (and shows the real warning notification when risky).
+     */
+    static String selfTest(Context ctx) {
+        if (!Prefs.configured(ctx)) return "not_configured";
+        String sample = "URGENT: your parcel is held at customs. Pay the release fee now: "
+                + "http://bit.ly/x3ap and read us the verification code we sent.";
+        try {
+            JSONObject v = post(ctx, "text", "FraudSafe self-test", sample);
+            if (v == null) return "server_unreachable";
+            String risk = v.optString("risk_level", "safe");
+            if (!"safe".equals(risk)) {
+                alert(ctx, risk, "self-test", "FraudSafe",
+                        v.optString("plain_explanation", "Test scam detected."),
+                        v.optString("recommended_action", ""));
+            }
+            return risk;
+        } catch (Exception e) {
+            return "server_unreachable";
+        }
+    }
+
     /** Number check for call screening. Returns true only for a confident danger. */
     static boolean isBlockedNumber(Context ctx, String number) {
         if (number == null || !Prefs.enabled(ctx) || !Prefs.configured(ctx)) return false;

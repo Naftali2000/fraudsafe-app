@@ -269,6 +269,7 @@ const T={
   demoTag:"example data",campTitle:"Live campaign clusters",campSub:"Groups of similar scams the system linked together on its own.",
   covTitle:"Engine coverage",covFam:"fraud families",covSince:"tracked since",covInd:"self-learned indicators",covObs:"messages reviewed",
   logTitle:"Scan history",logEmpty:"Nothing scanned yet.\nEverything you check appears here with its full reasoning.",
+  searchPh:"Search by sender, word, or type…",noMatches:"No matching scans.",
   sysTitle:"System core",aiOn:"AI deep-scan online",aiOff:"AI offline — engine mode",
   bigText:"Large text",language:"Language: English",deviceName:"This device's name",save:"Save",
   secTitle:"Data protection",sec1:"Encryption at rest",sec2:"Access control",sec3:"Abuse protection",
@@ -323,7 +324,12 @@ const T={
   liveNeedConn:"Connect the app to your server first (above) to enable live protection.",
   liveExpect:"What to expect: incoming texts, emails and chats are scanned automatically. You'll only get a warning when something looks like a scam — safe messages stay silent. Calls are checked against your blocklist and known scam numbers before they ring (call audio is never listened to).",
   liveOffline:"⚠ Your server can't be reached right now, so live scanning is paused. Make sure the server is running and you're on the same network (or use the always-on hosted server).",
-  liveTestHint:"Tip: to see it work, have someone text you a scam-style message like \"Your parcel is held, pay the fee: bit.ly/x\" — a warning should appear within a second or two."},
+  liveTestHint:"Tip: to see it work, have someone text you a scam-style message like \"Your parcel is held, pay the fee: bit.ly/x\" — a warning should appear within a second or two. Note: some phones use RCS chat, which only the Message-monitoring (notification) permission can read, so grant that one.",
+  liveTest:"Test it now",liveTesting:"Testing the live pipeline…",
+  liveTestOk:"✓ Working! Check your notification shade — a scam warning was posted. Live protection can reach your server and show alerts.",
+  liveTestSafe:"Reached your server but no warning showed. Make sure notification permission is granted (the 🔔 row).",
+  liveTestNoConn:"✗ Not connected to your server. Set the server address first.",
+  liveTestUnreach:"✗ Can't reach your server right now. Make sure it's running and you're on the same network."},
  he:{scan:"סריקה",family:"משפחה",radar:"מכ\"ם",log:"היסטוריה",sys:"מערכת",
   heroTitle:"המגן פעיל",heroSub:"שיחות, הודעות, מיילים — הדבק או דבר כל דבר חשוד.",
   checked:"נסרקו",threats:"איומים",blocked:"נחסמו",
@@ -344,6 +350,7 @@ const T={
   demoTag:"נתוני דוגמה",campTitle:"אשכולות מתקפה חיים",campSub:"קבוצות של הונאות דומות שהמערכת קישרה בעצמה.",
   covTitle:"כיסוי המנוע",covFam:"משפחות הונאה",covSince:"במעקב מאז",covInd:"אינדיקטורים שנלמדו",covObs:"הודעות שנסקרו",
   logTitle:"היסטוריית סריקות",logEmpty:"עוד לא נסרק דבר.\nכל מה שתבדוק יופיע כאן עם הנימוק המלא.",
+  searchPh:"חפש לפי שולח, מילה או סוג…",noMatches:"אין סריקות תואמות.",
   sysTitle:"ליבת המערכת",aiOn:"סריקת AI מקוונת",aiOff:"AI כבוי — מצב מנוע",
   bigText:"טקסט גדול",language:"שפה: עברית",deviceName:"שם המכשיר הזה",save:"שמור",
   secTitle:"הגנת מידע",sec1:"הצפנה במנוחה",sec2:"בקרת גישה",sec3:"הגנה מניצול",
@@ -397,7 +404,12 @@ const T={
   liveNeedConn:"חבר קודם את האפליקציה לשרת (למעלה) כדי להפעיל הגנה חיה.",
   liveExpect:"למה לצפות: הודעות, מיילים וצ'אטים נכנסים נסרקים אוטומטית. תקבל אזהרה רק כשמשהו נראה כמו הונאה — הודעות תקינות נשארות שקטות. שיחות נבדקות מול רשימת החסימה ומספרי הונאה מוכרים לפני שהן מצלצלות (לאודיו של השיחה אין האזנה).",
   liveOffline:"⚠ לא ניתן להגיע לשרת כרגע, ולכן הסריקה החיה מושהית. ודא שהשרת פועל ושאתה באותה רשת (או השתמש בשרת המאוחסן).",
-  liveTestHint:"טיפ: כדי לראות שזה עובד, בקש ממישהו לשלוח לך הודעת הונאה כמו \"החבילה שלך מעוכבת, שלם עמלה: bit.ly/x\" — אזהרה אמורה להופיע תוך שנייה-שתיים."}
+  liveTestHint:"טיפ: כדי לראות שזה עובד, בקש ממישהו לשלוח לך הודעת הונאה כמו \"החבילה שלך מעוכבת, שלם עמלה: bit.ly/x\" — אזהרה אמורה להופיע תוך שנייה-שתיים. הערה: חלק מהטלפונים משתמשים בצ'אט RCS, שרק הרשאת ניטור ההודעות (התראות) יכולה לקרוא, אז אשר אותה.",
+  liveTest:"בדוק עכשיו",liveTesting:"בודק את הצינור החי…",
+  liveTestOk:"✓ עובד! בדוק את מגירת ההתראות — נשלחה אזהרת הונאה. ההגנה החיה מגיעה לשרת ומציגה התראות.",
+  liveTestSafe:"הגיע לשרת אך לא הוצגה אזהרה. ודא שהרשאת ההתראות מאושרת (שורת ה-🔔).",
+  liveTestNoConn:"✗ אין חיבור לשרת. הגדר תחילה את כתובת השרת.",
+  liveTestUnreach:"✗ לא ניתן להגיע לשרת כרגע. ודא שהוא פועל ושאתה באותה רשת."}
 };
 const t=k=>T[lang][k]??T.en[k]??k;
 function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==="he"?"rtl":"ltr";
@@ -641,17 +653,31 @@ async function radarScreen(){
   return `<div class="card"><h2>${t("radarTitle")} ${com&&com.demo?`<span class="tiny" style="letter-spacing:0;text-transform:none;color:var(--caution)">· ${t("demoTag")}</span>`:""}</h2>
     <p class="muted tiny" style="margin-bottom:8px">${t("radarSub")}</p>${rows}</div>${camps}${covCard}`;}
 
-async function logScreen(){
-  const d=await api("/api/log");
-  if(!d||!d.entries||!d.entries.length) return `<div class="card"><h2>${t("logTitle")}</h2>
-    <div class="empty">${esc(t("logEmpty")).replace("\n","<br>")}</div></div>`;
-  const rows=d.entries.slice(0,40).map(e=>{const v=e.verdict;return `
+let logCache=[],logQuery="";
+function logRows(entries){
+  const q=logQuery.trim().toLowerCase();
+  const filtered=q?entries.filter(e=>{const v=e.verdict;
+    return [v.plain_explanation,v.sender,v.content_preview,v.fraud_family_name,v.channel,e.user_action]
+      .some(x=>(x||"").toLowerCase().includes(q));}):entries;
+  if(!filtered.length)return `<div class="empty">${t("noMatches")}</div>`;
+  return filtered.slice(0,60).map(e=>{const v=e.verdict;return `
     <div class="row"><span class="sig ${esc(v.risk_level)}"></span><div class="g">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">${chChip(v.channel)}
         ${e.user_action?`<span class="trend">${esc(e.user_action)}</span>`:""}</div>
       <div class="t">${esc(v.plain_explanation)}</div>
       <div class="s">${esc(v.sender||v.content_preview||"")}</div></div></div>`;}).join("");
-  return `<div class="card"><h2>${t("logTitle")}</h2>${rows}</div>`;}
+}
+function filterLog(){logQuery=document.getElementById("logSearch").value;
+  document.getElementById("logRows").innerHTML=logRows(logCache);}
+async function logScreen(){
+  const d=await api("/api/log");
+  logCache=(d&&d.entries)||[];
+  if(!logCache.length) return `<div class="card"><h2>${t("logTitle")}</h2>
+    <div class="empty">${esc(t("logEmpty")).replace("\n","<br>")}</div></div>`;
+  return `<div class="card"><h2>${t("logTitle")}</h2>
+    <div class="field"><input type="text" id="logSearch" placeholder="🔍 ${t("searchPh")}"
+      oninput="filterLog()" value="${esc(logQuery)}" autocapitalize="off"></div>
+    <div id="logRows">${logRows(logCache)}</div></div>`;}
 
 function liveRow(icon,title,sub,on,fn){
   return `<div class="opt" style="align-items:flex-start">
@@ -679,6 +705,7 @@ async function liveCard(){
       ${liveRow("✉️",t("liveSms"),t("liveSmsSub"),st.sms,"grantSms()")}
       ${liveRow("📞",t("liveCall"),t("liveCallSub"),st.callScreen,"grantCall()")}
       ${!st.canPostNotif?liveRow("🔔","Warnings","Allow FraudSafe to show scam warnings",false,"grantNotifPost()"):""}
+      <button class="fbtn" style="margin-top:12px" onclick="testLive()">🔔 ${t("liveTest")}</button>
       <div class="liveexpect" style="background:none;border-color:var(--line)">${t("liveTestHint")}</div>
       <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("livePrivacy")}</p>`:""}
   </div>`;
@@ -689,6 +716,18 @@ async function grantNotif(){const s=Shield();if(s){try{await s.openNotificationA
 async function grantSms(){const s=Shield();if(s){try{await s.requestSms();}catch(e){}setTimeout(render,600);}}
 async function grantCall(){const s=Shield();if(s){try{await s.requestCallScreening();}catch(e){}setTimeout(render,800);}}
 async function grantNotifPost(){const s=Shield();if(s){try{await s.requestNotifPost();}catch(e){}setTimeout(render,600);}}
+async function testLive(){
+  const s=Shield();if(!s)return;
+  toast(t("liveTesting"));
+  try{
+    const r=await s.runSelfTest();
+    const res=(r&&r.result)||"";
+    if(res==="not_configured")toast(t("liveTestNoConn"));
+    else if(res==="server_unreachable")toast(t("liveTestUnreach"));
+    else if(res==="safe")toast(t("liveTestSafe"));
+    else toast(t("liveTestOk"));   // danger/caution -> a real warning notification was posted
+  }catch(e){toast(t("err_generic"));}
+}
 
 async function sysScreen(){
   const [h,cov]=await Promise.all([api("/api/health"),api("/api/coverage")]);
