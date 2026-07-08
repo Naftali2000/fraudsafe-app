@@ -21,4 +21,6 @@ services:
       - key: FRAUDSAFE_SECRET
         generateValue: true   # encryption key for data at rest — Render generates it once
       - key: ANTHROPIC_API_KEY
-        sync: false           # set in the Render dashboard to enable the AI layer (optional)
+        sync: false           # optional cloud AI key — set in the Render dashboard
+      - key: FRAUDSAFE_CLOUD_AI
+        value: "0"            # privacy: cloud AI OFF by default; set to "1" to opt in (needs the key)

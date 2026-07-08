@@ -13,6 +13,28 @@ calls. This policy explains what it does and does not do with your information.
 - **Caller phone numbers** are checked against your and your family guardian's
   scam blocklist when call screening is enabled.
 
+## Cloud AI analysis (off by default)
+
+FraudSafe's detection runs **on your own server**. For a small number of hard,
+ambiguous messages it can optionally consult a cloud AI model (Anthropic's Claude)
+for a sharper judgement. This is the **only** path by which a message's text or a
+screenshot leaves your server, so it is **off by default** and only happens when
+the operator explicitly turns it on (`FRAUDSAFE_CLOUD_AI=1`).
+
+When cloud AI is enabled:
+- **What is sent**: only the specific message text (or screenshot) being scanned,
+  plus the on-device engine's read (detected tactics/family). No account,
+  contact, or device identifiers.
+- **Sub-processor**: Anthropic (the Claude API). Anthropic does not train on API
+  data and retains it only briefly for abuse monitoring per their terms.
+- **When**: only for the ambiguous middle band — clear scams and clear-safe
+  messages are decided on-device and never sent.
+- The app shows "AI" in the status when cloud analysis is active, and "CORE"
+  when everything is on-device.
+
+You can leave cloud AI off entirely; the on-device engine still produces a full
+verdict.
+
 ## What FraudSafe does NOT do
 
 - It does **not** record phone calls or access call audio. Call protection uses

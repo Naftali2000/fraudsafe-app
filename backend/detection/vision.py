@@ -37,7 +37,10 @@ Be calibrated: ordinary, benign images should score low. Never output anything e
 
 def analyze_image(image_b64: str, media_type: str = "image/png"):
     """Returns (signals, tactic, reason_en, reason_he, used_llm, extra)."""
-    client = _client()
+    # Same privacy gate as the text LLM tier: the image only leaves the device
+    # when cloud analysis is explicitly enabled (FRAUDSAFE_CLOUD_AI=1).
+    cloud = os.environ.get("FRAUDSAFE_CLOUD_AI") == "1"
+    client = _client() if cloud else None
     if client is None or not image_b64:
         sig = [Signal(
             detector="vision", weight=0.30,

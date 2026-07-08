@@ -257,6 +257,21 @@ def test_observe_self_learning():
 
 # ---- security & family layer -------------------------------------------------
 
+def test_cloud_ai_off_by_default():
+    # privacy gate: content must not go to the cloud unless explicitly opted in
+    import os as _os
+    from backend.detection.orchestrator import cloud_ai_enabled
+    saved = _os.environ.pop("FRAUDSAFE_CLOUD_AI", None)
+    try:
+        assert cloud_ai_enabled() is False, "cloud AI must be OFF by default"
+        _os.environ["FRAUDSAFE_CLOUD_AI"] = "1"
+        assert cloud_ai_enabled() is True
+    finally:
+        _os.environ.pop("FRAUDSAFE_CLOUD_AI", None)
+        if saved is not None:
+            _os.environ["FRAUDSAFE_CLOUD_AI"] = saved
+
+
 def test_encryption_roundtrip():
     from backend import security
     assert security.encryption_status() == "encrypted_at_rest"

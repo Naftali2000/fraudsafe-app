@@ -19,6 +19,16 @@ from .. import i18n
 # Confidence thresholds, tuned conservatively against a false-positive budget.
 DANGER_T = 0.62
 CAUTION_T = 0.30
+
+
+def cloud_ai_enabled() -> bool:
+    """Privacy gate for the LLM tier. Sending a message to the cloud model is the
+    only path that lets content leave the device, so it is OFF by default and must
+    be explicitly opted into (FRAUDSAFE_CLOUD_AI=1) even when an API key is present.
+    Keeps the code honest with the privacy promise: content stays on-device unless
+    the operator turns cloud analysis on."""
+    import os as _os
+    return _os.environ.get("FRAUDSAFE_CLOUD_AI") == "1"
 # Any single signal at or above this weight is dangerous on its own (e.g. asking
 # for a one-time code, a remote-access lure, extortion, or a spoofed domain), so
 # the verdict is floored at "danger" regardless of how the scores fuse.
@@ -86,7 +96,7 @@ def analyze(req: AnalyzeRequest) -> Verdict:
 
     # Layer 8: LLM adjudication — only for the hard cases (hybrid escalation).
     adj = {"used": False}
-    if _should_escalate(engine_conf, result):
+    if cloud_ai_enabled() and _should_escalate(engine_conf, result):
         adj = llm_intent.adjudicate(text, req.channel, result, req.lang)
     used_llm = bool(adj.get("used"))
     if used_llm:

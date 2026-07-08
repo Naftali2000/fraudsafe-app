@@ -119,12 +119,17 @@ def refresh(request: Request,
 
 @app.get("/api/health")
 def health(x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    from .detection.orchestrator import cloud_ai_enabled
     dev = store.verify_device(x_device_id or "", x_device_token or "") if x_device_id else None
+    cloud = cloud_ai_enabled()
     return {"status": "ok",
-            "llm_enabled": bool(os.environ.get("ANTHROPIC_API_KEY")),
+            # cloud AI is only truly on when a key is present AND consent is given
+            "llm_enabled": bool(os.environ.get("ANTHROPIC_API_KEY")) and cloud,
+            "cloud_ai": cloud,
             "token_should_refresh": bool(dev and security.token_should_refresh(dev.get("token_issued_at"))),
             "security": {"data_at_rest": security.encryption_status(),
                          "key_source": security.key_source(),
+                         "cloud_ai_optin": cloud,
                          "auth": "device-token", "rate_limited": True}}
 
 
