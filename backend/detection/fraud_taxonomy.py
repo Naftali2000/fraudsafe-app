@@ -27,7 +27,9 @@ from __future__ import annotations
 # Cross-cutting money-movement tells. Almost every scam ends at one of these;
 # their presence sharply raises confidence regardless of family.
 PAYMENT_RAILS = {
-    "gift_card": r"\b(gift ?card|itunes|google play|steam card|amazon card|voucher code|redeem code)\b|כרטיס(י|ים)?\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\s?פליי|קוד\s?מימוש",
+    # NOTE: "card"/"code" need an optional trailing "s" INSIDE the boundary —
+    # \bgift ?card\b does not match "gift cards" (the plural's "s" blocks \b).
+    "gift_card": r"\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\b|כרטיס(י|ים)?\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\s?פליי|קוד\s?מימוש",
     "wire": r"\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\b"
             r"|\bwire\s+(the\s+|your\s+)?(balance|funds|money|payment)\b"
             r"|\b(transfer|move|send)\s+(the\s+|your\s+)?(balance|funds|money|savings|payment)\s+(to|via|now|today)\b",
@@ -35,7 +37,7 @@ PAYMENT_RAILS = {
     # "bit" (the Israeli payment app) is matched only as the Hebrew ביט (with an
     # optional ב/ל/מ prefix, e.g. בביט "in Bit") or with explicit app context —
     # the bare English word "bit" is far too common.
-    "p2p_app": r"\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app)\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
+    "p2p_app": r"\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
     "prepaid": r"\b(prepaid|reload|greendot|paysafe|steam wallet)\b",
     "bank_details": r"\b(account number|card number|cvv|full card details|card details|expiry date|"
                     r"online banking (password|login|credentials|details)|banking (password|credentials))\b",
@@ -44,14 +46,15 @@ PAYMENT_RAILS = {
     # NOT match; "read/send/reply me the code" (scam) must. Solicitation verb req'd.
     "otp": (r"\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\s+with)?)"
             r"(\s+me|\s+us)?(\s+the|\s+your|\s+a)?(\s+[\w-]+){0,3}?"
-            r"\s+(code|otp|passcode|pin)\b"
+            r"\s+(codes?|otp|passcodes?|pins?)\b"
             r"|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד"),
     # Credential harvest = asking you to REVEAL a password/login (not "enter it on
     # your login screen", which is legitimate UI language — reveal verbs only).
     "credential_harvest": (r"\b(send|share|give|tell|forward|provide|read)(\s+me|\s+us)?(\s+your|\s+the)?"
-            r"(\s+[\w-]+){0,2}?\s+(password|login|username|passphrase|credentials)\b"
+            r"(\s+[\w-]+){0,2}?\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\b"
             r"|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)"),
-    "remote_access": r"\b(anydesk|teamviewer|remote (access|desktop|support)|quick assist|screen share)\b",
+    # "screen share" AND the more natural "share your screen" (reversed order).
+    "remote_access": r"\b(anydesk|teamviewer|remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\b",
 }
 
 # Social-engineering levers (Cialdini-style) scored independently of family.
@@ -122,10 +125,16 @@ FAMILIES = [
         "id": "phishing_bank", "name": "Bank / account phishing",
         "category": "impersonation", "era": (1996, True), "channels": ["email", "text"],
         "base_weight": 0.45,
+        # "secure your account" alone is too generic — a real self-service notice
+        # ("if you didn't do this, secure your account from the Settings menu")
+        # says it too. Only trip on it alongside a link/urgent call-to-action.
         "patterns": [r"\b(verify your (account|identity|details)|confirm your (password|login|account|identity|details)|"
                      r"account (has been )?(locked|suspended|limited|on hold|restricted)|unusual (activity|sign[- ]?in|login)|"
-                     r"update your (details|information|payment|card|payment method)|re[- ]?activate|secure your account|"
-                     r"log ?in to (verify|confirm))\b"],
+                     r"update your (details|information|payment|card|payment method)|re[- ]?activate|"
+                     r"log ?in to (verify|confirm))\b",
+                     r"secure your account.{0,35}(here|now|immediately|http|www\.|link|click|tap)",
+                     r"זוהתה כניסה חשודה|אמת את (זהותך|חשבונך|פרטיך)|חשבונך (ננעל|הוגבל|הושעה)|"
+                     r"עדכן את פרטי (הכרטיס|התשלום|החשבון)"],
         "payment_rails": ["bank_details", "otp"], "tactics": ["authority", "urgency", "fear"],
         "action": "impersonation:bank",
         "explain_en": "It pretends to be your bank and pushes you to 'verify' or 'unlock' your account via a link. Banks never do this.",
@@ -169,8 +178,9 @@ FAMILIES = [
         "base_weight": 0.5,
         "patterns": [r"\b(microsoft|windows|apple) (support|security|technician|team)\b",
                      r"\b(your (computer|device|pc) (is|has been) (infected|hacked|compromised|at risk)|"
-                     r"virus detected|suspicious activity on your (device|computer)|error code|call this number|"
-                     r"your subscription .{0,20}(renew|auto[- ]?renew|charged))\b"],
+                     r"virus detected|suspicious activity on your (device|computer)|error codes?|"
+                     r"call (this|the) number (now|immediately|urgently|to (cancel|fix|verify|refund))|"
+                     r"your subscription .{0,20}(renew(ed|s|al)?|auto[- ]?renew(ed|s|al)?|charged))\b"],
         "payment_rails": ["remote_access", "gift_card", "bank_details"], "tactics": ["fear", "authority", "urgency"],
         "action": "remote_access",
         "explain_en": "It claims your device is infected and wants you to call, install remote-access software, or pay. Real tech firms don't cold-contact you.",
@@ -246,10 +256,17 @@ FAMILIES = [
         "base_weight": 0.45,
         "patterns": [r"\b(grandma|grandpa|nan|mum|mom|dad)\b.{0,30}(it'?s me|new number|in trouble|accident|"
                      r"arrested|hospital|bail|need money|don'?t tell)\b",
-                     r"\b(i (lost|broke|dropped) my phone|this is my new number|save my new number|"
+                     # the caller identifying THEMSELVES as the relative ("it's your grandson")
+                     r"\b(it'?s|this is) your (grandson|granddaughter|grandchild|son|daughter|niece|nephew)\b",
+                     r"\b(i (lost|broke|dropped) my phone|my phone (broke|is broken|got (broken|damaged)|died)|"
+                     r"this is my new number|save my new number|"
                      r"i'?m in (trouble|jail|hospital)|need (money|help) (urgently|right now))\b",
-                     r"(סבתא|סבא|אמא|אבא).{0,20}(זה אני|זו אני|מספר חדש|בצרה|תאונה|בבית חולים)|"
-                     r"אני בצרה|צריך .{0,12}(עכשיו|דחוף|מיד)|(שלחי|שלח|תשלח).{0,15}(כסף|קודים)"],
+                     # Hebrew: a family word AND a trouble/money cue must BOTH be present
+                     # somewhere in the message (either order) — not "אמא" alone, which
+                     # appears in countless ordinary texts ("Hi mom, running late").
+                     r"(?=.*(סבתא|סבא|אמא|אבא))(?=.*(זה אני|זו אני|מספר חדש|בצרה|תאונה|בבית חולים|"
+                     r"איבדתי את הטלפון|נשבר לי הטלפון|כסף|₪|דחוף))",
+                     r"אני בצרה|(שלחי|שלח|תשלח|שתעבירי|תעביר).{0,15}(כסף|קודים|₪)"],
         "payment_rails": ["gift_card", "wire", "p2p_app"], "tactics": ["fear", "urgency", "secrecy", "trust_build"],
         "action": "impersonation:bank",
         "explain_en": "Someone claims to be a relative in trouble on a 'new number' needing money fast and secretly. Call your family member on their real number to check.",
@@ -306,10 +323,12 @@ FAMILIES = [
         "id": "job_scam", "name": "Employment / task-scam",
         "category": "advance_fee", "era": (2005, True), "channels": ["email", "text", "dm"],
         "base_weight": 0.42,
-        "patterns": [r"\b(work from home|remote (job|position) .{0,20}(no experience|\$\d+/(hour|day))|"
+        "patterns": [r"\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\$\d+/(hour|hr|day))|"
                      r"earn \$?\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|"
-                     r"we found your (resume|cv)|job offer|(complete|do) simple tasks|rate (products|apps)|"
-                     r"reshipping|process payments on our behalf|mystery shopper)\b"],
+                     r"we (found|reviewed|received) your (resume|cv|application)|job offer|"
+                     r"(complete|do) simple tasks|rate (products|apps|hotels)|"
+                     r"reshipping|process payments on our behalf|mystery shopper|"
+                     r"pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\b"],
         "payment_rails": ["crypto", "wire", "gift_card", "bank_details"], "tactics": ["reward", "trust_build"],
         "action": "payment_redirection",
         "explain_en": "It offers easy high pay for a job you did not apply for. Then it asks for money or your bank details. Real jobs never do this.",
@@ -463,8 +482,10 @@ FAMILIES = [
         "category": "advance_fee", "era": (2015, True), "channels": ["call", "email", "dm"],
         "base_weight": 0.42,
         "patterns": [r"\b(we can (help you )?recover (your )?(lost )?(funds|money|crypto)|"
-                     r"funds recovery (agency|service|specialist)|"
+                     r"(funds?|fund)[- ]recovery (agency|service|specialist)|"
+                     r"(get|recover) (your |the )?(lost )?money back|"
                      r"pay .{0,15}(fee|tax|commission) .{0,15}(to release|before) .{0,15}(recovered|your) funds|"
+                     r"pay .{0,10}\d{1,3}%.{0,15}(release|recovery) fee|"
                      r"we recovered your (lost )?(money|funds))\b"],
         "payment_rails": ["crypto", "wire", "gift_card"], "tactics": ["reward", "trust_build", "authority"],
         "action": "payment_redirection",

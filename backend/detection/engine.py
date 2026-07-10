@@ -110,39 +110,83 @@ def _structural_signals(text: str, lang: str) -> list[Signal]:
     return sig
 
 
-# Inbound OTP DELIVERY (a code being given to the user) — legitimate, must not alarm.
+# Inbound OTP DELIVERY (a code being GIVEN to the user) — legitimate, must not alarm.
 _OTP_DELIVERY = re.compile(
     r"(your |is your )?(verification|security|one[- ]time|login|access|2fa|two[- ]?factor)?\s?"
     r"(code|otp|passcode)[:\s]+[a-z]?-?\d{3,}"
     r"|\b[a-z]?-?\d{3,6}\s+is your\b"
-    r"|\bcode is[:\s]+\d{3,}", re.I)
-# Legitimate security/service notice language.
-_LEGIT_NOTICE = re.compile(
-    r"no (further )?action (is )?(needed|required)|if this was you|"
-    r"do not reply to this|no action is needed|will never (call|ask|email)", re.I)
-_MONEY_RAILS = {"gift_card", "crypto", "wire", "p2p_app", "prepaid"}
+    r"|\bcode is[:\s]+\d{3,}"
+    r"|\buse\s+[a-z]?-?\d{3,}\s+to\s+(log|sign|finish|verify|complete|continue)"
+    r"|קוד.{0,8}(האימות|האבטחה|ההתחברות|החד[- ]?פעמי).{0,6}(שלך|הוא)", re.I)
+# "We will never ask for your code" / "don't share this code" — hallmark of LEGIT senders.
+_NEG_CODE = re.compile(
+    r"(do not|don'?t|never|won'?t|will never)[^.]{0,25}(share|give|send|tell|ask|request|reveal)[^.]{0,18}"
+    r"(code|otp|passcode|pin|password)"
+    r"|never (ask|call|request|email)[^.]{0,22}(code|otp|passcode|pin|password|details)"
+    r"|לעולם לא נבקש[^.]{0,20}(קוד|סיסמה)|אל תשתף[^.]{0,12}(קוד|סיסמה)", re.I)
+# A GENUINE code-theft ask (must still fire even amid delivery-like words).
+_OTP_THEFT_ASK = re.compile(
+    r"(read|tell|give|send|forward|repeat|provide)\s+(me|us|back)\b[^.]{0,15}(code|otp|passcode|pin)"
+    r"|what'?s the (\d[- ]?digit )?(code|otp)"
+    r"|(code|otp) (we|i) (just )?(sent|texted)[^.]{0,25}(to me|so (i|we)|to verify|to confirm|to cancel)"
+    r"|share (the|your) (code|otp)[^.]{0,10}(with (me|us)|now)"
+    r"|מסור.{0,10}(לי|לנו).{0,12}(הקוד|קוד)|תגיד.{0,10}(לי|לנו).{0,12}הקוד", re.I)
+# Legitimate transactional / service confirmations (EN + HE) — a receipt, not a scam.
+_CONFIRM_NOTICE = re.compile(
+    r"no (further )?action (is )?(needed|required)|if this was you|do not reply to this|"
+    r"will never (call|ask|email|request)|"
+    r"has been (approved|processed|completed|credited|posted|received|refunded|delivered|shipped|paid)|"
+    r"will be (paid|credited|deposited|delivered)|"
+    r"(payment|deposit|withdrawal|refund|order|delivery|transfer|donation|statement)[^!?]{0,30}?"
+    r"(complete|completed|successful|posted|credited|delivered|approved|received|processed|paid|ready)|"
+    r"(out for delivery|arriv(es|ing)|delivered|dispatched)[^!?]{0,35}?(today|tomorrow|by \d|between \d)|"
+    r"manage[^.]{0,25}in the [^.]{0,15}app|update your[^.]{0,25}in the [^.]{0,15}app|"
+    r"renews (on|next)|thanks? for your payment|payment of [£$€₪]?\d|"
+    r"אושר ויופקד|יופקד לחשבונך|הופקד לחשבונך|בוצע חיוב|תגיע היום|נמסרה ל|תודה על התשלום", re.I)
+# An ACTIONABLE hook — what a real scam must contain to actually defraud you.
+_ASK_HOOK = re.compile(
+    r"(pay|send|transfer|wire|deposit)\b[^.]{0,25}(fee|charge|\$|£|€|₪|\d|gift ?card|bitcoin|btc|crypto|usdt|now|immediately|today)"
+    r"|buy[^.]{0,15}(gift ?card|voucher|prepaid)"
+    r"|(click|tap|open|visit|go to|follow)[^.]{0,18}(here|link|below|this|to (verify|confirm|pay|log|update))"
+    r"|(call|dial|press)[^.]{0,12}(this number|\+?\d{3,}|1 (now|to)|option \d|immediately)"
+    r"|(install|download)[^.]{0,20}(anydesk|teamviewer|the app|software|to (fix|secure|remove))"
+    r"|(connect|validate|re-?validate)[^.]{0,10}your wallet|seed phrase|recovery phrase"
+    r"|move (your )?(money|funds|balance|savings)"
+    r"|(read|send|give|tell|forward|provide|share)( me| us| back)?[^.]{0,12}(the |your |a )?\d?[- ]?digit? ?(code|otp|passcode|pin)"
+    r"|(update|confirm|verify) your[^.]{0,20}(card|payment|bank|account|details|identity)[^.]{0,12}(here|now|at |: |http)"
+    r"|שלם|לחץ (כאן|על הקישור)|התקשר[^.]{0,12}(עכשיו|מיד|למספר)|מסור[^.]{0,10}(קוד|פרטים|סיסמה)|העבר[^.]{0,10}(כסף|כספים)", re.I)
+
+
+def _has_hook(text: str, has_url: bool) -> bool:
+    """True if the message contains an actionable scam hook (a flagged link, a
+    request to pay/share a code, a number to call, an app to install…)."""
+    return bool(has_url or _ASK_HOOK.search(text or ""))
 
 
 def _damp_false_positives(signals, text, rails, top_family, has_url):
-    """Remove weak alarm signals that legitimate messages trip. Conservative: only
-    fires with no money rail, no credential/OTP-theft ask, and no flagged URL —
-    i.e. exactly the shape of a real notice, never a real scam."""
-    money = bool(_MONEY_RAILS & set(rails))
-    theft = "otp" in rails or "credential_harvest" in rails or "remote_access" in rails
-    if money or theft or has_url:
-        return signals
+    """Suppress the weak signals legitimate messages trip. Principle: a message can
+    only defraud you if it has an actionable HOOK. With no hook, topic words and
+    'payment-rail' mentions alone must not raise an alarm."""
     low = text or ""
-    # legit inbound OTP delivery: drop urgency/secrecy/emerging + any 2FA family
-    if _OTP_DELIVERY.search(low):
+    hook = _has_hook(low, has_url)
+
+    # (a) Legit inbound OTP delivery / "never share your code" — but NOT a genuine
+    #     "read me the code" theft ask. Drop the OTP-theft signals it falsely trips.
+    if (_OTP_DELIVERY.search(low) or _NEG_CODE.search(low)) and not _OTP_THEFT_ASK.search(low):
         signals = [s for s in signals if s.detector not in
-                   ("tactic:secrecy", "tactic:urgency", "adaptive:emerging")
-                   and not s.detector.startswith("taxonomy:account_verify_2fa")]
-    # legit security notice ("no action needed", "if this was you"): drop the
-    # family + authority/fear signals that would otherwise raise a false danger
-    if _LEGIT_NOTICE.search(low):
+                   ("payment:otp", "payment:credential_harvest", "tactic:secrecy",
+                    "tactic:urgency", "adaptive:emerging")
+                   and not s.detector.startswith("taxonomy:account_verify_2fa")
+                   and not s.detector.startswith("taxonomy:otp")
+                   and not s.detector.startswith("taxonomy:credential")]
+
+    # (b) A transactional/service confirmation with NO actionable hook: drop the
+    #     topic family, money-rail, and pressure signals — it's a receipt, not a scam.
+    if _CONFIRM_NOTICE.search(low) and not hook:
         signals = [s for s in signals if not s.detector.startswith("taxonomy:")
+                   and not s.detector.startswith("payment:")
                    and s.detector not in ("tactic:authority", "tactic:fear",
-                                          "tactic:urgency", "adaptive:emerging")]
+                                          "tactic:urgency", "tactic:reward", "adaptive:emerging")]
     return signals
 
 
@@ -220,7 +264,10 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
             # for money via a scam-favourite rail (gift card, crypto, wire, OTP,
             # remote access, prepaid) but matches NO known family — a candidate for a
             # new attack method the taxonomy hasn't captured yet.
-            _strong = {"gift_card", "crypto", "wire", "otp", "remote_access", "prepaid"} & set(rails)
+            # Use only rails whose signal SURVIVED the benign damper — a legit OTP
+            # delivery or confirmation had its rail dropped and must not re-trigger here.
+            _surv_rails = {s.detector.split(":", 1)[1] for s in signals if s.detector.startswith("payment:")}
+            _strong = {"gift_card", "crypto", "wire", "otp", "remote_access", "prepaid"} & _surv_rails
             if top_family is None and novelty >= 0.55 and _strong:
                 signals.append(Signal(detector="adaptive:emerging", weight=0.32,
                     text_en="This doesn't match any known scam, but it uses scam-like pressure and payment tactics — treat it as a possible new type of scam.",

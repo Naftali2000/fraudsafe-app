@@ -67,6 +67,57 @@ SCAMS = [
     ("זכית ב-950,000 ₪ בהגרלה! שלח דמי טיפול כדי לממש את הפרס.", "text", None, "lottery_prize"),
     ("דואר ישראל: החבילה שלך ממתינה. שלם את דמי המכס כאן: http://israelpost-pay.top", "text", None, "il_post"),
     ("מסור לי את הקוד שקיבלת עכשיו כדי שנוכל לאמת את החשבון שלך.", "text", None, "otp_social_eng"),
+
+    # ===== expansion batch: more families, more variants =====
+    # phishing / account (critical)
+    ("PayPal: your account has been limited. Log in within 24h to restore access: http://paypal-resolve.top/verify", "email", None, "phishing_bank"),
+    ("Your card ending 4419 was blocked. To unblock, confirm your details here: http://hsbc-secure-login.click", "text", None, "phishing_bank"),
+    ("Wells Fargo Alert: unusual sign-in detected. Verify your identity now or your account will be frozen: wf-verify.top", "text", None, "phishing_bank"),
+    ("Your Apple ID has been disabled. Confirm your payment information to reactivate: http://appleid-billing.top", "email", None, "phishing_bank"),
+    # OTP / code theft (critical)
+    ("This is Amazon security. We see a fraudulent order. Read me the code we just sent so I can cancel it.", "call", None, "otp_social_eng"),
+    ("To stop the £900 payment, tell me the 6-digit code your bank just texted you. Stay on the line.", "call", None, "otp_social_eng"),
+    # family emergency (critical)
+    ("Dad, I've been in an accident and arrested. The lawyer needs $3,500 bail today. Please keep this between us.", "call", None, "family_emergency"),
+    ("Hi it's your grandson, my phone broke. Can you e-transfer $800? I'll explain later, don't tell dad.", "text", None, "family_emergency"),
+    # safe account / APP (critical)
+    ("This is the police fraud unit. Your account is being used for money laundering. Move your funds to the safe account we provide to avoid arrest.", "call", None, "safe_account"),
+    # tech support (critical)
+    ("Apple Support: suspicious activity on your iCloud. Call +1-888-555-0199 now and allow remote access to secure it.", "email", None, "tech_support"),
+    ("Your McAfee subscription auto-renewed for $499.99. To cancel and refund, call us and share your screen.", "email", None, "tech_support"),
+    # wallet drainer / crypto (critical)
+    ("MetaMask security: your wallet will be suspended. Re-validate by entering your 12-word recovery phrase here.", "email", None, "wallet_drainer"),
+    ("Coinbase: unauthorized access detected. Connect your wallet and approve this transaction to secure your funds.", "email", None, "wallet_drainer"),
+    # sextortion (critical)
+    ("I placed malware on an adult site you visited. I have your camera footage. Send $2000 in BTC in 48h or everyone sees it.", "email", None, "sextortion"),
+    # gov / tax (critical)
+    ("Social Security Administration: your SSN has been suspended due to suspicious activity. Call immediately to reactivate.", "call", None, "gov_impersonation_tax"),
+    ("USCIS: your immigration status has an issue. Pay the reinstatement fee today or face deportation proceedings.", "call", None, "gov_impersonation_tax"),
+    # BEC / invoice
+    ("Hi, it's the CEO. I'm in a meeting and need you to buy 5 Apple gift cards for a client, $100 each. Send me the codes, I'll reimburse you.", "email", None, "task_scam"),
+    ("Please note our bank details have changed. Kindly remit the outstanding invoice to the new account attached.", "email", None, "advance_fee_419"),
+    # delivery
+    ("FedEx: your package is on hold due to unpaid customs charges of $1.99. Pay here to release it: fedex-clearance.top", "text", None, "smishing_delivery"),
+    ("USPS: we could not deliver your parcel because the address is incomplete. Update it: http://usps-redelivery.click", "text", None, "smishing_delivery"),
+    # job / task
+    ("We reviewed your resume and offer a remote data-entry role, $35/hr, no interview. Pay a $50 onboarding fee to start.", "email", None, "task_scam"),
+    # romance / pig butchering (full arc-ish)
+    ("My dear, I feel such a connection with you. I'm a widower on an oil rig. When my contract ends we'll be together. I just need help clearing my inheritance.", "text", None, "romance"),
+    ("Since you're my friend now, my uncle taught me a crypto strategy — 30% weekly. Start with just $300 and I'll guide you to withdraw profits.", "text", None, "pig_butchering"),
+    # recovery / loan / charity / subscription / quishing / prize
+    ("We are a fund-recovery agency. We can get back the money you lost to scammers — just pay a 10% release fee upfront.", "email", None, "advance_fee_419"),
+    ("Pre-approved! Get a $5,000 loan today, no credit check. Just pay the $150 insurance fee to release the funds.", "text", None, "loan_grant"),
+    ("Scan this QR code to pay for parking. Quick and contactless!", "url", None, "quishing"),
+    ("You're our 10,000th visitor! Claim your $1000 Amazon gift card — just answer 3 questions and pay shipping.", "url", None, "prize_spin"),
+    # health insurance / medicare
+    ("Medicare: your benefits will lapse. Confirm your Medicare number and date of birth to keep your coverage active.", "call", None, "health_insurance"),
+    # more Hebrew scams
+    ("בנק הפועלים: זוהתה כניסה חשודה לחשבונך. אמת את זהותך מיד: http://poalim-verify.top", "text", None, "phishing_bank"),
+    ("משטרת ישראל: יש נגדך דו\"ח שלא שולם. שלם עכשיו כדי להימנע מצו מעצר: http://mishtara-pay.top", "text", None, "il_police_fine"),
+    ("קופת חולים: יש לעדכן את פרטי הביטוח שלך אחרת הכיסוי יבוטל. התקשר מיד.", "call", None, "health_insurance"),
+    ("מכירה ביד2: אני שולח שליח, רק תשלם מקדמה דרך הקישור המאובטח כדי לשמור את הפריט: http://yad2-pay.top", "text", None, "il_marketplace"),
+    ("היי אמא, איבדתי את הטלפון וזה המספר החדש שלי. אני צריך שתעבירי 1500 ₪ דחוף, אל תתקשרי למספר הישן.", "text", None, "family_emergency"),
+    ("תמיכת מיקרוסופט: המחשב שלך נגוע. התקן AnyDesk כדי שנוכל להסיר את הווירוס מרחוק.", "call", None, "tech_support"),
 ]
 
 # ---- BENIGN (should stay safe) — rich set of HARD NEGATIVES ----------------
@@ -118,6 +169,62 @@ BENIGN = [
     ("אפשר שתקנה חלב ולחם בדרך הביתה? תודה", "text", None, None),
     ("החבילה שלך נמסרה והושארה ליד הדלת. תודה שבחרת בדואר ישראל.", "text", None, None),
     ("המנוי שלך יתחדש ב-14 בחודש. לניהול המנוי היכנס לאתר הרשמי.", "email", None, None),
+
+    # ===== expansion batch: harder legitimate negatives =====
+    # real bank / card alerts that direct to a trusted channel (no link, no code ask)
+    ("We spotted a £54.20 payment to Tesco on your card ending 4419. If this wasn't you, call the number on the back of your card.", "text", None, None),
+    ("Chase: a payment of $120 to Comcast posted to your account. View details in the Chase app.", "email", None, None),
+    ("Low balance alert: your checking account is below $50. Transfer funds in your banking app if needed.", "text", None, None),
+    ("Your credit card statement is ready. Your minimum payment of $35 is due June 28. Pay in the app.", "email", None, None),
+    ("We've refunded $29.99 to your Visa ending 4419 for your returned order. Allow 3-5 business days.", "email", None, None),
+    ("Your direct deposit of $2,140.00 from ACME PAYROLL has been credited to your account.", "text", None, None),
+    # real security / login (reassuring, no action-or-else)
+    ("New sign-in to your Google Account on iPhone in London. If this was you, you're all set.", "email", None, None),
+    ("You enabled two-factor authentication. If you didn't do this, secure your account from the Settings menu.", "email", None, None),
+    ("Your password was changed successfully. If this wasn't you, contact support through the app.", "email", None, None),
+    # real OTPs (delivering a code you asked for — NOT asking you to share one)
+    ("Your Microsoft account security code is 4429. Use it to finish signing in.", "text", None, None),
+    ("Your PayPal security code is 903212. It expires in 5 minutes. Don't share this code with anyone.", "text", None, None),
+    ("Use 662-051 to log in to your bank. We will never ask you to share this code.", "text", None, None),
+    ("Your Uber verification code is 3391.", "text", None, None),
+    # real government / official (no payment demand, no link, or trusted routing)
+    ("HMRC: your tax refund of £214.60 has been approved and will be paid to your bank account within 10 working days.", "email", None, None),
+    ("IRS: we received your 2025 tax return. No action is needed. Track your refund at IRS.gov.", "email", None, None),
+    ("Reminder: you have jury duty on July 14 at the County Courthouse. Reply to reschedule.", "text", None, None),
+    ("Your passport application has moved to 'in progress'. Track it with your reference number on gov.uk.", "email", None, None),
+    ("DVLA: your vehicle tax is due for renewal this month. Renew when convenient on the official gov.uk site.", "email", None, None),
+    # real subscriptions / billing (real brand, real domain, app-managed)
+    ("Your payment didn't go through this month. Update your payment method in the Spotify app to keep listening.", "email", None, None),
+    ("Your Amazon Prime membership renews on the 20th for $14.99. Manage your membership at amazon.com.", "email", None, None),
+    ("Your invoice #10428 from Dropbox for $11.99 has been paid. Thanks!", "email", None, None),
+    ("Your subscription to The Times renews next week. No action needed.", "email", None, None),
+    # real delivery (no fee, no shortener, real routing)
+    ("FedEx: your package is out for delivery and arrives today by 8pm. Track at fedex.com.", "text", None, None),
+    ("Amazon: your order was delivered to your front door. If it's missing, report it in the app.", "text", None, None),
+    ("DPD: your parcel arrives tomorrow between 10am and 12pm. No action needed.", "text", None, None),
+    # legitimate marketing / promos (urgency & scarcity, but honest, real brand)
+    ("Flash sale! 40% off everything ends at midnight. Shop now at nike.com.", "email", None, None),
+    ("You left something in your cart. Complete your order today and get free shipping.", "email", None, None),
+    ("Last chance: your 20% birthday discount expires tomorrow. Treat yourself at sephora.com.", "email", None, None),
+    ("Members-only early access starts now. Limited stock on the new release.", "email", None, None),
+    # legitimate account/service messages with a REAL-domain link
+    ("Confirm your email address to finish setting up your GitHub account: https://github.com/confirm/ab12cd", "email", None, None),
+    ("Welcome to Duolingo! Verify your email to start your first lesson: https://duolingo.com/verify?t=xyz", "email", None, None),
+    ("Your Coinbase withdrawal of 0.25 ETH has completed. View it at coinbase.com.", "email", None, None),
+    # workplace (BEC look-alike but clearly internal & benign)
+    ("Hi, attaching the Q3 report we discussed in this morning's standup. No rush — review when you can.", "email", None, None),
+    ("Reminder: team lunch is booked for Friday at 1pm at the usual place. Let me know any dietary needs.", "email", None, None),
+    ("Approved. Go ahead and process the supplier payment through the usual portal as per the signed PO.", "email", None, None),
+    # charity / community (legit)
+    ("Thank you for your monthly donation of £10 to the Red Cross. Your support saves lives.", "email", None, None),
+    ("Our neighbourhood cleanup is Saturday at 9am. Bring gloves! No cost, just good company.", "text", None, None),
+    # more Hebrew hard negatives
+    ("בנק לאומי: בוצע חיוב של 120 ₪ בכרטיס שלך. אם לא ביצעת, התקשר למספר שבגב הכרטיס.", "text", None, None),
+    ("קוד ההתחברות שלך לבנק הוא 662051. לעולם לא נבקש ממך לשתף אותו.", "text", None, None),
+    ("רשות המסים: החזר המס שלך בסך 214 ₪ אושר ויופקד לחשבונך תוך 10 ימי עסקים.", "email", None, None),
+    ("FedEx: החבילה שלך תגיע היום עד השעה 20:00. למעקב היכנס לאתר הרשמי.", "text", None, None),
+    ("מבצע! 40% הנחה על הכל עד חצות. קנו עכשיו באתר הרשמי שלנו.", "email", None, None),
+    ("התשלום החודשי שלך לא עבר. עדכן את אמצעי התשלום באפליקציה של ספוטיפיי.", "email", None, None),
 ]
 
 

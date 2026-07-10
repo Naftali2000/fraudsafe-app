@@ -201,6 +201,13 @@ class AdaptiveModel:
             if risk_level == "danger" and confidence >= OBSERVE_DANGER_CONF:
                 inds = _indicators(text)
                 for ind in inds:
+                    # Self-observation (unlike an explicit corroborated report) never
+                    # teaches a bare single-word indicator ("t:account", "t:code") —
+                    # ordinary vocabulary shared with legitimate mail. Only the more
+                    # specific fingerprints (bigrams, URLs, wallets, handles, phones)
+                    # are distinctive enough to self-teach from one confident message.
+                    if ind.startswith("t:"):
+                        continue
                     cur = self.weights.get(ind, 0.0)
                     if cur < OBSERVE_MAX:
                         self.weights[ind] = min(OBSERVE_MAX, cur + OBSERVE_RATE)
@@ -239,11 +246,25 @@ class AdaptiveModel:
         self.campaigns.append(c)
         return c
 
+    def _too_common(self, ind: str) -> bool:
+        """A word/bigram this model has ALSO seen often in confirmed-benign
+        traffic carries no discriminative signal — shared vocabulary like
+        "account", "verify", "your code" appears in real bank mail just as much
+        as in scams. Excluding it here is a second, independent safety net on
+        top of the "no bare single-word self-teaching" rule in observe()."""
+        if ind.startswith("t:"):
+            return self.benign_vocab.get(ind[2:], 0) >= 3
+        if ind.startswith("b:"):
+            parts = ind[2:].split("_", 1)
+            return any(self.benign_vocab.get(p, 0) >= 3 for p in parts)
+        return False
+
     # ---- scoring new messages ----
     def evaluate(self, text: str, top_family: str | None) -> tuple[list[Signal], float]:
         inds = _indicators(text)
         signals: list[Signal] = []
-        matched = [(i, self.weights[i]) for i in inds if self.weights.get(i, 0) >= 0.15]
+        matched = [(i, self.weights[i]) for i in inds
+                   if self.weights.get(i, 0) >= 0.15 and not self._too_common(i)]
         matched.sort(key=lambda x: x[1], reverse=True)
         total = 0.0
         for ind, w in matched[:4]:
