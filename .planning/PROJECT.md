@@ -89,5 +89,22 @@ A frightened person facing a convincing scam gets an instant, correct, plain-lan
 | JSON-file encrypted store for now | Fine for single-household demo; Postgres deferred to the backend phase | ⚠️ Revisit (single-process, O(file), planned swap) |
 | Detection taxonomy duplicated Python↔JS | Expedient during early build | ⚠️ Revisit (single-source-of-truth phase will delete the drift) |
 
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition:**
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone:**
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
 ---
 *Last updated: 2026-07-19 after GSD project initialization (brownfield, codebase mapped)*
