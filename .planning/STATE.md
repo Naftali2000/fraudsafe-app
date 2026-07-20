@@ -55,15 +55,15 @@ Full context handoff: `.planning/HANDOFF.md`
 
 **Velocity:**
 
-- Total plans completed: 10 (Phase 1: 2, Phase 2: 8)
+- Total plans completed: 11 (Phase 1: 2, Phase 2: 9)
 - Average duration: ~1.7h per plan (measured over the plans that recorded one)
-- Total execution time: not tracked for 02-01..02-05; 02-06 1h, 02-07 2h, 02-08 2.5h
+- Total execution time: not tracked for 02-01..02-05; 02-06 1h, 02-07 2h, 02-08 2.5h, 02-09 ~1.4h
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 2 | 8 | ≥5.5h recorded | ~1.7h |
+| 2 | 9 | ≥6.9h recorded | ~1.7h |
 
 **Recent Trend:**
 
