@@ -32,8 +32,10 @@ this is the path the fixtures and acceptance tests exercise.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import math
+import shutil
 import subprocess
 import sys
 import urllib.error
@@ -195,6 +197,27 @@ def _severity_for_ids(ids: list[str]) -> str:
     return "UNKNOWN"  # fail closed: a real vuln with no determinable severity blocks
 
 
+def _resolve_pip_audit_cmd() -> list[str] | None:
+    """Return an argv prefix that invokes pip-audit, or None if unavailable.
+
+    Prefers the `pip-audit` executable on PATH (how CI runs it — the workflow
+    `pip install pip-audit`s it, so this is the path taken there). Falls back to
+    `<python> -m pip_audit` when the executable is absent but the module is
+    importable — the common local-dev case where the package is installed into
+    site-packages but its Scripts/bin dir is not on PATH. Both forms run the
+    identical audit; the fallback only removes a PATH-shaped false alarm.
+
+    Returns None only when NEITHER form exists. The caller treats None as
+    fail-closed (an UNKNOWN blocking advisory), so this addition never weakens
+    the gate — it can only turn a spurious "missing" block into a real audit.
+    """
+    if shutil.which("pip-audit"):
+        return ["pip-audit"]
+    if importlib.util.find_spec("pip_audit") is not None:
+        return [sys.executable, "-m", "pip_audit"]
+    return None
+
+
 def _run_pip_audit() -> list[dict]:
     """Run pip-audit and flatten its JSON into {package, id, severity} rows.
 
@@ -202,16 +225,25 @@ def _run_pip_audit() -> list[dict]:
     here — we capture stdout regardless and let severity, not pip-audit's exit
     code, decide the gate.
     """
+    cmd = _resolve_pip_audit_cmd()
+    if cmd is None:
+        print(
+            "ERROR: pip-audit is not installed (neither the `pip-audit` "
+            "executable nor the `pip_audit` module) — cannot audit dependencies."
+        )
+        print("severity could not be determined — failing closed for triage")
+        return [{"package": "-", "id": "pip-audit-missing", "severity": "UNKNOWN"}]
     try:
         proc = subprocess.run(
-            ["pip-audit", "-r", "requirements.txt", "--format", "json"],
+            [*cmd, "-r", "requirements.txt", "--format", "json"],
             capture_output=True,
             text=True,
             check=False,
         )
     except FileNotFoundError:
-        print("ERROR: pip-audit is not installed — cannot audit dependencies.")
-        print("severity could not be determined — failing closed for triage")
+        # Resolver said one form existed but launch still failed (race, or a
+        # shim that lies). Stay fail-closed rather than guess.
+        print("ERROR: pip-audit could not be launched — failing closed for triage.")
         return [{"package": "-", "id": "pip-audit-missing", "severity": "UNKNOWN"}]
 
     payload = (proc.stdout or "").strip()
