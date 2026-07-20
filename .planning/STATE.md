@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: planning
-stopped_at: Phase 3 context gathered (corpus sourcing researched + locked)
-last_updated: "2026-07-20T15:46:57.122Z"
-last_activity: 2026-07-20 — plan 02-09 (LANDSCAPE.md DATA-06 coverage map) executed; DATA-06 closed, all five gates green
+status: executing
+stopped_at: Phase 3 plan 03-01 executed (calibration SSOT scaffold + version hashing; bootstrap = current constants)
+last_updated: "2026-07-20T18:28:03.358Z"
+last_activity: 2026-07-20 — plan 03-01 executed; calibration.yaml SSOT + compiled _generated/calibration.py (CALIBRATION + RULESET_VERSION/MODEL_VERSION), drift clean, harness PASS (behavior-preserving bootstrap)
 progress:
-  total_phases: 10
+  total_phases: 11
   completed_phases: 2
-  total_plans: 11
-  completed_plans: 11
-  percent: 20
+  total_plans: 19
+  completed_plans: 12
+  percent: 18
 ---
 
 # Project State
@@ -21,22 +21,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 2 COMPLETE (9/9). Next: plan Phase 3 — Calibration & Corpus.
+**Current focus:** Phase 3 EXECUTING (1/8). 03-01 landed the calibration SSOT scaffold; next is 03-02 (capture substrate).
 
 ## Current Position
 
-Phase: 2 of 10 (Comprehensive Single-Source Fraud Knowledge Engine) — ✅ COMPLETE
-Plan: 9 of 9 complete (02-01..02-09 all done)
-Status: Phase 2 closed; ready to plan Phase 3 (Calibration & Corpus)
-Last activity: 2026-07-20 — plan 02-09 (LANDSCAPE.md DATA-06 coverage map) executed; DATA-06 closed, all five gates green
+Phase: 3 of 11 (Calibration & Corpus) — 🔨 IN PROGRESS
+Plan: 1 of 8 complete (03-01 done; 03-02..03-08 pending)
+Status: Phase 3 executing; calibration SSOT scaffold landed (CALIB-01 artifact half + CALIB-02 emitter half)
+Last activity: 2026-07-20 — plan 03-01 executed; calibration.yaml → _generated/calibration.py compiled deterministically, drift clean, all gates green
 
-Progress: [██████████] 100% of the plans WRITTEN so far (11 of 11), and Phases 1–2 fully executed.
-Phases 3–10 are not yet planned, so this is NOT project completion — that is nearer ~18% (2 of 10 phases delivered).
+Progress: [█░░░░░░░] 1 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
 
 ## Resume Here
 
-Next action: plan Phase 3 (`/gsd:plan-phase 3`) — Calibration & Corpus.
-Phase 2 is complete; there is no remaining Phase 2 plan.
+Next action: execute plan 03-02 (`/gsd:execute-phase 3`) — capture substrate: consent + encrypted review queue + hooks [LEARN-01].
+Phase 3 plan 03-01 is complete; the calibration SSOT (yaml + schema + compiled artifact + version stamps) is in place for 03-04's runtime swap and 03-08's fit.
 Full context handoff: `.planning/HANDOFF.md`
 
 **Phase 2 outcome (what Phase 3 inherits):**
@@ -75,6 +74,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 2 P06 | 1h | 3 tasks | 12 files |
 | Phase 2 P07 | 2h | 2 tasks | 10 files |
 | Phase 2 P8 | 2.5h | 3 tasks | 10 files |
+| Phase 3 P01 | 25min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -100,6 +100,10 @@ Recent decisions affecting current work:
 - [Phase 2]: 02-09: the four-value status vocabulary (existing/new-P2/planned-P3/deliberate-exclusion) makes 'documented but deliberately not built' a first-class testable state, so comprehensiveness has zero gaps without over-building the phase. The 15 planned-P3 slots are reserved strictly for the families D-01 defers to Phase 3; N9 non_standard_hebrew is mapped 'planned' (LLM phase, Phase 6), not conflated with them.
 - [Phase 2]: 02-09: the coverage test hardcodes the 3 new-P2 and 15 planned-P3 ground-truth sets on purpose — a future phase that promotes a family must consciously edit BOTH LANDSCAPE.md and the constants. A coverage gate that must be updated when coverage changes IS the honesty mechanism, not brittleness.
 - [Phase 2]: 02-09: audit_deps.py FAILS LOCALLY only (the pip-audit executable is not on this machine's PATH → fail-closed UNKNOWN), NOT on a real CVE. The real check `py -m pip_audit -r requirements.txt` is clean; CI installs pip-audit and runs the gate for real. The gate was left unmodified (deliberately fail-closed, parked pending user OK).
+- [Phase 3]: 03-01: `critical_weight` lives under `fitted` (not `held`) in calibration.yaml — it is a THIRD load-bearing threshold (measured: carries 9/64 critical-family detections via the danger floor), actively re-fit in 03-08 per D-07; only `fusion_scale` is truly held. This is the plan-checker's C4 fix and the honest key placement (RESEARCH Pattern 4's example had it under `held`).
+- [Phase 3]: 03-01: version stamps are non-circular by construction — RULESET_VERSION = rs_+sha256(parity.json bytes)[:12] (changes iff detection-data changes, so it can never be forgotten); MODEL_VERSION = cal_v<ver>_+sha256(canonical fitted+held VALUES)[:8] (hashing the generated file's own bytes would be circular since it contains MODEL_VERSION). emit_parity runs before emit_calibration so the same parity bytes are written and hashed.
+- [Phase 3]: 03-01: calibration bootstrap is seeded byte-equal to today's constants (0.62/0.30/0.40/1.0, fusion_scale 1.0) so the 03-04 orchestrator swap is provably behavior-preserving (zero verdict change); the real re-fit is 03-08. CALIB-01/CALIB-02 remain PENDING — this plan shipped only the artifact half (CALIB-01) and the emitter half (CALIB-02); runtime stamping is 03-04, the fit is 03-08. Not marked complete (honesty gate).
+- [Phase 3]: 03-01: adding calibration.yaml as a 5th REQUIRED SSOT doc broke test_compiler.py's temp-SSOT harness (build_model now loads+validates it), forcing lockstep updates to test_compiler.py (stage calibration.yaml in `_compile_with`) and test_schema_contracts.py (add it to EXPECTED so the 5th schema is covered by the Draft-2020-12 legality gate). SSOT-doc-set consumers must update together.
 
 ### Pending Todos
 
@@ -122,6 +126,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-20T15:46:57.112Z
-Stopped at: Phase 3 context gathered (corpus sourcing researched + locked)
-Resume file: .planning/phases/03-calibration-corpus/03-CONTEXT.md
+Last session: 2026-07-20T18:28:03.341Z
+Stopped at: Phase 3 plan 03-01 executed (calibration SSOT scaffold + version hashing; bootstrap = current constants)
+Resume file: .planning/phases/03-calibration-corpus/03-02-PLAN.md
