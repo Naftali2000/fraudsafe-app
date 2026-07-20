@@ -9,9 +9,12 @@ test proves three things — offline and deterministically:
      Draft 2020-12 documents (jsonschema.Draft202012Validator.check_schema).
   2. The taxonomy `channels` enum is a superset of backend.schema.Channel, so no
      family can declare a channel the verdict contract cannot carry.
-  3. The taxonomy `category` enum equals the union of categories actually used in
-     backend/detection/fraud_taxonomy.py (CATEGORIES) — so the schema can neither
-     silently accept an invalid category nor reject a shipping one.
+  3. The taxonomy `category` enum equals the union of categories actually used by
+     the shipping families (CATEGORIES) — so the schema can neither silently
+     accept an invalid category nor reject a shipping one. Since plan 02-04 that
+     list is derived from the compiled SSOT rather than hand-written, which makes
+     this a genuine two-artifact check: the hand-authored schema enum against the
+     categories the data actually uses.
 
 Run:  py tests/test_schema_contracts.py   (or via pytest)
 """
@@ -88,7 +91,7 @@ def check_category_matches_data() -> list[str]:
     if schema_categories != data_categories:
         only_schema = sorted(schema_categories - data_categories)
         only_data = sorted(data_categories - schema_categories)
-        return [f"taxonomy category enum != fraud_taxonomy CATEGORIES "
+        return [f"taxonomy category enum != the categories the families use "
                 f"(schema-only={only_schema}, data-only={only_data})"]
     return []
 

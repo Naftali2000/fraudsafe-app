@@ -127,11 +127,10 @@ jobs:
       - name: Compiler gate tests (integrity, bilingual, provenance, portability)
         run: python tests/test_compiler.py
 
-      # TEMPORARY (plan 02-03 -> retired by 02-04). While fraud_taxonomy.py is
-      # still the hand-written source AND detection-data/ is the new one, there
-      # are two copies of the same knowledge and they can drift apart between
-      # now and the engine swap. This proves they have not. 02-04 replaces the
-      # legacy literals with reads from the generated module, at which point
-      # there is no second copy — delete this step with the test file.
-      - name: SSOT equivalence (generated == fraud_taxonomy.py, pre-swap)
-        run: python tests/test_ssot_equivalence.py
+      # The generated-vs-fraud_taxonomy.py equivalence step that lived here was
+      # deleted by plan 02-04 along with its test file. It existed only while
+      # there were two hand-maintained copies of the same knowledge to compare;
+      # the engine now reads the generated module directly, so there is no second
+      # copy and the comparison had become one object against itself. From here
+      # the guarantee is the drift gate above (source and artifacts agree) plus
+      # the eval-harness job (the artifacts still detect what they used to).

@@ -26,9 +26,11 @@ What is proven here, offline and deterministically:
   7. Artifact parity  — taxonomy.py matches parity.json. tools/check_js_artifact.mjs
                         proves taxonomy.js matches the same manifest, so the two
                         together are a real Python-vs-JS parity proof.
-  8. Seed fidelity    — the compiled families are byte-equal to the shipping
-                        fraud_taxonomy.py literals they were migrated from. This
-                        is the behavioral-equivalence check 02-03 scales to 47.
+
+A former 8th check, seed fidelity, compared the compiled families against the
+hand-written fraud_taxonomy.py literals. Plan 02-04 deleted those literals, so
+the check became a comparison of one object with itself; see the note where it
+used to live. The eval harness now carries that guarantee.
 
 Run:  py tests/test_compiler.py   (or via pytest)
 """
@@ -300,36 +302,21 @@ def check_python_artifact_parity(fails: list[str]) -> None:
         fails.append("parity: homoglyph table differs from the manifest")
 
 
-# ---- 8. seed fidelity to the shipping taxonomy ----------------------------
-
-def check_seed_fidelity(fails: list[str]) -> None:
-    """The migrated families must be byte-equal to the literals they came from.
-
-    This is the behavioral-equivalence check in miniature: plan 02-03 migrates
-    all 47 families and swaps the engine over to the generated module, and it can
-    only claim "no behavior change" if the data really is identical.
-    """
-    from backend.detection import fraud_taxonomy as src
-    from backend.detection._generated import taxonomy as gen
-
-    for fam in gen.FAMILIES:
-        original = src.FAMILY_BY_ID.get(fam["id"])
-        if original is None:                                # a new family, not a migration
-            continue
-        for field in ("category", "base_weight", "action", "explain_en", "explain_he"):
-            if fam[field] != original[field]:
-                fails.append(f"seed fidelity: {fam['id']}.{field} drifted from fraud_taxonomy.py")
-        if fam["patterns"] != original["patterns"]:
-            fails.append(f"seed fidelity: {fam['id']} patterns drifted from fraud_taxonomy.py")
-        if tuple(fam["era"]) != tuple(original["era"]):
-            fails.append(f"seed fidelity: {fam['id']}.era drifted from fraud_taxonomy.py")
-    for rail_id, pattern in gen.PAYMENT_RAILS.items():
-        if rail_id in src.PAYMENT_RAILS and pattern != src.PAYMENT_RAILS[rail_id]:
-            fails.append(f"seed fidelity: rail {rail_id} drifted from fraud_taxonomy.py")
-    for tactic_id, row in gen.TACTIC_SIGNALS.items():
-        original = src.TACTIC_SIGNALS.get(tactic_id)
-        if original and (row[0] != original[0] or row[1] != original[1]):
-            fails.append(f"seed fidelity: tactic {tactic_id} drifted from fraud_taxonomy.py")
+# ---- (retired) 8. seed fidelity to the shipping taxonomy -------------------
+# `check_seed_fidelity` compared every compiled family, rail and tactic against
+# the hand-written literals in fraud_taxonomy.py. Plan 02-04 deleted those
+# literals and made fraud_taxonomy.py re-export the compiled module, so the
+# check began comparing each object with ITSELF: `gen.FAMILIES[i] != src.
+# FAMILY_BY_ID[...]` is `x != x`, always False. It could not fail — corrupting
+# a regex and a whole explain_en still printed "ok  seed fidelity" — which is
+# worse than no check, because a green tautology is read as evidence.
+#
+# What replaced it, and why nothing is actually lost: the compiler is
+# deterministic, so `python tools/compile_detection.py && git diff --exit-code`
+# (the CI drift gate) proves the artifacts still match detection-data/, and
+# tests/eval_harness.py proves the artifacts still detect what they used to.
+# Source-to-artifact and artifact-to-behaviour are both covered; only the
+# comparison against a file that no longer holds data is gone.
 
 
 # ---- runner ---------------------------------------------------------------
@@ -343,7 +330,6 @@ CHECKS = [
     ("js emit hygiene", check_js_emit_has_no_python_syntax),
     ("normalize single-sourcing", check_normalize_single_source),
     ("python artifact parity", check_python_artifact_parity),
-    ("seed fidelity", check_seed_fidelity),
 ]
 
 
@@ -394,7 +380,6 @@ def test_normalize_is_single_sourced():
 def test_artifacts_match_manifest_and_source():
     f = []
     check_python_artifact_parity(f)
-    check_seed_fidelity(f)
     assert f == []
 
 
