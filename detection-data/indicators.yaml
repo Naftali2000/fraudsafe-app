@@ -1,0 +1,57 @@
+# detection-data/indicators.yaml - payment rails + url/linguistic/struct tells (SSOT).
+#
+# HAND-EDITED SOURCE. Families reference these by id under indicators.{rails,url,
+# linguistic}; a dangling reference is a failed build. Rails compile into
+# PAYMENT_RAILS in the generated modules. Weight and evidence travel WITH the
+# indicator so the rail table stops being split across taxonomy.py + engine.py
+# (D-03b: nothing about detection data stays a hand-maintained Python literal).
+#
+# SEED: only the rails the seed families reference. Plan 02-03 migrates the rest.
+# Contract: detection-data/schema/indicators.schema.json
+version: 1
+
+indicators:
+  - id: bank_details
+    kind: rail
+    weight: 0.35
+    regex: '\b(account number|card number|cvv|full card details|card details|expiry date|online banking (password|login|credentials|details)|banking (password|credentials))\b'
+    flags: [i]
+    evidence:
+      en: 'Asks for full card or online-banking details — never share these.'
+      he: 'מבקש פרטי כרטיס מלאים או בנקאות מקוונת — לעולם אל תשתף אותם.'
+
+  - id: gift_card
+    kind: rail
+    weight: 0.42
+    regex: '\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\b|כרטיס(י|ים)?\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\s?פליי|קוד\s?מימוש'
+    flags: [i]
+    evidence:
+      en: 'Asks for payment in gift cards — a hallmark of scams; no real business is paid this way.'
+      he: 'מבקש תשלום בכרטיסי מתנה — סימן מובהק להונאה; אף עסק אמיתי לא מקבל תשלום כך.'
+
+  - id: otp
+    kind: rail
+    weight: 0.5
+    regex: '\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\s+with)?)(\s+me|\s+us)?(\s+the|\s+your|\s+a)?(\s+[\w-]+){0,3}?\s+(codes?|otp|passcodes?|pins?)\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד'
+    flags: [i]
+    evidence:
+      en: 'Asks for a one-time / verification code — the key to your account. Never share it.'
+      he: 'מבקש קוד חד-פעמי / אימות — המפתח לחשבון שלך. לעולם אל תשתף.'
+
+  - id: p2p_app
+    kind: rail
+    weight: 0.3
+    regex: '\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])'
+    flags: [i]
+    evidence:
+      en: 'Requests payment via an instant app (Zelle, Venmo, Cash App) where money can''t be recovered.'
+      he: 'מבקש תשלום דרך אפליקציה מיידית (זל, וונמו) שבה לא ניתן לשחזר כסף.'
+
+  - id: wire
+    kind: rail
+    weight: 0.32
+    regex: '\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\b|\bwire\s+(the\s+|your\s+)?(balance|funds|money|payment)\b|\b(transfer|move|send)\s+(the\s+|your\s+)?(balance|funds|money|savings|payment)\s+(to|via|now|today)\b'
+    flags: [i]
+    evidence:
+      en: 'Pushes a wire transfer (Western Union / bank wire) that can''t be recalled once sent.'
+      he: 'דוחף העברה בנקאית (ווסטרן יוניון / העברה) שלא ניתן לבטל לאחר השליחה.'

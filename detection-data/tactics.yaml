@@ -1,0 +1,61 @@
+# detection-data/tactics.yaml - the social-engineering levers registry (SSOT).
+#
+# HAND-EDITED SOURCE. Families reference these by id; a dangling reference is a
+# failed build (referential-integrity gate in tools/compile_detection.py).
+# Compiled into TACTIC_SIGNALS in backend/detection/_generated/taxonomy.py and
+# into frontend/detection/_generated/taxonomy.js - never edit those.
+#
+# SEED: this file currently holds only the levers the seed families reference.
+# Plan 02-03 migrates the full registry. Contract: schema/tactics.schema.json
+version: 1
+
+tactics:
+  - id: authority
+    names: { en: 'appeal to authority', he: 'סמכות' }
+    weight: 0.22
+    match:
+      - pattern: '\b(official|government|federal|irs|hmrc|police|court|legal action|law enforcement|tax office|social security|immigration|customs|the bank''?s? (security|fraud) team)\b'
+        flags: [i]
+    evidence:
+      en: 'It leans on an authority''s name to make you comply.'
+      he: 'זה נשען על שם של רשות כדי לגרום לך לציית.'
+
+  - id: fear
+    names: { en: 'fear of loss or punishment', he: 'פחד' }
+    weight: 0.24
+    match:
+      - pattern: '\b(arrest(ed)?|warrant|lawsuit|penalt|fine|deport|account (closed|frozen|blocked)|legal (action|consequences)|criminal|owe|debt)\b'
+        flags: [i]
+    evidence:
+      en: 'It uses fear of loss or punishment to override your judgement.'
+      he: 'זה משתמש בפחד מהפסד או עונש כדי לעקוף את שיקול הדעת שלך.'
+
+  - id: reward
+    names: { en: 'unearned reward', he: 'פיתוי בפרס' }
+    weight: 0.2
+    match:
+      - pattern: '\b(you(''?ve| have) (won|been selected)|congratulations|prize|reward|refund|compensation|inheritance|grant|free (gift|money|iphone|vacation))\b'
+        flags: [i]
+    evidence:
+      en: 'It dangles a reward you never earned to draw you in.'
+      he: 'זה מנופף בפרס שמעולם לא הרווחת כדי למשוך אותך.'
+
+  - id: secrecy
+    names: { en: 'enforced secrecy', he: 'סודיות' }
+    weight: 0.3
+    match:
+      - pattern: '\b(don''?t tell|keep (this|it) (secret|confidential|between us)|do not (share|discuss|mention)|stay on the (phone|line)|don''?t hang up|don''?t contact)\b'
+        flags: [i]
+    evidence:
+      en: 'It tells you to keep it secret and stay isolated — so no one warns you.'
+      he: 'זה אומר לך לשמור בסוד ולהישאר מבודד — כדי שאף אחד לא יזהיר אותך.'
+
+  - id: urgency
+    names: { en: 'urgency pressure', he: 'דחיפות' }
+    weight: 0.28
+    match:
+      - pattern: '\b(urgent|immediately|right away|within \d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\b'
+        flags: [i]
+    evidence:
+      en: 'It pressures you to act fast so you won''t stop to think.'
+      he: 'זה לוחץ עליך לפעול מהר כדי שלא תעצור לחשוב.'

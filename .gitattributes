@@ -1,0 +1,15 @@
+# Line endings for the detection-data single source of truth and its generated
+# artifacts are pinned to LF.
+#
+# This is load-bearing, not cosmetic. The CI drift gate (DATA-03) proves the
+# generated modules match their source by regenerating them and running
+# `git diff --exit-code`. tools/compile_detection.py always writes LF, so if a
+# contributor with core.autocrlf=false committed CRLF versions of these files,
+# the Linux CI runner would regenerate LF and the gate would fail forever on a
+# difference that is not a real drift. Pinning eol=lf makes the compiler a pure
+# function of its input on every platform, which is the whole premise of the gate.
+detection-data/**        text eol=lf
+tools/*.py               text eol=lf
+tools/*.mjs              text eol=lf
+backend/detection/_generated/**   text eol=lf
+frontend/detection/_generated/**  text eol=lf

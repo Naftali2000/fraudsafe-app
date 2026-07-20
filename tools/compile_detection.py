@@ -1,0 +1,968 @@
+#!/usr/bin/env python3
+"""FraudSafe detection-data compiler — the single source of truth, made real.
+
+Everything the engine knows about scams is authored ONCE as schema-validated YAML
+under `detection-data/`. This build-time compiler turns that one dataset into the
+two runtime modules the two engines import:
+
+    detection-data/*.yaml
+        ├─→ backend/detection/_generated/taxonomy.py    (Python engine)
+        ├─→ frontend/detection/_generated/taxonomy.js   (on-device JS engine)
+        └─→ backend/detection/_generated/parity.json    (the cross-runtime manifest)
+
+Why this exists (Phase 2, DATA-02/03/05): the Python and JS detectors used to be
+hand-maintained twins, and twins drift. A scam pattern fixed in Python but missed
+in JS is a user who gets a verdict on the server and silence on the device. The
+compiler makes that failure mode structurally impossible — one source, two emits,
+plus a `git diff --exit-code` CI gate that turns a stale or hand-edited artifact
+into a red build.
+
+    Run:      py tools/compile_detection.py
+    Verify:   node tools/check_js_artifact.mjs && py tests/test_compiler.py
+
+Build-time only. This module imports PyYAML and jsonschema; the artifacts it
+emits are pure, dependency-free Python/JS, so neither package ever touches the
+live /api/analyze request path (threat T-02-02d).
+
+Compile gates (D-08 + D-07) — any failure exits non-zero and writes nothing:
+
+  1. JSON-Schema        each document validated against detection-data/schema/*.schema.json
+                        (Draft 2020-12): fields, enums, numeric ranges, id shapes.
+  2. Referential integrity  every tactics[]/indicators.*[]/supersedes[]/action reference
+                        resolves to a real id (actions resolve against backend/i18n.py, so
+                        a family can never point at an action with no user-facing text);
+                        ids are unique within each registry.
+  3. Bilingual completeness  any en string with an empty/missing he counterpart is rejected.
+                        The schema enforces this per-field; the compiler is the cross-file
+                        backstop that protects the bilingual promise (Signal.text_he falls
+                        back to EN at runtime, which would hide the omission).
+  4. Provenance         every examples[].provenance is verbatim|reconstructed, so a
+                        reconstruction can never be presented to a user as a real capture (D-12).
+  5. Regex portability  the sharp edge — see _lint_portability(). Python `re` and JS
+                        `RegExp` are NOT the same language, and a pattern that silently
+                        means something different in the two runtimes is exactly the drift
+                        this whole directory exists to kill.
+
+Determinism (why the drift gate works at all): families/registries are sorted by
+id, dict keys are emitted in a fixed order, floats use round-trip repr, and NO
+timestamp or host detail is ever written. Re-running the compiler on unchanged
+input produces byte-identical files, so `git diff --exit-code` means precisely
+"the artifacts match the source" and nothing else.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "detection-data"
+SCHEMA_DIR = DATA / "schema"
+PY_OUT = ROOT / "backend" / "detection" / "_generated" / "taxonomy.py"
+JS_OUT = ROOT / "frontend" / "detection" / "_generated" / "taxonomy.js"
+PARITY_OUT = ROOT / "backend" / "detection" / "_generated" / "parity.json"
+
+sys.path.insert(0, str(ROOT))
+
+
+class CompileError(Exception):
+    """A gate rejected the SSOT. The message names the offending id and field."""
+
+
+# ---- regex portability (D-07) ---------------------------------------------
+# Python `re` and JS `RegExp` overlap but are not the same language. These are
+# the divergences that actually bite a bilingual detector; each entry is either
+# translated on the JS emit or rejected outright at compile time.
+
+# Hebrew block + Hebrew presentation forms. `\b` is ASCII-only in JS, so a
+# `\b` touching one of these is the classic silent-divergence bug.
+_HEBREW_RE = re.compile(r"[֐-׿יִ-ﭏ]")
+
+# Constructs with no JS equivalent — `new RegExp` throws or means something else.
+_UNPORTABLE = [
+    (re.compile(r"\(\?[aiLmsux]+\)"),
+     "inline flag group (?i) has no JS equivalent — put the flag in the `flags:` field instead"),
+    (re.compile(r"\(\?>"),
+     "atomic group (?>...) is not valid JS"),
+    (re.compile(r"\(\?#"),
+     "inline comment (?#...) is not valid JS"),
+    (re.compile(r"\\[AZz]"),
+     r"\A / \Z / \z have no JS equivalent — use ^ and $"),
+]
+
+_HEB_BOUNDARY_HINT = "(?<![א-ת])…(?![א-ת])"
+
+
+def _iter_boundaries(pattern: str):
+    """Yield the index of every ASCII ``\\b`` that is a real word-boundary assertion.
+
+    Skips ``\\\\b`` (an escaped backslash then a literal b) and ``[\\b]`` (backspace
+    inside a character class), because neither is a boundary assertion.
+    """
+    i, n, in_class = 0, len(pattern), False
+    while i < n:
+        c = pattern[i]
+        if c == "\\":
+            if i + 1 < n and pattern[i + 1] == "b" and not in_class:
+                yield i
+            i += 2
+            continue
+        if in_class:
+            if c == "]":
+                in_class = False
+        elif c == "[":
+            in_class = True
+        i += 1
+
+
+# Group openers we look *through* when asking "what is next to this \b?" —
+# `\b(ביט)` and `\b(?:ביט)` are just as broken as `\bביט`, because a group is
+# transparent: the first thing actually matched is still the Hebrew letter.
+_GROUP_OPEN = re.compile(r"\((\?P<\w+>|\?<\w+>|\?<[=!]|\?[:=!])?")
+
+# Alternation is NOT transparent, and this is the subtlety the lint turns on.
+# In `\b(gift cards?)\b|כרטיס מתנה` the second `\b` closes the ENGLISH branch;
+# the Hebrew alternative that follows the `|` is a separate branch the boundary
+# never touches. Treating `|` as skippable would reject that perfectly portable
+# pattern — which is how most of the shipping rails are written.
+
+
+def _class_span(pattern: str, start: int) -> int:
+    """Return the index just past the character class opening at ``start``."""
+    i = start + 1
+    if i < len(pattern) and pattern[i] == "^":
+        i += 1
+    if i < len(pattern) and pattern[i] == "]":       # a leading ] is literal
+        i += 1
+    while i < len(pattern):
+        if pattern[i] == "\\":
+            i += 2
+            continue
+        if pattern[i] == "]":
+            return i + 1
+        i += 1
+    return len(pattern)
+
+
+def _paren_map(pattern: str) -> dict[int, int]:
+    """close-index -> open-index for every group, skipping escapes and classes."""
+    stack: list[int] = []
+    pairs: dict[int, int] = {}
+    i, n = 0, len(pattern)
+    while i < n:
+        c = pattern[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == "[":
+            i = _class_span(pattern, i)
+            continue
+        if c == "(":
+            stack.append(i)
+        elif c == ")" and stack:
+            pairs[i] = stack.pop()
+        i += 1
+    return pairs
+
+
+def _group_span(pattern: str, open_idx: int, pairs: dict[int, int]) -> tuple[int, int]:
+    """(first index inside the group, index of its closing paren)."""
+    inner = _GROUP_OPEN.match(pattern, open_idx).end()
+    for close, opener in pairs.items():
+        if opener == open_idx:
+            return inner, close
+    return inner, len(pattern)
+
+
+def _alternatives(pattern: str, inner: int, close: int) -> list[tuple[int, int]]:
+    """Top-level alternative spans inside a group: `(a|b|c)` -> three spans."""
+    spans, start, depth, i = [], inner, 0, inner
+    while i < close:
+        c = pattern[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == "[":
+            i = _class_span(pattern, i)
+            continue
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+        elif c == "|" and depth == 0:
+            spans.append((start, i))
+            start = i + 1
+        i += 1
+    spans.append((start, close))
+    return spans
+
+
+def _hebrew_after(pattern: str, j: int, limit: int, pairs: dict, depth: int = 0) -> bool:
+    """Can a Hebrew character be the very next thing matched at position ``j``?
+
+    Descends into groups and checks EVERY alternative, so `\\b(bank|בנק)` is
+    caught even though its first branch is English.
+    """
+    if depth > 12 or j >= limit:
+        return False
+    c = pattern[j]
+    if c == "(":
+        inner, close = _group_span(pattern, j, pairs)
+        return any(_hebrew_after(pattern, s, e, pairs, depth + 1)
+                   for s, e in _alternatives(pattern, inner, close))
+    if c == "[":
+        return bool(_HEBREW_RE.search(pattern[j:_class_span(pattern, j)]))
+    if c == "\\":
+        return False                                  # an escape is never a letter
+    return bool(_HEBREW_RE.match(c))
+
+
+def _hebrew_before(pattern: str, j: int, low: int, pairs: dict, depth: int = 0) -> bool:
+    """Can a Hebrew character be the last thing matched before position ``j``?"""
+    if depth > 12 or j < low:
+        return False
+    while j >= low and pattern[j] in "*+?":           # step back over quantifiers
+        j -= 1
+    if j >= low and pattern[j] == "}":                # ...and over {0,25}
+        k = pattern.rfind("{", low, j)
+        j = k - 1 if k != -1 else j
+    if j < low:
+        return False
+    c = pattern[j]
+    if c == ")":
+        open_idx = pairs.get(j)
+        if open_idx is None:
+            return False
+        inner, close = _group_span(pattern, open_idx, pairs)
+        return any(_hebrew_before(pattern, e - 1, s, pairs, depth + 1)
+                   for s, e in _alternatives(pattern, inner, close))
+    if c == "]":
+        k = j
+        while k >= low:
+            if pattern[k] == "[" and _unescaped(pattern, k):
+                return bool(_HEBREW_RE.search(pattern[k:j + 1]))
+            k -= 1
+        return False
+    if j > low and pattern[j - 1] == "\\" and _unescaped(pattern, j - 1):
+        return False                                  # part of an escape sequence
+    return bool(_HEBREW_RE.match(c))
+
+
+# Belt-and-braces: the structural walk above follows the regex grammar, but a
+# `\b` can also sit against Hebrew ACROSS a group edge (`(foo\b)ביט`), which the
+# walk does not model. Nothing downstream can catch this — a `\b`-next-to-Hebrew
+# regex is valid JS syntax, so `new RegExp` compiles it happily and it simply
+# matches different text. These two cheap checks close the gap: if only pure
+# group punctuation (never `|`, never a literal) separates the two, reject.
+# They are anchored at a REAL boundary index, never pattern-matched loose over
+# the whole string, so an escaped `\\b` is not mistaken for an assertion.
+_BRIDGE_AFTER = re.compile(r"[()?:=!<>]*[֐-׿]")
+_BRIDGE_BEFORE = re.compile(r"[֐-׿][()?:=!<>]*$")
+
+
+def _lint_portability(pattern: str, flags: list[str], where: str) -> None:
+    """Reject a pattern that would not mean the same thing under JS ``RegExp``.
+
+    The headline rule (D-07): an ASCII ``\\b`` adjacent to Hebrew. In Python `re`
+    a word boundary is Unicode-aware, so ``\\bביטוח\\b`` behaves as intended; in JS
+    ``\\b`` is defined over ``[A-Za-z0-9_]`` only, so every Hebrew letter counts as a
+    non-word character and the boundary fires *inside* the word. The pattern then
+    matches different text in the two runtimes with no error anywhere — the exact
+    silent drift the SSOT exists to prevent. The fix is the explicit form
+    ``(?<![א-ת])…(?![א-ת])`` that normalize.py already uses for ``ביט``.
+    """
+    if "x" in flags:
+        raise CompileError(
+            f"{where}: verbose/extended flag 'x' has no JS equivalent — "
+            "write the pattern without whitespace/comments"
+        )
+    for rx, why in _UNPORTABLE:
+        if rx.search(pattern):
+            raise CompileError(f"{where}: {why}\n  pattern: {pattern}")
+    pairs = _paren_map(pattern)
+    n = len(pattern)
+    for i in _iter_boundaries(pattern):
+        if (_hebrew_after(pattern, i + 2, n, pairs)
+                or _hebrew_before(pattern, i - 1, 0, pairs)
+                or _BRIDGE_AFTER.match(pattern, i + 2)
+                or _BRIDGE_BEFORE.search(pattern[:i])):
+            raise CompileError(
+                f"{where}: ASCII \\b is adjacent to Hebrew — JS \\b is ASCII-only, so it "
+                f"fires INSIDE a Hebrew word and this pattern matches different text in "
+                f"the two engines (silently — it is valid JS).\n"
+                f"  pattern: {pattern}\n"
+                f"  use explicit Hebrew boundaries instead: {_HEB_BOUNDARY_HINT}"
+            )
+    try:
+        re.compile(pattern)
+    except re.error as exc:                            # pragma: no cover - authoring bug
+        raise CompileError(f"{where}: not a valid Python regex ({exc})\n  pattern: {pattern}")
+
+
+def _unescaped(pattern: str, idx: int) -> bool:
+    """True when the char at ``idx`` is not escaped by a preceding backslash run."""
+    k, n = idx - 1, 0
+    while k >= 0 and pattern[k] == "\\":
+        n += 1
+        k -= 1
+    return n % 2 == 0
+
+
+def to_js_regex(pattern: str) -> str:
+    """Translate a Python regex source into its JS ``RegExp`` equivalent.
+
+    Python spells named groups ``(?P<name>…)`` and their backreferences ``(?P=name)``;
+    JS spells them ``(?<name>…)`` and ``\\k<name>``. Everything else that survives
+    _lint_portability() is already common to both dialects.
+    """
+    def group(m):
+        return m.group(0) if not _unescaped(pattern, m.start()) else "(?<%s>" % m.group(1)
+
+    def backref(m):
+        return m.group(0) if not _unescaped(pattern, m.start()) else "\\k<%s>" % m.group(1)
+
+    out = re.sub(r"\(\?P<(\w+)>", group, pattern)
+    return re.sub(r"\(\?P=(\w+)\)", backref, out)
+
+
+def js_flags(flags: list[str]) -> str:
+    """Data flags -> a JS flag string, in a fixed order so the emit is stable."""
+    return "".join(f for f in "gimsuy" if f in flags)
+
+
+# ---- load + validate -------------------------------------------------------
+
+def _load_yaml(name: str) -> dict:
+    import yaml
+    path = DATA / name
+    if not path.exists():
+        raise CompileError(f"missing SSOT document: {path.relative_to(ROOT)}")
+    with path.open(encoding="utf-8") as fh:
+        return yaml.safe_load(fh) or {}
+
+
+def _validate(doc: dict, schema_name: str, label: str) -> None:
+    from jsonschema import Draft202012Validator
+    with (SCHEMA_DIR / schema_name).open(encoding="utf-8") as fh:
+        schema = json.load(fh)
+    validator = Draft202012Validator(schema)
+    errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
+    if errors:
+        detail = "\n".join(
+            "  at %s: %s" % ("/".join(str(p) for p in e.absolute_path) or "<root>", e.message)
+            for e in errors[:12]
+        )
+        raise CompileError(f"{label} failed schema validation ({len(errors)} error(s)):\n{detail}")
+
+
+# ---- the custom gates (D-08) ----------------------------------------------
+
+def _gate_bilingual(node: dict | None, where: str) -> None:
+    """Reject an `en` string whose `he` counterpart is missing or blank."""
+    if not node:
+        return
+    en, he = (node.get("en") or "").strip(), (node.get("he") or "").strip()
+    if en and not he:
+        raise CompileError(
+            f"{where}: has English text but no Hebrew. Every user-visible string is "
+            "bilingual by contract — Signal.text_he falls back to EN at runtime, which "
+            "would hide the gap instead of surfacing it."
+        )
+
+
+def _gate_provenance(examples: list[dict] | None, where: str) -> None:
+    for n, ex in enumerate(examples or []):
+        prov = ex.get("provenance")
+        if prov not in ("verbatim", "reconstructed"):
+            raise CompileError(
+                f"{where}.examples[{n}]: provenance must be 'verbatim' or 'reconstructed' "
+                f"(got {prov!r}). A reconstruction must never reach a user as a real capture."
+            )
+
+
+def _known_actions() -> set[str]:
+    """Selectable recommended-action keys, read from the shipping i18n table.
+
+    Resolving `action` against backend/i18n.py (rather than a list duplicated here)
+    is what makes the gate meaningful: a family pointing at an action with no
+    user-facing text would silently fall back to the generic "_danger" line.
+    """
+    from backend.i18n import ACTIONS
+    en = {k for k in ACTIONS["en"] if not k.startswith("_")}
+    he = {k for k in ACTIONS["he"] if not k.startswith("_")}
+    missing = sorted(en - he)
+    if missing:
+        raise CompileError(f"backend/i18n.py: actions missing a Hebrew translation: {missing}")
+    return en
+
+
+def _unique_ids(items: list[dict], label: str) -> None:
+    seen: set[str] = set()
+    for item in items:
+        i = item["id"]
+        if i in seen:
+            raise CompileError(f"{label}: duplicate id {i!r}")
+        seen.add(i)
+
+
+# ---- model -----------------------------------------------------------------
+
+def build_model() -> dict:
+    """Load, validate, gate and normalize the SSOT into one in-memory model.
+
+    Both emitters and the parity manifest are derived from this single object, so
+    the Python artifact, the JS artifact and the manifest cannot disagree about a
+    weight or an id by construction.
+    """
+    taxonomy = _load_yaml("taxonomy.yaml")
+    tactics = _load_yaml("tactics.yaml")
+    indicators = _load_yaml("indicators.yaml")
+    normalize = _load_yaml("normalize.yaml")
+
+    _validate(taxonomy, "taxonomy.schema.json", "detection-data/taxonomy.yaml")
+    _validate(tactics, "tactics.schema.json", "detection-data/tactics.yaml")
+    _validate(indicators, "indicators.schema.json", "detection-data/indicators.yaml")
+    _validate(normalize, "normalize.schema.json", "detection-data/normalize.yaml")
+
+    fams = sorted(taxonomy["families"], key=lambda f: f["id"])
+    tacs = sorted(tactics["tactics"], key=lambda t: t["id"])
+    inds = sorted(indicators["indicators"], key=lambda i: i["id"])
+    _unique_ids(fams, "taxonomy.yaml")
+    _unique_ids(tacs, "tactics.yaml")
+    _unique_ids(inds, "indicators.yaml")
+
+    tactic_ids = {t["id"] for t in tacs}
+    indicator_ids = {i["id"] for i in inds}
+    actions = _known_actions()
+
+    # ---- tactics
+    out_tactics = []
+    for t in tacs:
+        where = f"tactic {t['id']}"
+        _gate_bilingual(t.get("names"), where + ".names")
+        _gate_bilingual(t.get("evidence"), where + ".evidence")
+        for dangling in sorted(set(t.get("supersedes") or []) - tactic_ids):
+            raise CompileError(f"{where}.supersedes: unknown tactic id {dangling!r}")
+        pats = []
+        for n, m in enumerate(t["match"]):
+            flags = list(m.get("flags") or ["i"])
+            _lint_portability(m["pattern"], flags, f"{where}.match[{n}]")
+            pats.append({"pattern": m["pattern"], "flags": flags,
+                         "target": m.get("target", "raw")})
+        out_tactics.append({
+            "id": t["id"], "weight": float(t["weight"]),
+            "arc_level": bool(t.get("arc_level", False)),
+            "name_en": t["names"]["en"], "name_he": t["names"]["he"],
+            "evidence_en": t["evidence"]["en"], "evidence_he": t["evidence"]["he"],
+            "supersedes": sorted(t.get("supersedes") or []), "match": pats,
+        })
+
+    # ---- indicators
+    out_indicators = []
+    for i in inds:
+        where = f"indicator {i['id']}"
+        _gate_bilingual(i.get("evidence"), where + ".evidence")
+        flags = list(i.get("flags") or ["i"])
+        if i.get("regex"):
+            _lint_portability(i["regex"], flags, where + ".regex")
+        out_indicators.append({
+            "id": i["id"], "kind": i["kind"], "weight": float(i["weight"]),
+            "regex": i.get("regex"), "flags": flags, "target": i.get("target", "raw"),
+            "heuristic": i.get("heuristic"), "params": i.get("params"),
+            "evidence_en": i["evidence"]["en"], "evidence_he": i["evidence"]["he"],
+        })
+
+    # ---- families
+    out_families = []
+    for f in fams:
+        where = f"family {f['id']}"
+        _gate_bilingual(f.get("names"), where + ".names")
+        _gate_bilingual(f.get("evidence"), where + ".evidence")
+        _gate_provenance(f.get("examples"), where)
+
+        if f["action"] not in actions:
+            raise CompileError(
+                f"{where}.action: unknown action key {f['action']!r}. Known keys "
+                f"(backend/i18n.py ACTIONS): {sorted(actions)}"
+            )
+        for dangling in sorted(set(f.get("tactics") or []) - tactic_ids):
+            raise CompileError(f"{where}.tactics: unknown tactic id {dangling!r}")
+        ind = f.get("indicators") or {}
+        for bucket in ("rails", "url", "linguistic"):
+            for dangling in sorted(set(ind.get(bucket) or []) - indicator_ids):
+                raise CompileError(f"{where}.indicators.{bucket}: unknown indicator id {dangling!r}")
+
+        pats = []
+        for n, m in enumerate(f["match"]):
+            flags = list(m.get("flags") or ["i"])
+            _lint_portability(m["pattern"], flags, f"{where}.match[{n}]")
+            pats.append({"pattern": m["pattern"], "flags": flags,
+                         "target": m.get("target", "raw")})
+
+        variants = []
+        for v in sorted(f.get("variants") or [], key=lambda v: v["id"]):
+            _gate_provenance(v.get("examples"), f"{where}.variant {v['id']}")
+            vpats = []
+            for n, m in enumerate(v.get("add_match") or []):
+                flags = list(m.get("flags") or ["i"])
+                _lint_portability(m["pattern"], flags, f"{where}.variant {v['id']}.add_match[{n}]")
+                vpats.append({"pattern": m["pattern"], "flags": flags,
+                              "target": m.get("target", "raw")})
+            variants.append({"id": v["id"], "note": v.get("note"), "match": vpats,
+                             "examples": v.get("examples") or []})
+
+        era = f.get("era") or {}
+        out_families.append({
+            "id": f["id"], "name": f["names"]["en"], "name_he": f["names"]["he"],
+            "category": f["category"], "subcategory": f.get("subcategory"),
+            "regions": list(f.get("regions") or ["global"]),
+            "era": (int(era.get("first_seen", 0)), bool(era.get("active", True))),
+            "channels": list(f["channels"]), "risk_tier": f.get("risk_tier"),
+            "base_weight": float(f["base_weight"]),
+            "match": pats,
+            "payment_rails": list(ind.get("rails") or []),
+            "url_indicators": list(ind.get("url") or []),
+            "linguistic_indicators": list(ind.get("linguistic") or []),
+            "tactics": list(f.get("tactics") or []),
+            "aliases": list(f.get("aliases") or []),
+            "examples": list(f.get("examples") or []),
+            "variants": variants,
+            "action": f["action"],
+            "explain_en": f["evidence"]["en"], "explain_he": f["evidence"]["he"],
+        })
+
+    return {
+        "versions": {
+            "taxonomy": taxonomy.get("version", 1), "tactics": tactics.get("version", 1),
+            "indicators": indicators.get("version", 1), "normalize": normalize.get("version", 1),
+        },
+        "families": out_families,
+        "tactics": out_tactics,
+        "indicators": out_indicators,
+        "normalize": _build_normalize(normalize),
+    }
+
+
+_CODEPOINT_KEY = re.compile(r"^U\+([0-9A-Fa-f]{4,6})$")
+
+
+def _decode_key(key: str) -> str:
+    """`U+200B` -> the character. Any other key is taken literally.
+
+    Homoglyph and invisible tables are authored as codepoints on purpose: a table
+    of look-alike characters written with literal look-alikes cannot be reviewed,
+    because that is precisely what a homoglyph is.
+    """
+    m = _CODEPOINT_KEY.match(key)
+    return chr(int(m.group(1), 16)) if m else key
+
+
+def _build_normalize(doc: dict) -> dict:
+    out: dict[str, dict[str, str]] = {}
+    for table in ("homoglyph", "invisible", "leet", "hebrew_final_form", "translit"):
+        rows: dict[str, str] = {}
+        for raw_key, value in (doc.get(table) or {}).items():
+            if isinstance(value, list):
+                for variant in value:
+                    rows[_decode_key(variant)] = _decode_key(raw_key)
+            else:
+                rows[_decode_key(raw_key)] = value
+        out[table] = dict(sorted(rows.items()))
+    for ch in out["invisible"]:
+        if len(ch) != 1:
+            raise CompileError(
+                f"normalize.yaml invisible: {ch!r} is not a single character — the table "
+                "compiles into a str.translate() map keyed by codepoint"
+            )
+    return out
+
+
+# ---- deterministic Python emit --------------------------------------------
+
+def _pystr(s: str) -> str:
+    """A stable Python string literal: raw form for regexes, repr otherwise."""
+    if "\\" in s and '"' not in s and "\n" not in s and not s.endswith("\\"):
+        return 'r"%s"' % s
+    return repr(s)
+
+
+def _escaped_char(ch: str) -> str:
+    """`\\uXXXX` for a single character — used for the normalize table keys.
+
+    Confusable and invisible characters are ALWAYS escaped in both artifacts. A
+    generated file containing a raw zero-width space or a raw Cyrillic 'а' is a
+    file nobody can review, which is the tampering surface these artifacts are
+    gated against (threat T-02-02a).
+    """
+    return "\\u%04x" % ord(ch) if ord(ch) <= 0xFFFF else "\\U%08x" % ord(ch)
+
+
+def _pyval(v, indent: int = 0) -> str:
+    pad = "    " * indent
+    inner = "    " * (indent + 1)
+    if isinstance(v, str):
+        return _pystr(v)
+    if isinstance(v, bool) or v is None:
+        return {True: "True", False: "False", None: "None"}[v]
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, float):
+        return repr(v)
+    if isinstance(v, tuple):
+        return "(%s)" % ", ".join(_pyval(x, indent) for x in v)
+    if isinstance(v, list):
+        if not v:
+            return "[]"
+        if all(isinstance(x, (str, int, float, bool)) for x in v):
+            one = "[%s]" % ", ".join(_pyval(x, indent) for x in v)
+            if len(one) + len(pad) <= 96:
+                return one
+        return "[\n%s\n%s]" % (
+            ",\n".join(inner + _pyval(x, indent + 1) for x in v), pad)
+    if isinstance(v, dict):
+        if not v:
+            return "{}"
+        return "{\n%s\n%s}" % (
+            ",\n".join("%s%s: %s" % (inner, _pystr(k), _pyval(v[k], indent + 1))
+                       for k in v),
+            pad)
+    raise CompileError(f"cannot serialize {type(v).__name__}")  # pragma: no cover
+
+
+_FAMILY_ORDER = ["id", "name", "name_he", "category", "subcategory", "regions", "era",
+                 "channels", "risk_tier", "base_weight", "patterns", "match",
+                 "payment_rails", "url_indicators", "linguistic_indicators", "tactics",
+                 "aliases", "examples", "variants", "action", "explain_en", "explain_he"]
+
+_BANNER_PY = '''"""GENERATED FILE — DO NOT EDIT.
+
+Compiled from the detection-data/ single source of truth by tools/compile_detection.py.
+Hand-edit detection-data/*.yaml and re-run the compiler:
+
+    py tools/compile_detection.py
+
+Any change made here directly is destroyed by the next compile, and the CI
+drift gate ("Detection-data drift gate") fails the build the moment this file
+stops matching the source it was generated from.
+
+Pure Python with no third-party imports: the compiler needs PyYAML and
+jsonschema, this artifact needs neither, so the live request path stays clean.
+"""
+'''
+
+
+def emit_python(model: dict) -> str:
+    fams = []
+    for f in model["families"]:
+        row = dict(f)
+        row["patterns"] = [m["pattern"] for m in f["match"]]
+        fams.append({k: row[k] for k in _FAMILY_ORDER if k in row})
+
+    rails = {i["id"]: i["regex"] for i in model["indicators"]
+             if i["kind"] == "rail" and i["regex"]}
+    rail_weight = {i["id"]: i["weight"] for i in model["indicators"] if i["kind"] == "rail"}
+    rail_text = {i["id"]: (i["evidence_en"], i["evidence_he"])
+                 for i in model["indicators"] if i["kind"] == "rail"}
+    tactic_signals = {t["id"]: (t["match"][0]["pattern"], t["weight"],
+                                t["evidence_en"], t["evidence_he"])
+                      for t in model["tactics"]}
+    indicators = {i["id"]: {k: i[k] for k in
+                            ("kind", "weight", "regex", "flags", "target", "heuristic",
+                             "params", "evidence_en", "evidence_he")}
+                  for i in model["indicators"]}
+    categories = sorted({f["category"] for f in model["families"]})
+    norm = model["normalize"]
+
+    def table(rows: dict, as_ordinals: bool = False) -> str:
+        if not rows:
+            return "{}"
+        body = ",\n".join(
+            '    %s: %s' % (
+                ("0x%04X" % ord(k)) if as_ordinals else ('"%s"' % _escaped_char(k)),
+                "None" if as_ordinals else _pystr(v))
+            for k, v in sorted(rows.items(), key=lambda kv: kv[0]))
+        return "{\n%s,\n}" % body
+
+    out = [_BANNER_PY]
+    out.append("from __future__ import annotations\n")
+    out.append("SOURCE_VERSIONS = %s\n" % _pyval(dict(sorted(model["versions"].items()))))
+    out.append("# ---- fraud families ------------------------------------------------------")
+    out.append("FAMILIES = %s\n" % _pyval(fams))
+    out.append("# ---- registries ----------------------------------------------------------")
+    out.append("PAYMENT_RAILS = %s\n" % _pyval(dict(sorted(rails.items()))))
+    out.append("RAIL_WEIGHT = %s\n" % _pyval(dict(sorted(rail_weight.items()))))
+    out.append("RAIL_TEXT = %s\n" % _pyval(dict(sorted(rail_text.items()))))
+    out.append("TACTIC_SIGNALS = %s\n" % _pyval(dict(sorted(tactic_signals.items()))))
+    out.append("INDICATORS = %s\n" % _pyval(dict(sorted(indicators.items()))))
+    out.append("# ---- anti-evasion normalization (detection-data/normalize.yaml) ----------")
+    out.append("# Keys are escaped codepoints on purpose — a table of look-alike characters")
+    out.append("# written with literal look-alikes cannot be reviewed.")
+    out.append("HOMOGLYPH = %s\n" % table(norm["homoglyph"]))
+    out.append("# str.translate() map: codepoint -> None (delete).")
+    out.append("INVISIBLE = %s\n" % table(norm["invisible"], as_ordinals=True))
+    out.append("LEET = %s\n" % table(norm["leet"]))
+    out.append("HEBREW_FINAL_FORM = %s\n" % table(norm["hebrew_final_form"]))
+    out.append("TRANSLIT = %s\n" % table(norm["translit"]))
+    out.append("# ---- convenience lookups -------------------------------------------------")
+    out.append('FAMILY_BY_ID = {f["id"]: f for f in FAMILIES}')
+    out.append("CATEGORIES = %s\n" % _pyval(categories))
+    out.append('''
+def eras_span() -> tuple[int, int]:
+    """(earliest first_seen, current year) — the "30 years of scams" view."""
+    from datetime import date
+    years = [f["era"][0] for f in FAMILIES]
+    return (min(years), date.today().year)
+''')
+    return "\n".join(out)
+
+
+# ---- deterministic JS emit -------------------------------------------------
+
+def _jsstr(s: str) -> str:
+    """A JS string literal. Printable non-ASCII (Hebrew) stays readable; control,
+    format and confusable characters are escaped so they are visible in review."""
+    out = []
+    for ch in s:
+        if ch in '"\\':
+            out.append("\\" + ch)
+        elif ch == "\n":
+            out.append("\\n")
+        elif ch == "\r":
+            out.append("\\r")
+        elif ch == "\t":
+            out.append("\\t")
+        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
+            out.append("\\u%04x" % ord(ch))
+        elif unicodedata.category(ch) in ("Cf", "Co", "Cs", "Zs") and ch != " ":
+            out.append("\\u%04x" % ord(ch))
+        elif ch in (" ", " "):
+            out.append("\\u%04x" % ord(ch))
+        else:
+            out.append(ch)
+    return '"%s"' % "".join(out)
+
+
+def _jsval(v, indent: int = 0) -> str:
+    pad, inner = "  " * indent, "  " * (indent + 1)
+    if isinstance(v, str):
+        return _jsstr(v)
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v) if isinstance(v, float) else str(v)
+    if isinstance(v, tuple):
+        v = list(v)
+    if isinstance(v, list):
+        if not v:
+            return "[]"
+        if all(isinstance(x, (str, int, float, bool)) for x in v):
+            one = "[%s]" % ", ".join(_jsval(x) for x in v)
+            if len(one) + len(pad) <= 96:
+                return one
+        return "[\n%s\n%s]" % (",\n".join(inner + _jsval(x, indent + 1) for x in v), pad)
+    if isinstance(v, dict):
+        if not v:
+            return "{}"
+        return "{\n%s\n%s}" % (
+            ",\n".join("%s%s: %s" % (inner, _jsstr(str(k)), _jsval(v[k], indent + 1))
+                       for k in v), pad)
+    raise CompileError(f"cannot serialize {type(v).__name__} to JS")  # pragma: no cover
+
+
+def _js_regex(pattern: str, flags: list[str]) -> str:
+    """A `new RegExp(...)` expression. Constructing it at load time means a broken
+    pattern throws where it is obvious, not silently fails to match at runtime."""
+    return "new RegExp(%s, %s)" % (_jsstr(to_js_regex(pattern)), _jsstr(js_flags(flags)))
+
+
+_BANNER_JS = """/* GENERATED FILE - DO NOT EDIT.
+ *
+ * Compiled from the detection-data/ single source of truth by
+ * tools/compile_detection.py. Hand-edit detection-data/*.yaml and re-run:
+ *
+ *     py tools/compile_detection.py
+ *
+ * Any change made here directly is destroyed by the next compile, and the CI
+ * drift gate ("Detection-data drift gate") fails the build the moment this file
+ * stops matching the source it was generated from.
+ *
+ * This is the on-device (Capacitor WebView) half of the detection knowledge
+ * base. Every pattern here was linted for Python-re vs JS-RegExp portability at
+ * compile time - notably, an ASCII \\b is never allowed next to a Hebrew letter,
+ * because JS word boundaries are ASCII-only and would fire mid-word. Weights are
+ * emitted as the identical numbers the Python engine uses, so the two engines
+ * score a message the same way.
+ *
+ * Loads with no build step: CommonJS `require` under Node, or a plain
+ * <script src> that publishes globalThis.FRAUDSAFE_TAXONOMY in the browser.
+ * File encoding is UTF-8.
+ */
+"""
+
+
+def emit_js(model: dict) -> str:
+    fams = []
+    for f in model["families"]:
+        fams.append({
+            "id": f["id"], "name": f["name"], "nameHe": f["name_he"],
+            "category": f["category"], "subcategory": f["subcategory"],
+            "regions": f["regions"], "era": {"firstSeen": f["era"][0], "active": f["era"][1]},
+            "channels": f["channels"], "riskTier": f["risk_tier"],
+            "baseWeight": f["base_weight"],
+            "paymentRails": f["payment_rails"], "urlIndicators": f["url_indicators"],
+            "linguisticIndicators": f["linguistic_indicators"], "tactics": f["tactics"],
+            "aliases": f["aliases"], "action": f["action"],
+            "explainEn": f["explain_en"], "explainHe": f["explain_he"],
+        })
+
+    lines = [_BANNER_JS, '"use strict";', ""]
+    lines.append("const FRAUDSAFE_TAXONOMY = (function () {")
+    lines.append("  const SOURCE_VERSIONS = %s;" % _jsval(dict(sorted(model["versions"].items())), 1))
+    lines.append("")
+    lines.append("  const FAMILIES = %s;" % _jsval(fams, 1))
+    lines.append("")
+    lines.append("  // Patterns are constructed at load time: a non-portable regex throws here,")
+    lines.append("  // loudly, instead of silently never matching on a victim's phone.")
+    for f in model["families"]:
+        pats = ", ".join(_js_regex(m["pattern"], m["flags"]) for m in f["match"])
+        lines.append("  FAMILIES[%d].patterns = [%s];"
+                     % ([x["id"] for x in model["families"]].index(f["id"]), pats))
+    lines.append("")
+    rails = [i for i in model["indicators"] if i["kind"] == "rail" and i["regex"]]
+    lines.append("  const PAYMENT_RAILS = {")
+    for i in rails:
+        lines.append("    %s: %s," % (_jsstr(i["id"]), _js_regex(i["regex"], i["flags"])))
+    lines.append("  };")
+    lines.append("  const RAIL_WEIGHT = %s;"
+                 % _jsval({i["id"]: i["weight"] for i in rails}, 1))
+    lines.append("  const RAIL_TEXT = %s;"
+                 % _jsval({i["id"]: {"en": i["evidence_en"], "he": i["evidence_he"]}
+                           for i in rails}, 1))
+    lines.append("")
+    lines.append("  const TACTIC_SIGNALS = {")
+    for t in model["tactics"]:
+        lines.append("    %s: { re: %s, weight: %s, en: %s, he: %s }," % (
+            _jsstr(t["id"]), _js_regex(t["match"][0]["pattern"], t["match"][0]["flags"]),
+            repr(t["weight"]), _jsstr(t["evidence_en"]), _jsstr(t["evidence_he"])))
+    lines.append("  };")
+    lines.append("")
+    norm = model["normalize"]
+    lines.append("  // Anti-evasion tables, compiled from the SAME detection-data/normalize.yaml")
+    lines.append("  // the Python normalizer uses (DATA-05). Keys are escaped codepoints so an")
+    lines.append("  // invisible or look-alike character cannot hide in this file.")
+    lines.append("  const NORMALIZE = {")
+    for name in ("homoglyph", "invisible", "leet", "hebrew_final_form", "translit"):
+        key = {"hebrew_final_form": "hebrewFinalForm"}.get(name, name)
+        rows = ", ".join('"\\u%04x": %s' % (ord(k), _jsstr(v))
+                         for k, v in norm[name].items())
+        lines.append("    %s: { %s }," % (key, rows))
+    lines.append("  };")
+    lines.append("")
+    lines.append("  const FAMILY_BY_ID = {};")
+    lines.append("  for (const f of FAMILIES) FAMILY_BY_ID[f.id] = f;")
+    lines.append("  const CATEGORIES = %s;"
+                 % _jsval(sorted({f["category"] for f in model["families"]}), 1))
+    lines.append("")
+    lines.append("  const deepFreeze = (o) => {")
+    lines.append("    if (o && typeof o === \"object\" && !Object.isFrozen(o)) {")
+    lines.append("      Object.freeze(o);")
+    lines.append("      for (const k of Object.keys(o)) deepFreeze(o[k]);")
+    lines.append("    }")
+    lines.append("    return o;")
+    lines.append("  };")
+    lines.append("")
+    lines.append("  return deepFreeze({ SOURCE_VERSIONS, FAMILIES, FAMILY_BY_ID, PAYMENT_RAILS,")
+    lines.append("    RAIL_WEIGHT, RAIL_TEXT, TACTIC_SIGNALS, NORMALIZE, CATEGORIES });")
+    lines.append("})();")
+    lines.append("")
+    lines.append("if (typeof module !== \"undefined\" && module.exports) {")
+    lines.append("  module.exports = FRAUDSAFE_TAXONOMY;")
+    lines.append("} else if (typeof globalThis !== \"undefined\") {")
+    lines.append("  globalThis.FRAUDSAFE_TAXONOMY = FRAUDSAFE_TAXONOMY;")
+    lines.append("}")
+    lines.append("")
+    return "\n".join(lines)
+
+
+# ---- parity manifest -------------------------------------------------------
+
+def emit_parity(model: dict) -> str:
+    """The cross-runtime contract both check scripts assert against.
+
+    Emitted from the same model as the two artifacts, so it closes the triangle:
+    tests/test_compiler.py proves taxonomy.py == manifest, and
+    tools/check_js_artifact.mjs proves taxonomy.js == manifest. Together that is
+    a real Python-vs-JS parity proof rather than two independent self-checks.
+    """
+    doc = {
+        "note": "GENERATED - DO NOT EDIT. Cross-runtime parity contract; see tools/compile_detection.py.",
+        "versions": dict(sorted(model["versions"].items())),
+        "families": [
+            {"id": f["id"], "base_weight": f["base_weight"], "action": f["action"],
+             "patterns_py": [m["pattern"] for m in f["match"]],
+             "patterns_js": [to_js_regex(m["pattern"]) for m in f["match"]],
+             "flags_js": [js_flags(m["flags"]) for m in f["match"]]}
+            for f in model["families"]],
+        "rails": [
+            {"id": i["id"], "weight": i["weight"], "pattern_py": i["regex"],
+             "pattern_js": to_js_regex(i["regex"]), "flags_js": js_flags(i["flags"])}
+            for i in model["indicators"] if i["kind"] == "rail" and i["regex"]],
+        "tactics": [
+            {"id": t["id"], "weight": t["weight"],
+             "pattern_py": t["match"][0]["pattern"],
+             "pattern_js": to_js_regex(t["match"][0]["pattern"]),
+             "flags_js": js_flags(t["match"][0]["flags"])}
+            for t in model["tactics"]],
+        "normalize_sizes": {k: len(v) for k, v in sorted(model["normalize"].items())},
+    }
+    return json.dumps(doc, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
+
+
+# ---- driver ----------------------------------------------------------------
+
+def _write(path: Path, text: str) -> bool:
+    """Write only when the bytes change, and always with LF endings.
+
+    Byte-stability is the whole basis of the drift gate: the compiler must be a
+    pure function of detection-data/, independent of platform line endings.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = text.encode("utf-8")
+    old = path.read_bytes() if path.exists() else None
+    if old == new:
+        return False
+    with path.open("wb") as fh:
+        fh.write(new)
+    return True
+
+
+def main(argv: list[str]) -> int:
+    try:
+        model = build_model()
+    except CompileError as exc:
+        print("detection-data compile FAILED\n", file=sys.stderr)
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    changed = [
+        ("backend/detection/_generated/taxonomy.py", _write(PY_OUT, emit_python(model))),
+        ("frontend/detection/_generated/taxonomy.js", _write(JS_OUT, emit_js(model))),
+        ("backend/detection/_generated/parity.json", _write(PARITY_OUT, emit_parity(model))),
+    ]
+    init = PY_OUT.parent / "__init__.py"
+    if not init.exists():
+        _write(init, '"""Generated detection artifacts — see tools/compile_detection.py."""\n')
+
+    print("detection-data compiled: %d families, %d tactics, %d indicators"
+          % (len(model["families"]), len(model["tactics"]), len(model["indicators"])))
+    for name, was_changed in changed:
+        print("  %-46s %s" % (name, "updated" if was_changed else "unchanged"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

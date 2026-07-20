@@ -1,0 +1,108 @@
+# detection-data/normalize.yaml - anti-evasion normalization tables (SSOT).
+#
+# THIS IS A HAND-EDITED SOURCE FILE. Both runtimes build their de-obfuscation
+# maps from this one document (DATA-05): tools/compile_detection.py emits it
+# into backend/detection/_generated/taxonomy.py (imported by
+# backend/detection/normalize.py) AND into frontend/detection/_generated/
+# taxonomy.js. Letting the two normalizers disagree is impossible by construction.
+#
+# KEY ENCODING: a key of the form U+XXXX is decoded to that single codepoint.
+# The homoglyph and invisible tables MUST use this form - the whole point of a
+# homoglyph is that the literal character is indistinguishable from its Latin
+# twin in a code review, so a literal-character table cannot be audited. A key
+# that is not U+XXXX is taken literally (see the leet table below).
+#
+# An empty replacement value means "delete this character".
+#
+# Contract: detection-data/schema/normalize.schema.json
+version: 1
+
+# Invisible / formatting characters used to break words apart or reverse display
+# order (bidi RTL-override tricks that hide a real domain or file extension).
+# Deleted outright before matching.
+invisible:
+  "U+200B": ""   # ZERO WIDTH SPACE
+  "U+200C": ""   # ZERO WIDTH NON-JOINER
+  "U+200D": ""   # ZERO WIDTH JOINER
+  "U+2060": ""   # WORD JOINER
+  "U+FEFF": ""   # ZERO WIDTH NO-BREAK SPACE
+  "U+00AD": ""   # SOFT HYPHEN
+  "U+180E": ""   # MONGOLIAN VOWEL SEPARATOR
+  "U+200E": ""   # LEFT-TO-RIGHT MARK
+  "U+200F": ""   # RIGHT-TO-LEFT MARK
+  "U+202A": ""   # LEFT-TO-RIGHT EMBEDDING
+  "U+202B": ""   # RIGHT-TO-LEFT EMBEDDING
+  "U+202C": ""   # POP DIRECTIONAL FORMATTING
+  "U+202D": ""   # LEFT-TO-RIGHT OVERRIDE
+  "U+202E": ""   # RIGHT-TO-LEFT OVERRIDE
+  "U+2066": ""   # LEFT-TO-RIGHT ISOLATE
+  "U+2067": ""   # RIGHT-TO-LEFT ISOLATE
+  "U+2068": ""   # FIRST STRONG ISOLATE
+  "U+2069": ""   # POP DIRECTIONAL ISOLATE
+
+# Look-alike letters -> Latin. The Cyrillic/Greek/mathematical twins scammers
+# use to dodge keyword matching (paypal, send). Uppercase twins are listed
+# separately because the normalizer preserves case.
+homoglyph:
+  "U+0430": "a"   # CYRILLIC SMALL LETTER A
+  "U+0435": "e"   # CYRILLIC SMALL LETTER IE
+  "U+043E": "o"   # CYRILLIC SMALL LETTER O
+  "U+0440": "p"   # CYRILLIC SMALL LETTER ER
+  "U+0441": "c"   # CYRILLIC SMALL LETTER ES
+  "U+0443": "y"   # CYRILLIC SMALL LETTER U
+  "U+0445": "x"   # CYRILLIC SMALL LETTER HA
+  "U+043A": "k"   # CYRILLIC SMALL LETTER KA
+  "U+0456": "i"   # CYRILLIC SMALL LETTER BYELORUSSIAN-UKRAINIAN I
+  "U+0458": "j"   # CYRILLIC SMALL LETTER JE
+  "U+0455": "s"   # CYRILLIC SMALL LETTER DZE
+  "U+0501": "d"   # CYRILLIC SMALL LETTER KOMI DE
+  "U+04BB": "h"   # CYRILLIC SMALL LETTER SHHA
+  "U+04CF": "l"   # CYRILLIC SMALL LETTER PALOCHKA
+  "U+044C": "b"   # CYRILLIC SMALL LETTER SOFT SIGN
+  "U+03B1": "a"   # GREEK SMALL LETTER ALPHA
+  "U+03BF": "o"   # GREEK SMALL LETTER OMICRON
+  "U+03C1": "p"   # GREEK SMALL LETTER RHO
+  "U+03BD": "v"   # GREEK SMALL LETTER NU
+  "U+03B9": "i"   # GREEK SMALL LETTER IOTA
+  "U+03C4": "t"   # GREEK SMALL LETTER TAU
+  "U+03BC": "u"   # GREEK SMALL LETTER MU
+  "U+217C": "l"   # SMALL ROMAN NUMERAL FIFTY
+  "U+2170": "i"   # SMALL ROMAN NUMERAL ONE
+  "U+0475": "v"   # CYRILLIC SMALL LETTER IZHITSA
+  "U+051B": "q"   # CYRILLIC SMALL LETTER QA
+  "U+051D": "w"   # CYRILLIC SMALL LETTER WE
+  "U+0410": "A"   # CYRILLIC CAPITAL LETTER A
+  "U+0415": "E"   # CYRILLIC CAPITAL LETTER IE
+  "U+041E": "O"   # CYRILLIC CAPITAL LETTER O
+  "U+0420": "P"   # CYRILLIC CAPITAL LETTER ER
+  "U+0421": "C"   # CYRILLIC CAPITAL LETTER ES
+  "U+0423": "Y"   # CYRILLIC CAPITAL LETTER U
+  "U+0425": "X"   # CYRILLIC CAPITAL LETTER HA
+  "U+041A": "K"   # CYRILLIC CAPITAL LETTER KA
+  "U+0406": "I"   # CYRILLIC CAPITAL LETTER BYELORUSSIAN-UKRAINIAN I
+  "U+0408": "J"   # CYRILLIC CAPITAL LETTER JE
+  "U+0405": "S"   # CYRILLIC CAPITAL LETTER DZE
+  "U+041D": "H"   # CYRILLIC CAPITAL LETTER EN
+  "U+0412": "B"   # CYRILLIC CAPITAL LETTER VE
+  "U+041C": "M"   # CYRILLIC CAPITAL LETTER EM
+  "U+0422": "T"   # CYRILLIC CAPITAL LETTER TE
+  "U+0391": "A"   # GREEK CAPITAL LETTER ALPHA
+  "U+039F": "O"   # GREEK CAPITAL LETTER OMICRON
+  "U+03A1": "P"   # GREEK CAPITAL LETTER RHO
+  "U+039D": "N"   # GREEK CAPITAL LETTER NU
+  "U+03A4": "T"   # GREEK CAPITAL LETTER TAU
+  "U+0395": "E"   # GREEK CAPITAL LETTER EPSILON
+  "U+039A": "K"   # GREEK CAPITAL LETTER KAPPA
+
+# Conservative leetspeak map (only substitutions scammers actually use, and
+# applied only inside alphanumeric runs so prices and phone numbers survive).
+leet:
+  "0": "o"
+  "1": "l"
+  "3": "e"
+  "4": "a"
+  "5": "s"
+  "7": "t"
+  "8": "b"
+  "@": "a"
+  "$": "s"

@@ -1,0 +1,127 @@
+# detection-data/taxonomy.yaml - the unified fraud-family knowledge base (SSOT).
+#
+# HAND-EDITED SOURCE - this is where scam knowledge is authored, once. A
+# deterministic compiler (tools/compile_detection.py) validates it against
+# schema/taxonomy.schema.json, enforces the referential-integrity, bilingual-
+# completeness, provenance and regex-portability gates, and emits BOTH
+# backend/detection/_generated/taxonomy.py and
+# frontend/detection/_generated/taxonomy.js. Never edit the generated files.
+#
+# REGEX PORTABILITY (D-07): every pattern must behave identically under Python
+# re and JS RegExp. An ASCII \b next to a Hebrew letter is REJECTED at compile
+# time (JS \b is ASCII-only, so it fires in the middle of Hebrew words); use
+# explicit (?<![א-ת])...(?![א-ת]) boundaries instead.
+#
+# HONESTY (D-12): every examples[] entry carries provenance. A 'reconstructed'
+# sample is representative of documented campaigns, NOT a captured message, and
+# must never be shown to a user as real captured evidence.
+#
+# SEED: three representative families, copied verbatim from fraud_taxonomy.py so
+# the compiler is proven end-to-end. Plan 02-03 migrates all 47.
+version: 1
+
+families:
+  - id: otp_social_eng
+    names: { en: 'One-time-code / OTP theft', he: 'גניבת קוד חד-פעמי (OTP)' }
+    category: account_takeover
+    subcategory: otp_theft
+    regions: [global, IL]
+    era: { first_seen: 2015, active: true }
+    channels: [call, text]
+    risk_tier: danger
+    base_weight: 0.55
+    tactics: [authority, urgency, secrecy]
+    indicators:
+      rails: [otp]
+    match:
+      - pattern: '\b(read (out|me)?.{0,20}code|share (the|your) code|what(''?s| is) the code|tell me the.{0,15}code|confirm the code (we|i) (sent|texted)|the code (we|i) (just )?(sent|texted)|do not share this code with anyone .{0,30}(unless|but))\b'
+        flags: [i]
+    examples:
+      - lang: en
+        text: 'I am calling from the bank''s security team. To cancel the suspicious charge, please read me the code we just texted you.'
+        provenance: reconstructed
+        source: 'representative of documented campaigns; not a capture'
+      - lang: he
+        text: 'מדובר במוקד האבטחה של הבנק. כדי לבטל את החיוב החשוד, מסור לי את הקוד ששלחנו כרגע.'
+        provenance: reconstructed
+        source: 'representative of documented campaigns; not a capture'
+    action: 'credential_otp'
+    evidence:
+      en: 'It asks you to read out a one-time code — the key to your account. No genuine staff will ever ask for it; sharing it hands over your account.'
+      he: 'זה מבקש שתקריא קוד חד-פעמי — המפתח לחשבון שלך. אף גורם אמיתי לא יבקש זאת; שיתוף מוסר את החשבון שלך.'
+
+  - id: safe_account
+    names: { en: '''Safe account'' / APP transfer fraud', he: 'הונאת ''חשבון בטוח'' (העברה בהנחיית תוקף)' }
+    category: impersonation
+    subcategory: bank_impersonation
+    regions: [global, IL]
+    era: { first_seen: 2016, active: true }
+    channels: [call, text]
+    risk_tier: danger
+    base_weight: 0.55
+    tactics: [authority, fear, urgency, secrecy]
+    indicators:
+      rails: [wire, bank_details]
+    match:
+      - pattern: '\b(move|transfer|send) (your )?(money|funds|savings|balance|cash) to (a|the|this|our|your)?\s?(new )?(safe|secure|holding|protected|different) account\b'
+        flags: [i]
+      - pattern: '\btransfer (your )?(money|funds|savings|balance) (for your )?(safety|security|protection)\b'
+        flags: [i]
+      - pattern: '\bfor your (safety|security),? (please )?(move|transfer)\b'
+        flags: [i]
+      - pattern: '\byour account (is|has been) compromised .{0,25}(move|transfer)\b'
+        flags: [i]
+      - pattern: '\b(we(''?ll| will) keep your money safe|your money is at risk .{0,25}(transfer|move))\b'
+        flags: [i]
+      - pattern: '\b(don''?t|do not) tell the (bank|teller|cashier|branch)\b'
+        flags: [i]
+      - pattern: '\bif (the (bank|teller)|they|anyone) asks?,? (say|tell them)\b'
+        flags: [i]
+      - pattern: '(העבר|תעביר|להעביר).{0,30}לחשבון (בטוח|מאובטח)'
+        flags: [i]
+    examples:
+      - lang: en
+        text: 'This is the bank fraud team. Your account is compromised - for your security, transfer your balance to the safe account we opened for you. If the teller asks, say it is a house purchase.'
+        provenance: reconstructed
+        source: 'representative of documented campaigns; not a capture'
+      - lang: he
+        text: 'מדובר במחלקת ההונאות של הבנק. החשבון שלך נפרץ - יש להעביר את היתרה לחשבון מאובטח שפתחנו עבורך.'
+        provenance: reconstructed
+        source: 'representative of documented campaigns; not a capture'
+    action: 'impersonation:bank'
+    evidence:
+      en: 'Someone posing as your bank or police says your account is compromised and tells you to move your money to a ''safe account''. That account is theirs. Banks never do this.'
+      he: 'מישהו שמתחזה לבנק או למשטרה אומר שהחשבון שלך נפרץ ומורה להעביר כסף ל''חשבון בטוח''. החשבון הזה שלהם. בנקים לעולם לא עושים זאת.'
+
+  - id: smishing_delivery
+    names: { en: 'Fake parcel / delivery', he: 'הודעת משלוח או חבילה מזויפת' }
+    category: impersonation
+    subcategory: delivery
+    regions: [global]
+    era: { first_seen: 2013, active: true }
+    channels: [text]
+    risk_tier: danger
+    base_weight: 0.42
+    tactics: [urgency, reward]
+    indicators:
+      rails: [bank_details, p2p_app]
+    match:
+      - pattern: '\b(parcel|package|shipment|delivery|courier)\b.{0,45}(fee|pay\b|charge|customs|held|re[- ]?deliver|re[- ]?schedul|verify|confirm|incomplete|invalid|https?://|bit\.ly|update your)'
+        flags: [i]
+      - pattern: '\b(re[- ]?schedule delivery|redelivery|held at (our )?(depot|warehouse|customs)|address (is )?(incomplete|invalid)|(customs|shipping|redelivery|service) (fee|charge))\b'
+        flags: [i]
+      - pattern: '\b(royal mail|usps|fedex|ups|dhl|an post|evri|hermes|dpd)\b.{0,40}(fee|pay|link|track|deliver)'
+        flags: [i]
+    examples:
+      - lang: en
+        text: 'Your parcel is held at our depot: an unpaid shipping fee of 1.99 is required. Confirm your address here: bit.ly/redeliver-uk'
+        provenance: reconstructed
+        source: 'representative of documented campaigns; not a capture'
+      - lang: he
+        text: 'החבילה שלך ממתינה במחסן. יש להסדיר דמי משלוח כדי לתאם מסירה מחדש.'
+        provenance: reconstructed
+        source: 'representative of documented campaigns; not a capture'
+    action: 'delivery_parcel'
+    evidence:
+      en: 'A fake delivery text asks for a small fee or your details to free a parcel. It is one of the most common scams today.'
+      he: 'הודעת משלוח מזויפת מבקשת עמלה קטנה או את הפרטים שלך כדי ''לשחרר'' חבילה — מהודעות ההונאה הנפוצות ביותר כיום.'
