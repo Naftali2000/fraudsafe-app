@@ -1,0 +1,12 @@
+[
+  {
+    "package": "example-minor-lib",
+    "id": "GHSA-fixt-low-0001",
+    "severity": "LOW"
+  },
+  {
+    "package": "example-moderate-lib",
+    "id": "GHSA-fixt-mod-0002",
+    "severity": "MODERATE"
+  }
+]
