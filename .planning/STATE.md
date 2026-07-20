@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: "Completed 02-09 (LANDSCAPE.md DATA-06 coverage map + coverage-assertion test). PHASE 2 COMPLETE (9/9): all five gates green, EN/HE FPR 0.0%, drift clean, real CVE check clean, 50-family taxonomy demonstrably covers the researched 2026 landscape. Next: plan Phase 3 (Calibration & Corpus)."
-last_updated: "2026-07-20T15:24:57Z"
-last_activity: 2026-07-20 — plan 02-09 (LANDSCAPE.md coverage map) executed; DATA-06 closed, Phase 2 complete (9/9)
+status: planning
+stopped_at: Phase 3 context gathered (corpus sourcing researched + locked)
+last_updated: "2026-07-20T15:46:57.122Z"
+last_activity: 2026-07-20 — plan 02-09 (LANDSCAPE.md DATA-06 coverage map) executed; DATA-06 closed, all five gates green
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 11
   completed_plans: 11
-  percent: 100
+  percent: 20
 ---
 
 # Project State
@@ -49,7 +49,8 @@ Full context handoff: `.planning/HANDOFF.md`
 
 ## Pending Human Step
 
-- ✓ **GitHub branch protection enabled** (Phase 1, GATE-01 tail) — 2026-07-20. The four CI checks are now required on `master`, so a failing gate (FPR regression, missing-evidence verdict, or HIGH/CRITICAL CVE) blocks merge. Phase 1 goal fully realized. No pending human steps.
+- ✓ **GitHub branch protection enabled** (Phase 1, GATE-01 tail) — 2026-07-20. Confirmed empirically on the 2026-07-20 push: GitHub reported "4 of 4 required status checks are expected" on `master`, so `detection-tests`, `eval-harness`, `verdict-quality`, and `dependency-audit` genuinely block merge.
+- ⚠ **OPEN — add the drift gate to required checks.** Those 4 are required; the 5th CI job, **`Detection-data drift gate (SSOT ↔ generated)`**, is NOT (confirmed 4/4, not 5/5). It runs on PRs but stays advisory — a hand-edited generated file or an un-recompiled `detection-data/*.yaml` change would go red in CI yet remain mergeable. This is the gate that enforces the whole SSOT premise (Phase 2 D-03b). `docs/branch-protection.md` was written in Phase 1 and never updated for the drift gate added in Phase 2. Claude cannot change GitHub settings (D-01) — the maintainer must add this required check.
 
 ## Performance Metrics
 
@@ -121,6 +122,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-20T15:24:57Z
-Stopped at: Completed 02-09 (LANDSCAPE.md DATA-06 coverage map + coverage-assertion test). PHASE 2 COMPLETE (9/9). All five gates green: eval_harness PASS (EN/HE FPR 0.0% [0/106, 0/35], all critical families 100% EN+HE, red-team 96.4%, 0 evidence violations), test_detection 78/78, test_compiler 8 checks, test_schema_contracts OK, test_verdict_quality 66 strings, test_landscape_coverage OK (65 families mapped, built==FAMILY_BY_ID, 15 planned-P3 absent, 0 unmapped), compile deterministic + JS artifact OK + drift clean, real CVE check clean. Next: plan Phase 3 (Calibration & Corpus).
-Resume file: None
+Last session: 2026-07-20T15:46:57.112Z
+Stopped at: Phase 3 context gathered (corpus sourcing researched + locked)
+Resume file: .planning/phases/03-calibration-corpus/03-CONTEXT.md
