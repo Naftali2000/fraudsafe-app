@@ -1424,7 +1424,10 @@ const FRAUDSAFE_TAXONOMY = (function () {
     "leumi",
     "hapoalim",
     "binance",
-    "coinbase"
+    "coinbase",
+    "israelpost",
+    "bituachleumi",
+    "isracard"
   ];
   const URL_BRANDS = [
     "paypal",
@@ -1456,7 +1459,8 @@ const FRAUDSAFE_TAXONOMY = (function () {
     "binance",
     "coinbase",
     "metamask",
-    "ezpass"
+    "ezpass",
+    "isracard"
   ];
 
   // Anti-evasion tables, compiled from the SAME detection-data/normalize.yaml
@@ -1466,7 +1470,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
     homoglyph: { "\u0391": "A", "\u0395": "E", "\u039a": "K", "\u039d": "N", "\u039f": "O", "\u03a1": "P", "\u03a4": "T", "\u03b1": "a", "\u03b9": "i", "\u03bc": "u", "\u03bd": "v", "\u03bf": "o", "\u03c1": "p", "\u03c4": "t", "\u0405": "S", "\u0406": "I", "\u0408": "J", "\u0410": "A", "\u0412": "B", "\u0415": "E", "\u041a": "K", "\u041c": "M", "\u041d": "H", "\u041e": "O", "\u0420": "P", "\u0421": "C", "\u0422": "T", "\u0423": "Y", "\u0425": "X", "\u0430": "a", "\u0435": "e", "\u043a": "k", "\u043e": "o", "\u0440": "p", "\u0441": "c", "\u0443": "y", "\u0445": "x", "\u044c": "b", "\u0455": "s", "\u0456": "i", "\u0458": "j", "\u0475": "v", "\u04bb": "h", "\u04cf": "l", "\u0501": "d", "\u051b": "q", "\u051d": "w", "\u2170": "i", "\u217c": "l" },
     invisible: { "\u00ad": "", "\u180e": "", "\u200b": "", "\u200c": "", "\u200d": "", "\u200e": "", "\u200f": "", "\u202a": "", "\u202b": "", "\u202c": "", "\u202d": "", "\u202e": "", "\u2060": "", "\u2066": "", "\u2067": "", "\u2068": "", "\u2069": "", "\ufeff": "" },
     leet: { "\u0024": "s", "\u0030": "o", "\u0031": "l", "\u0033": "e", "\u0034": "a", "\u0035": "s", "\u0037": "t", "\u0038": "b", "\u0040": "a" },
-    hebrewFinalForm: {  },
+    hebrewFinalForm: { "\u05da": "כ", "\u05dd": "מ", "\u05df": "נ", "\u05e3": "פ", "\u05e5": "צ" },
     translit: {  },
   };
 

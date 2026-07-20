@@ -1326,7 +1326,10 @@
       "leumi",
       "hapoalim",
       "binance",
-      "coinbase"
+      "coinbase",
+      "israelpost",
+      "bituachleumi",
+      "isracard"
     ],
     "url": [
       "paypal",
@@ -1358,11 +1361,18 @@
       "binance",
       "coinbase",
       "metamask",
-      "ezpass"
+      "ezpass",
+      "isracard"
     ]
   },
   "normalize": {
-    "hebrew_final_form": {},
+    "hebrew_final_form": {
+      "ך": "כ",
+      "ם": "מ",
+      "ן": "נ",
+      "ף": "פ",
+      "ץ": "צ"
+    },
     "homoglyph": {
       "Α": "A",
       "Ε": "E",

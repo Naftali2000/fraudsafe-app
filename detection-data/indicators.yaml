@@ -249,6 +249,20 @@ brands:
   # Only names of 5+ characters are listed: short ones (ups, irs, dhl) appear
   # inside too many ordinary words ("groups", "first") and would flag innocent
   # senders, so URL intelligence handles those instead.
+  #
+  # A name here is matched as a SUBSTRING and the resulting signal weighs 0.40,
+  # which is exactly the orchestrator's critical floor - so one hit alone scores
+  # DANGER. That makes this list the highest-consequence data in the file, and it
+  # is why the Israeli additions below are only the three that cannot be anything
+  # but a brand. Three plausible-looking candidates were deliberately LEFT OUT:
+  #   mizrahi   - one of the most common Israeli SURNAMES. On the sender surface
+  #               "david.mizrahi@gmail.com" would score danger on an innocent
+  #               email. It stays in the url list (a personal name in a domain is
+  #               far rarer than in a mailbox) and never enters this one.
+  #   discount  - an ordinary English word; "discounts@shop.com" must stay clean.
+  #   max/cal/fibi - too short and too common to match as substrings at all.
+  # All four ride instead as Hebrew tokens (דיסקונט / מקס / כאל / הבינלאומי) in
+  # the il_official_domain lexicon above, where they are boundary-guarded.
   sender:
     - paypal
     - apple
@@ -266,6 +280,12 @@ brands:
     - hapoalim
     - binance
     - coinbase
+    # Appended at the END, not grouped with leumi/hapoalim: the loop breaks on the
+    # first hit, so appending is the only edit that cannot change which brand an
+    # existing message is reported against.
+    - israelpost
+    - bituachleumi
+    - isracard
   # url_intel.KNOWN_BRANDS - URL brand-impersonation + homoglyph/typosquat.
   # Short names (< 5 chars: ups, dhl, irs, usps) are matched only as an exact
   # domain label, never fuzzily, so "apps.com" does not flag as a typo of "ups".
@@ -301,3 +321,10 @@ brands:
     - coinbase
     - metamask
     - ezpass
+    # Appended, for the same first-match-wins reason as the sender list above.
+    # isracard is the one credit-card issuer long and distinctive enough for the
+    # substring rule; max/cal/fibi are carried only as Hebrew tokens in the
+    # il_official_domain lexicon, because "max" and "cal" would flag maxwell.com
+    # and calendar.com. discount is excluded here too: it is 8 characters, so it
+    # would take the SUBSTRING path and flag discount-shoes.com.
+    - isracard

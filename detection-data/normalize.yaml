@@ -94,6 +94,39 @@ homoglyph:
   "U+0395": "E"   # GREEK CAPITAL LETTER EPSILON
   "U+039A": "K"   # GREEK CAPITAL LETTER KAPPA
 
+# Hebrew final (sofit) forms -> their medial twin. Five Hebrew letters change
+# shape at the end of a word, and a scammer can swap one in MID-word to break a
+# keyword match while the text stays perfectly legible to a reader: מךס reads as
+# מכס ("customs") to a human and matches nothing to a regex.
+#
+# APPLIED ONLY MID-WORD (backend/detection/normalize.py). A final form at the end
+# of a word is simply correct Hebrew, and rewriting those would make every
+# ordinary Hebrew message differ from its normalized copy — which the engine
+# reads as an evasion tell and would score. Restricting the rewrite to a final
+# form FOLLOWED BY another Hebrew letter — an orthographically impossible
+# sequence, so only ever deliberate — means correct Hebrew normalizes to itself
+# and the evasion signal keeps meaning what it says.
+hebrew_final_form:
+  "U+05DA": "כ"   # HEBREW LETTER FINAL KAF   -> KAF    (U+05DB)
+  "U+05DD": "מ"   # HEBREW LETTER FINAL MEM   -> MEM    (U+05DE)
+  "U+05DF": "נ"   # HEBREW LETTER FINAL NUN   -> NUN    (U+05E0)
+  "U+05E3": "פ"   # HEBREW LETTER FINAL PE    -> PE     (U+05E4)
+  "U+05E5": "צ"   # HEBREW LETTER FINAL TSADI -> TSADI  (U+05E6)
+
+# Hebrew <-> Latin transliteration ("bituah leumi", "kvish 6", mixed "ביטוח
+# leumi"). DELIBERATELY EMPTY, and that is a decision rather than an omission.
+#
+# A transliteration pass rewrites ordinary words, not just brand names, so it
+# would change the matching copy of nearly every message and cost false alarms
+# with no corpus evidence yet to price them. The variants that actually matter
+# are already carried where they are cheap and exact: as English tokens beside
+# the Hebrew ones in the il_official_domain brand lexicon
+# (detection-data/indicators.yaml), which is the "leave it to the patterns"
+# option the research recommends. The table, its schema, its compile path and the
+# cross-runtime parity check all exist and stay exercised, so populating it later
+# is a data edit rather than a build change.
+translit: {}
+
 # Conservative leetspeak map (only substitutions scammers actually use, and
 # applied only inside alphanumeric runs so prices and phone numbers survive).
 leet:

@@ -2310,7 +2310,10 @@ SENDER_BRANDS = [
     'leumi',
     'hapoalim',
     'binance',
-    'coinbase'
+    'coinbase',
+    'israelpost',
+    'bituachleumi',
+    'isracard'
 ]
 
 URL_BRANDS = [
@@ -2343,7 +2346,8 @@ URL_BRANDS = [
     'binance',
     'coinbase',
     'metamask',
-    'ezpass'
+    'ezpass',
+    'isracard'
 ]
 
 # ---- anti-evasion normalization (detection-data/normalize.yaml) ----------
@@ -2435,7 +2439,13 @@ LEET = {
     "\u0040": 'a',
 }
 
-HEBREW_FINAL_FORM = {}
+HEBREW_FINAL_FORM = {
+    "\u05da": 'כ',
+    "\u05dd": 'מ',
+    "\u05df": 'נ',
+    "\u05e3": 'פ',
+    "\u05e5": 'צ',
+}
 
 TRANSLIT = {}
 

@@ -28,10 +28,12 @@ import unicodedata
 #   HOMOGLYPH  look-alike letters -> Latin (extends the URL homoglyph set to full text)
 #   INVISIBLE  str.translate() map: zero-width and bidi-override codepoints -> None
 #   LEET       conservative leetspeak map (letters commonly substituted by scammers)
+#   HEBREW_FINAL_FORM  the five Hebrew sofit letters -> their medial twin
 from ._generated.taxonomy import (  # noqa: E402  (data import, not a cycle)
     HOMOGLYPH as _HOMOGLYPH,
     INVISIBLE as _INVISIBLE,
     LEET as _LEET,
+    HEBREW_FINAL_FORM as _HEBREW_FINAL_FORM,
 )
 
 
@@ -44,6 +46,33 @@ def dehomoglyph(text: str) -> str:
     # strip diacritics so accented look-alikes normalize (paýpal -> paypal)
     text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
     return "".join(_HOMOGLYPH.get(c, c) for c in text)
+
+
+# A final (sofit) letter is only ever legitimate at the END of a word. One
+# followed by another Hebrew letter is an orthographically impossible sequence,
+# so it is always deliberate — which is exactly the evasion: מךס reads as מכס
+# ("customs") to a person and matches nothing to a keyword.
+#
+# The lookahead is what makes this safe to run on every message. Rewriting final
+# forms unconditionally would change the matching copy of essentially ALL Hebrew
+# text (ם, ן and ך end ordinary words like שלום and כאן), and engine.analyze
+# treats "the normalized copy differs from the original" as an evasion tell worth
+# 0.2 — so a blanket rewrite would quietly attach an evasion signal to every
+# Hebrew message that tripped any family, rail or lever. Restricted this way,
+# correct Hebrew normalizes to itself and the evasion tell keeps its meaning.
+_FINAL_FORM_RE = (re.compile("[%s](?=[א-ת])" % "".join(sorted(_HEBREW_FINAL_FORM)))
+                  if _HEBREW_FINAL_FORM else None)
+
+
+def canonicalize_hebrew_final_forms(text: str) -> str:
+    """Map a MID-WORD Hebrew final form to its medial twin (matching copy only).
+
+    Never applied to displayed text: the original wording is what the user reads,
+    and rewriting their message would be both wrong and confusing.
+    """
+    if _FINAL_FORM_RE is None:
+        return text or ""
+    return _FINAL_FORM_RE.sub(lambda m: _HEBREW_FINAL_FORM[m.group(0)], text or "")
 
 
 def _collapse_spacing(text: str) -> str:
@@ -69,6 +98,11 @@ def for_matching(text: str) -> str:
     """De-obfuscated copy for regex matching (safe to search alongside the original)."""
     t = strip_invisibles(text)
     t = dehomoglyph(t)
+    # After invisibles are gone (a zero-width space between the final form and the
+    # next letter would otherwise make a mid-word swap look word-final) and after
+    # NFKC (which folds Hebrew presentation forms onto the base letters), so the
+    # mid-word test sees the real letter sequence.
+    t = canonicalize_hebrew_final_forms(t)
     t = _collapse_spacing(t)
     t = _deleet(t)
     return t
