@@ -935,6 +935,113 @@ families:
       en: 'It pretends to be the police or a traffic fine and tells you to pay now through a link. Real fines are never paid by a text link.'
       he: 'מתחזה למשטרת ישראל או לרשות דוחות ודורש תשלום מיידי דרך קישור. קנסות אמיתיים אינם נגבים בקישור בהודעה.'
 
+  # D-11 — the single largest Israeli gap. Kvish 6 / כביש 6 is the most-impersonated
+  # brand in Israel (19.5% of reported impersonations, National Cyber Directorate
+  # 119, 2025 — internal planning figure, never shown to a user per D-12). The
+  # generic `toll_fine` family above lists only foreign operators (E-ZPass, DMV,
+  # FasTrak, SunPass), so it structurally CANNOT fire on this wave.
+  #
+  # THE PATTERN DISCIPLINE HERE IS LOAD-BEARING, not stylistic. base_weight is
+  # above CRITICAL_WEIGHT (0.40 in orchestrator.py), so a single hit floors the
+  # verdict to DANGER with no corroboration whatsoever (see deferred-items D-ITEM-6).
+  # Every pattern below is therefore a CONJUNCTION of a toll identity AND an
+  # unpaid-debt or enforcement claim. A bare brand name must never match: "כביש 6"
+  # is, to almost every Israeli, a road you arrange to meet near, and "דרך ארץ" is
+  # both the concessionaire's name and the everyday idiom for treating people with
+  # respect. tests/corpus.py carries both, plus a real Pango receipt and a genuine
+  # Derech Eretz notice, as the hard negatives that decide whether this ships.
+  #
+  # The same discipline binds the VARIANTS: the compiler folds every variant's
+  # add_match into this family's patterns (so a sub-campaign raises the parent's
+  # hit count rather than competing with it), which means a variant pattern that
+  # matched alone would carry the family at full weight all by itself. Each one
+  # therefore names its own toll brand rather than relying on the family for context.
+  - id: il_toll_kvish6
+    names: { en: 'Israeli toll / Highway 6 (Kvish 6) fake debt', he: 'התחזות לכביש 6 / אגרת כביש — חוב מזויף' }
+    category: impersonation
+    subcategory: toll
+    regions: [IL]
+    era: { first_seen: 2023, active: true }
+    channels: [text, email]
+    risk_tier: danger
+    base_weight: 0.46
+    tactics: [authority, urgency, fear]
+    indicators:
+      rails: [bank_details]
+      url: [il_official_domain]
+    match:
+      # THREE parts, all required: a toll identity, an unpaid-DEBT claim, and
+      # PRESSURE (a same-day deadline or an enforcement threat).
+      #
+      # The third part is not decoration — it is the only honest discriminator
+      # this family has. A real Derech Eretz notice chasing a genuinely unpaid
+      # toll uses the same first two: "כביש 6", "חוב", "לתשלום". Measured, not
+      # assumed: with only those two required, the genuine notice
+      # "דרך ארץ – כביש 6: קיים חוב פתוח בחשבונך בסך 84 ₪ ... אזור האישי:
+      # https://www.kvish6.co.il" scored DANGER at 0.620 — a full-strength scam
+      # warning on a real bill from the real operator, linking to the real site.
+      # What separates them is that an operator states a balance and a scammer
+      # starts a clock. That is also the documented signature of the 2025 wave
+      # ("if it is not paid today it goes to enforcement"), so requiring it
+      # narrows the family toward the campaign rather than away from it. The
+      # genuine notice is a benign case in tests/corpus.py and must stay SAFE.
+      #
+      # No \b anywhere: Hebrew attaches ה/ב/ל/מ/ו to the following word, so
+      # "בכביש 6" and "לכביש 6" are matched by looking for the bare substring —
+      # a boundary would reject exactly the natural phrasings (the 02-06 lesson).
+      # [\s\S] rather than . for the long bridge: the pressure is usually a
+      # SECOND sentence, and an SMS wraps, so a newline must not break the match.
+      - pattern: '(כביש\s?6|כביש שש|דרך ארץ|כביש אגרה|כביש חוצה ישראל|kvish\s?6|highway\s?6)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור|unpaid|outstanding)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים|today|immediately|within 24|enforcement|bailiff)'
+        flags: [i]
+        target: [raw, normalized]
+    examples:
+      # RECONSTRUCTED from the reported elements of the 2025 wave (₪50.60 debt,
+      # "transferred to enforcement if not paid today", non-.il domain) — NOT a
+      # captured message, and never to be shown to a user as one (D-12).
+      - lang: he
+        text: 'כביש 6: נותר חוב נסיעה בסך 50.60 ₪. אם לא ישולם היום, יועבר להוצאה לפועל. להסדרה: kvish6-pay.online'
+        provenance: reconstructed
+        source: 'ice.co.il/social/news/article/1060734; maariv.co.il/economy/israel/article-1220769'
+    variants:
+      # The wording the 2025 wave is actually known for: the threat that the debt
+      # is on its way to the bailiff. Scoped to Kvish 6 / Derech Eretz because that
+      # is what it is named for — a Pango message carrying the same threat should
+      # report as `pango`, which is the more informative label.
+      # A strict NARROWING of the family pattern above: same three parts, with the
+      # pressure limited to the bailiff/attachment wording this wave is known for.
+      # Being a subset is the point — a message that trips it necessarily trips the
+      # family pattern too, so the sub-campaign RAISES the hit count (0.46 -> 0.529)
+      # instead of merely relabelling. Scoped to Kvish 6 / Derech Eretz because that
+      # is what it is named for: a Pango message carrying the same threat should
+      # report as `pango`, which tells the user more.
+      - id: kvish6_enforcement_pressure
+        note: "'debt on its way to enforcement (הוצאה לפועל) / attachment order' wording"
+        add_match:
+          - pattern: '(כביש\s?6|כביש שש|דרך ארץ|כביש אגרה|kvish\s?6|highway\s?6)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור|unpaid|outstanding)[\s\S]{0,140}(הוצאה לפועל|עיקול|הליכים משפטיים|enforcement|bailiff)'
+            flags: [i]
+            target: [raw, normalized]
+      # The brand-swap variants carry the SAME three-part conjunction rather than
+      # leaning on the family for context — they have to, because a folded variant
+      # pattern that matched alone would carry the family at full weight by itself.
+      # Their benign twins (a real Pango receipt, a real Carmel Tunnels charge) are
+      # in tests/corpus.py: both name the brand and an amount, and neither is unpaid.
+      - id: carmel_tunnels
+        note: 'Carmel Tunnels (מנהרות הכרמל) — same script, different toll brand'
+        add_match:
+          - pattern: '(מנהרות הכרמל|מנהרת הכרמל)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים)'
+            flags: [i]
+            target: [raw, normalized]
+      - id: pango
+        note: 'Pango / Cellopark parking (פנגו) — parking rather than road toll'
+        add_match:
+          - pattern: '(פנגו|סלופארק)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים)'
+            flags: [i]
+            target: [raw, normalized]
+    action: 'impersonation:government'
+    evidence:
+      en: 'This pretends to be the Highway 6 road toll and claims you owe a small debt, to rush you onto a fake payment page. A real toll bill is paid only in your own account on the official Israeli site.'
+      he: 'זה מתחזה לאגרת כביש 6 וטוען לחוב קטן כדי לדחוף אותך לעמוד תשלום מזויף. תשלום אמיתי מתבצע רק באזור האישי שלך באתר הרשמי בסיומת il.'
+
   - id: il_marketplace
     names: { en: 'Israel marketplace (Yad2 / Facebook) scam (Hebrew)', he: 'הונאת לוח יד שנייה (יד2 / פייסבוק)' }
     category: marketplace

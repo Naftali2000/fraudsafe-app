@@ -727,6 +727,96 @@ FAMILIES = [
         'explain_he': "הודעת 'דואר ישראל' מזויפת אומרת שחבילה מעוכבת ומבקשת דמי מכס או פרטים. בדוק באפליקציה או באתר הרשמי של דואר ישראל."
     },
     {
+        'id': 'il_toll_kvish6',
+        'name': 'Israeli toll / Highway 6 (Kvish 6) fake debt',
+        'name_he': 'התחזות לכביש 6 / אגרת כביש — חוב מזויף',
+        'category': 'impersonation',
+        'subcategory': 'toll',
+        'regions': ['IL'],
+        'era': (2023, True),
+        'channels': ['text', 'email'],
+        'risk_tier': 'danger',
+        'base_weight': 0.46,
+        'patterns': [
+            r"(כביש\s?6|כביש שש|דרך ארץ|כביש אגרה|כביש חוצה ישראל|kvish\s?6|highway\s?6)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור|unpaid|outstanding)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים|today|immediately|within 24|enforcement|bailiff)",
+            r"(מנהרות הכרמל|מנהרת הכרמל)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים)",
+            r"(כביש\s?6|כביש שש|דרך ארץ|כביש אגרה|kvish\s?6|highway\s?6)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור|unpaid|outstanding)[\s\S]{0,140}(הוצאה לפועל|עיקול|הליכים משפטיים|enforcement|bailiff)",
+            r"(פנגו|סלופארק)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים)"
+        ],
+        'match': [
+            {
+                'pattern': r"(כביש\s?6|כביש שש|דרך ארץ|כביש אגרה|כביש חוצה ישראל|kvish\s?6|highway\s?6)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור|unpaid|outstanding)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים|today|immediately|within 24|enforcement|bailiff)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details'],
+        'url_indicators': ['il_official_domain'],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'urgency', 'fear'],
+        'aliases': [],
+        'examples': [
+            {
+                'lang': 'he',
+                'text': 'כביש 6: נותר חוב נסיעה בסך 50.60 ₪. אם לא ישולם היום, יועבר להוצאה לפועל. להסדרה: kvish6-pay.online',
+                'provenance': 'reconstructed',
+                'source': 'ice.co.il/social/news/article/1060734; maariv.co.il/economy/israel/article-1220769'
+            }
+        ],
+        'variants': [
+            {
+                'id': 'carmel_tunnels',
+                'note': 'Carmel Tunnels (מנהרות הכרמל) — same script, different toll brand',
+                'match': [
+                    {
+                        'pattern': r"(מנהרות הכרמל|מנהרת הכרמל)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים)",
+                        'flags': ['i'],
+                        'target': ['raw', 'normalized']
+                    }
+                ],
+                'examples': []
+            },
+            {
+                'id': 'kvish6_enforcement_pressure',
+                'note': "'debt on its way to enforcement (הוצאה לפועל) / attachment order' wording",
+                'match': [
+                    {
+                        'pattern': r"(כביש\s?6|כביש שש|דרך ארץ|כביש אגרה|kvish\s?6|highway\s?6)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור|unpaid|outstanding)[\s\S]{0,140}(הוצאה לפועל|עיקול|הליכים משפטיים|enforcement|bailiff)",
+                        'flags': ['i'],
+                        'target': ['raw', 'normalized']
+                    }
+                ],
+                'examples': []
+            },
+            {
+                'id': 'pango',
+                'note': 'Pango / Cellopark parking (פנגו) — parking rather than road toll',
+                'match': [
+                    {
+                        'pattern': r"(פנגו|סלופארק)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים)",
+                        'flags': ['i'],
+                        'target': ['raw', 'normalized']
+                    }
+                ],
+                'examples': []
+            }
+        ],
+        'variant_patterns': {
+            'carmel_tunnels': [
+                r"(מנהרות הכרמל|מנהרת הכרמל)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים)"
+            ],
+            'kvish6_enforcement_pressure': [
+                r"(כביש\s?6|כביש שש|דרך ארץ|כביש אגרה|kvish\s?6|highway\s?6)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור|unpaid|outstanding)[\s\S]{0,140}(הוצאה לפועל|עיקול|הליכים משפטיים|enforcement|bailiff)"
+            ],
+            'pango': [
+                r"(פנגו|סלופארק)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים)"
+            ]
+        },
+        'action': 'impersonation:government',
+        'explain_en': 'This pretends to be the Highway 6 road toll and claims you owe a small debt, to rush you onto a fake payment page. A real toll bill is paid only in your own account on the official Israeli site.',
+        'explain_he': 'זה מתחזה לאגרת כביש 6 וטוען לחוב קטן כדי לדחוף אותך לעמוד תשלום מזויף. תשלום אמיתי מתבצע רק באזור האישי שלך באתר הרשמי בסיומת il.'
+    },
+    {
         'id': 'investment_ponzi',
         'name': 'Investment / Ponzi / HYIP',
         'name_he': 'הונאת השקעות / פונזי',

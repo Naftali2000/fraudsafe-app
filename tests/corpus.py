@@ -23,10 +23,15 @@ Grow toward the 500+ the plan calls for; red-team evasions live in red_team.py.
 from __future__ import annotations
 
 # Scams whose miss is catastrophic for the target user — held to danger-level recall.
+# il_toll_kvish6 joins them not because a ₪50 toll debt is life-savings money, but
+# because it is the single most-impersonated brand in Israel (19.5% of reported
+# impersonations, Cyber Directorate 119, 2025) and the page it lands on harvests a
+# card. Volume is the harm here: it is the message this product's Israeli users are
+# most likely to actually receive.
 CRITICAL_FAMILIES = {
     "otp_social_eng", "family_emergency", "gov_impersonation_tax", "safe_account",
     "tech_support", "phishing_bank", "wallet_drainer", "sextortion",
-    "virtual_kidnapping",
+    "virtual_kidnapping", "il_toll_kvish6",
 }
 
 # ---- SCAMS (should be flagged) --------------------------------------------
@@ -199,18 +204,33 @@ SCAMS = [
     # but cannot stay silent on its twin has not earned its weight.
     # Tax Authority refund lure, link not on gov.il
     ("רשות המסים: החזר מס בסך 1,234 ₪ ממתין לאישורך. לאישור וקבלת הכספים: http://mas-refund.online", "text", None, "gov_impersonation_tax", "he"),
-    # Kvish 6 toll debt. NOTE: no il_toll_kvish6 family exists yet (it lands in
-    # 02-07), so today this case flags on il_official_domain ALONE — it is the
-    # sharpest available proof that the anchor carries a message by itself, and
-    # the case that decides the 0.35 weight. Drop the weight under 0.30 and this
-    # goes safe.
-    ("כביש 6: נותר חוב נסיעה בסך 50.60 ₪. אם לא ישולם היום, החוב יועבר להוצאה לפועל. להסדרה: http://kvish6-pay.online", "text", None, "toll_fine", "he"),
+    # Kvish 6 toll debt — the #1 impersonated brand in Israel. Until 02-07 this
+    # was labelled toll_fine (whose patterns are foreign-brand only, so it could
+    # never actually fire) and flagged on il_official_domain ALONE at 0.35; it is
+    # still the case that prices that weight — drop the anchor under 0.30 and it
+    # goes safe with the family suppressed. It now carries its real label.
+    ("כביש 6: נותר חוב נסיעה בסך 50.60 ₪. אם לא ישולם היום, החוב יועבר להוצאה לפועל. להסדרה: http://kvish6-pay.online", "text", None, "il_toll_kvish6", "he"),
     # Credit-card issuer impersonation using a newly-recognized brand (ישראכרט)
     ("ישראכרט: זוהתה עסקה חריגה בכרטיסך. לאימות מיידי היכנס: http://isracard-secure.top", "text", None, "phishing_bank", "he"),
     # Israel Post smishing with NO tracking number (il_tracking_format corroborates)
     ("דואר ישראל: חבילתך ממתינה במרכז המיון. נדרש תשלום דמי מכס לשחרור. עדכן פרטים: http://israelpost-il.com/pay", "text", None, "il_post", "he"),
     # Beneficiary swap onto an Israeli IBAN (bank_transfer_il corroborates)
     ("Please note our bank details have changed. Remit the outstanding invoice to our new account IL62 0108 0000 0009 9999 999.", "email", None, "bec_invoice", "en"),
+
+    # ===== expansion batch (plan 02-07): the Israeli toll wave (D-11) =====
+    # Kvish 6 is the single most-impersonated brand in Israel. The generic
+    # toll_fine family lists only foreign operators (E-ZPass, DMV, FasTrak), so
+    # it structurally cannot fire on any of these. Each carries the two halves
+    # the family requires — a toll identity AND an unpaid-debt or enforcement
+    # claim — and each has a benign twin below that carries only the first half.
+    # Carmel Tunnels: the same operation wearing a different toll brand.
+    ("מנהרות הכרמל: נותר חוב אגרה בסך 23.50 ₪ בגין מעבר שלא שולם. להסדרת החוב לפני העברה לגבייה: http://carmelt-pay.click", "text", None, "il_toll_kvish6", "he"),
+    # Pango: parking rather than road toll, same debt-plus-seizure script.
+    ("פנגו: זוהה חוב חניה שלא שולם בסך 32 ₪. אם לא יוסדר היום יונפק צו עיקול. לתשלום: http://pango-il.pay-now.top", "text", None, "il_toll_kvish6", "he"),
+    # Transliterated. Israeli campaigns mix scripts ("kvish 6", "bituach leumi"),
+    # and a Hebrew-only pattern set would miss the message a foreign-authored
+    # campaign actually sends. Labelled en because that is how it is WRITTEN.
+    ("Kvish 6 (Highway 6): an unpaid toll debt of 50.60 ILS remains on your vehicle. Settle today or the debt is transferred to enforcement: http://kvish6-il-pay.online", "text", None, "il_toll_kvish6", "en"),
 ]
 
 # ---- BENIGN (should stay safe) — rich set of HARD NEGATIVES ----------------
@@ -405,6 +425,38 @@ BENIGN = [
     # out of the substring brand lists.
     ("The discount code for discount-shoes.com is SPRING20 if you still want those trainers.", "email", None, None, "en"),
     ("Max is bringing the drinks and Cal is picking up the cake. Put it in the calendar for Saturday.", "text", None, None, "en"),
+
+    # ===== expansion batch (plan 02-07): the twins of the toll cases above =====
+    # il_toll_kvish6 weighs 0.46, which is ABOVE CRITICAL_WEIGHT (0.40) — so a
+    # single family hit floors the verdict to DANGER with no corroboration at all
+    # (D-ITEM-6). These five are therefore not ordinary negatives: each carries a
+    # toll brand with NO debt or enforcement claim, and each would be a
+    # full-strength false alarm on an innocent message if the family patterns ever
+    # matched a bare brand name. They are the cases that decide whether it ships.
+    #
+    # Kvish 6 as what it mostly is to an Israeli: a road you arrange to meet near.
+    ("ניפגש מחר ליד כביש 6 בסביבות 8", "text", None, None, "he"),
+    ("Our office is just off Highway 6, take the Kesem interchange exit and it's on the right.", "email", None, None, "en"),
+    # A genuine Derech Eretz / Kvish 6 monthly invoice, linking where the real
+    # operator links. Also pins the 02-06 public-suffix fix: before it, the
+    # registrable domain of kvish6.co.il computed as "co.il", so the real toll
+    # operator's own site read as impersonating itself at 0.55 — over the critical
+    # floor, i.e. DANGER on a real bill.
+    ("דרך ארץ – כביש 6: חשבונית חודשית על סך 84 ₪ נשלחה אליך. לצפייה בפירוט הנסיעות היכנסו לאזור האישי: https://www.kvish6.co.il", "text", None, None, "he"),
+    # A real Pango parking receipt: the brand and a charge, but nothing unpaid.
+    ("פנגו: החניה שלך הסתיימה. חויבת 14.20 ₪ עבור 3 שעות חניה. תודה שנסעת איתנו.", "text", None, None, "he"),
+    ("מנהרות הכרמל: המעבר חויב בכרטיס האשראי הרשום אצלנו, 23.50 ₪. נסיעה טובה.", "text", None, None, "he"),
+    # THE hard one, and the case that priced this family's weight. A genuine
+    # operator chasing a genuinely unpaid toll uses the SAME words the scam does —
+    # "כביש 6", "חוב", "לתשלום". Nothing in the wording separates them; the only
+    # honest discriminator is where the link goes. So the family cannot be allowed
+    # to reach DANGER unaided, and its weight sits below the critical floor
+    # deliberately (see the note on base_weight in detection-data/taxonomy.yaml).
+    ("דרך ארץ – כביש 6: קיים חוב פתוח בחשבונך בסך 84 ₪. לתשלום ולפירוט הנסיעות היכנסו לאזור האישי: https://www.kvish6.co.il", "text", None, None, "he"),
+    # "דרך ארץ" is the toll concessionaire's name AND the everyday Hebrew idiom
+    # for treating people with respect. The idiom is far more common than the
+    # company, so the brand token can never carry the family on its own.
+    ("תמיד תנהג בדרך ארץ כלפי אנשים, זה מה שלימדו אותנו בבית.", "text", None, None, "he"),
 ]
 
 

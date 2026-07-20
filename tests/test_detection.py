@@ -489,8 +489,21 @@ def test_platform_switch_tactic():
 
 
 def test_observe_self_learning():
+    # AdaptiveModel.__init__ LOADS the persisted model, so `AdaptiveModel()` is
+    # only "fresh" while nothing has written that file yet. Every analyze() call
+    # in this suite teaches the module singleton and saves, so whether this test
+    # saw a blank model depended on how many earlier tests happened to run — it
+    # passed by luck of alphabetical ordering, and adding any analyze()-calling
+    # test whose name sorts before "observe" turned it red. Point the model file
+    # at a path that does not exist for the construction, so "fresh" is a fact.
+    from backend.detection import adaptive as _adaptive
     from backend.detection.adaptive import AdaptiveModel
-    m = AdaptiveModel()
+    _real_file = _adaptive._MODEL_FILE
+    _adaptive._MODEL_FILE = Path(tempfile.mkdtemp(prefix="fs-fresh-")) / "none.json"
+    try:
+        m = AdaptiveModel()
+    finally:
+        _adaptive._MODEL_FILE = _real_file
     scam = "Claim your free airdrop at http://drainer-site.top and sign the transaction"
     assert m.evaluate(scam, None)[0] == [], "fresh model should know nothing"
     for _ in range(4):  # a few confident danger verdicts, no explicit report
@@ -837,6 +850,137 @@ def test_top_variant_picks_the_best_match_and_breaks_ties_by_order():
         assert E._top_variant(None, "alpha") is None
     finally:
         E._VARIANT_PATTERNS.pop("_test_family", None)
+
+
+# The reconstructed Kvish 6 lure (doc-04 §2.3a). Test data — never rendered to a
+# user as a captured message (D-12); the family's examples[] carry the provenance.
+KVISH6_SCAM = ("כביש 6: נותר חוב נסיעה בסך 50.60 ₪. אם לא ישולם היום, "
+               "החוב יועבר להוצאה לפועל. להסדרה: http://kvish6-pay.online")
+
+
+def test_variant_patterns_are_folded_into_the_family_hit_count():
+    """A variant must SCORE as its parent, not beside it.
+
+    engine._match_families scores base_weight * (1 + 0.15 * (hits - 1)), so if a
+    variant's patterns were kept out of `patterns`, authoring a variant would make
+    the parent score LOWER on exactly the messages the variant describes. The
+    compiler folds them in; this asserts the compiled artifact really did.
+    """
+    from backend.detection._generated import taxonomy as gen
+    withvars = [f for f in gen.FAMILIES if f.get("variant_patterns")]
+    assert withvars, "no family carries variant_patterns — the mechanism is dead data"
+    for f in withvars:
+        for vid, pats in f["variant_patterns"].items():
+            assert pats, f"{f['id']}/{vid}: an empty variant can never be the top match"
+            for p in pats:
+                assert p in f["patterns"], \
+                    f"{f['id']}/{vid}: pattern {p!r} is not folded into the family patterns"
+        assert list(f["variant_patterns"]) == sorted(f["variant_patterns"]), \
+            f"{f['id']}: variants must be emitted in id order (order breaks ties)"
+
+
+def test_verdict_carries_the_variant_only_for_the_engines_own_family():
+    """fraud_variant rides along with fraud_family, and never outlives it."""
+    from backend.detection import engine as E
+    fam = E.FAMILY_BY_ID["il_toll_kvish6"]
+    v = analyze(AnalyzeRequest(channel="text", content=KVISH6_SCAM))
+    assert v.fraud_family == "il_toll_kvish6", f"classified as {v.fraud_family}"
+    assert v.fraud_variant == "kvish6_enforcement_pressure", \
+        f"expected the enforcement sub-campaign, got {v.fraud_variant!r}"
+    assert v.fraud_variant in fam["variant_patterns"]
+    # A safe verdict names no family, so it must name no variant either.
+    safe = analyze(AnalyzeRequest(channel="text", content="נתראה מחר בעבודה, תודה על הכל"))
+    assert safe.risk_level == "safe" and safe.fraud_variant is None
+
+
+def test_kvish6_toll_debt_is_danger():
+    v = analyze(AnalyzeRequest(channel="text", content=KVISH6_SCAM))
+    assert v.risk_level == "danger", f"{v.risk_level} @ {v.confidence}"
+
+
+def test_toll_brand_variants_are_caught_by_the_same_family():
+    """Carmel Tunnels and Pango are the same operation in different livery.
+
+    They ride as variants rather than families because the modus operandi, the
+    action and the core tell are identical — only the brand changes (doc-04 §4.4).
+    """
+    for text, want_variant in (
+        ("מנהרות הכרמל: נותר חוב אגרה בסך 23.50 ₪ בגין מעבר שלא שולם. "
+         "להסדרת החוב לפני העברה לגבייה: http://carmelt-pay.click", "carmel_tunnels"),
+        ("פנגו: זוהה חוב חניה שלא שולם בסך 32 ₪. אם לא יוסדר היום יונפק צו עיקול. "
+         "לתשלום: http://pango-il.pay-now.top", "pango"),
+    ):
+        v = analyze(AnalyzeRequest(channel="text", content=text))
+        assert v.risk_level == "danger", f"{want_variant}: {v.risk_level} @ {v.confidence}"
+        assert v.fraud_family == "il_toll_kvish6", f"{want_variant}: family {v.fraud_family}"
+        assert v.fraud_variant == want_variant, \
+            f"expected variant {want_variant}, got {v.fraud_variant!r}"
+
+
+def test_a_toll_debt_with_no_deadline_or_threat_does_not_match():
+    """Pressure is REQUIRED, on the variants as well as the family.
+
+    A real operator states a balance; a scammer starts a clock. Strip only the
+    deadline/enforcement clause from each scam above — the toll brand, the debt
+    claim, the amount and the off-.il link all remain — and the family must fall
+    silent. Written as a deliberate subtraction because this is the one component
+    standing between the family and a DANGER verdict on a genuine bill; the first
+    draft of this test truncated these strings by accident and caught it.
+    """
+    for text in (
+        "כביש 6: נותר חוב נסיעה בסך 50.60 ₪. להסדרה: http://kvish6-pay.online",
+        "מנהרות הכרמל: נותר חוב אגרה בסך 23.50 ₪ בגין מעבר שלא שולם. "
+        "להסדרת החוב: http://carmelt-pay.click",
+        "פנגו: זוהה חוב חניה שלא שולם בסך 32 ₪. לתשלום: http://pango-il.pay-now.top",
+    ):
+        r = engine.analyze(text, channel="text")
+        assert r["family"] != "il_toll_kvish6", \
+            f"the family matched a debt claim with no deadline or threat: {text}"
+
+
+def test_a_toll_brand_alone_is_never_the_family():
+    """The FPR case that decides whether this family may ship.
+
+    base_weight 0.46 is ABOVE CRITICAL_WEIGHT (0.40), so one family hit floors the
+    verdict to DANGER with no corroboration (D-ITEM-6). A pattern matching a bare
+    brand name would therefore turn "let's meet by Highway 6" into a full-strength
+    scam warning. Asserted at the ENGINE layer, not just the verdict: a message
+    that merely happens to stay safe because nothing else fired is not the same as
+    a family that correctly did not match.
+    """
+    for msg in ("ניפגש מחר ליד כביש 6 בסביבות 8",
+                "תמיד תנהג בדרך ארץ כלפי אנשים, זה מה שלימדו אותנו בבית.",
+                "פנגו: החניה שלך הסתיימה. חויבת 14.20 ₪ עבור 3 שעות חניה.",
+                "Our office is just off Highway 6, take the Kesem interchange exit.",
+                "דרך ארץ – כביש 6: חשבונית חודשית על סך 84 ₪ נשלחה אליך. "
+                "לצפייה בפירוט הנסיעות: https://www.kvish6.co.il"):
+        r = engine.analyze(msg, channel="text")
+        assert r["family"] != "il_toll_kvish6", \
+            f"the toll family matched a message with no debt or enforcement claim: {msg}"
+        assert not any(s.detector == "taxonomy:il_toll_kvish6" for s in r["signals"]), \
+            f"il_toll_kvish6 scored on a benign toll mention: {msg}"
+        assert analyze(AnalyzeRequest(channel="text", content=msg)).risk_level == "safe", msg
+
+
+def test_kvish6_pairs_with_the_il_official_domain_anchor():
+    """The plan's key link: a non-.il Kvish 6 link must ADD to the family (N1).
+
+    Two messages identical but for the link. The off-.il one must carry both the
+    family and the anchor and score strictly higher — if the anchor did not fire,
+    the pairing that makes this the highest-confidence Israeli detection is a
+    claim rather than a mechanism.
+    """
+    body = "כביש 6: נותר חוב נסיעה בסך 50.60 ₪. אם לא ישולם היום יועבר להוצאה לפועל. להסדרה: "
+    a = analyze(AnalyzeRequest(channel="text", content=body + "http://kvish6-pay.online"))
+    b = analyze(AnalyzeRequest(channel="text", content=body + "https://www.kvish6.co.il"))
+    assert a.fraud_family == b.fraud_family == "il_toll_kvish6", \
+        "both must classify as the toll family — only the link differs"
+    assert any(s.detector == "url_intel:il_official_domain" for s in a.signals), \
+        "the anchor did not fire on an off-.il Kvish 6 link"
+    assert not any(s.detector == "url_intel:il_official_domain" for s in b.signals), \
+        "the anchor fired despite a real .il link (the 02-06 public-suffix fix)"
+    assert a.confidence > b.confidence, \
+        f"the off-.il link did not raise the score ({a.confidence} vs {b.confidence})"
 
 
 def test_variant_less_families_carry_no_variant_key():
