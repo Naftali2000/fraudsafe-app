@@ -19,8 +19,8 @@ from __future__ import annotations
 # Fitted fusion operating point (keys sorted for determinism). Imported by
 # orchestrator.py at runtime — no hand-maintained shadow constant (Phase 2 D-03b).
 CALIBRATION = {
-    'caution_t': 0.3,
-    'critical_weight': 0.4,
+    'caution_t': 0.29,
+    'critical_weight': 0.37,
     'danger_t': 0.62,
     'fusion_scale': 1.0
 }
@@ -28,4 +28,4 @@ CALIBRATION = {
 # Content-hash version stamps (D-09). RULESET_VERSION tracks detection-data via
 # parity.json's bytes; MODEL_VERSION tracks the fitted values + the version int.
 RULESET_VERSION = 'rs_ed25742b3037'
-MODEL_VERSION = 'cal_v1_eb519332'
+MODEL_VERSION = 'cal_v2_22d3fa9b'
