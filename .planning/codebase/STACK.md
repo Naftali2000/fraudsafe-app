@@ -56,7 +56,7 @@ Documented in `.env.example` and `render.yaml`:
 - **Docker** — `Dockerfile` (python:3.12-slim); `.dockerignore` present.
 - **Heroku-style** — `Procfile` with the same uvicorn command.
 - **Local launchers** — `start.bat` (Windows), `start.command` (macOS).
-- **GitHub Actions** — `.github/workflows/ci.yml`: Python 3.12, runs `tests/test_detection.py`, `tests/eval_harness.py`, `tests/test_verdict_quality.py`, plus `pip-audit` CVE scan (non-blocking).
+- **GitHub Actions** — `.github/workflows/ci.yml`: Python 3.12, four independently-named blocking jobs (`detection-tests`, `eval-harness`, `verdict-quality`, `dependency-audit`), each its own status check to mark required (`docs/branch-protection.md`). `dependency-audit` runs `tests/audit_deps.py` — fail-closed (D-06): non-zero exit on HIGH/CRITICAL CVEs and on UNKNOWN severity.
 
 ## Tests
 
