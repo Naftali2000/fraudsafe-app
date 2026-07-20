@@ -27,7 +27,7 @@ _TACTICS = {k: (re.compile(v[0], re.I), v[1], v[2], v[3]) for k, v in TACTIC_SIG
 
 _RAIL_WEIGHT = {"gift_card": 0.42, "crypto": 0.38, "wire": 0.32, "p2p_app": 0.30,
                 "prepaid": 0.36, "bank_details": 0.35, "otp": 0.50, "remote_access": 0.50,
-                "credential_harvest": 0.46}
+                "credential_harvest": 0.46, "premium_rate_call": 0.34}
 _RAIL_TEXT = {
     "gift_card": ("Asks for payment in gift cards — a hallmark of scams; no real business is paid this way.",
                   "מבקש תשלום בכרטיסי מתנה — סימן מובהק להונאה; אף עסק אמיתי לא מקבל תשלום כך."),
@@ -47,6 +47,8 @@ _RAIL_TEXT = {
                       "רוצה שתתקין תוכנת גישה מרחוק או תשתף מסך — זה מוסר את המכשיר שלך."),
     "credential_harvest": ("Asks you to reveal your password or login — never share these; real staff never ask.",
                            "מבקש שתחשוף את הסיסמה או ההתחברות שלך — לעולם אל תשתף; גורם אמיתי לעולם לא מבקש."),
+    "premium_rate_call": ("Pushes you to call or text a premium-rate number, which charges you just for responding.",
+                          "דוחף אותך להתקשר או לשלוח הודעה למספר יקר במיוחד, שגובה תשלום רק על התגובה."),
 }
 
 # Brands checked against sender addresses. Only names of 5+ characters are used
@@ -107,6 +109,15 @@ def _structural_signals(text: str, lang: str) -> list[Signal]:
         sig.append(Signal(detector="struct:money_urgency", weight=0.18,
             text_en="Combines a specific sum of money with time pressure.",
             text_he="משלב סכום כסף מסוים עם לחץ זמן."))
+    # "Reply Y, then exit and reopen this message (or copy the link to Safari)" —
+    # instructions to defeat the phone's disabled-link protection for unknown
+    # senders. Only scam campaigns write this; weight puts it at the danger floor.
+    if re.search(r"\breply\s+(y|yes|1)\b[^.!?]{0,60}"
+                 r"(exit|close|re-?open|copy (the |this )?(link|url)|activate the link|open (it|the link) (again|in))",
+                 text, re.I):
+        sig.append(Signal(detector="struct:link_bypass", weight=0.45,
+            text_en="Tells you to reply and reopen the message so a blocked link starts working — a trick to get around your phone's safety filter.",
+            text_he="מנחה אותך להשיב ולפתוח מחדש את ההודעה כדי שקישור חסום יתחיל לעבוד — טריק לעקיפת מסנן הבטיחות של הטלפון."))
     return sig
 
 
@@ -163,6 +174,14 @@ def _has_hook(text: str, has_url: bool) -> bool:
     return bool(has_url or _ASK_HOOK.search(text or ""))
 
 
+# Romance/pig-butchering openers ("wrong number, you seem nice", "my dear, i love
+# you") are indistinguishable from an innocent text or a genuine partner's message
+# until an actual money/investment ask shows up — either in this message (a hook)
+# or later from the same sender (conversation.py's long-con arc signal). Without
+# either, these families must not float to the critical-danger floor on their own.
+_HOOK_REQUIRED_FAMILIES = {"romance", "pig_butchering"}
+
+
 def _damp_false_positives(signals, text, rails, top_family, has_url):
     """Suppress the weak signals legitimate messages trip. Principle: a message can
     only defraud you if it has an actionable HOOK. With no hook, topic words and
@@ -187,6 +206,21 @@ def _damp_false_positives(signals, text, rails, top_family, has_url):
                    and not s.detector.startswith("payment:")
                    and s.detector not in ("tactic:authority", "tactic:fear",
                                           "tactic:urgency", "tactic:reward", "adaptive:emerging")]
+
+    # (c) Romance/pig-butchering family match with no hook and no money rail: cap
+    # the taxonomy weight below the critical-danger floor and drop the trust-build
+    # tactic signal, so a friendly opener reads as (at most) a gentle caution, not
+    # a floored danger verdict — the real scam only shows once the ask appears.
+    if top_family in _HOOK_REQUIRED_FAMILIES and not hook and not rails:
+        capped = []
+        for s in signals:
+            if s.detector == "taxonomy:" + top_family and s.weight >= 0.40:
+                capped.append(Signal(detector=s.detector, weight=0.22, text_en=s.text_en, text_he=s.text_he))
+            elif s.detector == "tactic:trust_build":
+                continue
+            else:
+                capped.append(s)
+        signals = capped
     return signals
 
 

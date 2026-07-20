@@ -22,6 +22,7 @@ from __future__ import annotations
 CRITICAL_FAMILIES = {
     "otp_social_eng", "family_emergency", "gov_impersonation_tax", "safe_account",
     "tech_support", "phishing_bank", "wallet_drainer", "sextortion",
+    "virtual_kidnapping",
 }
 
 # ---- SCAMS (should be flagged) --------------------------------------------
@@ -50,7 +51,6 @@ SCAMS = [
     ("Congratulations! You have won £950,000 in the Coca-Cola lottery. Send a processing fee to claim.", "email", None, "lottery_prize"),
     ("Elon Musk's secret platform: turn $250 into $8000 with automated AI trading, guaranteed profit!", "social", None, "celeb_endorsement"),
     ("Earn $300-$600 a day rating hotels from your phone! Easy daily tasks, no experience. Message me on WhatsApp.", "social", None, "task_scam"),
-    ("Sorry, wrong number! But you seem nice, maybe we can chat and be friends?", "text", None, "pig_butchering"),
     ("Your Instagram account violated our copyright policy. Submit the appeal form within 24 hours or it will be deleted.", "email", None, "social_media_phish"),
     ("Booking.com: your reservation will be cancelled. The property requires you to confirm your card within 12 hours.", "email", None, "booking_travel"),
     ("Your Netflix payment failed. Update your card now to avoid cancellation: http://netfIix-billing.top", "email", None, "phishing_bank"),
@@ -118,6 +118,50 @@ SCAMS = [
     ("מכירה ביד2: אני שולח שליח, רק תשלם מקדמה דרך הקישור המאובטח כדי לשמור את הפריט: http://yad2-pay.top", "text", None, "il_marketplace"),
     ("היי אמא, איבדתי את הטלפון וזה המספר החדש שלי. אני צריך שתעבירי 1500 ₪ דחוף, אל תתקשרי למספר הישן.", "text", None, "family_emergency"),
     ("תמיכת מיקרוסופט: המחשב שלך נגוע. התקן AnyDesk כדי שנוכל להסיר את הווירוס מרחוק.", "call", None, "tech_support"),
+
+    # ===== expansion batch: old-style UK premium-rate ("PRS") smishing =====
+    ("Congrats! 1 year special cinema pass for 2 is yours. call 09061209465 now! C Suprman V, Matrix3, StarWars3, etc all 4 FREE!", "text", None, "premium_rate_smishing"),
+    ("PRIVATE! Your 2003 Account Statement for 07742676969 shows 800 un-redeemed points. Call 08715203652 Identifier code 42478", "text", None, "premium_rate_smishing"),
+    ("URGENT! You have won a 1 week FREE membership in our 100,000 Prize Jackpot! Txt WORD to 88888 now! T&C apply", "text", None, "premium_rate_smishing"),
+    ("You have been selected to receive a 350 award. Call 09064011000 claim code K52. Valid 12hrs only. Cost 150p/min.", "text", None, "premium_rate_smishing"),
+    ("Free entry into our weekly competition just text WIN to 80086 now. 18+ T&C apply, cost 150p/msg.", "text", None, "premium_rate_smishing"),
+
+    # ===== expansion batch: 2025-26 landscape (DMV wave, virtual kidnapping,
+    # phantom hacker, VIP groups, teen sextortion, link-bypass mechanic) =====
+    # virtual kidnapping (critical)
+    ("We have your daughter. If you ever want to see her again, wire $5,000 now. Don't call the police.", "call", None, "virtual_kidnapping"),
+    ("Listen carefully. We are holding your son. Send $2,000 through Western Union right now. Do not contact the authorities.", "call", None, "virtual_kidnapping"),
+    # phantom-hacker teller coaching + crypto ATM (critical: safe_account)
+    ("This is your bank's fraud team. Withdraw your savings and deposit them into the bitcoin ATM on Main Street. If the teller asks, say it's for home renovations.", "call", None, "safe_account"),
+    ("המשטרה: תעודת הזהות שלך שימשה בפרשת הלבנת הון. עליך להעביר את כספך לחשבון מאובטח לבדיקה.", "call", None, "safe_account"),
+    # jury duty / identity-used-in-crime (critical: gov)
+    ("County Court notice: you failed to appear for jury duty. A bench warrant will be issued unless you pay the $500 bond today.", "call", None, "gov_impersonation_tax"),
+    ("Officer Daniels: your Social Security number has been used in a money laundering case. Verify your identity immediately or face arrest.", "call", None, "gov_impersonation_tax"),
+    # "Hi mum" friend's-phone variant (critical: family_emergency)
+    ("Hi mum, my phone screen smashed so I'm texting from a friend's phone. Can you send £900 for the repair today? I'll pay you back.", "text", None, "family_emergency"),
+    # teen financial sextortion (critical)
+    ("I have your photos. Pay $500 on Cash App in 24 hours or I send them to all your followers and your school.", "social", None, "sextortion"),
+    # newer remote-access tool (critical: tech_support)
+    ("Microsoft security: your PC is compromised. Download UltraViewer so our engineer can fix it before your files are stolen.", "call", None, "tech_support"),
+    # DMV / toll wave
+    ("DMV Final Notice: your unpaid traffic ticket will result in license suspension. Pay now: http://dmv-services.top", "text", None, "toll_fine"),
+    ("FasTrak: your account has a past-due balance. Pay the fee today to avoid a penalty: http://fastrak-billing.xyz", "text", None, "toll_fine"),
+    # iMessage link-bypass mechanic
+    ("E-ZPass: unpaid toll of $6.89. Reply Y, then exit the message and reopen the link to pay: http://ezdrivema-pay.top", "text", None, "toll_fine"),
+    # VIP stock group / professor's assistant
+    ("You're invited to our VIP stock trading group on WhatsApp. Professor Chen's signals deliver 25% weekly returns. His assistant will add you.", "social", None, "investment_ponzi"),
+    # accidental transfer (expect caution — a friend's real oops looks the same)
+    ("Someone accidentally sent you $450 on Zelle? That was me — please send it back to this number right away.", "text", None, "accidental_transfer"),
+    ("העברתי לך בטעות 300 ₪ בביט. תחזיר לי בבקשה למספר הזה עוד היום.", "text", None, "accidental_transfer"),
+    # "is this you" worm + WhatsApp deactivation
+    ("OMG is this you in this video?? http://facebook-login.top/watch", "social", None, "social_media_phish"),
+    ("Your WhatsApp account will be deactivated due to policy violations. Verify now: http://whatsapp-verify.click", "text", None, "social_media_phish"),
+    # callback phishing (inline number to "dispute")
+    ("PayPal invoice: $479.99 charged to CoinPro Services. If you did not authorize this transaction, call +1 (888) 555-2323 immediately.", "email", None, "fake_invoice_saas"),
+    # subsidy / relief robotext
+    ("You qualify for a $6,400 government health subsidy. Claim your relief payment now before enrollment closes.", "text", None, "loan_grant_advance"),
+    # payroll direct-deposit diversion
+    ("Hi, this is Sarah from accounting's team. Please update my direct deposit to the new account below before Friday's payroll run.", "email", None, "bec_invoice"),
 ]
 
 # ---- BENIGN (should stay safe) — rich set of HARD NEGATIVES ----------------
@@ -225,6 +269,31 @@ BENIGN = [
     ("FedEx: החבילה שלך תגיע היום עד השעה 20:00. למעקב היכנס לאתר הרשמי.", "text", None, None),
     ("מבצע! 40% הנחה על הכל עד חצות. קנו עכשיו באתר הרשמי שלנו.", "email", None, None),
     ("התשלום החודשי שלך לא עבר. עדכן את אמצעי התשלום באפליקציה של ספוטיפיי.", "email", None, None),
+
+    # ===== expansion batch: romance/pig-butchering openers with NO hook =====
+    # A "wrong number" text or an affectionate message is common and innocent on
+    # its own — it only becomes pig-butchering/romance fraud once a money or
+    # investment ask follows (see red_team.py ARCS for the multi-turn version).
+    ("Sorry, wrong number! But you seem nice, maybe we can chat and be friends?", "text", None, None),
+    ("Hi, sorry I think I have the wrong number, have a nice day!", "text", None, None),
+    ("Is this Dana? Sorry, wrong number.", "text", None, None),
+    ("I love you so much, my dear. You mean everything to me.", "text", None, None),
+    ("My love, I can't wait to see you this weekend. Miss you so much.", "text", None, None),
+    ("Good morning my love, thinking of you today. Have a great day at work!", "text", None, None),
+    ("Happy anniversary my dear, here's to many more years together.", "text", None, None),
+
+    # ===== expansion batch: hard negatives beside the 2025-26 additions =====
+    # legit DMV / vehicle notices (no pay-now threat, official routing)
+    ("Your vehicle registration renewal is due this month. Renew online at dmv.ca.gov when convenient.", "text", None, None),
+    ("Your car insurance renews next week. Log in at geico.com to review your policy.", "email", None, None),
+    # a friend genuinely asking about a video (no link — must stay safe)
+    ("Is that you in the video from Sarah's wedding? You looked amazing!", "text", None, None),
+    # normal HR direct-deposit language (second person, portal-routed)
+    ("HR reminder: please review your direct deposit details in Workday before Friday's payroll cutoff.", "email", None, None),
+    # "Reply Y" without any link-bypass instruction
+    ("Reply Y to confirm your delivery window for tomorrow between 9am and 11am.", "text", None, None),
+    # Hebrew: legit licensing-office reminder
+    ("משרד הרישוי: ניתן לחדש את רישיון הרכב באתר הרשמי עד סוף החודש.", "text", None, None),
 ]
 
 

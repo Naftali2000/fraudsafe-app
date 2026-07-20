@@ -37,7 +37,7 @@ KNOWN_BRANDS = [
     "instagram", "whatsapp", "fedex", "ups", "dhl", "usps", "royalmail",
     "chase", "wellsfargo", "bankofamerica", "hsbc", "barclays", "citibank",
     "leumi", "hapoalim", "mizrahi", "israelpost", "bituachleumi",
-    "irs", "binance", "coinbase", "metamask",
+    "irs", "binance", "coinbase", "metamask", "ezpass",
 ]
 _FUZZY_MIN_BRAND_LEN = 5   # no edit-distance matching for shorter brands
 

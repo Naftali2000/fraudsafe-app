@@ -33,7 +33,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-2;background:
 
 /* ---- header ---- */
 header{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20;
-  padding:calc(18px + env(safe-area-inset-top,0px)) 2px 14px;
+  padding:calc(12px + env(safe-area-inset-top,0px)) 2px 10px;
   background:linear-gradient(180deg,var(--bg) 72%,transparent);backdrop-filter:blur(6px)}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.22em;font-size:1.02rem;text-transform:uppercase}
 .logo .shield{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
@@ -49,45 +49,50 @@ header{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20
   padding:7px 12px;font-weight:700;cursor:pointer;font-size:.85rem}
 
 /* ---- cards / common ---- */
-.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;
-  backdrop-filter:blur(12px);margin-bottom:14px;box-shadow:0 8px 30px rgba(0,0,10,.35)}
-.card h2{font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;
-  display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.card h2::before{content:"";width:18px;height:1px;background:var(--grad)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px 16px;
+  backdrop-filter:blur(10px);margin-bottom:11px;box-shadow:0 3px 14px rgba(0,0,10,.22)}
+.card h2{font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:11px;
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-weight:700}
+.card h2::before{content:"";width:12px;height:2px;border-radius:2px;background:var(--grad);opacity:.8}
 .muted{color:var(--muted)} .tiny{font-size:.78rem}
 button{font-family:inherit}
 
 /* ---- hero ---- */
-.hero{text-align:center;padding:26px 18px}
-.hero .halo{width:104px;height:104px;margin:0 auto 14px;border-radius:50%;position:relative;display:grid;place-items:center;font-size:44px;
+.hero{text-align:center;padding:18px 16px 16px}
+.hero .halo{width:66px;height:66px;margin:0 auto 9px;border-radius:50%;position:relative;display:grid;place-items:center;font-size:28px;
   background:radial-gradient(circle at 35% 30%,rgba(77,227,255,.25),rgba(10,14,34,.6));border:1px solid var(--line2);box-shadow:var(--glow-cyan)}
-.hero .halo::before,.hero .halo::after{content:"";position:absolute;inset:-12px;border-radius:50%;
+.hero .halo::before,.hero .halo::after{content:"";position:absolute;inset:-8px;border-radius:50%;
   border:1px solid rgba(77,227,255,.25);border-top-color:transparent;border-bottom-color:transparent;animation:spin 9s linear infinite}
-.hero .halo::after{inset:-24px;border-color:rgba(139,123,255,.18);border-left-color:transparent;border-right-color:transparent;animation-duration:14s;animation-direction:reverse}
+.hero .halo::after{inset:-16px;border-color:rgba(139,123,255,.18);border-left-color:transparent;border-right-color:transparent;animation-duration:14s;animation-direction:reverse}
 @keyframes spin{to{transform:rotate(360deg)}}
-.hero h1{font-size:1.32rem;margin-bottom:4px}
-.statrow{display:flex;gap:10px;margin-top:16px}
-.stat{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
-.stat b{display:block;font-size:1.3rem}
+.hero h1{font-size:1.16rem;margin-bottom:3px}
+.hero .muted{font-size:.86rem;line-height:1.4}
+.statrow{display:flex;gap:8px;margin-top:13px}
+.stat{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:9px 6px;text-align:center}
+.stat b{display:block;font-size:1.15rem}
 .stat.c-scan b{color:var(--cyan)} .stat.c-threat b{color:var(--danger)} .stat.c-block b{color:var(--caution)}
 .stat span{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 
 /* ---- scan ---- */
-.seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px;scrollbar-width:none}
-.seg::-webkit-scrollbar{display:none}
-.seg button{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--panel2);
-  color:var(--muted);padding:9px 14px;border-radius:999px;font-weight:700;cursor:pointer;font-size:.86rem;transition:.15s}
-.seg button.on{color:#04101c;border-color:transparent}
-textarea,input[type=text]{width:100%;background:rgba(6,10,26,.7);border:1px solid var(--line);border-radius:14px;color:var(--text);
-  padding:14px;font-size:1rem;font-family:inherit;resize:vertical;outline:none;transition:border .2s}
+/* Channel picker: a centered grid that fits without sideways scrolling and
+   reflows to fewer columns when large-text mode widens the cells. */
+.chan{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:6px;margin-bottom:12px}
+.chan button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  border:1px solid var(--line2);background:var(--panel2);color:var(--muted);border-radius:12px;
+  padding:8px 2px;min-height:52px;font-weight:700;cursor:pointer;transition:.15s;line-height:1}
+.chan button .ci{font-size:1.18rem}
+.chan button .cl{font-size:.6rem;letter-spacing:.02em;text-align:center}
+.chan button.on{color:var(--text);border-width:1.5px}
+textarea,input[type=text]{width:100%;background:rgba(6,10,26,.7);border:1px solid var(--line);border-radius:13px;color:var(--text);
+  padding:13px;font-size:1rem;font-family:inherit;resize:vertical;outline:none;transition:border .2s,box-shadow .2s}
 textarea:focus,input[type=text]:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(77,227,255,.12)}
-textarea{min-height:110px}
+textarea{min-height:98px}
 .field{margin-bottom:10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
 .chips button{border:1px solid var(--line2);background:transparent;color:var(--cyan);border-radius:999px;padding:7px 13px;font-size:.8rem;cursor:pointer}
 .chips button:active{background:rgba(77,227,255,.12)}
-.scanbtn{width:100%;border:0;border-radius:16px;padding:17px;font-size:1.06rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
-  background:var(--grad);color:#04101c;cursor:pointer;box-shadow:0 0 30px rgba(77,227,255,.35);transition:transform .12s}
+.scanbtn{width:100%;border:0;border-radius:14px;padding:14px;font-size:1.02rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+  background:var(--grad);color:#04101c;cursor:pointer;box-shadow:0 4px 20px rgba(77,227,255,.28);transition:transform .12s,box-shadow .2s}
 .scanbtn:active{transform:scale(.98)}
 .scanbtn:disabled{opacity:.5;box-shadow:none}
 .dropzone{border:1.5px dashed var(--line2);border-radius:16px;padding:26px;text-align:center;color:var(--muted);cursor:pointer;margin-bottom:12px}
@@ -105,13 +110,13 @@ textarea{min-height:110px}
 .scanning p{letter-spacing:.18em;text-transform:uppercase;font-size:.75rem;color:var(--muted);animation:pulse 1.4s infinite}
 
 /* ---- verdict (risk-tinted container) ---- */
-.verdict{text-align:center;border-radius:18px;padding:18px 14px;margin-top:18px;border:1px solid var(--line)}
+.verdict{text-align:center;border-radius:16px;padding:16px 14px;margin-top:14px;border:1px solid var(--line)}
 .verdict.v-danger{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.06);box-shadow:0 0 34px rgba(251,113,133,.16)}
 .verdict.v-caution{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.05);box-shadow:0 0 30px rgba(251,191,36,.12)}
 .verdict.v-safe{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.05);box-shadow:0 0 30px rgba(52,211,153,.12)}
-.gauge{width:148px;height:148px;border-radius:50%;margin:6px auto 14px;display:grid;place-items:center}
-.gauge .inner{width:118px;height:118px;border-radius:50%;background:rgba(5,9,24,.92);display:grid;place-items:center}
-.gauge b{font-size:1.7rem;display:block}
+.gauge{width:128px;height:128px;border-radius:50%;margin:4px auto 12px;display:grid;place-items:center}
+.gauge .inner{width:102px;height:102px;border-radius:50%;background:rgba(5,9,24,.92);display:grid;place-items:center}
+.gauge b{font-size:1.5rem;display:block}
 .gauge span{font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
 .badge{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 18px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.82rem;margin-bottom:12px}
 .badge.safe{background:rgba(52,211,153,.14);color:var(--safe);border:1px solid rgba(52,211,153,.4)}
@@ -211,10 +216,29 @@ html[dir=rtl] .logo{letter-spacing:.06em}
 
 /* ---- accessibility: touch targets + visible focus (WCAG 2.2) ---- */
 .vbtns button,.abtns button,.fbtn,.scanbtn,.micbtn{min-height:48px}
-.seg button,.langbtn,.chips button{min-height:44px}
+.langbtn,.chips button,.inputbar button{min-height:44px}
 .toggle{min-height:30px}
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px;border-radius:8px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+/* paste / clear convenience row under the scan box */
+.inputbar{display:flex;gap:8px;margin-top:8px}
+.inputbar button{flex:1;border:1px solid var(--line2);background:var(--panel2);color:var(--text);
+  border-radius:11px;padding:9px 12px;font-weight:700;cursor:pointer;font-size:.88rem}
+.inputbar button:active{background:rgba(77,227,255,.1)}
+
+/* ---- history filters + expandable detail ---- */
+.fchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.fchips button{border:1px solid var(--line2);background:transparent;color:var(--muted);border-radius:999px;
+  padding:7px 12px;font-size:.78rem;font-weight:700;cursor:pointer;min-height:40px}
+.fchips button.on{color:#04101c;border-color:transparent}
+.fchips button.on.f-danger{background:var(--danger)}
+.fchips button.on.f-caution{background:var(--caution)}
+.fchips button.on.f-safe{background:var(--safe)}
+.fchips button.on.f-ch{background:var(--cyan)}
+.logrow{cursor:pointer;border-radius:10px}
+.logrow[aria-expanded="true"]{background:rgba(77,227,255,.05)}
+.logtime{color:var(--muted);font-size:.72rem;flex:none}
+.logdetail{margin:2px 0 12px}
 .liveexpect{background:rgba(77,227,255,.06);border:1px solid rgba(77,227,255,.25);
   border-radius:12px;padding:12px 14px;margin-top:10px;font-size:.86rem;line-height:1.55}
 .liveexpect b{color:var(--cyan)}
@@ -226,10 +250,10 @@ html[dir=rtl] .logo{letter-spacing:.06em}
 <canvas id="stars"></canvas>
 <div id="app">
   <header>
-    <div class="logo"><span class="shield">🛡</span><span>Fraud<span class="grad">Safe</span></span></div>
+    <div class="logo"><span class="shield" aria-hidden="true">🛡</span><span>Fraud<span class="grad">Safe</span></span></div>
     <div class="spacer"></div>
-    <div class="orb" id="aiOrb"><span class="dot"></span><span id="aiOrbTxt">…</span></div>
-    <button class="langbtn" id="langBtn" onclick="toggleLang()">עב</button>
+    <div class="orb" id="aiOrb" role="status"><span class="dot" aria-hidden="true"></span><span id="aiOrbTxt">…</span></div>
+    <button class="langbtn" id="langBtn" onclick="toggleLang()" aria-label="English / עברית">עב</button>
   </header>
   <main id="screen"></main>
 </div>
@@ -237,19 +261,31 @@ html[dir=rtl] .logo{letter-spacing:.06em}
 
 <script>
 /* ================= starfield ================= */
-const cv=document.getElementById("stars"),cx=cv.getContext("2d");let stars=[];
+/* Twinkling is skipped for users who prefer reduced motion (a static sky is
+   drawn once instead), and the animation pauses whenever the app is hidden
+   so it never drains the battery in the background. */
+const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const cv=document.getElementById("stars"),cx=cv.getContext("2d");let stars=[],starsRaf=null;
 function seedStars(){cv.width=innerWidth;cv.height=innerHeight;stars=Array.from({length:Math.min(180,innerWidth/4)},()=>({
   x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.4+.3,tw:Math.random()*Math.PI*2,sp:.02+Math.random()*.05}));}
-function drawStars(){cx.clearRect(0,0,cv.width,cv.height);
-  for(const s of stars){const a=.35+.5*Math.abs(Math.sin(s.tw+=s.sp));cx.globalAlpha=a;cx.fillStyle="#cfe4ff";
+function paintStars(twinkle){cx.clearRect(0,0,cv.width,cv.height);
+  for(const s of stars){const a=twinkle?.35+.5*Math.abs(Math.sin(s.tw+=s.sp)):.55;cx.globalAlpha=a;cx.fillStyle="#cfe4ff";
     cx.beginPath();cx.arc(s.x,s.y,s.r,0,7);cx.fill();}
-  cx.globalAlpha=1;requestAnimationFrame(drawStars);}
-addEventListener("resize",seedStars);seedStars();requestAnimationFrame(drawStars);
+  cx.globalAlpha=1;}
+function starsLoop(){paintStars(true);starsRaf=requestAnimationFrame(starsLoop);}
+addEventListener("resize",()=>{seedStars();if(REDUCED)paintStars(false);});
+seedStars();
+if(REDUCED)paintStars(false);else starsLoop();
+document.addEventListener("visibilitychange",()=>{if(REDUCED)return;
+  if(document.hidden){cancelAnimationFrame(starsRaf);starsRaf=null;}
+  else if(!starsRaf)starsLoop();});
 
 /* ================= i18n ================= */
 let lang=localStorage.getItem("fs_lang")||"en";
 const T={
- en:{scan:"Scan",family:"Family",radar:"Radar",log:"History",sys:"System",
+ en:{scan:"Scan",family:"Family",radar:"Radar",log:"History",sys:"Settings",
+  flt_danger:"Danger",flt_caution:"Caution",flt_safe:"Safe",
+  fltHint:"Tap any scan to see its full details.",
   heroTitle:"Shield active",heroSub:"Calls, texts, emails, DMs — paste or speak anything suspicious.",
   checked:"Scanned",threats:"Threats",blocked:"Blocked",
   scanTitle:"Threat scanner",
@@ -263,6 +299,10 @@ const T={
   dropzone:"Tap to add a screenshot or photo",
   safe:"All clear",caution:"Be careful",danger:"Threat detected",risk:"risk",
   actionT:"What to do now",trace:"Signal trace",block:"Block",report:"Report",fine:"It was fine",readAloud:"Read aloud",
+  paste:"Paste",clear:"Clear",pasteFail:"Couldn't read the clipboard — press and hold the box, then tap Paste.",
+  shareWarn:"Share this warning",copied:"Copied — you can paste it anywhere ✓",
+  voiceAuto:"Auto read-aloud",voiceAutoSub:"Every verdict is spoken out loud the moment it appears",
+  a11y_nav:"Main navigation",a11y_alertsBadge:"family alerts waiting",
   onDevice:"verdict: on-device engine",cloud:"verdict: AI deep analysis",
   famSince:"scam family known since",novel:"novel pattern",
   radarTitle:"Community threat radar",radarSub:"What's spiking around you — anonymized community intelligence.",
@@ -332,7 +372,9 @@ const T={
   liveTestSafe:"Reached your server but no warning showed. Make sure notification permission is granted (the 🔔 row).",
   liveTestNoConn:"✗ Not connected to your server. Set the server address first.",
   liveTestUnreach:"✗ Can't reach your server right now. Make sure it's running and you're on the same network."},
- he:{scan:"סריקה",family:"משפחה",radar:"מכ\"ם",log:"היסטוריה",sys:"מערכת",
+ he:{scan:"סריקה",family:"משפחה",radar:"מכ\"ם",log:"היסטוריה",sys:"הגדרות",
+  flt_danger:"סכנה",flt_caution:"זהירות",flt_safe:"תקין",
+  fltHint:"הקש על סריקה כדי לראות את כל הפרטים.",
   heroTitle:"המגן פעיל",heroSub:"שיחות, הודעות, מיילים — הדבק או דבר כל דבר חשוד.",
   checked:"נסרקו",threats:"איומים",blocked:"נחסמו",
   scanTitle:"סורק איומים",
@@ -346,6 +388,10 @@ const T={
   dropzone:"הקש כדי להוסיף צילום מסך או תמונה",
   safe:"הכול נקי",caution:"היזהר",danger:"זוהה איום",risk:"סיכון",
   actionT:"מה לעשות עכשיו",trace:"עקבות האיתות",block:"חסום",report:"דווח",fine:"זה היה בסדר",readAloud:"הקרא בקול",
+  paste:"הדבק",clear:"נקה",pasteFail:"לא ניתן לקרוא מהלוח — לחץ לחיצה ארוכה על התיבה ובחר הדבק.",
+  shareWarn:"שתף את האזהרה",copied:"הועתק — אפשר להדביק בכל מקום ✓",
+  voiceAuto:"הקראה אוטומטית",voiceAutoSub:"כל פסיקה מוקראת בקול ברגע שהיא מופיעה",
+  a11y_nav:"ניווט ראשי",a11y_alertsBadge:"התראות משפחה ממתינות",
   onDevice:"הכרעה: מנוע מקומי",cloud:"הכרעה: ניתוח AI מעמיק",
   famSince:"משפחת הונאה מוכרת מאז",novel:"דפוס חדשני",
   radarTitle:"מכ\"ם איומים קהילתי",radarSub:"מה מתפרץ סביבך — מודיעין קהילתי אנונימי.",
@@ -417,7 +463,13 @@ const T={
 };
 const t=k=>T[lang][k]??T.en[k]??k;
 function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==="he"?"rtl":"ltr";
-  document.getElementById("langBtn").textContent=lang==="he"?"EN":"עב";}
+  document.getElementById("langBtn").textContent=lang==="he"?"EN":"עב";
+  document.querySelector("nav").setAttribute("aria-label",t("a11y_nav"));}
+
+/* persisted comfort settings — restored before first paint so text size
+   never visibly jumps for the people who need it large */
+if(localStorage.getItem("fs_big")==="1")document.documentElement.style.setProperty("--fs","19px");
+let voiceAuto=localStorage.getItem("fs_voice")==="1";
 function toggleLang(){lang=lang==="en"?"he":"en";localStorage.setItem("fs_lang",lang);applyLang();renderTabs();render();}
 
 /* samples per channel */
@@ -481,8 +533,10 @@ async function setServer(url){
   return true;
 }
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function toast(msg){const d=document.createElement("div");d.className="toast";d.textContent=msg;
-  document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
+function toast(msg){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");
+  d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
+/* keyboard support for switch-style controls (Enter / Space toggles) */
+function togKey(e,el){if(e.key==="Enter"||e.key===" "){e.preventDefault();el.click();}}
 
 /* ================= native live-protection shield ================= */
 const Shield=()=>(NATIVE&&window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.FraudSafeShield)||null;
@@ -510,7 +564,7 @@ const chChip=ch=>{const m=CH[ch]||CH.text;
 /* ================= screens ================= */
 function heroCard(st){return `
   <div class="card hero">
-    <div class="halo">🛡</div>
+    <div class="halo" aria-hidden="true">🛡</div>
     <h1>${t("heroTitle")}</h1>
     <p class="muted">${t("heroSub")}</p>
     <div class="statrow">
@@ -524,22 +578,30 @@ const PH={text:"phMsg",email:"phEmail",url:"phUrl",call:"phCall",social:"phSocia
 
 async function scanScreen(){
   const st=await api("/api/stats");
-  const segs=Object.keys(CH).map(k=>{const m=CH[k];
-    return `<button class="${k===scanType?'on':''}" style="${k===scanType?`background:${m.c};box-shadow:0 0 18px ${m.c}55`:""}"
-      onclick="setType('${k}')">${m.ic} ${t("ch_"+k)}</button>`;}).join("");
+  const segs=Object.keys(CH).map(k=>{const m=CH[k];const on=k===scanType;
+    return `<button class="${on?'on':''}" aria-pressed="${on}" aria-label="${t("ch_"+k)}"
+      style="${on?`border-color:${m.c};color:${m.c};background:rgba(120,160,255,.10)`:""}"
+      onclick="setType('${k}')"><span class="ci" aria-hidden="true">${m.ic}</span><span class="cl">${t("ch_"+k)}</span></button>`;}).join("");
   const samples=(SAMPLES[lang][scanType]||[]);
   const chips=samples.length?`<div class="chips">${samples.map((s,i)=>
     `<button onclick="fillSample(${i})">${esc(s[0])}</button>`).join("")}<span class="tiny muted" style="align-self:center">${t("sampleT")}</span></div>`:"";
   return `${heroCard(st)}
   <div class="card">
     <h2>${t("scanTitle")}</h2>
-    <div class="seg">${segs}</div>
+    <div class="chan">${segs}</div>
     ${scanType==="image"?`
-      <div class="dropzone" onclick="document.getElementById('file').click()"><div id="dz">📸 ${t("dropzone")}</div></div>
+      <div class="dropzone" role="button" tabindex="0" aria-label="${t("dropzone")}"
+        onclick="document.getElementById('file').click()" onkeydown="togKey(event,this)"><div id="dz">📸 ${t("dropzone")}</div></div>
       <input type="file" id="file" accept="image/*" hidden onchange="pickImage(this)">`:`
       ${scanType==="call"?`<button class="micbtn" id="mic" onclick="toggleListen()">🎙 ${t("listen")}</button>`:""}
-      <div class="field"><textarea id="content" placeholder="${t(PH[scanType])}"></textarea></div>
-      <div class="field"><input type="text" id="sender" placeholder="${scanType==='call'?t('phCaller'):t('phSender')}"></div>
+      <div class="field"><textarea id="content" placeholder="${t(PH[scanType])}" aria-label="${t(PH[scanType])}"
+        onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runScan()"></textarea>
+      <div class="inputbar">
+        <button onclick="pasteContent()"><span aria-hidden="true">📋</span> ${t("paste")}</button>
+        <button onclick="clearContent()"><span aria-hidden="true">✕</span> ${t("clear")}</button>
+      </div></div>
+      <div class="field"><input type="text" id="sender" placeholder="${scanType==='call'?t('phCaller'):t('phSender')}"
+        aria-label="${scanType==='call'?t('phCaller'):t('phSender')}" onkeydown="if(event.key==='Enter')runScan()"></div>
       ${chips}`}
     <button class="scanbtn" id="go" onclick="runScan()">⌖ ${t("initScan")}</button>
     <div id="result"></div>
@@ -554,11 +616,12 @@ async function familyScreen(){
     return `<div class="card">
       <h2>${t("famTitle")}</h2>
       <p class="muted" style="line-height:1.6;margin-bottom:14px">${t("famNone")}</p>
-      <div class="field"><input type="text" id="myName" placeholder="${t("yourName")}" value="${esc(d.device_name||"")}"></div>
-      <div class="field"><input type="text" id="famName" placeholder="${t("famName")}"></div>
+      <div class="field"><input type="text" id="myName" placeholder="${t("yourName")}" aria-label="${t("yourName")}" value="${esc(d.device_name||"")}"></div>
+      <div class="field"><input type="text" id="famName" placeholder="${t("famName")}" aria-label="${t("famName")}"></div>
       <button class="fbtn primary" onclick="createFamily()">🛡 ${t("createFam")}</button>
       <p class="muted tiny" style="text-align:center;margin:14px 0 6px">${t("orJoin")}</p>
-      <div class="field"><input type="text" id="joinCode" placeholder="${t("joinCode")}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"></div>
+      <div class="field"><input type="text" id="joinCode" placeholder="${t("joinCode")}" aria-label="${t("joinCode")}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"
+        onkeydown="if(event.key==='Enter')joinFamily()"></div>
       <button class="fbtn" onclick="joinFamily()">🔗 ${t("joinFam")}</button>
     </div>`;}
 
@@ -612,7 +675,8 @@ async function familyScreen(){
 
   const shieldHtml=isHead?`
     <div class="card"><h2>${t("famShield")}</h2>
-      <div class="field"><input type="text" id="famBlockTarget" placeholder="${t("manualBlock")}"></div>
+      <div class="field"><input type="text" id="famBlockTarget" placeholder="${t("manualBlock")}" aria-label="${t("manualBlock")}"
+        onkeydown="if(event.key==='Enter')famBlockManual()"></div>
       <button class="fbtn" style="color:var(--danger);border-color:rgba(251,113,133,.4)" onclick="famBlockManual()">🚫 ${t("blockFam")}</button>
       ${(f.blocklist||[]).map(b=>`<div class="row"><span class="sig danger"></span>
         <div class="g"><div class="t">${esc(b.target)}</div><div class="s">${t("blockedBy")} ${esc(b.by)}</div></div></div>`).join("")}
@@ -635,53 +699,92 @@ async function familyScreen(){
   ${shieldHtml}
   <p style="text-align:center;margin:4px 0 10px"><button class="langbtn" style="color:var(--muted)" onclick="leaveFamily()">${t("leaveFam")}</button></p>`;}
 
-async function radarScreen(){
-  const [com,cov]=await Promise.all([api("/api/community?lang="+lang),api("/api/coverage")]);
-  let rows=`<div class="empty">${t("offline")}</div>`;
-  if(com&&com.campaigns) rows=com.campaigns.map(c=>`<div class="row"><span class="sig ${esc(c.severity)}"></span>
-    <div class="g"><div class="t">${esc(c.title)}</div><div class="s">${esc(c.area)}</div></div>
-    <span class="trend">${esc(c.trend)}</span></div>`).join("");
-  let camps="";
+/* Engine internals — moved from the old Radar tab to the bottom of Settings.
+   PM decision: 95% of users never need this daily. The community feed renders
+   ONLY when a server supplies real data (demo/placeholder feeds are never
+   shown); the self-learned campaign clusters and coverage span are real. */
+async function engineSection(cov){
+  const com=await api("/api/community?lang="+lang);
+  let out="";
+  if(com&&com.campaigns&&com.campaigns.length&&!com.demo){
+    out+=`<div class="card"><h2>${t("radarTitle")}</h2>
+      <p class="muted tiny" style="margin-bottom:8px">${t("radarSub")}</p>
+      ${com.campaigns.map(c=>`<div class="row"><span class="sig ${esc(c.severity)}"></span>
+        <div class="g"><div class="t">${esc(c.title)}</div><div class="s">${esc(c.area)}</div></div>
+        <span class="trend">${esc(c.trend)}</span></div>`).join("")}</div>`;}
   if(cov&&cov.campaigns&&cov.campaigns.length){
-    camps=`<div class="card"><h2>${t("campTitle")}</h2><p class="muted tiny" style="margin-bottom:8px">${t("campSub")}</p>
+    out+=`<div class="card"><h2>${t("campTitle")}</h2><p class="muted tiny" style="margin-bottom:8px">${t("campSub")}</p>
       ${cov.campaigns.map(c=>`<div class="row"><span class="sig caution"></span><div class="g">
         <div class="t">${esc(c.family||t("novel"))}</div><div class="s">${esc(c.sample)}</div></div>
         <span class="trend">×${esc(c.count)}</span></div>`).join("")}</div>`;}
-  let covCard="";
-  if(cov&&cov.engine){const e=cov.engine,l=cov.learning||{};
-    covCard=`<div class="card"><h2>${t("covTitle")}</h2>
+  if(cov&&cov.engine){const e=cov.engine;
+    out+=`<div class="card"><h2>${t("covTitle")}</h2>
       <div class="kv"><span>${t("covFam")}</span><b>${esc(e.families)}</b></div>
-      <div class="kv"><span>${t("covSince")}</span><b>${esc(e.since)} → ${esc(e.through)}</b></div>
-      <div class="kv"><span>${t("covInd")}</span><b>${esc(l.learned_indicators??0)}</b></div>
-      <div class="kv"><span>${t("covObs")}</span><b>${esc(l.messages_observed??0)}</b></div></div>`;}
-  return `<div class="card"><h2>${t("radarTitle")} ${com&&com.demo?`<span class="tiny" style="letter-spacing:0;text-transform:none;color:var(--caution)">· ${t("demoTag")}</span>`:""}</h2>
-    <p class="muted tiny" style="margin-bottom:8px">${t("radarSub")}</p>${rows}</div>${camps}${covCard}`;}
+      <div class="kv"><span>${t("covSince")}</span><b>${esc(e.since)} → ${esc(e.through)}</b></div></div>`;}
+  return out;}
 
-let logCache=[],logQuery="";
-function logRows(entries){
+/* ---- history: multi-filter (risk + channel + search) with tap-to-open
+   full verdict details. Filters combine: within a group = OR, across = AND. */
+let logCache=[],logQuery="",logRisk=new Set(),logCh=new Set(),logOpen=null;
+function fmtWhen(iso){try{return new Date(iso).toLocaleString(lang==="he"?"he-IL":"en-GB",
+  {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});}catch(e){return "";}}
+function logFiltered(){
   const q=logQuery.trim().toLowerCase();
-  const filtered=q?entries.filter(e=>{const v=e.verdict;
-    return [v.plain_explanation,v.sender,v.content_preview,v.fraud_family_name,v.channel,e.user_action]
-      .some(x=>(x||"").toLowerCase().includes(q));}):entries;
+  return logCache.filter(e=>{const v=e.verdict;
+    if(logRisk.size&&!logRisk.has(v.risk_level))return false;
+    if(logCh.size&&!logCh.has(v.channel))return false;
+    if(q&&![v.plain_explanation,v.sender,v.content_preview,v.fraud_family_name,v.channel,e.user_action]
+      .some(x=>(x||"").toLowerCase().includes(q)))return false;
+    return true;});
+}
+function logRows(){
+  const filtered=logFiltered();
   if(!filtered.length)return `<div class="empty">${t("noMatches")}</div>`;
-  return filtered.slice(0,60).map(e=>{const v=e.verdict;return `
-    <div class="row"><span class="sig ${esc(v.risk_level)}"></span><div class="g">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">${chChip(v.channel)}
+  return filtered.slice(0,60).map(e=>{const v=e.verdict;const open=logOpen===v.id;return `
+    <div class="row logrow" role="button" tabindex="0" aria-expanded="${open}"
+      onclick="togLogOpen('${esc(v.id)}')" onkeydown="togKey(event,this)">
+      <span class="sig ${esc(v.risk_level)}"></span><div class="g">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">${chChip(v.channel)}
+        <span class="logtime">${fmtWhen(v.created_at)}</span>
         ${e.user_action?`<span class="trend">${esc(e.user_action)}</span>`:""}</div>
       <div class="t">${esc(v.plain_explanation)}</div>
-      <div class="s">${esc(v.sender||v.content_preview||"")}</div></div></div>`;}).join("");
+      <div class="s">${esc(v.sender||v.content_preview||"")}</div></div></div>
+    ${open?`<div class="logdetail">${verdictHTML(v)}</div>`:""}`;}).join("");
 }
+function logBodyHTML(){
+  const counts={},chCounts={};
+  for(const e of logCache){const v=e.verdict;
+    counts[v.risk_level]=(counts[v.risk_level]||0)+1;
+    chCounts[v.channel]=(chCounts[v.channel]||0)+1;}
+  const rchip=k=>`<button class="${logRisk.has(k)?'on f-'+k:''}" aria-pressed="${logRisk.has(k)}"
+    onclick="togRiskF('${k}')">${t("flt_"+k)} (${counts[k]||0})</button>`;
+  const cchip=k=>chCounts[k]?`<button class="${logCh.has(k)?'on f-ch':''}" aria-pressed="${logCh.has(k)}"
+    onclick="togChF('${k}')"><span aria-hidden="true">${CH[k].ic}</span> ${t("ch_"+k)} (${chCounts[k]})</button>`:"";
+  return `<div class="fchips">${["danger","caution","safe"].map(rchip).join("")}</div>
+    <div class="fchips">${Object.keys(CH).map(cchip).join("")}</div>
+    <p class="tiny muted" style="margin-bottom:6px">${t("fltHint")}</p>
+    <div id="logRows">${logRows()}</div>`;
+}
+function togLogOpen(id){
+  logOpen=logOpen===id?null:id;
+  if(logOpen){const e=logCache.find(x=>x.verdict.id===logOpen);
+    if(e){lastVerdict=e.verdict;lastContent=e.verdict.content_preview||"";}}
+  const el=document.getElementById("logRows");if(el)el.innerHTML=logRows();
+}
+function togRiskF(k){logRisk.has(k)?logRisk.delete(k):logRisk.add(k);redrawLogBody();}
+function togChF(k){logCh.has(k)?logCh.delete(k):logCh.add(k);redrawLogBody();}
+function redrawLogBody(){const el=document.getElementById("logBody");if(el)el.innerHTML=logBodyHTML();}
 function filterLog(){logQuery=document.getElementById("logSearch").value;
-  document.getElementById("logRows").innerHTML=logRows(logCache);}
+  const el=document.getElementById("logRows");if(el)el.innerHTML=logRows();}
 async function logScreen(){
   const d=await api("/api/log");
   logCache=(d&&d.entries)||[];
   if(!logCache.length) return `<div class="card"><h2>${t("logTitle")}</h2>
     <div class="empty">${esc(t("logEmpty")).replace("\n","<br>")}</div></div>`;
   return `<div class="card"><h2>${t("logTitle")}</h2>
-    <div class="field"><input type="text" id="logSearch" placeholder="🔍 ${t("searchPh")}"
+    <div class="field"><input type="text" id="logSearch" placeholder="🔍 ${t("searchPh")}" aria-label="${t("searchPh")}"
       oninput="filterLog()" value="${esc(logQuery)}" autocapitalize="off"></div>
-    <div id="logRows">${logRows(logCache)}</div></div>`;}
+    <div id="logBody">${logBodyHTML()}</div></div>`;}
 
 function liveRow(icon,title,sub,on,fn){
   return `<div class="opt" style="align-items:flex-start">
@@ -702,7 +805,8 @@ async function liveCard(){
     <p class="muted tiny" style="margin-bottom:6px">${t("liveSub")}</p>
     <div class="liveexpect">${t("liveExpect")}</div>
     <div class="opt" style="margin-top:6px"><span>⚡ ${t("liveMaster")}</span><span class="sp"></span>
-      <div class="toggle ${master?'on':''}" role="switch" aria-checked="${master}" onclick="toggleLive(${master?0:1})"></div></div>
+      <div class="toggle ${master?'on':''}" role="switch" tabindex="0" aria-checked="${master}"
+        aria-label="${t("liveMaster")}" onclick="toggleLive(${master?0:1})" onkeydown="togKey(event,this)"></div></div>
     ${master?`
       ${!reachable?`<div class="livewarn">${t("liveOffline")}</div>`:""}
       ${liveRow("💬",t("liveNotif"),t("liveNotifSub"),st.notifAccess,"grantNotif()")}
@@ -735,7 +839,7 @@ async function sysScreen(){
   const [h,cov]=await Promise.all([api("/api/health"),api("/api/coverage")]);
   const l=(cov&&cov.learning)||{};
   const sec=(h&&h.security)||{};
-  const big=document.documentElement.style.getPropertyValue("--fs")==="19px";
+  const big=localStorage.getItem("fs_big")==="1";
   const live=await liveCard();
   let fp="";
   if(Shield()){try{const r=await Shield().getAppFingerprint();fp=(r&&r.sha256)||"";}catch(e){}}
@@ -744,12 +848,17 @@ async function sysScreen(){
     <div class="opt"><span>🌐 ${t("language")}</span><span class="sp"></span>
       <button class="langbtn" onclick="toggleLang()">${lang==="he"?"English":"עברית"}</button></div>
     <div class="opt"><span>🔍 ${t("bigText")}</span><span class="sp"></span>
-      <div class="toggle ${big?'on':''}" onclick="toggleBig(this)"></div></div>
+      <div class="toggle ${big?'on':''}" role="switch" tabindex="0" aria-checked="${big}"
+        aria-label="${t("bigText")}" onclick="toggleBig(this)" onkeydown="togKey(event,this)"></div></div>
+    <div class="opt" style="align-items:flex-start"><span style="font-size:1.2rem" aria-hidden="true">🔊</span>
+      <div class="sp"><div style="font-weight:600">${t("voiceAuto")}</div><div class="tiny muted">${t("voiceAutoSub")}</div></div>
+      <div class="toggle ${voiceAuto?'on':''}" role="switch" tabindex="0" aria-checked="${voiceAuto}"
+        aria-label="${t("voiceAuto")}" onclick="toggleVoice(this)" onkeydown="togKey(event,this)"></div></div>
     <div class="opt"><span>📟 ${t("deviceName")}</span><span class="sp"></span>
-      <input type="text" id="devName" value="${esc(dev?dev.name:"")}" style="max-width:140px;padding:8px 10px;font-size:.9rem">
+      <input type="text" id="devName" value="${esc(dev?dev.name:"")}" aria-label="${t("deviceName")}" style="max-width:140px;padding:8px 10px;font-size:.9rem">
       <button class="langbtn" onclick="saveName()">${t("save")}</button></div>
     ${NATIVE?`<div class="opt"><span>🛰 ${t("serverAddr")}</span><span class="sp"></span>
-      <input type="text" id="srvAddr2" value="${esc(API)}" style="max-width:170px;padding:8px 10px;font-size:.85rem"
+      <input type="text" id="srvAddr2" value="${esc(API)}" aria-label="${t("serverAddr")}" style="max-width:170px;padding:8px 10px;font-size:.85rem"
         autocapitalize="off" autocorrect="off" spellcheck="false">
       <button class="langbtn" onclick="saveServer()">${t("save")}</button></div>`:""}
   </div>
@@ -771,12 +880,22 @@ async function sysScreen(){
     <div class="kv"><span>${t("li_vocab")}</span><b>${esc(l.scam_vocab??0)}</b></div>
     <div class="kv"><span>${t("li_ben")}</span><b>${esc(l.benign_vocab??0)}</b></div>
     <div class="kv"><span>${t("li_camp")}</span><b>${esc(l.campaigns??0)}</b></div>
-  </div>`;}
+  </div>
+  ${await engineSection(cov)}`;}
 
 /* ================= scan logic ================= */
 function setType(k){scanType=k;stopListening();render();}
 function fillSample(i){const s=SAMPLES[lang][scanType][i];const c=document.getElementById("content");if(c&&s){c.value=s[1];c.focus();}}
-function toggleBig(el){const on=el.classList.toggle("on");document.documentElement.style.setProperty("--fs",on?"19px":"16px");}
+function toggleBig(el){const on=el.classList.toggle("on");document.documentElement.style.setProperty("--fs",on?"19px":"16px");
+  localStorage.setItem("fs_big",on?"1":"0");el.setAttribute("aria-checked",on);}
+function toggleVoice(el){voiceAuto=el.classList.toggle("on");localStorage.setItem("fs_voice",voiceAuto?"1":"0");
+  el.setAttribute("aria-checked",voiceAuto);
+  if(voiceAuto&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(t("voiceAuto"));
+    u.lang=lang==="he"?"he-IL":"en-US";window.speechSynthesis.speak(u);}}
+async function pasteContent(){const c=document.getElementById("content");if(!c)return;
+  try{const txt=await navigator.clipboard.readText();if(txt){c.value=txt;c.focus();return;}}catch(e){}
+  c.focus();toast(t("pasteFail"));}
+function clearContent(){const c=document.getElementById("content");if(c){c.value="";c.focus();}}
 function pickImage(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();
   rd.onload=()=>{lastImage=rd.result;const dz=document.getElementById("dz");
     dz.textContent="📸";const img=document.createElement("img");img.src=rd.result;dz.appendChild(img);};
@@ -851,18 +970,26 @@ async function runScan(){
     if(!c)return;
     lastContent=c;
     const sender=(document.getElementById("sender").value||"").trim()||null;
+    // A bare link pasted into Message mode is really a Link scan — the URL
+    // channel runs the deeper address checks, so upgrade it silently.
+    const channel=(scanType!=="url"&&/^(https?:\/\/|www\.)\S+$/i.test(c))?"url":scanType;
     res.innerHTML=scanningHTML();btn.disabled=true;
     v=await api("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({channel:scanType,content:c,sender,lang})});
+      body:JSON.stringify({channel,content:c,sender,lang})});
     // Server unreachable? Fall back to the on-device engine so we never go silent.
-    if(!v||!v.risk_level)v=localScan(scanType,c,sender);
+    if(!v||!v.risk_level)v=localScan(channel,c,sender);
   }
   btn.disabled=false;
   if(!v||!v.risk_level){res.innerHTML=`<div class="empty">${t("offline")}</div>`;return;}
   lastVerdict=v;
   const offline=v.decision_locus==="on_device_offline";
   res.innerHTML=(offline?`<div class="livewarn">${t("lsNote")}</div>`:"")+verdictHTML(v);
-  res.scrollIntoView({behavior:"smooth",block:"start"});
+  res.scrollIntoView({behavior:REDUCED?"auto":"smooth",block:"start"});
+  // A felt verdict: distinct vibration per risk level (skipped for reduced motion).
+  if(navigator.vibrate&&!REDUCED)navigator.vibrate(
+    v.risk_level==="danger"?[80,60,80,60,160]:v.risk_level==="caution"?[60,40,60]:30);
+  // Low-vision mode: speak the verdict without needing to find the button.
+  if(voiceAuto)speakVerdict();
 }
 
 function traceHTML(v){
@@ -900,7 +1027,8 @@ function verdictHTML(v){
     ${lvl!=="safe"?`<div class="vbtns">
       <button class="warn" onclick="doBlock()">🚫 ${t("block")}</button>
       <button class="warn" onclick="doReport()">📡 ${t("report")}</button>
-      <button class="ok" onclick="doFine()">✓ ${t("fine")}</button></div>`:""}
+      <button class="ok" onclick="doFine()">✓ ${t("fine")}</button></div>
+    <button class="fbtn" onclick="shareVerdict()"><span aria-hidden="true">📤</span> ${t("shareWarn")}</button>`:""}
     <div class="locus">${v.decision_locus==="cloud_escalated"?"☁ "+t("cloud"):"⬡ "+t("onDevice")}</div>
   </div>`;}
 
@@ -917,6 +1045,17 @@ async function doFine(){if(!lastVerdict)return;
   await api("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({verdict_id:lastVerdict.id,was_actually_fine:true,content:lastContent})});
   toast(t("fine_ok"));}
+async function shareVerdict(){
+  // Let the user warn family/friends in one tap: system share sheet where
+  // available (Android WebView has it), clipboard as the fallback.
+  if(!lastVerdict)return;const v=lastVerdict;
+  const msg=[`🛡 FraudSafe: ${t(v.risk_level)}`,v.plain_explanation,v.recommended_action||""]
+    .filter(Boolean).join("\n");
+  if(navigator.share){try{await navigator.share({text:msg});return;}
+    catch(e){if(e&&e.name==="AbortError")return;}}
+  try{await navigator.clipboard.writeText(msg);toast(t("copied"));}
+  catch(e){toast(t("err_generic"));}
+}
 function speakVerdict(){
   if(!lastVerdict||!window.speechSynthesis)return;
   const v=lastVerdict;
@@ -976,11 +1115,16 @@ async function saveServer(){
   if(ok)render();}
 
 /* ================= router ================= */
-const TABS=[["scan","⌖"],["family","✦"],["radar","📡"],["log","🗂"],["sys","⚙"]];
-const screens={scan:scanScreen,family:familyScreen,radar:radarScreen,log:logScreen,sys:sysScreen};
+/* PM layout: the 95% flow is Scan → History → Family. Engine internals moved
+   into Settings; the demo "Radar" tab is gone (community feed returns there
+   only when real data exists — see engineSection). */
+const TABS=[["scan","⌖"],["log","🗂"],["family","✦"],["sys","⚙"]];
+const screens={scan:scanScreen,log:logScreen,family:familyScreen,sys:sysScreen};
 function renderTabs(){document.getElementById("tabbar").innerHTML=TABS.map(([k,ic])=>
-  `<button class="tab ${k===tab?'on':''}" onclick="go('${k}')"><span class="ic">${ic}</span>${t(k)}
-   ${(k==="family"&&alertCount>0)?'<span class="bdg"></span>':""}</button>`).join("");}
+  `<button class="tab ${k===tab?'on':''}" onclick="go('${k}')" aria-current="${k===tab?'page':'false'}"
+    aria-label="${t(k)}${(k==="family"&&alertCount>0)?`, ${alertCount} ${t("a11y_alertsBadge")}`:""}">
+    <span class="ic" aria-hidden="true">${ic}</span>${t(k)}
+   ${(k==="family"&&alertCount>0)?'<span class="bdg" aria-hidden="true"></span>':""}</button>`).join("");}
 function go(k){tab=k;stopListening();renderTabs();render();}
 async function render(){const el=document.getElementById("screen");
   if(NATIVE&&!API){el.innerHTML=connectScreen();return;}
@@ -996,8 +1140,8 @@ function connectScreen(){return `
   </div>
   <div class="card">
     <h2>${t("serverAddr")}</h2>
-    <div class="field"><input type="text" id="srvAddr" placeholder="${t("connPh")}" value="${esc(API)}"
-      autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <div class="field"><input type="text" id="srvAddr" placeholder="${t("connPh")}" aria-label="${t("serverAddr")}" value="${esc(API)}"
+      autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')doConnect()"></div>
     <button class="fbtn primary" onclick="doConnect()">🛰 ${t("connBtn")}</button>
     <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("connHint")}</p>
   </div>`;}

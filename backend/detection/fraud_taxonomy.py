@@ -54,7 +54,14 @@ PAYMENT_RAILS = {
             r"(\s+[\w-]+){0,2}?\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\b"
             r"|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)"),
     # "screen share" AND the more natural "share your screen" (reversed order).
-    "remote_access": r"\b(anydesk|teamviewer|remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\b",
+    # Tool list covers the current scammer favourites, not just the classics.
+    "remote_access": r"\b(anydesk|teamviewer|ultraviewer|rustdesk|supremo|splashtop|zoho assist|"
+                     r"screen ?connect|connectwise|logmein|goto ?assist|"
+                     r"remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\b",
+    # Old-style UK premium-rate ("PRS") smishing: a call to a 09xx/0871 number or
+    # an explicit per-minute cost is itself the money-movement tell — the "payment"
+    # is billed straight to the victim's phone bill, no card or link needed.
+    "premium_rate_call": r"\bcall\s?0?9(0|6)\d{7,8}\b|\b0?871\d{7}\b|\bcost\s?\d+p\s?(/|per)\s?min(ute)?s?\b",
 }
 
 # Social-engineering levers (Cialdini-style) scored independently of family.
@@ -122,6 +129,24 @@ FAMILIES = [
         "explain_he": "זה אומר שזכית בהגרלה או בפרס שמעולם לא נרשמת אליהם, ואז מבקש עמלה לשחרור. אי אפשר לזכות במה שלא נרשמת אליו.",
     },
     {
+        "id": "premium_rate_smishing", "name": "Premium-rate 'claim your prize' text",
+        "category": "advance_fee", "era": (2003, True), "channels": ["text"],
+        "base_weight": 0.4,
+        # The classic 2000s-2010s UK competition/PRS smishing text: a vague prize
+        # or "account statement" plus a reply/call mechanism that bills the victim's
+        # phone. Generic hooks (not the exact wording of any one text) so this
+        # covers the whole family, not just a memorized sample.
+        "patterns": [r"\b(txt|text) [a-z]{2,10} to \d{4,6}\b",
+                     r"\bcall\s?0?9(0|6)\d{7,8}\b",
+                     r"\bcost\s?\d+p\s?(/|per)\s?min(ute)?s?\b",
+                     r"\b(account statement|un-?redeemed points)\b.{0,80}\bidentifier code\b",
+                     r"\b(special|exclusive|free) (prize|gift|cinema pass|membership)\b.{0,40}\bcall\b"],
+        "payment_rails": ["premium_rate_call"], "tactics": ["reward", "urgency", "scarcity"],
+        "action": "lottery_prize",
+        "explain_en": "It offers a prize, then tells you to call or text a special number. That number charges you a lot, just for answering.",
+        "explain_he": "זה מנופף בפרס או 'תגמול חשבון' ודוחף אותך להתקשר או לשלוח הודעה למספר יקר במיוחד — אתה מחויב רק על התגובה.",
+    },
+    {
         "id": "phishing_bank", "name": "Bank / account phishing",
         "category": "impersonation", "era": (1996, True), "channels": ["email", "text"],
         "base_weight": 0.45,
@@ -166,7 +191,15 @@ FAMILIES = [
         "patterns": [r"\b(arrest warrant|court (summons|order)|deportation|outstanding (tax|fine|debt))\b",
                      r"\b(irs|hmrc|tax office|social security|national insurance|customs|benefits? office)\b"
                      r".{0,45}(pay|owe|fine|penalt|arrest|warrant|immediately|press \d|verify|click|"
-                     r"suspend|legal action|gift ?card|back tax)"],
+                     r"suspend|legal action|gift ?card|back tax)",
+                     # Jury-duty shakedown: a bare "you have jury duty" reminder is
+                     # legitimate — only the missed-appearance/bond framing is the scam.
+                     r"\b((missed|failed to (appear|report) for) jury (duty|service)|bench warrant|"
+                     r"failure to appear.{0,30}(warrant|fine|bond))\b",
+                     # "Your identity was used in a crime" opener (money-laundering /
+                     # phantom-hacker style cases built on panic about YOUR name).
+                     r"\byour (identity|ssn|social security number|id number?) (was|has been) "
+                     r"(used|linked|involved|compromised) in\b"],
         "payment_rails": ["gift_card", "wire", "crypto", "prepaid"], "tactics": ["authority", "fear", "urgency"],
         "action": "impersonation:government",
         "explain_en": "It pretends to be the tax office. It threatens a fine or arrest unless you pay now. Real offices never do this.",
@@ -217,8 +250,13 @@ FAMILIES = [
         "category": "investment", "era": (1996, True), "channels": ["email", "dm", "web"],
         "base_weight": 0.45,
         "patterns": [r"\b(high[- ]?yield|guaranteed (returns?|income|profit)|risk[- ]?free (investment|profit)|"
-                     r"double your (money|investment)|\d+% (guaranteed|per (day|week|month))|"
-                     r"passive income|forex signals?|binary options|get rich|financial freedom)\b"],
+                     r"double your (money|investment)|\d+% (guaranteed|per (day|week|month)|daily|weekly|monthly)|"
+                     r"passive income|forex signals?|binary options|get rich|financial freedom)\b",
+                     # The WhatsApp/Telegram "VIP stock group" wave: an unsolicited
+                     # invite to a private trading group run by a "professor" whose
+                     # assistant adds you. Ordinary group invites don't match.
+                     r"\b(vip|exclusive|private) (stock|share|trading|investment|crypto|wealth|signal)s?[^.]{0,20}(group|channel|community|class)\b",
+                     r"\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\b"],
         "payment_rails": ["crypto", "wire", "p2p_app"], "tactics": ["reward", "scarcity", "trust_build"],
         "action": "payment_redirection",
         "explain_en": "It promises guaranteed or unrealistic returns. Real investments can't guarantee profit; this is how Ponzi and 'get-rich' scams hook people.",
@@ -244,7 +282,11 @@ FAMILIES = [
         "patterns": [r"\b(change (of )?bank (details|account)|updated (banking|payment) (details|information)|"
                      r"new (account|beneficiary) details|remit(tance)? to|kindly (process|arrange) (the )?payment|"
                      r"outstanding invoice|wire the (funds|payment)|are you (at your desk|available)\?)\b",
-                     r"\b(ceo|cfo|director|managing director)\b.{0,40}(urgent|confidential|payment|transfer|gift ?card)"],
+                     r"\b(ceo|cfo|director|managing director)\b.{0,40}(urgent|confidential|payment|transfer|gift ?card)",
+                     # Payroll diversion: "update MY direct deposit" (first person, an
+                     # imposter emailing payroll). "Review YOUR direct deposit in the
+                     # portal" is normal HR language and must not match.
+                     r"\b(update|change) my direct deposit\b"],
         "payment_rails": ["wire", "bank_details", "gift_card"], "tactics": ["authority", "urgency", "secrecy"],
         "action": "payment_redirection",
         "explain_en": "It poses as a boss or supplier asking to redirect a payment or 'update' bank details — business email compromise. Verify by phone on a known number.",
@@ -259,7 +301,9 @@ FAMILIES = [
                      # the caller identifying THEMSELVES as the relative ("it's your grandson")
                      r"\b(it'?s|this is) your (grandson|granddaughter|grandchild|son|daughter|niece|nephew)\b",
                      r"\b(i (lost|broke|dropped) my phone|my phone (broke|is broken|got (broken|damaged)|died)|"
-                     r"this is my new number|save my new number|"
+                     r"this is my (new|temporary) number|save my new number|"
+                     r"(texting|messaging|writing)( you)? from a friend'?s phone|using a friend'?s phone|"
+                     r"borrowed (a |someone'?s )?phone|"
                      r"i'?m in (trouble|jail|hospital)|need (money|help) (urgently|right now))\b",
                      # Hebrew: a family word AND a trouble/money cue must BOTH be present
                      # somewhere in the message (either order) — not "אמא" alone, which
@@ -300,9 +344,12 @@ FAMILIES = [
         "category": "extortion", "era": (2014, True), "channels": ["email", "dm"],
         "base_weight": 0.5,
         "patterns": [r"\b(i (have|recorded|filmed) .{0,20}(video|footage|webcam)|i know your password|"
-                     r"i('?ve| have) been watching|pay .{0,15}(bitcoin|btc) .{0,15}(or|otherwise)|"
-                     r"i will (send|leak|expose|release) .{0,20}(to your (contacts|friends|family)|video))\b"],
-        "payment_rails": ["crypto"], "tactics": ["fear", "urgency", "secrecy"],
+                     r"i('?ve| have) been watching|"
+                     # teen-targeted variants pay via apps/cards, not just bitcoin
+                     r"pay .{0,15}(bitcoin|btc|cash ?app|venmo|zelle|gift ?cards?) .{0,15}(or|otherwise|in \d+)|"
+                     r"i will (send|leak|expose|release|post|share) .{0,30}(to (all )?your (contacts|friends|family|followers)|video|school)|"
+                     r"(or|otherwise) i('?ll| will)? (send|post|share|leak|expose) .{0,40}(followers|school|contacts|friends|family))\b"],
+        "payment_rails": ["crypto", "p2p_app", "gift_card"], "tactics": ["fear", "urgency", "secrecy"],
         "action": "extortion",
         "explain_en": "It threatens to expose embarrassing material unless you pay. These threats are almost always an empty bluff — don't pay, don't reply.",
         "explain_he": "זה מאיים לחשוף חומר מביך אם לא תשלם. האיומים האלה כמעט תמיד בלוף ריק — אל תשלם, אל תגיב.",
@@ -346,6 +393,22 @@ FAMILIES = [
         "action": "payment_redirection",
         "explain_en": "A cheap listing wants a deposit before you can see it. Or a buyer overpays and asks for money back. Both are common frauds.",
         "explain_he": "מודעה טובה מדי מבקשת פיקדון לפני שתוכל לראות, או ש'הקונה' משלם ביתר ומבקש החזר — הונאת שוק/השכרה קלאסית.",
+    },
+    {
+        "id": "accidental_transfer", "name": "'Sent you money by mistake' reversal scam",
+        "category": "marketplace", "era": (2019, True), "channels": ["text", "dm"],
+        # Deliberately BELOW the critical-danger floor (0.40): a genuine friend's
+        # "oops, sent you $20 by mistake" is textually identical, so this reads as
+        # caution — enough to make the user pause and verify inside the app.
+        "base_weight": 0.36,
+        "patterns": [r"\b(sent|transferred|paid) you [^.]{0,20}(by (mistake|accident)|in error)\b",
+                     r"\baccidentally (sent|transferred|paid) you\b",
+                     r"\b(that was (my|a) mistake|wrong (person|number))[^.]{0,30}(send|pay|transfer|give) (it|the money) back\b",
+                     r"העברתי לך בטעות|שלחתי לך בטעות"],
+        "payment_rails": ["p2p_app", "wire"], "tactics": ["urgency", "trust_build"],
+        "action": "payment_redirection",
+        "explain_en": "Someone says they sent you money by mistake and asks you to send it back. The 'mistake' payment often comes from a stolen card, and the money you return comes out of your own pocket.",
+        "explain_he": "מישהו אומר שהעביר לך כסף בטעות ומבקש שתחזיר אותו. התשלום 'בטעות' מגיע לרוב מכרטיס גנוב, והכסף שתחזיר ייצא מהכיס שלך.",
     },
     {
         "id": "charity_disaster", "name": "Fake charity / disaster appeal",
@@ -406,12 +469,36 @@ FAMILIES = [
         "explain_he": "רמאים יכולים כעת לשכפל קול של אדם אהוב או בוס משניות של אודיו. אם שיחה דורשת כסף דחוף, נתק והתקשר חזרה לאדם האמיתי.",
     },
     {
+        "id": "virtual_kidnapping", "name": "Virtual kidnapping / ransom call",
+        "category": "extortion", "era": (2015, True), "channels": ["call", "text"],
+        "base_weight": 0.55,
+        # AI voice cloning has supercharged this: a screaming "child" then a
+        # "kidnapper" demanding ransom before you can check. The loved one is
+        # almost always safe at home. Sibling of deepfake_voice/family_emergency.
+        "patterns": [r"\bwe (have|took|are holding|'?ve got) your (son|daughter|child|kid|wife|husband|"
+                     r"mother|father|mom|dad|grand(son|daughter|child))\b",
+                     r"\bif you (ever )?want to see (him|her|them|your \w+) (again|alive)\b",
+                     r"\b(pay|send) (the |a )?ransom\b",
+                     r"\b(don'?t|do not) (call|contact|tell|involve) the (police|cops|authorities)\b",
+                     r"(בתך|בנך|הילד שלך|הילדה שלך) (אצלנו|בידינו)|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב"],
+        "payment_rails": ["wire", "crypto", "p2p_app"], "tactics": ["fear", "urgency", "secrecy"],
+        "action": "payment_redirection",
+        "explain_en": "A caller claims they are holding a loved one and demands money right now. These calls are staged to cause panic — your loved one is almost always safe. Call them directly on their own number.",
+        "explain_he": "מתקשר טוען שהוא מחזיק באדם יקר לך ודורש כסף מיד. השיחות האלה מבוימות כדי ליצור בהלה — יקירך כמעט תמיד בטוח. התקשר אליו ישירות למספר שלו.",
+    },
+    {
         "id": "toll_fine", "name": "Fake toll / traffic-fine text",
         "category": "impersonation", "era": (2023, True), "channels": ["text"],
         "base_weight": 0.42,
         "patterns": [r"\b(unpaid (toll|road ?toll|congestion charge)|outstanding (toll|fine|penalty charge)|"
                      r"(e[- ]?zpass|sunpass|dartford|m6 toll|clean air) .{0,20}(pay|link|fee)|"
-                     r"final reminder .{0,15}(toll|fine) .{0,15}(before|to avoid))\b"],
+                     r"final reminder .{0,15}(toll|fine) .{0,15}(before|to avoid))\b",
+                     # The 2025-26 wave impersonates the DMV and state toll brands and
+                     # threatens licence suspension. A real DMV renewal reminder has no
+                     # pay-now/threat context, so that context is required here.
+                     r"\b(dmv|department of motor vehicles)\b.{0,45}(pay|fine|ticket|penalt|suspend|final notice|link|http)",
+                     r"\b(fastrak|fas ?trak|txtag|i-?pass|peach pass|toll ?way|turnpike)\b.{0,30}(pay|balance|due|fee|link|http)",
+                     r"\b(licen[cs]e|registration) (suspension|(will|may) be suspended)\b"],
         "payment_rails": ["bank_details"], "tactics": ["authority", "urgency", "fear"],
         "action": "impersonation:government",
         "explain_en": "A text claims you owe a tiny toll or fine and links to a fake payment page to harvest your card. Check directly with the real toll operator.",
@@ -471,7 +558,11 @@ FAMILIES = [
         "base_weight": 0.4,
         "patterns": [r"\b(guaranteed (loan|approval)|no credit check|pre[- ]?approved (loan|grant)|"
                      r"government grant .{0,15}(you qualify|approved)|"
-                     r"pay .{0,15}(insurance|processing|advance) fee .{0,15}(to release|before) (the )?(loan|grant|funds))\b"],
+                     r"pay .{0,15}(insurance|processing|advance) fee .{0,15}(to release|before) (the )?(loan|grant|funds))\b",
+                     # "$6,400 subsidy / relief program" robotexts: a dollar amount plus
+                     # qualify/claim language. Real agencies don't text you windfalls.
+                     r"\b(you (qualify|are eligible)|check your eligibility) (for|to claim)[^.]{0,25}[\$£€]?\d[\d,]*[^.]{0,25}(subsidy|relief|stimulus|grant|rebate)\b",
+                     r"\bclaim your[^.]{0,15}(relief|stimulus|subsidy|rebate) (payment|check|funds)\b"],
         "payment_rails": ["gift_card", "wire", "prepaid"], "tactics": ["reward", "authority"],
         "action": "payment_redirection",
         "explain_en": "It offers a guaranteed loan or grant but demands an upfront 'fee' to release it. Legitimate lenders deduct fees from the loan; they never ask first.",
@@ -498,7 +589,12 @@ FAMILIES = [
         "base_weight": 0.34,
         "patterns": [r"\b(your (subscription|licen[cs]e|domain|antivirus|membership) (will|has) (auto[- ]?)?(renew|expire)|"
                      r"invoice (attached|for renewal)|(geek ?squad|norton|mcafee|paypal) .{0,20}(renewal|charged|\$\d+)|"
-                     r"to cancel .{0,15}call \+?\d)\b"],
+                     r"to cancel .{0,15}call \+?\d)\b",
+                     # Callback phishing: "didn't authorize this charge? call <number>".
+                     # A real notice says "call the number on the back of your card" —
+                     # no inline digits — so digits are required here.
+                     r"\b(if you (did not|didn'?t) (make|authori[sz]e|recogni[sz]e|place)[^.]{0,40}call [^.]{0,15}\d{3}|"
+                     r"to (dispute|cancel|refund)[^.]{0,20}call [^.]{0,12}\d{3})"],
         "payment_rails": ["bank_details", "remote_access"], "tactics": ["fear", "authority"],
         "action": "remote_access",
         "explain_en": "A fake invoice says you've been charged for a renewal you don't recognise, with a number to 'cancel' that leads to a scammer. Don't call it.",
@@ -513,7 +609,14 @@ FAMILIES = [
                      r"\btransfer (your )?(money|funds|savings|balance) (for your )?(safety|security|protection)\b",
                      r"\bfor your (safety|security),? (please )?(move|transfer)\b",
                      r"\byour account (is|has been) compromised .{0,25}(move|transfer)\b",
-                     r"\b(we('?ll| will) keep your money safe|your money is at risk .{0,25}(transfer|move))\b"],
+                     r"\b(we('?ll| will) keep your money safe|your money is at risk .{0,25}(transfer|move))\b",
+                     # Phantom-hacker coaching: scammers script the victim to lie to
+                     # their own bank. Nobody legitimate ever says this.
+                     r"\b(don'?t|do not) tell the (bank|teller|cashier|branch)\b",
+                     r"\bif (the (bank|teller)|they|anyone) asks?,? (say|tell them)\b",
+                     # Hebrew: "transfer ... to a safe/secure account" — the critical
+                     # family had no Hebrew coverage at all.
+                     r"(העבר|תעביר|להעביר).{0,30}לחשבון (בטוח|מאובטח)"],
         "payment_rails": ["wire", "bank_details"], "tactics": ["authority", "fear", "urgency", "secrecy"],
         "action": "impersonation:bank",
         "explain_en": "Someone posing as your bank or police says your account is compromised and tells you to move your money to a 'safe account'. That account is theirs. Banks never do this.",
@@ -639,11 +742,15 @@ FAMILIES = [
         "id": "social_media_phish", "name": "Social account 'violation' / verification phishing",
         "category": "impersonation", "era": (2019, True), "channels": ["email", "dm"],
         "base_weight": 0.42,
-        "patterns": [r"\b(your (instagram|facebook|tiktok|x|twitter|youtube) account.{0,30}"
-                     r"(violat|suspend|disabl|delet|restrict)|copyright (infringement|violation) (report|notice)|"
+        "patterns": [r"\b(your (instagram|facebook|tiktok|x|twitter|youtube|whatsapp|snapchat|linkedin|telegram) account.{0,45}"
+                     r"(violat|suspend|disabl|delet|restrict|deactivat)|copyright (infringement|violation) (report|notice)|"
                      r"(apply|eligible) for (the )?(blue|verified) badge|appeal (form|within \d+ hours)|"
                      r"community guidelines? .{0,20}(violation|strike))\b",
-                     r"חשבון ה(אינסטגרם|פייסבוק|טיקטוק) שלך.{0,20}(יושעה|הופר|נחסם)"],
+                     # "Is this you in this video?" account-stealing worm — a link is
+                     # required, so a friend genuinely asking about a video stays safe.
+                     r"\bis (this|that) (really )?you in (this|the|that) (video|photo|pic(ture)?)\b"
+                     r".{0,45}(https?://|www\.|bit\.ly|t\.co|click|tap here|link)",
+                     r"חשבון ה(אינסטגרם|פייסבוק|טיקטוק|וואטסאפ) שלך.{0,20}(יושעה|הופר|נחסם)"],
         "payment_rails": ["bank_details", "otp"], "tactics": ["authority", "urgency", "fear"],
         "action": "credential_otp",
         "explain_en": "A fake 'violation' or 'verified badge' notice pushes you to a look-alike login page to steal your social account. Platforms notify you in-app, not by DM.",
