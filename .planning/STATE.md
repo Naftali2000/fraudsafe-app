@@ -18,7 +18,7 @@ Progress: [█░░░░░░░░░] 10% (1 of 10 phases complete)
 
 ## Pending Human Step
 
-- **Enable GitHub branch protection** (Phase 1, GATE-01 tail): mark the four CI checks required on `master`/`main` per `docs/branch-protection.md`. Until done, the gates run and fail PRs but do not yet *block* merge. Maintainer-only (Claude cannot mutate repo settings — locked decision D-01).
+- ✓ **GitHub branch protection enabled** (Phase 1, GATE-01 tail) — 2026-07-20. The four CI checks are now required on `master`, so a failing gate (FPR regression, missing-evidence verdict, or HIGH/CRITICAL CVE) blocks merge. Phase 1 goal fully realized. No pending human steps.
 
 ## Performance Metrics
 
