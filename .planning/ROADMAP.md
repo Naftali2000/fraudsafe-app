@@ -85,7 +85,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 8 plans
 
   - [x] 03-01-PLAN.md — Calibration SSOT scaffold + version hashing (bootstrap = current constants) [CALIB-01, CALIB-02]
-  - [ ] 03-02-PLAN.md — Capture substrate: consent + encrypted review queue + hooks [LEARN-01]
+  - [x] 03-02-PLAN.md — Capture substrate: consent + encrypted review queue + hooks [LEARN-01 ingress half; export is 03-05]
   - [ ] 03-03-PLAN.md — Corpus provenance schema + leakage-safe campaign split machinery [CALIB-05]
   - [ ] 03-04-PLAN.md — Orchestrator: score() seam + read calibration + stamp versions + honesty gate [CALIB-01, CALIB-02]
   - [ ] 03-05-PLAN.md — Operator review + export CLI (queue -> human confirm -> corpus) [LEARN-01, CALIB-05]

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 3 plan 03-01 executed (calibration SSOT scaffold + version hashing; bootstrap = current constants)
-last_updated: "2026-07-20T18:28:03.358Z"
-last_activity: 2026-07-20 — plan 03-01 executed; calibration.yaml SSOT + compiled _generated/calibration.py (CALIBRATION + RULESET_VERSION/MODEL_VERSION), drift clean, harness PASS (behavior-preserving bootstrap)
+stopped_at: Phase 3 plan 03-02 executed (LEARN-01 capture substrate: consent + encrypted review queue + CAPTURE_LIMITER + capture-time PII scrub; adaptive.py untouched)
+last_updated: "2026-07-20T18:52:00.000Z"
+last_activity: 2026-07-20 — plan 03-02 executed; encrypted review_queue + consent gate + CAPTURE_LIMITER + capture-time scrub, harness PASS, adaptive.py byte-unchanged (D-06), a captured report reaches neither the corpus nor a weight
 progress:
   total_phases: 11
   completed_phases: 2
   total_plans: 19
-  completed_plans: 12
+  completed_plans: 13
   percent: 18
 ---
 
@@ -21,21 +21,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 3 EXECUTING (1/8). 03-01 landed the calibration SSOT scaffold; next is 03-02 (capture substrate).
+**Current focus:** Phase 3 EXECUTING (2/8). 03-02 landed the LEARN-01 capture substrate; next is 03-03 (corpus provenance schema + leakage-safe campaign split).
 
 ## Current Position
 
 Phase: 3 of 11 (Calibration & Corpus) — 🔨 IN PROGRESS
-Plan: 1 of 8 complete (03-01 done; 03-02..03-08 pending)
-Status: Phase 3 executing; calibration SSOT scaffold landed (CALIB-01 artifact half + CALIB-02 emitter half)
-Last activity: 2026-07-20 — plan 03-01 executed; calibration.yaml → _generated/calibration.py compiled deterministically, drift clean, all gates green
+Plan: 2 of 8 complete (03-01, 03-02 done; 03-03..03-08 pending)
+Status: Phase 3 executing; consent-gated encrypted capture substrate landed (LEARN-01 ingress half — reports land in a review queue, never the corpus/weights)
+Last activity: 2026-07-20 — plan 03-02 executed; review_capture.enqueue + /api/consent + /api/contribute + consent-gated hooks beside the untouched adaptive path, capture-time PII scrub, harness PASS
 
-Progress: [█░░░░░░░] 1 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
+Progress: [██░░░░░░] 2 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
 
 ## Resume Here
 
-Next action: execute plan 03-02 (`/gsd:execute-phase 3`) — capture substrate: consent + encrypted review queue + hooks [LEARN-01].
-Phase 3 plan 03-01 is complete; the calibration SSOT (yaml + schema + compiled artifact + version stamps) is in place for 03-04's runtime swap and 03-08's fit.
+Next action: execute plan 03-03 (`/gsd:execute-phase 3`) — corpus provenance schema (6-tuple) + leakage-safe campaign-split machinery [CALIB-05].
+Phase 3 plans 03-01 (calibration SSOT scaffold) and 03-02 (LEARN-01 capture substrate) are complete; the encrypted review queue + consent gate + CAPTURE_LIMITER feed 03-05's human review/export and Phase 7's automation.
 Full context handoff: `.planning/HANDOFF.md`
 
 **Phase 2 outcome (what Phase 3 inherits):**
@@ -75,6 +75,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 2 P07 | 2h | 2 tasks | 10 files |
 | Phase 2 P8 | 2.5h | 3 tasks | 10 files |
 | Phase 3 P01 | 25min | 2 tasks | 6 files |
+| Phase 3 P02 | ~30min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,9 @@ Recent decisions affecting current work:
 - [Phase 3]: 03-01: `critical_weight` lives under `fitted` (not `held`) in calibration.yaml — it is a THIRD load-bearing threshold (measured: carries 9/64 critical-family detections via the danger floor), actively re-fit in 03-08 per D-07; only `fusion_scale` is truly held. This is the plan-checker's C4 fix and the honest key placement (RESEARCH Pattern 4's example had it under `held`).
 - [Phase 3]: 03-01: version stamps are non-circular by construction — RULESET_VERSION = rs_+sha256(parity.json bytes)[:12] (changes iff detection-data changes, so it can never be forgotten); MODEL_VERSION = cal_v<ver>_+sha256(canonical fitted+held VALUES)[:8] (hashing the generated file's own bytes would be circular since it contains MODEL_VERSION). emit_parity runs before emit_calibration so the same parity bytes are written and hashed.
 - [Phase 3]: 03-01: calibration bootstrap is seeded byte-equal to today's constants (0.62/0.30/0.40/1.0, fusion_scale 1.0) so the 03-04 orchestrator swap is provably behavior-preserving (zero verdict change); the real re-fit is 03-08. CALIB-01/CALIB-02 remain PENDING — this plan shipped only the artifact half (CALIB-01) and the emitter half (CALIB-02); runtime stamping is 03-04, the fit is 03-08. Not marked complete (honesty gate).
+- [Phase 3]: 03-02: capture writes ONLY to an encrypted `review_queue.json` as `review_status=pending`, BESIDE (never through) the untouched `adaptive.py` path — proven by a git-diff-empty on adaptive.py + a model-state snapshot in the test. Two controls, both required: the human review gate (03-05) defends the corpus from poisoning, `CAPTURE_LIMITER` (6/min) defends against DoS. Recipient PII is scrubbed AT CAPTURE (greeting name/email/long-ID out) while an overlap guard against adaptive's u:/w:/h:/p: regexes structurally guarantees the scam artifact survives; ambiguous → remove (fail safe). The queue FAILS CLOSED on encryption (holds message content) and refuses at cap (a full queue is a flood signal).
+- [Phase 3]: 03-02: the review-queue record retains the raw `device_id` INSIDE the encrypted, human-review-only queue solely so consent revocation can purge that device's pending captures (Rule 2 add over the RESEARCH shape); the salted `reporter_pseudonym` — not device_id — is the Phase-7 aggregate identity. `set_training_consent` had to UPSERT (not the plan's literal `_update_device`) or consent on a bare device id was silently lost and the consented capture could never fire.
+- [Phase 3]: 03-02: LEARN-01 left PENDING — this plan is the ingress half; the human review + export CLI (03-05, also tagged LEARN-01) is the sanctioned path OUT of the queue into the corpus. Marking it complete now would be a false status (honesty gate).
 - [Phase 3]: 03-01: adding calibration.yaml as a 5th REQUIRED SSOT doc broke test_compiler.py's temp-SSOT harness (build_model now loads+validates it), forcing lockstep updates to test_compiler.py (stage calibration.yaml in `_compile_with`) and test_schema_contracts.py (add it to EXPECTED so the 5th schema is covered by the Draft-2020-12 legality gate). SSOT-doc-set consumers must update together.
 
 ### Pending Todos
@@ -126,6 +130,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-20T18:28:03.341Z
-Stopped at: Phase 3 plan 03-01 executed (calibration SSOT scaffold + version hashing; bootstrap = current constants)
-Resume file: .planning/phases/03-calibration-corpus/03-02-PLAN.md
+Last session: 2026-07-20T18:52:00.000Z
+Stopped at: Phase 3 plan 03-02 executed (LEARN-01 capture substrate: consent + encrypted review queue + CAPTURE_LIMITER + capture-time PII scrub; adaptive.py untouched)
+Resume file: .planning/phases/03-calibration-corpus/03-03-PLAN.md
