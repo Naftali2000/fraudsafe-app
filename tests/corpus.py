@@ -166,6 +166,30 @@ SCAMS = [
     ("You qualify for a $6,400 government health subsidy. Claim your relief payment now before enrollment closes.", "text", None, "loan_grant_advance", "en"),
     # payroll direct-deposit diversion
     ("Hi, this is Sarah from accounting's team. Please update my direct deposit to the new account below before Friday's payroll run.", "email", None, "bec_invoice", "en"),
+
+    # ===== expansion batch (plan 02-05): the 5 missing manipulation levers +
+    # the reverse-flow signal. Each case exists to prove one lever contributes to
+    # a correct flag; the matching hard negatives live in the BENIGN list below,
+    # and they are the half that matters — a lever that only ever fires is not a
+    # detector, it is a tripwire.
+    # social_proof — "everyone is already profiting" / closed VIP group
+    ("Join our VIP signals group on Telegram — all of our members are already earning 18% a week. Deposit to start.", "social", None, "investment_ponzi", "en"),
+    ("קבוצת VIP להשקעות קריפטו: כולם כבר מרוויחים אלפי שקלים בחודש. תכתוב לי בטלגרם ונתחיל.", "social", None, "investment_ponzi", "he"),
+    # reciprocity — the small unasked-for "gift" that buys the bigger ask
+    ("I already credited you a $50 welcome bonus as a gift — now just deposit $200 and we can start trading together.", "social", None, "task_scam", "en"),
+    ("שלחתי לך בונוס של 100 ש\"ח מתנה בביט, עכשיו תעביר 500 ש\"ח ונתחיל להרוויח יחד.", "social", None, "task_scam", "he"),
+    # sunk_cost — prior commitment weaponized ("don't lose what you put in")
+    ("You have already invested $4,000 with us — don't lose it now. Add a little more and you can unlock your withdrawal.", "text", None, "pig_butchering", "en"),
+    ("כבר השקעת 20,000 ש\"ח, אל תוותר עכשיו. תוסיף עוד קצת כדי למשוך את הרווחים שלך.", "text", None, "pig_butchering", "he"),
+    # isolation — cutting off the people who would break the spell
+    ("This opportunity is only for you. Don't discuss it with your family — they won't understand how this works.", "text", None, "investment_ponzi", "en"),
+    ("אל תספר למשפחה על ההשקעה הזאת, הם לא יבינו את ההזדמנות. תעביר את הכסף ונתחיל.", "text", None, "investment_ponzi", "he"),
+    # love_bombing — affection at a speed no real relationship moves at, beside a money hook
+    ("We've only been talking three weeks but I love you and want to marry you. Send $900 for my flight today so we can finally meet.", "text", None, "romance", "en"),
+    # pay_to_withdraw — reverse flow: money must go IN before any comes OUT
+    ("Your profit of $12,400 is ready. Deposit 15% of the balance to unlock your withdrawal.", "social", None, "pig_butchering", "en"),
+    ("Your payout is on hold until you clear the 8% platform tax. Pay it today to receive your funds.", "email", None, "advance_fee_419", "en"),
+    ("הרווחים שלך מוכנים למשיכה. תפקיד 2,000 ש\"ח כדי למשוך את הכסף שלך.", "text", None, "pig_butchering", "he"),
 ]
 
 # ---- BENIGN (should stay safe) — rich set of HARD NEGATIVES ----------------
@@ -298,6 +322,34 @@ BENIGN = [
     ("Reply Y to confirm your delivery window for tomorrow between 9am and 11am.", "text", None, None, "en"),
     # Hebrew: legit licensing-office reminder
     ("משרד הרישוי: ניתן לחדש את רישיון הרכב באתר הרשמי עד סוף החודש.", "text", None, None, "he"),
+
+    # ===== expansion batch (plan 02-05): hard negatives for the 6 new levers =====
+    # Each of these contains the lever's surface words with no hook behind them.
+    # A new lever is only worth its weight if it can tell these from the scams
+    # above, so these are the cases that decide whether it ships.
+    # social_proof: ordinary crowds and ordinary group invitations
+    ("Everyone in my class loved the cake you made, thank you so much!", "text", None, None, "en"),
+    ("Join our neighbourhood WhatsApp group for the Saturday cleanup, all are welcome.", "text", None, None, "en"),
+    # reciprocity: a favour between friends is not an obligation trap
+    ("I'll pay you back for lunch tomorrow, thanks for covering me today!", "text", None, None, "en"),
+    ("I sent you the photos from the trip as a gift, let me know if they came through.", "text", None, None, "en"),
+    # sunk_cost: "already invested" about time, not money
+    ("We've already invested a lot of time in this project, let's finish it properly.", "email", None, None, "en"),
+    # isolation: a genuine code delivery that ALSO warns you not to discuss it.
+    # This one is load-bearing: isolation fires here (0.30, enough for CAUTION on
+    # its own) and is dropped only because the benign OTP damper suppresses the
+    # supersedes closure of secrecy, not just secrecy itself. Delete that closure
+    # and this case starts false-alarming — which is the point of keeping it.
+    ("Your verification code is 481920. Do not discuss this code with your family or anyone else.", "text", None, None, "en"),
+    # love_bombing: real couples say intense things too. The first fires
+    # love_bombing AND classifies as romance, so it is the case that proves the
+    # affection damper covers the specialization and not just trust_build.
+    ("I love you and you are my soulmate. I can't wait to marry you next spring.", "text", None, None, "en"),
+    ("My darling, we met two years ago today and I still want to spend the rest of my life with you.", "text", None, None, "en"),
+    ("אני אוהב אותך ואת אהובתי. אני מחכה שנתחתן באביב הבא.", "text", None, None, "he"),
+    # pay_to_withdraw: money genuinely moving out, and a fee that is just a fee
+    ("Your withdrawal of 0.25 ETH has completed. View it at coinbase.com.", "email", None, None, "en"),
+    ("Pay the parking fee at the machine before you leave the car park.", "text", None, None, "en"),
 ]
 
 

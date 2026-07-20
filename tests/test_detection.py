@@ -203,6 +203,115 @@ def test_supersedes_does_not_disturb_other_signals():
     assert dets - base_dets == set(), f"supersedes added signals: {dets - base_dets}"
 
 
+def test_isolation_supersedes_secrecy_in_the_data():
+    """The shipping relationship, not an injected one: isolation absorbs secrecy.
+
+    The message trips BOTH levers — "don't tell your family" is isolation, "keep
+    this between us" is secrecy — so it is the real double-count the supersedes
+    field exists to prevent. Asserting secrecy would have fired on its own first
+    is what stops this test passing for the wrong reason (a pattern change that
+    quietly stopped secrecy matching would otherwise look like success).
+    """
+    both = "Don't tell your family about this. Keep this between us."
+    assert engine._TACTICS["secrecy"][0].search(both), \
+        "fixture no longer trips secrecy — the test would prove nothing"
+    assert engine._TACTICS["isolation"][0].search(both), "fixture no longer trips isolation"
+
+    r = engine.analyze(both)
+    dets = {s.detector for s in r["signals"]}
+    assert "isolation" in r["tactics"], f"the finer lever must survive: {r['tactics']}"
+    assert "secrecy" not in r["tactics"], \
+        f"secrecy was counted alongside isolation: {r['tactics']}"
+    assert "tactic:isolation" in dets
+    assert "tactic:secrecy" not in dets, \
+        "both levers reached fusion — one sentence would be counted twice"
+
+
+def test_love_bombing_supersedes_trust_build_in_the_data():
+    """The second shipping relationship, checked the same way."""
+    both = ("I love you, you are my soulmate — we only met two weeks ago but "
+            "I want to marry you.")
+    assert engine._TACTICS["trust_build"][0].search(both), "fixture no longer trips trust_build"
+    assert engine._TACTICS["love_bombing"][0].search(both), "fixture no longer trips love_bombing"
+
+    r = engine.analyze(both)
+    dets = {s.detector for s in r["signals"]}
+    assert "love_bombing" in r["tactics"]
+    assert "trust_build" not in r["tactics"], \
+        f"trust_build was counted alongside love_bombing: {r['tactics']}"
+    assert "tactic:trust_build" not in dets
+
+
+def test_a_superseding_lever_is_never_weaker_than_what_it_absorbs():
+    """Replacing a signal with a lighter one would silently LOSE detection.
+
+    supersedes deletes the absorbed lever's signal outright, so if the survivor
+    weighed less, every message tripping both would score lower than it did with
+    the coarser lever alone — a recall regression disguised as de-duplication.
+    """
+    from backend.detection._generated import taxonomy as gen
+    for finer, meta in gen.TACTIC_META.items():
+        for coarser in meta["supersedes"]:
+            fine_w, coarse_w = gen.TACTIC_SIGNALS[finer][1], gen.TACTIC_SIGNALS[coarser][1]
+            assert fine_w >= coarse_w, (
+                f"{finer} ({fine_w}) supersedes {coarser} ({coarse_w}) but weighs LESS — "
+                "messages tripping both would score lower than with the coarser lever alone")
+
+
+# The two pairs above are NOT the same kind of relationship, and conflating them
+# is a mistake worth spelling out, because the first draft of this file made it.
+#
+#   isolation -> secrecy, love_bombing -> trust_build
+#       The absorbed lever SHIPPED BEFORE plan 02-05. Any message tripping both
+#       already had a score, so the new lever must weigh EXACTLY the same or it
+#       moves verdicts that were fine — which is how six levers were added
+#       without a single benign message changing. Equality is the FPR argument.
+#
+#   pay_to_withdraw -> sunk_cost
+#       BOTH are new in 02-05, so there is no earlier score to preserve and no
+#       neutrality to enforce. Here supersedes does only its other job: stop one
+#       sentence being counted twice (0.30, not 0.30 fused with 0.14).
+#
+# Only the first kind is a budget guarantee, so only the first kind is pinned.
+_BASELINE_NEUTRAL_PAIRS = [("isolation", "secrecy"), ("love_bombing", "trust_build")]
+
+
+def test_levers_replacing_pre_existing_ones_are_weight_neutral():
+    """A lever that absorbs a lever older than this plan must not change its score."""
+    from backend.detection._generated import taxonomy as gen
+    for finer, coarser in _BASELINE_NEUTRAL_PAIRS:
+        assert coarser in gen.TACTIC_META[finer]["supersedes"], \
+            f"{finer} no longer supersedes {coarser} — this pair's guarantee is gone"
+        fine_w, coarse_w = gen.TACTIC_SIGNALS[finer][1], gen.TACTIC_SIGNALS[coarser][1]
+        assert fine_w == coarse_w, (
+            f"{finer} ({fine_w}) replaces the pre-existing {coarser} ({coarse_w}) at a "
+            "DIFFERENT weight, so every message tripping both now scores differently "
+            "than it did before the lever existed. Re-run the eval harness and, if the "
+            "move is intended, retire this pair from _BASELINE_NEUTRAL_PAIRS.")
+
+
+def test_arc_sunk_cost_needs_a_real_prior_money_ask():
+    """conversation:sunk_cost must not claim money moved when only a hello did.
+
+    Its evidence tells the user earlier messages were already about moving money.
+    pig_butchering is the family of the innocent "wrong number, you seem nice"
+    opener, so counting it as a prior ask would put that sentence in front of
+    someone whose sender has done nothing but say hello.
+    """
+    from backend.detection.conversation import ConversationTracker
+    t = ConversationTracker()
+    t.record("+15550002222", [], "pig_butchering", [], "safe")     # the opener only
+    sig = t.assess("+15550002222", ["pay_to_withdraw"], None, [])
+    assert sig is None or sig.detector != "conversation:sunk_cost", \
+        "a friendly opener was treated as evidence that money already moved"
+
+    t2 = ConversationTracker()
+    t2.record("+15550003333", [], "pig_butchering", ["crypto"], "danger")   # a real ask
+    sig2 = t2.assess("+15550003333", ["pay_to_withdraw"], None, [])
+    assert sig2 is not None and sig2.detector == "conversation:sunk_cost", \
+        "a genuine prior money ask should raise the reverse-flow arc signal"
+
+
 def test_tactic_meta_covers_every_shipping_lever():
     """Every lever has metadata — a missing entry would silently disable its rules."""
     from backend.detection._generated import taxonomy as gen

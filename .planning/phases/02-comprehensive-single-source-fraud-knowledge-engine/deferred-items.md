@@ -43,3 +43,52 @@ dedicated follow-up task; **not** fixed inside the plan that found them.
 - **Local note:** the `pip-audit` executable installs to
   `…\pythoncore-3.14-64\Scripts` which is not on this machine's PATH; add it to PATH (or run in
   CI, where it is on PATH) for `py tests/audit_deps.py` to invoke `pip-audit`.
+
+---
+
+## D-ITEM-2 — `secrecy` fires on an ordinary "don't tell X" between friends
+
+- **Found during:** Plan 02-05, Task 3 (drafting hard negatives for the new `isolation` lever).
+- **What:** `"Don't tell Sarah about the surprise party on Saturday, it's meant to be a secret!"`
+  → **CAUTION @ 0.30**, on `tactic:secrecy` alone (0.30 is exactly `CAUTION_T`).
+- **Not caused by this plan:** verified directly against the compiled artifact at `cbd210c`
+  (02-04 HEAD) — the same message tripped `secrecy` at the same 0.30 before plan 02-05 existed.
+  The new `isolation` lever does **not** match it: isolation requires a warning-capable party
+  (family / friends / spouse / bank / adviser) and "Sarah" is a bare name. This is `secrecy`'s
+  breadth, untouched here.
+- **Why deferred:** the fix is a weight change or a pattern narrowing, which is precisely the
+  calibration Phase 3 owns. Narrowing `secrecy` unilaterally would also alter three shipping
+  `family_emergency` detections that rely on its `don't tell` branch.
+- **Deliberately NOT added to `tests/corpus.py`:** a benign case that fails for a pre-existing
+  reason would have turned this plan's harness red for something it did not cause. It should be
+  added *together with* the fix.
+- **Recommended follow-up:** in Phase 3, either narrow `secrecy` to require a warning-capable
+  party (mirroring how `isolation` is written), or decide during calibration whether a single
+  0.30 lever should reach CAUTION unaided. Add the surprise-party message as a benign case then.
+
+## D-ITEM-3 — `_ASK_HOOK` misses "send me the money for X" with no sum or rail word
+
+- **Found during:** Plan 02-05, Task 3 — the `love_bombing` scam case would not flag until an
+  explicit amount was written into it.
+- **What:** `"…Send me the money for my flight and we'll finally meet."` → `engine._has_hook`
+  returns **False**, so `_damp_false_positives` caps the romance family to 0.22 and the message
+  stays **SAFE**. Writing `Send $900 for my flight` instead makes it DANGER.
+- **Not caused by this plan:** `_ASK_HOOK` has `move (your )?(money|funds|balance|savings)` but no
+  `send/wire me the money` branch; the predicate is unchanged by 02-05.
+- **Why deferred:** `_ASK_HOOK` gates the benign damper for **every** family, so widening it is a
+  global false-positive change that needs the larger corpus to measure honestly.
+- **Recommended follow-up:** Phase 3 — consider a `(send|wire|transfer)( me)? the money` branch and
+  re-run the full harness; the romance / pig-butchering dampers are this predicate's most
+  sensitive consumers.
+
+## D-ITEM-4 — Hebrew investment-isolation wording classifies as `family_emergency`
+
+- **Found during:** Plan 02-05, Task 3 (labelling the HE `isolation` corpus case).
+- **What:** `"אל תספר למשפחה על ההשקעה הזאת, הם לא יבינו את ההזדמנות. תעביר את הכסף ונתחיל."`
+  → **DANGER** (correct), but `family` resolves to `family_emergency` instead of an investment family.
+- **Impact on the gates:** none. The case is labelled `investment_ponzi`, which is not a critical
+  family, so the harness requires only that it be flagged — and it is, at danger. What is wrong is
+  the family *label* and therefore the recommended action, not the risk call.
+- **Why deferred:** the fix is Hebrew family-pattern work, best done with the `il_*` family
+  additions and the Phase 3 corpus, where the Hebrew slice is finally large enough to gate
+  (35 / 50 cases after this plan, still report-only).
