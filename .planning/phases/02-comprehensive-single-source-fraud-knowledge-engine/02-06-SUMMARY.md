@@ -173,3 +173,10 @@ Added to `deferred-items.md` as **D-ITEM-5** (`mizrahi` on the *url* surface has
 | `0ca6ab7` | `feat(02-06): add the .il trust anchor and three Israel-specific tells` |
 | `c8ba1dc` | `feat(02-06): Israeli card brands, and Hebrew final-form canonicalization` |
 | `c4c3c50` | `test(02-06): the cases that decide whether the .il anchor ships` |
+
+## Self-Check: PASSED
+
+All 12 claimed files exist on disk; all 4 claimed commits resolve in `git log`.
+Gates re-run at `9abb028`: `eval_harness` PASS, `test_detection` 59/59,
+`test_compiler` 8 checks, `test_schema_contracts` PASS, `test_verdict_quality`
+PASS, `check_js_artifact` PASS, drift gate clean.
