@@ -11,8 +11,10 @@ Each entry: (text, channel, sender, family_hint, lang, provenance)
   provenance  where this case's LABEL came from — an allowlisted tag (see
               ALLOWED_PROVENANCE). Every one of the 265 founding cases is
               "curated": developer-authored realistic scam-mimics and hard
-              negatives, which is honestly what they are. 03-06 adds source-cited
-              HE "reconstructed" cases; 03-07 adds "dataset:*" rows. A label is
+              negatives, which is honestly what they are. "reconstructed" is
+              reserved for source-cited HE cases; per the 2026-07-20 decision
+              03-06 kept HE as-is and added none (HE grows via capture — see the
+              Hebrew note below), and 03-07 adds "dataset:*" rows. A label is
               NEVER derived from the current engine (CALIB-05) — no "engine*"
               provenance is ever permitted.
 
@@ -32,6 +34,21 @@ Design goals driven by the prime-directive user (a scared 75-year-old):
     a higher (danger-level) recall bar than the rest.
 
 Grow toward the 500+ the plan calls for; red-team evasions live in red_team.py.
+
+Hebrew is the deliberate exception to that growth path. There is no off-the-shelf
+Hebrew scam dataset anywhere (D-03), so the only honest ways to grow HE are
+hand-curation (expensive) or capture. The user chose capture (2026-07-20: "keep
+what we have for the Hebrew, it will have to do, and we will train it as we go"):
+the ~64 Hebrew cases here (35 benign / 29 scam) are KEPT AS-IS — the planned
+~80/~80 hand-curation is DROPPED — and the Hebrew slice grows from here through
+the LEARN-01 beta-capture pipeline (the consented capture -> encrypted review
+queue -> human-confirmed export built in 03-02 / 03-05) as real Hebrew beta
+traffic arrives. We train as we go. Consequently the >=500 target is EN-carried
+(03-07 grows EN); the EN:HE imbalance is a deliberate, user-accepted deferral,
+not an oversight — capture-driven HE growth corrects it over time. Any HE case
+added here is at most a minimal fit-insurance buffer for the FPR knife-edge
+(HE benign kept <= ~50 total), tagged provenance="reconstructed" with a source
+comment, and never a resurrection of the dropped ~80/~80 curation.
 """
 from __future__ import annotations
 
