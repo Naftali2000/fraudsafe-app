@@ -387,11 +387,18 @@ def _known_actions() -> set[str]:
 
     Resolving `action` against backend/i18n.py (rather than a list duplicated here)
     is what makes the gate meaningful: a family pointing at an action with no
-    user-facing text would silently fall back to the generic "_danger" line.
+    user-facing text would silently fall back to a generic line.
+
+    The underscore-prefixed keys (`_danger`, `_caution`) are INCLUDED. They read
+    like private fallbacks, but they are deliberate, fully bilingual choices for
+    families whose best advice really is the generic one — `ransomware_lure` and
+    `quishing_qr` say "do not open / do not scan", `subscription_trap` is a
+    read-the-small-print caution. Excluding them would have forced three shipping
+    families to be re-pointed at an action that gives worse advice, which is a
+    behavior change this migration must not make.
     """
     from backend.i18n import ACTIONS
-    en = {k for k in ACTIONS["en"] if not k.startswith("_")}
-    he = {k for k in ACTIONS["he"] if not k.startswith("_")}
+    en, he = set(ACTIONS["en"]), set(ACTIONS["he"])
     missing = sorted(en - he)
     if missing:
         raise CompileError(f"backend/i18n.py: actions missing a Hebrew translation: {missing}")

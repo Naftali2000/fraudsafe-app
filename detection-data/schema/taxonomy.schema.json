@@ -40,7 +40,18 @@
           "type": "array",
           "items": { "type": "string", "enum": ["i", "m", "s", "x", "u"] }
         },
-        "target": { "type": "string", "enum": ["raw", "normalized"] }
+        "target": {
+          "description": "Which text the pattern is searched against. Accepts a single value or a list: the engine searches the raw message AND its de-obfuscated copy, so a family pattern is normally [raw, normalized].",
+          "oneOf": [
+            { "type": "string", "enum": ["raw", "normalized"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "enum": ["raw", "normalized"] }
+            }
+          ]
+        }
       }
     },
     "example": {

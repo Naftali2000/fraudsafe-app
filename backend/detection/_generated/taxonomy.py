@@ -25,6 +25,904 @@ SOURCE_VERSIONS = {
 # ---- fraud families ------------------------------------------------------
 FAMILIES = [
     {
+        'id': 'accidental_transfer',
+        'name': "'Sent you money by mistake' reversal scam",
+        'name_he': 'הונאת "העברתי לך כסף בטעות"',
+        'category': 'marketplace',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2019, True),
+        'channels': ['text', 'dm'],
+        'risk_tier': None,
+        'base_weight': 0.36,
+        'patterns': [
+            r"\b(sent|transferred|paid) you [^.]{0,20}(by (mistake|accident)|in error)\b",
+            r"\baccidentally (sent|transferred|paid) you\b",
+            r"\b(that was (my|a) mistake|wrong (person|number))[^.]{0,30}(send|pay|transfer|give) (it|the money) back\b",
+            'העברתי לך בטעות|שלחתי לך בטעות'
+        ],
+        'match': [
+            {
+                'pattern': r"\b(sent|transferred|paid) you [^.]{0,20}(by (mistake|accident)|in error)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\baccidentally (sent|transferred|paid) you\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(that was (my|a) mistake|wrong (person|number))[^.]{0,30}(send|pay|transfer|give) (it|the money) back\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': 'העברתי לך בטעות|שלחתי לך בטעות',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['p2p_app', 'wire'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['urgency', 'trust_build'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': "Someone says they sent you money by mistake and asks you to send it back. The 'mistake' payment often comes from a stolen card, and the money you return comes out of your own pocket.",
+        'explain_he': "מישהו אומר שהעביר לך כסף בטעות ומבקש שתחזיר אותו. התשלום 'בטעות' מגיע לרוב מכרטיס גנוב, והכסף שתחזיר ייצא מהכיס שלך."
+    },
+    {
+        'id': 'account_verify_2fa',
+        'name': "Login / '2FA reset' phishing",
+        'name_he': 'פישינג התחברות / איפוס אימות דו-שלבי',
+        'category': 'account_takeover',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2012, True),
+        'channels': ['email', 'text'],
+        'risk_tier': None,
+        'base_weight': 0.38,
+        'patterns': [
+            r"\b(new (sign[- ]?in|login|device) (detected|to your account)|was this you\??|reset your (password|2fa|two[- ]?factor)|your (apple id|google account|facebook|instagram|paypal) (was|has been) (locked|limited|disabled))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(new (sign[- ]?in|login|device) (detected|to your account)|was this you\??|reset your (password|2fa|two[- ]?factor)|your (apple id|google account|facebook|instagram|paypal) (was|has been) (locked|limited|disabled))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['otp', 'bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['fear', 'authority', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:bank',
+        'explain_en': 'It warns of a suspicious login and links you to a fake sign-in page to steal your password. Go to the app or site directly, not via the link.',
+        'explain_he': 'זה מזהיר על התחברות חשודה ומקשר אותך לעמוד התחברות מזויף לגניבת הסיסמה. היכנס לאפליקציה או לאתר ישירות, לא דרך הקישור.'
+    },
+    {
+        'id': 'advance_fee_419',
+        'name': "Advance-fee / 'Nigerian prince'",
+        'name_he': 'הונאת תשלום מראש ("הנסיך הניגרי")',
+        'category': 'advance_fee',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (1994, True),
+        'channels': ['email'],
+        'risk_tier': None,
+        'base_weight': 0.55,
+        'patterns': [
+            r"\b(next of kin|beneficiary|dormant account|late (mr|mrs|dr)|deceased client|transfer.{0,20}(fund|sum)|million (usd|dollars|pounds)|barrister|attorney to the late|business proposal|100%\s*(risk[- ]?free|confidential)|reconfirm your)\b",
+            r"\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(next of kin|beneficiary|dormant account|late (mr|mrs|dr)|deceased client|transfer.{0,20}(fund|sum)|million (usd|dollars|pounds)|barrister|attorney to the late|business proposal|100%\s*(risk[- ]?free|confidential)|reconfirm your)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['wire'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'secrecy', 'trust_build'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': 'A stranger offers you a share of a huge sum if you help move money — the classic advance-fee scam. There is no money.',
+        'explain_he': 'זר מציע לך חלק מסכום ענק אם תעזור להעביר כסף — הונאת התשלום-מראש הקלאסית. אין כסף.'
+    },
+    {
+        'id': 'bec_invoice',
+        'name': 'Business email compromise / invoice fraud',
+        'name_he': 'פריצה לדוא"ל עסקי / הונאת חשבוניות',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2013, True),
+        'channels': ['email'],
+        'risk_tier': None,
+        'base_weight': 0.5,
+        'patterns': [
+            r"\b(change (of )?bank (details|account)|updated (banking|payment) (details|information)|new (account|beneficiary) details|remit(tance)? to|kindly (process|arrange) (the )?payment|outstanding invoice|wire the (funds|payment)|are you (at your desk|available)\?)\b",
+            r"\b(ceo|cfo|director|managing director)\b.{0,40}(urgent|confidential|payment|transfer|gift ?card)",
+            r"\b(update|change) my direct deposit\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(change (of )?bank (details|account)|updated (banking|payment) (details|information)|new (account|beneficiary) details|remit(tance)? to|kindly (process|arrange) (the )?payment|outstanding invoice|wire the (funds|payment)|are you (at your desk|available)\?)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(ceo|cfo|director|managing director)\b.{0,40}(urgent|confidential|payment|transfer|gift ?card)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(update|change) my direct deposit\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['wire', 'bank_details', 'gift_card'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'urgency', 'secrecy'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': "It poses as a boss or supplier asking to redirect a payment or 'update' bank details — business email compromise. Verify by phone on a known number.",
+        'explain_he': 'זה מתחזה לבוס או ספק ומבקש להפנות תשלום או \'לעדכן\' פרטי בנק — פריצה לדוא"ל עסקי. אמת בטלפון במספר מוכר.'
+    },
+    {
+        'id': 'booking_travel',
+        'name': 'Fake booking / hotel payment verification',
+        'name_he': 'הזמנת נופש מזויפת / אימות תשלום מלון',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2023, True),
+        'channels': ['email', 'text', 'dm'],
+        'risk_tier': None,
+        'base_weight': 0.42,
+        'patterns': [
+            r"\b(your (booking|reservation) (will be|has been) (cancell?ed|suspended)|(booking|airbnb|expedia|hotels?)\.?com?.{0,30}(verify|confirm) (your )?(card|payment)|property (has )?requested (additional )?verification|confirm your (stay|reservation) within \d+ hours)\b",
+            'ההזמנה שלך (תבוטל|בוטלה)|אמת את (הכרטיס|התשלום).{0,20}הזמנה'
+        ],
+        'match': [
+            {
+                'pattern': r"\b(your (booking|reservation) (will be|has been) (cancell?ed|suspended)|(booking|airbnb|expedia|hotels?)\.?com?.{0,30}(verify|confirm) (your )?(card|payment)|property (has )?requested (additional )?verification|confirm your (stay|reservation) within \d+ hours)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': 'ההזמנה שלך (תבוטל|בוטלה)|אמת את (הכרטיס|התשלום).{0,20}הזמנה',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['urgency', 'fear', 'authority'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:bank',
+        'explain_en': "A fake booking-cancellation notice (often sent through hacked hotel accounts) asks you to 're-verify' your card. Pay only inside the official app or site.",
+        'explain_he': "הודעת ביטול-הזמנה מזויפת (לרוב דרך חשבונות מלון פרוצים) מבקשת 'לאמת מחדש' את הכרטיס. שלם רק בתוך האפליקציה או האתר הרשמיים."
+    },
+    {
+        'id': 'celeb_endorsement',
+        'name': 'Deepfake celebrity investment ad',
+        'name_he': 'פרסומת השקעות עם סלבריטי מזויף (דיפפייק)',
+        'category': 'investment',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2023, True),
+        'channels': ['web', 'dm', 'email'],
+        'risk_tier': None,
+        'base_weight': 0.45,
+        'patterns': [
+            r"\b(elon musk|celebrity|famous (investor|billionaire)).{0,40}(investment|platform|giveaway|secret)\b",
+            r"\b(as seen on|endorsed by).{0,30}(shark tank|dragons'? den|the news)\b",
+            r"\b(quantum|instant|automated) (ai )?trading (app|platform|system)\b",
+            r"\bturn \$?\d+ into \$?\d+\b",
+            r"(אלון מאסק|מפורסם|איש עסקים מפורסם).{0,30}(השקעה|פלטפורמה)|הפוך \d+.{0,10}ל-?\d+"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(elon musk|celebrity|famous (investor|billionaire)).{0,40}(investment|platform|giveaway|secret)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(as seen on|endorsed by).{0,30}(shark tank|dragons'? den|the news)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(quantum|instant|automated) (ai )?trading (app|platform|system)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\bturn \$?\d+ into \$?\d+\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(אלון מאסק|מפורסם|איש עסקים מפורסם).{0,30}(השקעה|פלטפורמה)|הפוך \d+.{0,10}ל-?\d+",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['crypto', 'wire'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'reward', 'scarcity'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': 'A fake celebrity advert promises a sure-win trading app. Celebrities do not do this. The app just keeps your money.',
+        'explain_he': "המלצת סלבריטי מזויפת (לרוב מיוצרת ב-AI) על פלטפורמת מסחר 'מובטחת'. סלבריטאים לא ממליצים על השקעות; הפלטפורמה גוזלת את ההפקדה."
+    },
+    {
+        'id': 'charity_disaster',
+        'name': 'Fake charity / disaster appeal',
+        'name_he': 'עמותה מזויפת / מגבית אסון',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2005, True),
+        'channels': ['email', 'text', 'web'],
+        'risk_tier': None,
+        'base_weight': 0.35,
+        'patterns': [
+            r"\b(donate (now|today) to (help|support)|urgent appeal|disaster relief|victims of (the )?(earthquake|flood|war|hurricane)|every (dollar|pound) helps|tax[- ]?deductible donation)\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(donate (now|today) to (help|support)|urgent appeal|disaster relief|victims of (the )?(earthquake|flood|war|hurricane)|every (dollar|pound) helps|tax[- ]?deductible donation)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['crypto', 'gift_card', 'p2p_app'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['urgency', 'reward'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': "It exploits a disaster or cause to rush a donation, often via untraceable methods. Give only through the charity's official website.",
+        'explain_he': 'זה מנצל אסון או מטרה כדי לזרז תרומה, לרוב בשיטות בלתי ניתנות למעקב. תרום רק דרך האתר הרשמי של העמותה.'
+    },
+    {
+        'id': 'crypto_giveaway',
+        'name': 'Crypto giveaway / impersonation',
+        'name_he': 'חלוקת קריפטו מזויפת / התחזות',
+        'category': 'investment',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2018, True),
+        'channels': ['dm', 'web', 'email'],
+        'risk_tier': None,
+        'base_weight': 0.5,
+        'patterns': [
+            r"\b(send \d+ (btc|eth|usdt) .{0,15}(receive|get back) \d+|(elon|musk|tesla|binance|coinbase) .{0,15}(giveaway|airdrop|double)|claim your (airdrop|tokens?|free crypto)|connect your wallet to (claim|verify)|seed phrase|recovery phrase)\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(send \d+ (btc|eth|usdt) .{0,15}(receive|get back) \d+|(elon|musk|tesla|binance|coinbase) .{0,15}(giveaway|airdrop|double)|claim your (airdrop|tokens?|free crypto)|connect your wallet to (claim|verify)|seed phrase|recovery phrase)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['crypto'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'authority', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': 'It impersonates a celebrity or exchange promising to double any crypto you send, or asks for your wallet/seed phrase. Both drain your funds.',
+        'explain_he': 'זה מתחזה לסלב או בורסה ומבטיח להכפיל כל קריפטו שתשלח, או מבקש את הארנק/משפט השחזור שלך. שניהם מרוקנים את הכספים שלך.'
+    },
+    {
+        'id': 'debt_collection',
+        'name': 'Fake debt collection',
+        'name_he': 'גביית חוב מזויפת',
+        'category': 'extortion',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2010, True),
+        'channels': ['call', 'email'],
+        'risk_tier': None,
+        'base_weight': 0.38,
+        'patterns': [
+            r"\b(outstanding debt|you owe|final demand|debt collector|legal action will be taken|pay (now|today) to avoid (court|bailiff|marshals)|settle (the|your) (account|balance) (immediately|today))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(outstanding debt|you owe|final demand|debt collector|legal action will be taken|pay (now|today) to avoid (court|bailiff|marshals)|settle (the|your) (account|balance) (immediately|today))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['gift_card', 'wire', 'prepaid', 'p2p_app'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['fear', 'authority', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:government',
+        'explain_en': 'It demands immediate payment for a debt you may not owe, threatening court or arrest. Real collectors provide written proof and never demand gift cards.',
+        'explain_he': 'זה דורש תשלום מיידי על חוב שאולי אינך חייב, ומאיים בבית משפט או מעצר. גובים אמיתיים מספקים הוכחה בכתב ולעולם לא דורשים כרטיסי מתנה.'
+    },
+    {
+        'id': 'deepfake_voice',
+        'name': 'AI voice-clone / deepfake call',
+        'name_he': 'שיחת שכפול קול בבינה מלאכותית (דיפפייק)',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2023, True),
+        'channels': ['call'],
+        'risk_tier': None,
+        'base_weight': 0.45,
+        'patterns': [
+            r"\b(it'?s me,? .{0,15}(mum|dad|son|daughter|boss)|you (must )?recognise my voice|i can'?t talk long|i'?m in (trouble|an accident) .{0,20}(send|need) money)\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(it'?s me,? .{0,15}(mum|dad|son|daughter|boss)|you (must )?recognise my voice|i can'?t talk long|i'?m in (trouble|an accident) .{0,20}(send|need) money)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['wire', 'gift_card', 'crypto'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['fear', 'urgency', 'trust_build', 'secrecy'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:bank',
+        'explain_en': "Scammers can now clone a loved one's or boss's voice from seconds of audio. If a call demands urgent money, hang up and call the real person back.",
+        'explain_he': 'רמאים יכולים כעת לשכפל קול של אדם אהוב או בוס משניות של אודיו. אם שיחה דורשת כסף דחוף, נתק והתקשר חזרה לאדם האמיתי.'
+    },
+    {
+        'id': 'fake_invoice_saas',
+        'name': 'Fake invoice / renewal (antivirus, domain, listing)',
+        'name_he': 'חשבונית או חידוש מנוי מזויפים (אנטי-וירוס, דומיין)',
+        'category': 'deception',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2009, True),
+        'channels': ['email'],
+        'risk_tier': None,
+        'base_weight': 0.34,
+        'patterns': [
+            r"\b(your (subscription|licen[cs]e|domain|antivirus|membership) (will|has) (auto[- ]?)?(renew|expire)|invoice (attached|for renewal)|(geek ?squad|norton|mcafee|paypal) .{0,20}(renewal|charged|\$\d+)|to cancel .{0,15}call \+?\d)\b",
+            r"\b(if you (did not|didn'?t) (make|authori[sz]e|recogni[sz]e|place)[^.]{0,40}call [^.]{0,15}\d{3}|to (dispute|cancel|refund)[^.]{0,20}call [^.]{0,12}\d{3})"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(your (subscription|licen[cs]e|domain|antivirus|membership) (will|has) (auto[- ]?)?(renew|expire)|invoice (attached|for renewal)|(geek ?squad|norton|mcafee|paypal) .{0,20}(renewal|charged|\$\d+)|to cancel .{0,15}call \+?\d)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(if you (did not|didn'?t) (make|authori[sz]e|recogni[sz]e|place)[^.]{0,40}call [^.]{0,15}\d{3}|to (dispute|cancel|refund)[^.]{0,20}call [^.]{0,12}\d{3})",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details', 'remote_access'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['fear', 'authority'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'remote_access',
+        'explain_en': "A fake invoice says you've been charged for a renewal you don't recognise, with a number to 'cancel' that leads to a scammer. Don't call it.",
+        'explain_he': "חשבונית מזויפת אומרת שחויבת על חידוש שאינך מזהה, עם מספר 'לביטול' שמוביל לרמאי. אל תתקשר אליו."
+    },
+    {
+        'id': 'family_emergency',
+        'name': 'Grandparent / family emergency',
+        'name_he': 'מצוקת בן משפחה / הונאת "הסבא"',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2008, True),
+        'channels': ['call', 'text'],
+        'risk_tier': None,
+        'base_weight': 0.45,
+        'patterns': [
+            r"\b(grandma|grandpa|nan|mum|mom|dad)\b.{0,30}(it'?s me|new number|in trouble|accident|arrested|hospital|bail|need money|don'?t tell)\b",
+            r"\b(it'?s|this is) your (grandson|granddaughter|grandchild|son|daughter|niece|nephew)\b",
+            r"\b(i (lost|broke|dropped) my phone|my phone (broke|is broken|got (broken|damaged)|died)|this is my (new|temporary) number|save my new number|(texting|messaging|writing)( you)? from a friend'?s phone|using a friend'?s phone|borrowed (a |someone'?s )?phone|i'?m in (trouble|jail|hospital)|need (money|help) (urgently|right now))\b",
+            '(?=.*(סבתא|סבא|אמא|אבא))(?=.*(זה אני|זו אני|מספר חדש|בצרה|תאונה|בבית חולים|איבדתי את הטלפון|נשבר לי הטלפון|כסף|₪|דחוף))',
+            'אני בצרה|(שלחי|שלח|תשלח|שתעבירי|תעביר).{0,15}(כסף|קודים|₪)'
+        ],
+        'match': [
+            {
+                'pattern': r"\b(grandma|grandpa|nan|mum|mom|dad)\b.{0,30}(it'?s me|new number|in trouble|accident|arrested|hospital|bail|need money|don'?t tell)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(it'?s|this is) your (grandson|granddaughter|grandchild|son|daughter|niece|nephew)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(i (lost|broke|dropped) my phone|my phone (broke|is broken|got (broken|damaged)|died)|this is my (new|temporary) number|save my new number|(texting|messaging|writing)( you)? from a friend'?s phone|using a friend'?s phone|borrowed (a |someone'?s )?phone|i'?m in (trouble|jail|hospital)|need (money|help) (urgently|right now))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': '(?=.*(סבתא|סבא|אמא|אבא))(?=.*(זה אני|זו אני|מספר חדש|בצרה|תאונה|בבית חולים|איבדתי את הטלפון|נשבר לי הטלפון|כסף|₪|דחוף))',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': 'אני בצרה|(שלחי|שלח|תשלח|שתעבירי|תעביר).{0,15}(כסף|קודים|₪)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['gift_card', 'wire', 'p2p_app'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['fear', 'urgency', 'secrecy', 'trust_build'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:bank',
+        'explain_en': "Someone claims to be a relative in trouble on a 'new number' needing money fast and secretly. Call your family member on their real number to check.",
+        'explain_he': "מישהו טוען שהוא קרוב משפחה בצרה מ'מספר חדש' שזקוק לכסף מהר ובסתר. התקשר לבן המשפחה במספר האמיתי שלו כדי לבדוק."
+    },
+    {
+        'id': 'gov_impersonation_tax',
+        'name': 'Tax / government impersonation',
+        'name_he': 'התחזות לרשות מס או לגוף ממשלתי',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2000, True),
+        'channels': ['call', 'text', 'email'],
+        'risk_tier': None,
+        'base_weight': 0.48,
+        'patterns': [
+            r"\b(arrest warrant|court (summons|order)|deportation|outstanding (tax|fine|debt))\b",
+            r"\b(irs|hmrc|tax office|social security|national insurance|customs|benefits? office)\b.{0,45}(pay|owe|fine|penalt|arrest|warrant|immediately|press \d|verify|click|suspend|legal action|gift ?card|back tax)",
+            r"\b((missed|failed to (appear|report) for) jury (duty|service)|bench warrant|failure to appear.{0,30}(warrant|fine|bond))\b",
+            r"\byour (identity|ssn|social security number|id number?) (was|has been) (used|linked|involved|compromised) in\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(arrest warrant|court (summons|order)|deportation|outstanding (tax|fine|debt))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(irs|hmrc|tax office|social security|national insurance|customs|benefits? office)\b.{0,45}(pay|owe|fine|penalt|arrest|warrant|immediately|press \d|verify|click|suspend|legal action|gift ?card|back tax)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b((missed|failed to (appear|report) for) jury (duty|service)|bench warrant|failure to appear.{0,30}(warrant|fine|bond))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\byour (identity|ssn|social security number|id number?) (was|has been) (used|linked|involved|compromised) in\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['gift_card', 'wire', 'crypto', 'prepaid'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'fear', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:government',
+        'explain_en': 'It pretends to be the tax office. It threatens a fine or arrest unless you pay now. Real offices never do this.',
+        'explain_he': 'זה מתחזה לרשות מס או גוף ממשלתי ומאיים בקנסות או מעצר אם לא תשלם עכשיו. רשויות לעולם לא דורשות תשלום כך.'
+    },
+    {
+        'id': 'health_insurance',
+        'name': 'Health-insurance / Medicare / Kupat Holim scam',
+        'name_he': 'הונאת ביטוח בריאות / קופת חולים',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2015, True),
+        'channels': ['call', 'text', 'email'],
+        'risk_tier': None,
+        'base_weight': 0.38,
+        'patterns': [
+            r"\b(medicare|medicaid|health insurance|new (medicare|health) card|your (coverage|benefits) (will|has) (lapse|expire|been updated)|confirm your (medicare|insurance|policy) number)\b",
+            'קופת חולים|כרטיס.{0,10}(מגן|בריאות)|עדכון.{0,10}ביטוח.{0,10}בריאות'
+        ],
+        'match': [
+            {
+                'pattern': r"\b(medicare|medicaid|health insurance|new (medicare|health) card|your (coverage|benefits) (will|has) (lapse|expire|been updated)|confirm your (medicare|insurance|policy) number)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': 'קופת חולים|כרטיס.{0,10}(מגן|בריאות)|עדכון.{0,10}ביטוח.{0,10}בריאות',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'fear', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:government',
+        'explain_en': "It impersonates a health insurer, Medicare, or Kupat Holim to get your policy or ID number 'to keep coverage active'. They don't cold-call for this.",
+        'explain_he': "מתחזה לקופת חולים או מבטח בריאות כדי להשיג את מספר הפוליסה או תעודת הזהות שלך 'כדי לשמור על הכיסוי'. הם לא מתקשרים יזום לשם כך."
+    },
+    {
+        'id': 'il_bituach_leumi',
+        'name': 'Israel National Insurance (Bituach Leumi) impersonation',
+        'name_he': 'התחזות לביטוח הלאומי',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2018, True),
+        'channels': ['text', 'call'],
+        'risk_tier': None,
+        'base_weight': 0.45,
+        'patterns': [
+            'ביטוח לאומי|בטוח לאומי|מענק|החזר.{0,10}(מס|כספי)|זכאות.{0,10}(מענק|תשלום)|עדכן.{0,10}פרטי.{0,10}חשבון',
+            r"\b(bituach leumi|national insurance)\b.{0,30}(grant|refund|update|claim|link)"
+        ],
+        'match': [
+            {
+                'pattern': 'ביטוח לאומי|בטוח לאומי|מענק|החזר.{0,10}(מס|כספי)|זכאות.{0,10}(מענק|תשלום)|עדכן.{0,10}פרטי.{0,10}חשבון',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(bituach leumi|national insurance)\b.{0,30}(grant|refund|update|claim|link)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'reward', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:government',
+        'explain_en': 'It pretends to be Bituach Leumi and offers a grant or refund through a link. The link steals your bank details. The real office never does this.',
+        'explain_he': 'מתחזה לביטוח הלאומי ומציע מענק או החזר דרך קישור כדי לגנוב את פרטי הבנק שלך. המוסד אינו גובה פרטים כך.'
+    },
+    {
+        'id': 'il_marketplace',
+        'name': 'Israel marketplace (Yad2 / Facebook) scam (Hebrew)',
+        'name_he': 'הונאת לוח יד שנייה (יד2 / פייסבוק)',
+        'category': 'marketplace',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2019, True),
+        'channels': ['dm', 'text', 'web'],
+        'risk_tier': None,
+        'base_weight': 0.4,
+        'patterns': [
+            r"יד2|יד שנייה|לוח.{0,10}מודעות|שליח.{0,10}(יבוא|יגיע)|תשלום.{0,10}(מקדמה|מראש).{0,15}(לשמור|להבטיח)|קישור.{0,10}תשלום.{0,10}מאובטח|bit\.ly.{0,15}(תשלום|pay)"
+        ],
+        'match': [
+            {
+                'pattern': r"יד2|יד שנייה|לוח.{0,10}מודעות|שליח.{0,10}(יבוא|יגיע)|תשלום.{0,10}(מקדמה|מראש).{0,15}(לשמור|להבטיח)|קישור.{0,10}תשלום.{0,10}מאובטח|bit\.ly.{0,15}(תשלום|pay)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['p2p_app', 'bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['urgency', 'trust_build', 'scarcity'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': "A second-hand marketplace 'buyer' or 'seller' pushes a fake secure-payment link or an advance deposit. Deal in person and never click their payment link.",
+        'explain_he': "'קונה' או 'מוכר' בלוח יד שנייה דוחף קישור תשלום מזויף או מקדמה. בצע עסקה פנים אל פנים ולעולם אל תלחץ על קישור התשלום שלהם."
+    },
+    {
+        'id': 'il_police_fine',
+        'name': 'Israel Police / traffic-fine impersonation (Hebrew)',
+        'name_he': 'התחזות למשטרת ישראל / דוח תנועה',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2020, True),
+        'channels': ['text', 'call'],
+        'risk_tier': None,
+        'base_weight': 0.44,
+        'patterns': [
+            'משטרת ישראל|דו.?ח.{0,10}(תנועה|חניה)|קנס.{0,10}(תנועה|לתשלום)|צו.{0,10}(מעצר|בית משפט)|תשלום.{0,10}(דו.?ח|קנס).{0,15}(מיידי|היום)'
+        ],
+        'match': [
+            {
+                'pattern': 'משטרת ישראל|דו.?ח.{0,10}(תנועה|חניה)|קנס.{0,10}(תנועה|לתשלום)|צו.{0,10}(מעצר|בית משפט)|תשלום.{0,10}(דו.?ח|קנס).{0,15}(מיידי|היום)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details', 'p2p_app'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'fear', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:government',
+        'explain_en': 'It pretends to be the police or a traffic fine and tells you to pay now through a link. Real fines are never paid by a text link.',
+        'explain_he': 'מתחזה למשטרת ישראל או לרשות דוחות ודורש תשלום מיידי דרך קישור. קנסות אמיתיים אינם נגבים בקישור בהודעה.'
+    },
+    {
+        'id': 'il_post',
+        'name': 'Israel Post / delivery (Hebrew)',
+        'name_he': 'התחזות לדואר ישראל / הודעת חבילה',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2019, True),
+        'channels': ['text'],
+        'risk_tier': None,
+        'base_weight': 0.42,
+        'patterns': [
+            'חבילה.{0,15}(ממתינה|מעוכבת|בבית הדואר)|דמי.{0,10}(מכס|משלוח|שחרור)|עדכן.{0,10}כתובת.{0,10}(למסירה|משלוח)|החבילה שלך.{0,15}(ממתינה|מעוכבת|תשלום|מכס)|דואר ישראל.{0,30}(תשלום|דמי|קישור|לחץ|עדכן|מכס|http)'
+        ],
+        'match': [
+            {
+                'pattern': 'חבילה.{0,15}(ממתינה|מעוכבת|בבית הדואר)|דמי.{0,10}(מכס|משלוח|שחרור)|עדכן.{0,10}כתובת.{0,10}(למסירה|משלוח)|החבילה שלך.{0,15}(ממתינה|מעוכבת|תשלום|מכס)|דואר ישראל.{0,30}(תשלום|דמי|קישור|לחץ|עדכן|מכס|http)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'delivery_parcel',
+        'explain_en': "A Hebrew fake 'Israel Post' text says a parcel is held and asks for a customs fee or your details. Check on the official Israel Post app or site.",
+        'explain_he': "הודעת 'דואר ישראל' מזויפת אומרת שחבילה מעוכבת ומבקשת דמי מכס או פרטים. בדוק באפליקציה או באתר הרשמי של דואר ישראל."
+    },
+    {
+        'id': 'investment_ponzi',
+        'name': 'Investment / Ponzi / HYIP',
+        'name_he': 'הונאת השקעות / פונזי',
+        'category': 'investment',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (1996, True),
+        'channels': ['email', 'dm', 'web'],
+        'risk_tier': None,
+        'base_weight': 0.45,
+        'patterns': [
+            r"\b(high[- ]?yield|guaranteed (returns?|income|profit)|risk[- ]?free (investment|profit)|double your (money|investment)|\d+% (guaranteed|per (day|week|month)|daily|weekly|monthly)|passive income|forex signals?|binary options|get rich|financial freedom)\b",
+            r"\b(vip|exclusive|private) (stock|share|trading|investment|crypto|wealth|signal)s?[^.]{0,20}(group|channel|community|class)\b",
+            r"\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(high[- ]?yield|guaranteed (returns?|income|profit)|risk[- ]?free (investment|profit)|double your (money|investment)|\d+% (guaranteed|per (day|week|month)|daily|weekly|monthly)|passive income|forex signals?|binary options|get rich|financial freedom)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(vip|exclusive|private) (stock|share|trading|investment|crypto|wealth|signal)s?[^.]{0,20}(group|channel|community|class)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['crypto', 'wire', 'p2p_app'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'scarcity', 'trust_build'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': "It promises guaranteed or unrealistic returns. Real investments can't guarantee profit; this is how Ponzi and 'get-rich' scams hook people.",
+        'explain_he': "זה מבטיח תשואות מובטחות או לא ריאליות. השקעות אמיתיות לא יכולות להבטיח רווח; כך הונאות פונזי ו'להתעשר מהר' לוכדות אנשים."
+    },
+    {
+        'id': 'job_scam',
+        'name': 'Employment / task-scam',
+        'name_he': 'הונאת עבודה או משימות בתשלום',
+        'category': 'advance_fee',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2005, True),
+        'channels': ['email', 'text', 'dm'],
+        'risk_tier': None,
+        'base_weight': 0.42,
+        'patterns': [
+            r"\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\$\d+/(hour|hr|day))|earn \$?\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\$\d+/(hour|hr|day))|earn \$?\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['crypto', 'wire', 'gift_card', 'bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'trust_build'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': 'It offers easy high pay for a job you did not apply for. Then it asks for money or your bank details. Real jobs never do this.',
+        'explain_he': 'זה מציע שכר גבוה קל למשימות פשוטות או עבודה שלא הגשת אליה מועמדות, ואז מבקש כסף או פרטי בנק, או מנצל אותך להעברת כספים גנובים.'
+    },
+    {
+        'id': 'loan_grant_advance',
+        'name': 'Loan / grant advance-fee',
+        'name_he': 'הלוואה או מענק בתשלום מראש',
+        'category': 'advance_fee',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2003, True),
+        'channels': ['email', 'text', 'call'],
+        'risk_tier': None,
+        'base_weight': 0.4,
+        'patterns': [
+            r"\b(guaranteed (loan|approval)|no credit check|pre[- ]?approved (loan|grant)|government grant .{0,15}(you qualify|approved)|pay .{0,15}(insurance|processing|advance) fee .{0,15}(to release|before) (the )?(loan|grant|funds))\b",
+            r"\b(you (qualify|are eligible)|check your eligibility) (for|to claim)[^.]{0,25}[\$£€]?\d[\d,]*[^.]{0,25}(subsidy|relief|stimulus|grant|rebate)\b",
+            r"\bclaim your[^.]{0,15}(relief|stimulus|subsidy|rebate) (payment|check|funds)\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(guaranteed (loan|approval)|no credit check|pre[- ]?approved (loan|grant)|government grant .{0,15}(you qualify|approved)|pay .{0,15}(insurance|processing|advance) fee .{0,15}(to release|before) (the )?(loan|grant|funds))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(you (qualify|are eligible)|check your eligibility) (for|to claim)[^.]{0,25}[\$£€]?\d[\d,]*[^.]{0,25}(subsidy|relief|stimulus|grant|rebate)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\bclaim your[^.]{0,15}(relief|stimulus|subsidy|rebate) (payment|check|funds)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['gift_card', 'wire', 'prepaid'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'authority'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': "It offers a guaranteed loan or grant but demands an upfront 'fee' to release it. Legitimate lenders deduct fees from the loan; they never ask first.",
+        'explain_he': "זה מציע הלוואה או מענק מובטחים אך דורש 'עמלה' מראש לשחרורם. מלווים לגיטימיים מנכים עמלות מההלוואה; הם לעולם לא מבקשים קודם."
+    },
+    {
+        'id': 'lottery_prize',
+        'name': 'Lottery / prize win',
+        'name_he': 'זכייה בהגרלה או בפרס',
+        'category': 'advance_fee',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (1995, True),
+        'channels': ['email', 'text', 'call'],
+        'risk_tier': None,
+        'base_weight': 0.5,
+        'patterns': [
+            r"\b(you('?ve| have) won|winning notification|lucky winner|claim your (prize|winnings|reward)|lottery|sweepstake|raffle|ballot|promo(tion)? draw|microsoft award|coca[- ]?cola award)\b",
+            r"\b(processing fee|release fee|claim fee|handling charge) .{0,20}(prize|winnings)\b",
+            r"זכית(?![א-ת])|זכייה|הגרלה|פרס.{0,10}(כספי|גדול)?|ממש את הפרס|דמי\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(you('?ve| have) won|winning notification|lucky winner|claim your (prize|winnings|reward)|lottery|sweepstake|raffle|ballot|promo(tion)? draw|microsoft award|coca[- ]?cola award)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(processing fee|release fee|claim fee|handling charge) .{0,20}(prize|winnings)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"זכית(?![א-ת])|זכייה|הגרלה|פרס.{0,10}(כספי|גדול)?|ממש את הפרס|דמי\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['gift_card', 'wire', 'prepaid'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'lottery_prize',
+        'explain_en': "It says you won a lottery or prize you never entered, then asks for a fee to release it. You can't win what you never entered.",
+        'explain_he': 'זה אומר שזכית בהגרלה או בפרס שמעולם לא נרשמת אליהם, ואז מבקש עמלה לשחרור. אי אפשר לזכות במה שלא נרשמת אליו.'
+    },
+    {
+        'id': 'loyalty_points',
+        'name': 'Expiring points / miles / rewards',
+        'name_he': 'נקודות, מיילים או הטבות שעומדים לפוג',
+        'category': 'deception',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2017, True),
+        'channels': ['email', 'text'],
+        'risk_tier': None,
+        'base_weight': 0.34,
+        'patterns': [
+            r"\b(your (points|miles|rewards|cashback) (are|will) expir|redeem your \d+[, ]?\d* (points|miles)|loyalty (points|reward) .{0,15}(expire|claim)|(amex|airline|credit card) (points|miles) .{0,15}(expire|redeem now))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(your (points|miles|rewards|cashback) (are|will) expir|redeem your \d+[, ]?\d* (points|miles)|loyalty (points|reward) .{0,15}(expire|claim)|(amex|airline|credit card) (points|miles) .{0,15}(expire|redeem now))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['urgency', 'reward', 'scarcity'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:bank',
+        'explain_en': 'It warns your points or miles are about to expire and links to a fake redemption page to steal your login. Check in the real app, not via the link.',
+        'explain_he': 'מזהיר שהנקודות או המיילים שלך עומדים לפוג ומקשר לעמוד מימוש מזויף לגניבת ההתחברות. בדוק באפליקציה האמיתית, לא דרך הקישור.'
+    },
+    {
         'id': 'otp_social_eng',
         'name': 'One-time-code / OTP theft',
         'name_he': 'גניבת קוד חד-פעמי (OTP)',
@@ -42,7 +940,7 @@ FAMILIES = [
             {
                 'pattern': r"\b(read (out|me)?.{0,20}code|share (the|your) code|what('?s| is) the code|tell me the.{0,15}code|confirm the code (we|i) (sent|texted)|the code (we|i) (just )?(sent|texted)|do not share this code with anyone .{0,30}(unless|but))\b",
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             }
         ],
         'payment_rails': ['otp'],
@@ -70,6 +968,412 @@ FAMILIES = [
         'explain_he': 'זה מבקש שתקריא קוד חד-פעמי — המפתח לחשבון שלך. אף גורם אמיתי לא יבקש זאת; שיתוף מוסר את החשבון שלך.'
     },
     {
+        'id': 'phishing_bank',
+        'name': 'Bank / account phishing',
+        'name_he': 'פישינג בנקאי / התחזות לחשבון',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (1996, True),
+        'channels': ['email', 'text'],
+        'risk_tier': None,
+        'base_weight': 0.45,
+        'patterns': [
+            r"\b(verify your (account|identity|details)|confirm your (password|login|account|identity|details)|account (has been )?(locked|suspended|limited|on hold|restricted)|unusual (activity|sign[- ]?in|login)|update your (details|information|payment|card|payment method)|re[- ]?activate|log ?in to (verify|confirm))\b",
+            r"secure your account.{0,35}(here|now|immediately|http|www\.|link|click|tap)",
+            'זוהתה כניסה חשודה|אמת את (זהותך|חשבונך|פרטיך)|חשבונך (ננעל|הוגבל|הושעה)|עדכן את פרטי (הכרטיס|התשלום|החשבון)'
+        ],
+        'match': [
+            {
+                'pattern': r"\b(verify your (account|identity|details)|confirm your (password|login|account|identity|details)|account (has been )?(locked|suspended|limited|on hold|restricted)|unusual (activity|sign[- ]?in|login)|update your (details|information|payment|card|payment method)|re[- ]?activate|log ?in to (verify|confirm))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"secure your account.{0,35}(here|now|immediately|http|www\.|link|click|tap)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': 'זוהתה כניסה חשודה|אמת את (זהותך|חשבונך|פרטיך)|חשבונך (ננעל|הוגבל|הושעה)|עדכן את פרטי (הכרטיס|התשלום|החשבון)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details', 'otp'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'urgency', 'fear'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:bank',
+        'explain_en': "It pretends to be your bank and pushes you to 'verify' or 'unlock' your account via a link. Banks never do this.",
+        'explain_he': "זה מתחזה לבנק שלך ודוחף אותך 'לאמת' או 'לשחרר' את החשבון דרך קישור. בנקים לעולם לא עושים זאת."
+    },
+    {
+        'id': 'pig_butchering',
+        'name': 'Pig-butchering / crypto romance-investment',
+        'name_he': 'הונאת "שחיטת חזיר" (רומנטית-השקעתית בקריפטו)',
+        'category': 'investment',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2019, True),
+        'channels': ['dm', 'text'],
+        'risk_tier': None,
+        'base_weight': 0.5,
+        'patterns': [
+            r"\b(wrong number|is this (still )?\w+\?|sorry to bother)\b",
+            r"\b(guaranteed (returns?|profit)|\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(wrong number|is this (still )?\w+\?|sorry to bother)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(guaranteed (returns?|profit)|\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['crypto', 'p2p_app'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['trust_build', 'reward', 'scarcity'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': "A friendly 'wrong number' chat slowly leads you to a fake crypto app. It shows fake profits you can never take out.",
+        'explain_he': "צ'אט ידידותי של 'טעות במספר' מנווט אותך לאט לעבר אפליקציית השקעות קריפטו מזויפת שמציגה רווחים מזויפים שלעולם לא תוכל למשוך."
+    },
+    {
+        'id': 'premium_rate_smishing',
+        'name': "Premium-rate 'claim your prize' text",
+        'name_he': 'הודעת פרס למספר בתעריף מיוחד',
+        'category': 'advance_fee',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2003, True),
+        'channels': ['text'],
+        'risk_tier': None,
+        'base_weight': 0.4,
+        'patterns': [
+            r"\b(txt|text) [a-z]{2,10} to \d{4,6}\b",
+            r"\bcall\s?0?9(0|6)\d{7,8}\b",
+            r"\bcost\s?\d+p\s?(/|per)\s?min(ute)?s?\b",
+            r"\b(account statement|un-?redeemed points)\b.{0,80}\bidentifier code\b",
+            r"\b(special|exclusive|free) (prize|gift|cinema pass|membership)\b.{0,40}\bcall\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(txt|text) [a-z]{2,10} to \d{4,6}\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\bcall\s?0?9(0|6)\d{7,8}\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\bcost\s?\d+p\s?(/|per)\s?min(ute)?s?\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(account statement|un-?redeemed points)\b.{0,80}\bidentifier code\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(special|exclusive|free) (prize|gift|cinema pass|membership)\b.{0,40}\bcall\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['premium_rate_call'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'urgency', 'scarcity'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'lottery_prize',
+        'explain_en': 'It offers a prize, then tells you to call or text a special number. That number charges you a lot, just for answering.',
+        'explain_he': "זה מנופף בפרס או 'תגמול חשבון' ודוחף אותך להתקשר או לשלוח הודעה למספר יקר במיוחד — אתה מחויב רק על התגובה."
+    },
+    {
+        'id': 'prize_spin',
+        'name': "Spin-to-win / you're the visitor scam",
+        'name_he': 'הונאת "סובב וזכה" / "אתה המבקר בר-המזל"',
+        'category': 'advance_fee',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2016, True),
+        'channels': ['web', 'text'],
+        'risk_tier': None,
+        'base_weight': 0.36,
+        'patterns': [
+            r"\b(spin (the wheel|to win)|you('?re| are) (today'?s|our) (\d+(st|th)|lucky) (visitor|winner)|claim your (free )?(iphone|prize|gift) .{0,15}(spin|answer|survey)|congratulations you have been chosen)\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(spin (the wheel|to win)|you('?re| are) (today'?s|our) (\d+(st|th)|lucky) (visitor|winner)|claim your (free )?(iphone|prize|gift) .{0,15}(spin|answer|survey)|congratulations you have been chosen)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details', 'prepaid'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'scarcity', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'lottery_prize',
+        'explain_en': "A pop-up or text says you 'won' a spin/prize or are the lucky visitor, then asks for card details for 'shipping'. It's a data-harvesting trap.",
+        'explain_he': "חלון קופץ או הודעה אומרים ש'זכית' בסיבוב או פרס או שאתה המבקר בר-המזל, ואז מבקשים פרטי כרטיס ל'משלוח'. זו מלכודת לאיסוף מידע."
+    },
+    {
+        'id': 'puppy_goods_nondelivery',
+        'name': 'Non-delivery / fake goods (pets, tickets, electronics)',
+        'name_he': 'אי-משלוח סחורה / מוצרים מזויפים (חיות, כרטיסים, מוצרי חשמל)',
+        'category': 'marketplace',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2004, True),
+        'channels': ['web', 'dm', 'email'],
+        'risk_tier': None,
+        'base_weight': 0.34,
+        'patterns': [
+            r"\b(puppy|pet|kitten) .{0,20}(shipping|delivery|crate|insurance) fee\b",
+            r"\b(concert|festival|match) tickets? .{0,20}(below face value|urgent sale|can'?t make it)\b",
+            r"\b(pay (via|with) (gift ?card|zelle|crypto|wire) .{0,15}(to (reserve|hold|ship)))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(puppy|pet|kitten) .{0,20}(shipping|delivery|crate|insurance) fee\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(concert|festival|match) tickets? .{0,20}(below face value|urgent sale|can'?t make it)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(pay (via|with) (gift ?card|zelle|crypto|wire) .{0,15}(to (reserve|hold|ship)))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['p2p_app', 'gift_card', 'crypto', 'wire'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['scarcity', 'reward', 'trust_build'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': 'It sells a pet or item far too cheaply and wants payment up front. The item never arrives.',
+        'explain_he': "זה מוכר פריט (חיה, כרטיסים, גאדג'ט) בזול מדי ומבקש תשלום מראש בשיטות בלתי ניתנות למעקב — הסחורה לעולם לא מגיעה."
+    },
+    {
+        'id': 'quishing_qr',
+        'name': "QR-code scam ('quishing')",
+        'name_he': 'הונאת קוד QR ("קוישינג")',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2021, True),
+        'channels': ['text', 'email', 'physical'],
+        'risk_tier': None,
+        'base_weight': 0.4,
+        'patterns': [
+            r"\b(scan (the|this) qr( ?code)?|scan to (pay|verify|park|confirm|log ?in)|qr code (to|for) (payment|parking|penalty|refund))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(scan (the|this) qr( ?code)?|scan to (pay|verify|park|confirm|log ?in)|qr code (to|for) (payment|parking|penalty|refund))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details', 'crypto'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': '_danger',
+        'explain_en': "It asks you to scan a QR code that leads to a fake payment or login page. Don't scan QR codes from texts, emails, or stickers on machines.",
+        'explain_he': 'זה מבקש שתסרוק קוד QR שמוביל לעמוד תשלום או התחברות מזויף. אל תסרוק קודי QR מהודעות, אימיילים או מדבקות על מכונות.'
+    },
+    {
+        'id': 'ransomware_lure',
+        'name': 'Ransomware / malware lure',
+        'name_he': 'פיתיון כופרה או תוכנה זדונית',
+        'category': 'malware',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2013, True),
+        'channels': ['email'],
+        'risk_tier': None,
+        'base_weight': 0.4,
+        'patterns': [
+            r"\b(open the attach(ed|ment)|enable (macros|content|editing)|view (your )?(invoice|document|voicemail|fax) .{0,15}attach|your (files|documents) (have been|are) encrypted|download to (view|unlock))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(open the attach(ed|ment)|enable (macros|content|editing)|view (your )?(invoice|document|voicemail|fax) .{0,15}attach|your (files|documents) (have been|are) encrypted|download to (view|unlock))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['crypto'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['urgency', 'authority'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': '_danger',
+        'explain_en': 'It pushes you to open a file you did not expect. Opening it can put a virus on your device. Do not open it.',
+        'explain_he': 'זה דוחף אותך לפתוח קובץ מצורף או להפעיל מאקרו — דרך נפוצה להתקין תוכנה זדונית או כופרה. אל תפתח קבצים מצורפים לא צפויים.'
+    },
+    {
+        'id': 'recovery_scam',
+        'name': "Recovery / 'get your money back' scam",
+        'name_he': 'הונאת שחזור כספים ("נחזיר לך את הכסף")',
+        'category': 'advance_fee',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2015, True),
+        'channels': ['call', 'email', 'dm'],
+        'risk_tier': None,
+        'base_weight': 0.42,
+        'patterns': [
+            r"\b(we can (help you )?recover (your )?(lost )?(funds|money|crypto)|(funds?|fund)[- ]recovery (agency|service|specialist)|(get|recover) (your |the )?(lost )?money back|pay .{0,15}(fee|tax|commission) .{0,15}(to release|before) .{0,15}(recovered|your) funds|pay .{0,10}\d{1,3}%.{0,15}(release|recovery) fee|we recovered your (lost )?(money|funds))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(we can (help you )?recover (your )?(lost )?(funds|money|crypto)|(funds?|fund)[- ]recovery (agency|service|specialist)|(get|recover) (your |the )?(lost )?money back|pay .{0,15}(fee|tax|commission) .{0,15}(to release|before) .{0,15}(recovered|your) funds|pay .{0,10}\d{1,3}%.{0,15}(release|recovery) fee|we recovered your (lost )?(money|funds))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['crypto', 'wire', 'gift_card'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'trust_build', 'authority'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': 'It targets past scam victims, promising to recover lost money for an upfront fee — a second scam layered on the first. No genuine service works this way.',
+        'explain_he': 'זה מכוון לקורבנות הונאה קודמים, ומבטיח להשיב כסף אבוד תמורת עמלה מראש — הונאה שנייה על הראשונה. אף שירות אמיתי לא פועל כך.'
+    },
+    {
+        'id': 'refund_overpay',
+        'name': "Refund / 'you were overcharged' scam",
+        'name_he': 'הונאת החזר כספי / "חויבת ביתר"',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2016, True),
+        'channels': ['call', 'email'],
+        'risk_tier': None,
+        'base_weight': 0.42,
+        'patterns': [
+            r"\b(refund .{0,20}(overcharg|subscription|renewal|antivirus|order)|we (accidentally )?(refunded|sent) you too much|log ?in to your bank to (receive|confirm) (the|your) refund|install .{0,15}(to process|for) (the|your) refund)\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(refund .{0,20}(overcharg|subscription|renewal|antivirus|order)|we (accidentally )?(refunded|sent) you too much|log ?in to your bank to (receive|confirm) (the|your) refund|install .{0,15}(to process|for) (the|your) refund)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['remote_access', 'bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'authority'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'remote_access',
+        'explain_en': 'It says you are owed a refund. Then it tricks you into paying back money you were never sent. There was no refund.',
+        'explain_he': "זה טוען שמגיע לך החזר, ואז מכניס אותך לבנקאות מקוונת או גישה מרחוק ומרמה אותך 'להחזיר' תשלום ביתר שמעולם לא קרה."
+    },
+    {
+        'id': 'rental_scam',
+        'name': 'Rental / marketplace / overpayment',
+        'name_he': 'הונאת השכרה / שוק יד שנייה / תשלום ביתר',
+        'category': 'marketplace',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2006, True),
+        'channels': ['email', 'web', 'dm'],
+        'risk_tier': None,
+        'base_weight': 0.4,
+        'patterns': [
+            r"\b(deposit to (hold|secure) the (flat|apartment|room|car)|i'?m (currently )?(abroad|overseas|out of town)|can'?t (show|meet) in person|use (a )?shipping (agent|company)|i'?ll send (a )?(cheque|check) for more|overpay|refund the difference|pay (via|with|through) (gift ?card|zelle|wire) to (reserve|confirm))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(deposit to (hold|secure) the (flat|apartment|room|car)|i'?m (currently )?(abroad|overseas|out of town)|can'?t (show|meet) in person|use (a )?shipping (agent|company)|i'?ll send (a )?(cheque|check) for more|overpay|refund the difference|pay (via|with|through) (gift ?card|zelle|wire) to (reserve|confirm))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['wire', 'p2p_app', 'gift_card'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['urgency', 'trust_build', 'scarcity'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': 'A cheap listing wants a deposit before you can see it. Or a buyer overpays and asks for money back. Both are common frauds.',
+        'explain_he': "מודעה טובה מדי מבקשת פיקדון לפני שתוכל לראות, או ש'הקונה' משלם ביתר ומבקש החזר — הונאת שוק/השכרה קלאסית."
+    },
+    {
+        'id': 'romance',
+        'name': 'Romance scam',
+        'name_he': 'הונאה רומנטית',
+        'category': 'romance',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2000, True),
+        'channels': ['dm', 'email', 'text'],
+        'risk_tier': None,
+        'base_weight': 0.4,
+        'patterns': [
+            r"\b(i love you|my love|my dear|soulmate|never felt this way|we have a connection|can'?t (video ?call|meet)|stuck (abroad|overseas)|on an? (oil rig|deployment|mission)|widow(er)?|army (general|doctor)|need (money|help) to (come|travel|clear customs))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(i love you|my love|my dear|soulmate|never felt this way|we have a connection|can'?t (video ?call|meet)|stuck (abroad|overseas)|on an? (oil rig|deployment|mission)|widow(er)?|army (general|doctor)|need (money|help) to (come|travel|clear customs))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['gift_card', 'crypto', 'wire', 'p2p_app'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['trust_build', 'reward'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'romance',
+        'explain_en': "Someone builds a romance online, then invents an emergency needing money. Genuine partners you've never met don't ask for cash.",
+        'explain_he': 'מישהו בונה קשר רומנטי אונליין, ואז ממציא מקרה חירום שדורש כסף. בני זוג אמיתיים שמעולם לא פגשת לא מבקשים מזומן.'
+    },
+    {
         'id': 'safe_account',
         'name': "'Safe account' / APP transfer fraud",
         'name_he': "הונאת 'חשבון בטוח' (העברה בהנחיית תוקף)",
@@ -94,42 +1398,42 @@ FAMILIES = [
             {
                 'pattern': r"\b(move|transfer|send) (your )?(money|funds|savings|balance|cash) to (a|the|this|our|your)?\s?(new )?(safe|secure|holding|protected|different) account\b",
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             },
             {
                 'pattern': r"\btransfer (your )?(money|funds|savings|balance) (for your )?(safety|security|protection)\b",
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             },
             {
                 'pattern': r"\bfor your (safety|security),? (please )?(move|transfer)\b",
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             },
             {
                 'pattern': r"\byour account (is|has been) compromised .{0,25}(move|transfer)\b",
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             },
             {
                 'pattern': r"\b(we('?ll| will) keep your money safe|your money is at risk .{0,25}(transfer|move))\b",
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             },
             {
                 'pattern': r"\b(don'?t|do not) tell the (bank|teller|cashier|branch)\b",
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             },
             {
                 'pattern': r"\bif (the (bank|teller)|they|anyone) asks?,? (say|tell them)\b",
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             },
             {
                 'pattern': '(העבר|תעביר|להעביר).{0,30}לחשבון (בטוח|מאובטח)',
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             }
         ],
         'payment_rails': ['wire', 'bank_details'],
@@ -157,6 +1461,70 @@ FAMILIES = [
         'explain_he': "מישהו שמתחזה לבנק או למשטרה אומר שהחשבון שלך נפרץ ומורה להעביר כסף ל'חשבון בטוח'. החשבון הזה שלהם. בנקים לעולם לא עושים זאת."
     },
     {
+        'id': 'sextortion',
+        'name': 'Sextortion / blackmail',
+        'name_he': 'סחיטה מינית / איומי פרסום',
+        'category': 'extortion',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2014, True),
+        'channels': ['email', 'dm'],
+        'risk_tier': None,
+        'base_weight': 0.5,
+        'patterns': [
+            r"\b(i (have|recorded|filmed) .{0,20}(video|footage|webcam)|i know your password|i('?ve| have) been watching|pay .{0,15}(bitcoin|btc|cash ?app|venmo|zelle|gift ?cards?) .{0,15}(or|otherwise|in \d+)|i will (send|leak|expose|release|post|share) .{0,30}(to (all )?your (contacts|friends|family|followers)|video|school)|(or|otherwise) i('?ll| will)? (send|post|share|leak|expose) .{0,40}(followers|school|contacts|friends|family))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(i (have|recorded|filmed) .{0,20}(video|footage|webcam)|i know your password|i('?ve| have) been watching|pay .{0,15}(bitcoin|btc|cash ?app|venmo|zelle|gift ?cards?) .{0,15}(or|otherwise|in \d+)|i will (send|leak|expose|release|post|share) .{0,30}(to (all )?your (contacts|friends|family|followers)|video|school)|(or|otherwise) i('?ll| will)? (send|post|share|leak|expose) .{0,40}(followers|school|contacts|friends|family))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['crypto', 'p2p_app', 'gift_card'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['fear', 'urgency', 'secrecy'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'extortion',
+        'explain_en': "It threatens to expose embarrassing material unless you pay. These threats are almost always an empty bluff — don't pay, don't reply.",
+        'explain_he': 'זה מאיים לחשוף חומר מביך אם לא תשלם. האיומים האלה כמעט תמיד בלוף ריק — אל תשלם, אל תגיב.'
+    },
+    {
+        'id': 'sim_swap',
+        'name': 'SIM-swap social engineering',
+        'name_he': 'החלפת כרטיס SIM בהנדסה חברתית',
+        'category': 'account_takeover',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2017, True),
+        'channels': ['call', 'text'],
+        'risk_tier': None,
+        'base_weight': 0.4,
+        'patterns': [
+            r"\b(port(ing)? your number|sim (swap|replacement|card)|upgrade your sim|activate (your )?(new|e)?sim|network upgrade requires|your number will be (deactivated|ported))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(port(ing)? your number|sim (swap|replacement|card)|upgrade your sim|activate (your )?(new|e)?sim|network upgrade requires|your number will be (deactivated|ported))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['otp', 'bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'credential_otp',
+        'explain_en': 'It tries to move your phone number to a new SIM card. Then they can steal the codes that are sent to you.',
+        'explain_he': 'זה מנסה לגרום לך לאשר העברת מספר הטלפון לסים חדש — החלפת סים שמאפשרת להם ליירט את הקודים שלך.'
+    },
+    {
         'id': 'smishing_delivery',
         'name': 'Fake parcel / delivery',
         'name_he': 'הודעת משלוח או חבילה מזויפת',
@@ -176,17 +1544,17 @@ FAMILIES = [
             {
                 'pattern': r"\b(parcel|package|shipment|delivery|courier)\b.{0,45}(fee|pay\b|charge|customs|held|re[- ]?deliver|re[- ]?schedul|verify|confirm|incomplete|invalid|https?://|bit\.ly|update your)",
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             },
             {
                 'pattern': r"\b(re[- ]?schedule delivery|redelivery|held at (our )?(depot|warehouse|customs)|address (is )?(incomplete|invalid)|(customs|shipping|redelivery|service) (fee|charge))\b",
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             },
             {
                 'pattern': r"\b(royal mail|usps|fedex|ups|dhl|an post|evri|hermes|dpd)\b.{0,40}(fee|pay|link|track|deliver)",
                 'flags': ['i'],
-                'target': 'raw'
+                'target': ['raw', 'normalized']
             }
         ],
         'payment_rails': ['bank_details', 'p2p_app'],
@@ -212,6 +1580,358 @@ FAMILIES = [
         'action': 'delivery_parcel',
         'explain_en': 'A fake delivery text asks for a small fee or your details to free a parcel. It is one of the most common scams today.',
         'explain_he': "הודעת משלוח מזויפת מבקשת עמלה קטנה או את הפרטים שלך כדי 'לשחרר' חבילה — מהודעות ההונאה הנפוצות ביותר כיום."
+    },
+    {
+        'id': 'social_media_phish',
+        'name': "Social account 'violation' / verification phishing",
+        'name_he': 'פישינג "הפרת כללים" או אימות ברשתות חברתיות',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2019, True),
+        'channels': ['email', 'dm'],
+        'risk_tier': None,
+        'base_weight': 0.42,
+        'patterns': [
+            r"\b(your (instagram|facebook|tiktok|x|twitter|youtube|whatsapp|snapchat|linkedin|telegram) account.{0,45}(violat|suspend|disabl|delet|restrict|deactivat)|copyright (infringement|violation) (report|notice)|(apply|eligible) for (the )?(blue|verified) badge|appeal (form|within \d+ hours)|community guidelines? .{0,20}(violation|strike))\b",
+            r"\bis (this|that) (really )?you in (this|the|that) (video|photo|pic(ture)?)\b.{0,45}(https?://|www\.|bit\.ly|t\.co|click|tap here|link)",
+            'חשבון ה(אינסטגרם|פייסבוק|טיקטוק|וואטסאפ) שלך.{0,20}(יושעה|הופר|נחסם)'
+        ],
+        'match': [
+            {
+                'pattern': r"\b(your (instagram|facebook|tiktok|x|twitter|youtube|whatsapp|snapchat|linkedin|telegram) account.{0,45}(violat|suspend|disabl|delet|restrict|deactivat)|copyright (infringement|violation) (report|notice)|(apply|eligible) for (the )?(blue|verified) badge|appeal (form|within \d+ hours)|community guidelines? .{0,20}(violation|strike))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\bis (this|that) (really )?you in (this|the|that) (video|photo|pic(ture)?)\b.{0,45}(https?://|www\.|bit\.ly|t\.co|click|tap here|link)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': 'חשבון ה(אינסטגרם|פייסבוק|טיקטוק|וואטסאפ) שלך.{0,20}(יושעה|הופר|נחסם)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details', 'otp'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'urgency', 'fear'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'credential_otp',
+        'explain_en': "A fake 'violation' or 'verified badge' notice pushes you to a look-alike login page to steal your social account. Platforms notify you in-app, not by DM.",
+        'explain_he': "הודעת 'הפרה' או 'תג מאומת' מזויפת דוחפת לעמוד התחברות דמוי-אמיתי כדי לגנוב את החשבון. הפלטפורמות מודיעות בתוך האפליקציה, לא בהודעה פרטית."
+    },
+    {
+        'id': 'subscription_trap',
+        'name': 'Free-trial / subscription trap',
+        'name_he': 'מלכודת ניסיון חינם / מנוי מתחדש',
+        'category': 'deception',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2010, True),
+        'channels': ['web', 'email'],
+        'risk_tier': None,
+        'base_weight': 0.28,
+        'patterns': [
+            r"\b(free trial .{0,20}(just pay|shipping)|you will be (auto[- ]?)?(billed|charged) .{0,15}(unless|after)|cancel any ?time .{0,15}(before|within)|risk[- ]?free trial|only pay (postage|shipping))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(free trial .{0,20}(just pay|shipping)|you will be (auto[- ]?)?(billed|charged) .{0,15}(unless|after)|cancel any ?time .{0,15}(before|within)|risk[- ]?free trial|only pay (postage|shipping))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'scarcity'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': '_caution',
+        'explain_en': "A 'free' trial quietly enrols you in recurring charges. Read the small print before entering card details.",
+        'explain_he': "ניסיון 'חינם' רושם אותך בשקט לחיובים חוזרים. קרא את האותיות הקטנות לפני הזנת פרטי כרטיס."
+    },
+    {
+        'id': 'task_scam',
+        'name': 'Paid-task / app-review job scam',
+        'name_he': 'הונאת משימות בתשלום / דירוג אפליקציות',
+        'category': 'employment',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2022, True),
+        'channels': ['text', 'dm'],
+        'risk_tier': None,
+        'base_weight': 0.45,
+        'patterns': [
+            r"\b((easy|simple) (daily )?tasks?|complete (orders|tasks).{0,20}(commission|earn))\b",
+            r"\bearn \$?\d+ ?(-|to) ?\$?\d+ (a |per )?(day|hour|week)\b",
+            r"\b(like|review|rate) (videos|products|apps|hotels|songs).{0,30}(paid|earn|money|commission)\b",
+            r"\bwork from (home|your phone).{0,30}(no experience|flexible|part[- ]time)\b",
+            r"\b(deposit|top ?up).{0,25}(unlock|next level|higher level|withdraw)\b",
+            r"משימות פשוטות|הרווח \d+.{0,10}ביום|לייקים בתשלום|עבודה מהבית.{0,20}(בלי ניסיון|מהנייד)"
+        ],
+        'match': [
+            {
+                'pattern': r"\b((easy|simple) (daily )?tasks?|complete (orders|tasks).{0,20}(commission|earn))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\bearn \$?\d+ ?(-|to) ?\$?\d+ (a |per )?(day|hour|week)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(like|review|rate) (videos|products|apps|hotels|songs).{0,30}(paid|earn|money|commission)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\bwork from (home|your phone).{0,30}(no experience|flexible|part[- ]time)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(deposit|top ?up).{0,25}(unlock|next level|higher level|withdraw)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"משימות פשוטות|הרווח \d+.{0,10}ביום|לייקים בתשלום|עבודה מהבית.{0,20}(בלי ניסיון|מהנייד)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['crypto', 'p2p_app'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['reward', 'trust_build', 'scarcity'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': "A 'paid tasks' job pays a little at first. Then it asks you to deposit money to earn more. The deposit is the scam.",
+        'explain_he': "'עבודת משימות' שמשלמת סכומים קטנים בהתחלה, ואז דורשת הפקדה כדי 'לשחרר' רווחים גדולים — ההפקדה היא ההונאה."
+    },
+    {
+        'id': 'tech_support',
+        'name': 'Tech-support scam',
+        'name_he': 'הונאת תמיכה טכנית',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2008, True),
+        'channels': ['call', 'email', 'web'],
+        'risk_tier': None,
+        'base_weight': 0.5,
+        'patterns': [
+            r"\b(microsoft|windows|apple) (support|security|technician|team)\b",
+            r"\b(your (computer|device|pc) (is|has been) (infected|hacked|compromised|at risk)|virus detected|suspicious activity on your (device|computer)|error codes?|call (this|the) number (now|immediately|urgently|to (cancel|fix|verify|refund))|your subscription .{0,20}(renew(ed|s|al)?|auto[- ]?renew(ed|s|al)?|charged))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(microsoft|windows|apple) (support|security|technician|team)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(your (computer|device|pc) (is|has been) (infected|hacked|compromised|at risk)|virus detected|suspicious activity on your (device|computer)|error codes?|call (this|the) number (now|immediately|urgently|to (cancel|fix|verify|refund))|your subscription .{0,20}(renew(ed|s|al)?|auto[- ]?renew(ed|s|al)?|charged))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['remote_access', 'gift_card', 'bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['fear', 'authority', 'urgency'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'remote_access',
+        'explain_en': "It claims your device is infected and wants you to call, install remote-access software, or pay. Real tech firms don't cold-contact you.",
+        'explain_he': 'זה טוען שהמכשיר שלך נגוע ורוצה שתתקשר, תתקין תוכנת גישה מרחוק או תשלם. חברות טכנולוגיה אמיתיות לא יוצרות קשר יזום.'
+    },
+    {
+        'id': 'toll_fine',
+        'name': 'Fake toll / traffic-fine text',
+        'name_he': 'הודעת אגרה או קנס תנועה מזויפת',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2023, True),
+        'channels': ['text'],
+        'risk_tier': None,
+        'base_weight': 0.42,
+        'patterns': [
+            r"\b(unpaid (toll|road ?toll|congestion charge)|outstanding (toll|fine|penalty charge)|(e[- ]?zpass|sunpass|dartford|m6 toll|clean air) .{0,20}(pay|link|fee)|final reminder .{0,15}(toll|fine) .{0,15}(before|to avoid))\b",
+            r"\b(dmv|department of motor vehicles)\b.{0,45}(pay|fine|ticket|penalt|suspend|final notice|link|http)",
+            r"\b(fastrak|fas ?trak|txtag|i-?pass|peach pass|toll ?way|turnpike)\b.{0,30}(pay|balance|due|fee|link|http)",
+            r"\b(licen[cs]e|registration) (suspension|(will|may) be suspended)\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(unpaid (toll|road ?toll|congestion charge)|outstanding (toll|fine|penalty charge)|(e[- ]?zpass|sunpass|dartford|m6 toll|clean air) .{0,20}(pay|link|fee)|final reminder .{0,15}(toll|fine) .{0,15}(before|to avoid))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(dmv|department of motor vehicles)\b.{0,45}(pay|fine|ticket|penalt|suspend|final notice|link|http)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(fastrak|fas ?trak|txtag|i-?pass|peach pass|toll ?way|turnpike)\b.{0,30}(pay|balance|due|fee|link|http)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(licen[cs]e|registration) (suspension|(will|may) be suspended)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'urgency', 'fear'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:government',
+        'explain_en': 'A text claims you owe a tiny toll or fine and links to a fake payment page to harvest your card. Check directly with the real toll operator.',
+        'explain_he': 'הודעה טוענת שאתה חייב אגרה או קנס זעום ומקשרת לעמוד תשלום מזויף לגניבת הכרטיס. בדוק ישירות מול מפעיל האגרה האמיתי.'
+    },
+    {
+        'id': 'utility_impersonation',
+        'name': 'Utility / energy provider impersonation',
+        'name_he': 'התחזות לחברת חשמל, מים או גז',
+        'category': 'impersonation',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2011, True),
+        'channels': ['call', 'text', 'email'],
+        'risk_tier': None,
+        'base_weight': 0.36,
+        'patterns': [
+            r"\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\b"
+        ],
+        'match': [
+            {
+                'pattern': r"\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details', 'gift_card', 'p2p_app'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['fear', 'urgency', 'authority'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'impersonation:government',
+        'explain_en': 'It threatens to cut off your power or water within hours unless you pay now. Real providers warn you in writing first.',
+        'explain_he': 'זה מאיים לנתק את השירותים שלך תוך שעות אם לא תשלם מיד. ספקים נותנים הודעה בכתב ולא דורשים תשלום מיידי.'
+    },
+    {
+        'id': 'virtual_kidnapping',
+        'name': 'Virtual kidnapping / ransom call',
+        'name_he': 'חטיפה מדומה / שיחת כופר',
+        'category': 'extortion',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2015, True),
+        'channels': ['call', 'text'],
+        'risk_tier': None,
+        'base_weight': 0.55,
+        'patterns': [
+            r"\bwe (have|took|are holding|'?ve got) your (son|daughter|child|kid|wife|husband|mother|father|mom|dad|grand(son|daughter|child))\b",
+            r"\bif you (ever )?want to see (him|her|them|your \w+) (again|alive)\b",
+            r"\b(pay|send) (the |a )?ransom\b",
+            r"\b(don'?t|do not) (call|contact|tell|involve) the (police|cops|authorities)\b",
+            '(בתך|בנך|הילד שלך|הילדה שלך) (אצלנו|בידינו)|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב'
+        ],
+        'match': [
+            {
+                'pattern': r"\bwe (have|took|are holding|'?ve got) your (son|daughter|child|kid|wife|husband|mother|father|mom|dad|grand(son|daughter|child))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\bif you (ever )?want to see (him|her|them|your \w+) (again|alive)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(pay|send) (the |a )?ransom\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(don'?t|do not) (call|contact|tell|involve) the (police|cops|authorities)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': '(בתך|בנך|הילד שלך|הילדה שלך) (אצלנו|בידינו)|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['wire', 'crypto', 'p2p_app'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['fear', 'urgency', 'secrecy'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'payment_redirection',
+        'explain_en': 'A caller claims they are holding a loved one and demands money right now. These calls are staged to cause panic — your loved one is almost always safe. Call them directly on their own number.',
+        'explain_he': 'מתקשר טוען שהוא מחזיק באדם יקר לך ודורש כסף מיד. השיחות האלה מבוימות כדי ליצור בהלה — יקירך כמעט תמיד בטוח. התקשר אליו ישירות למספר שלו.'
+    },
+    {
+        'id': 'wallet_drainer',
+        'name': 'Crypto wallet drainer / fake airdrop',
+        'name_he': 'רוקן ארנקי קריפטו / אירדרופ מזויף',
+        'category': 'crypto',
+        'subcategory': None,
+        'regions': ['global'],
+        'era': (2021, True),
+        'channels': ['dm', 'web', 'email'],
+        'risk_tier': None,
+        'base_weight': 0.5,
+        'patterns': [
+            r"\b(claim your (free )?(airdrop|tokens?|nft)|connect your wallet|validate your wallet|wallet (sync|verification|migration)|(seed|recovery) phrase|sign (this )?transaction|approve.{0,20}(token|contract)|your (wallet|assets) (will be|are) (suspended|lost) unless)\b",
+            'חבר את הארנק|ביטול.{0,10}ארנק|משפט (השחזור|הזרע)'
+        ],
+        'match': [
+            {
+                'pattern': r"\b(claim your (free )?(airdrop|tokens?|nft)|connect your wallet|validate your wallet|wallet (sync|verification|migration)|(seed|recovery) phrase|sign (this )?transaction|approve.{0,20}(token|contract)|your (wallet|assets) (will be|are) (suspended|lost) unless)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': 'חבר את הארנק|ביטול.{0,10}ארנק|משפט (השחזור|הזרע)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['crypto'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['urgency', 'reward', 'fear'],
+        'aliases': [],
+        'examples': [],
+        'variants': [],
+        'action': 'credential_otp',
+        'explain_en': 'It wants you to connect your wallet or enter your secret wallet words. Doing so hands over everything in your wallet.',
+        'explain_he': "רוצה שתחבר ארנק, תחתום על עסקה או תזין משפט שחזור בשביל 'אירדרופ' או 'אימות' — פעולה כזו מוסרת את כל תוכן הארנק."
     }
 ]
 
@@ -531,7 +2251,19 @@ TRANSLIT = {}
 
 # ---- convenience lookups -------------------------------------------------
 FAMILY_BY_ID = {f["id"]: f for f in FAMILIES}
-CATEGORIES = ['account_takeover', 'impersonation']
+CATEGORIES = [
+    'account_takeover',
+    'advance_fee',
+    'crypto',
+    'deception',
+    'employment',
+    'extortion',
+    'impersonation',
+    'investment',
+    'malware',
+    'marketplace',
+    'romance'
+]
 
 
 def eras_span() -> tuple[int, int]:

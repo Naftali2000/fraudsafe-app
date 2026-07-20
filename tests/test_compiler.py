@@ -147,7 +147,10 @@ def check_bilingual_gate(fails: list[str]) -> None:
 
 def check_provenance_gate(fails: list[str]) -> None:
     def leaked(docs):
-        docs["taxonomy"]["families"][0]["examples"][0]["provenance"] = "leaked"
+        # examples[] is optional, and most of the 47 migrated families carry none,
+        # so mutate the first family that actually has one rather than families[0].
+        fam = next(f for f in docs["taxonomy"]["families"] if f.get("examples"))
+        fam["examples"][0]["provenance"] = "leaked"
     _rejects(leaked, "provenance/leaked", fails)
 
     try:

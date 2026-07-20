@@ -119,10 +119,15 @@ FAMILIES = [
         "id": "lottery_prize", "name": "Lottery / prize win",
         "category": "advance_fee", "era": (1995, True), "channels": ["email", "text", "call"],
         "base_weight": 0.5,
+        # D-07: the trailing boundary after זכית must be the explicit Hebrew form.
+        # An ASCII \b there is Unicode-aware in Python (so it correctly refuses to
+        # match inside זכיתי) but ASCII-only in JS, where every Hebrew letter is a
+        # NON-word character — so the boundary inverts and fires mid-word. Same
+        # source, two different meanings, no error anywhere. See tools/compile_detection.py.
         "patterns": [r"\b(you('?ve| have) won|winning notification|lucky winner|claim your (prize|winnings|reward)|"
                      r"lottery|sweepstake|raffle|ballot|promo(tion)? draw|microsoft award|coca[- ]?cola award)\b",
                      r"\b(processing fee|release fee|claim fee|handling charge) .{0,20}(prize|winnings)\b",
-                     r"זכית\b|זכייה|הגרלה|פרס.{0,10}(כספי|גדול)?|ממש את הפרס|דמי\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?"],
+                     r"זכית(?![א-ת])|זכייה|הגרלה|פרס.{0,10}(כספי|גדול)?|ממש את הפרס|דמי\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?"],
         "payment_rails": ["gift_card", "wire", "prepaid"], "tactics": ["reward", "urgency"],
         "action": "lottery_prize",
         "explain_en": "It says you won a lottery or prize you never entered, then asks for a fee to release it. You can't win what you never entered.",

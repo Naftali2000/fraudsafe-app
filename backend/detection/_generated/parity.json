@@ -8,6 +8,409 @@
   },
   "families": [
     {
+      "id": "accidental_transfer",
+      "base_weight": 0.36,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(sent|transferred|paid) you [^.]{0,20}(by (mistake|accident)|in error)\\b",
+        "\\baccidentally (sent|transferred|paid) you\\b",
+        "\\b(that was (my|a) mistake|wrong (person|number))[^.]{0,30}(send|pay|transfer|give) (it|the money) back\\b",
+        "העברתי לך בטעות|שלחתי לך בטעות"
+      ],
+      "patterns_js": [
+        "\\b(sent|transferred|paid) you [^.]{0,20}(by (mistake|accident)|in error)\\b",
+        "\\baccidentally (sent|transferred|paid) you\\b",
+        "\\b(that was (my|a) mistake|wrong (person|number))[^.]{0,30}(send|pay|transfer|give) (it|the money) back\\b",
+        "העברתי לך בטעות|שלחתי לך בטעות"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "account_verify_2fa",
+      "base_weight": 0.38,
+      "action": "impersonation:bank",
+      "patterns_py": [
+        "\\b(new (sign[- ]?in|login|device) (detected|to your account)|was this you\\??|reset your (password|2fa|two[- ]?factor)|your (apple id|google account|facebook|instagram|paypal) (was|has been) (locked|limited|disabled))\\b"
+      ],
+      "patterns_js": [
+        "\\b(new (sign[- ]?in|login|device) (detected|to your account)|was this you\\??|reset your (password|2fa|two[- ]?factor)|your (apple id|google account|facebook|instagram|paypal) (was|has been) (locked|limited|disabled))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "advance_fee_419",
+      "base_weight": 0.55,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(next of kin|beneficiary|dormant account|late (mr|mrs|dr)|deceased client|transfer.{0,20}(fund|sum)|million (usd|dollars|pounds)|barrister|attorney to the late|business proposal|100%\\s*(risk[- ]?free|confidential)|reconfirm your)\\b",
+        "\\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\\b"
+      ],
+      "patterns_js": [
+        "\\b(next of kin|beneficiary|dormant account|late (mr|mrs|dr)|deceased client|transfer.{0,20}(fund|sum)|million (usd|dollars|pounds)|barrister|attorney to the late|business proposal|100%\\s*(risk[- ]?free|confidential)|reconfirm your)\\b",
+        "\\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\\b"
+      ],
+      "flags_js": [
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "bec_invoice",
+      "base_weight": 0.5,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(change (of )?bank (details|account)|updated (banking|payment) (details|information)|new (account|beneficiary) details|remit(tance)? to|kindly (process|arrange) (the )?payment|outstanding invoice|wire the (funds|payment)|are you (at your desk|available)\\?)\\b",
+        "\\b(ceo|cfo|director|managing director)\\b.{0,40}(urgent|confidential|payment|transfer|gift ?card)",
+        "\\b(update|change) my direct deposit\\b"
+      ],
+      "patterns_js": [
+        "\\b(change (of )?bank (details|account)|updated (banking|payment) (details|information)|new (account|beneficiary) details|remit(tance)? to|kindly (process|arrange) (the )?payment|outstanding invoice|wire the (funds|payment)|are you (at your desk|available)\\?)\\b",
+        "\\b(ceo|cfo|director|managing director)\\b.{0,40}(urgent|confidential|payment|transfer|gift ?card)",
+        "\\b(update|change) my direct deposit\\b"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "booking_travel",
+      "base_weight": 0.42,
+      "action": "impersonation:bank",
+      "patterns_py": [
+        "\\b(your (booking|reservation) (will be|has been) (cancell?ed|suspended)|(booking|airbnb|expedia|hotels?)\\.?com?.{0,30}(verify|confirm) (your )?(card|payment)|property (has )?requested (additional )?verification|confirm your (stay|reservation) within \\d+ hours)\\b",
+        "ההזמנה שלך (תבוטל|בוטלה)|אמת את (הכרטיס|התשלום).{0,20}הזמנה"
+      ],
+      "patterns_js": [
+        "\\b(your (booking|reservation) (will be|has been) (cancell?ed|suspended)|(booking|airbnb|expedia|hotels?)\\.?com?.{0,30}(verify|confirm) (your )?(card|payment)|property (has )?requested (additional )?verification|confirm your (stay|reservation) within \\d+ hours)\\b",
+        "ההזמנה שלך (תבוטל|בוטלה)|אמת את (הכרטיס|התשלום).{0,20}הזמנה"
+      ],
+      "flags_js": [
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "celeb_endorsement",
+      "base_weight": 0.45,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(elon musk|celebrity|famous (investor|billionaire)).{0,40}(investment|platform|giveaway|secret)\\b",
+        "\\b(as seen on|endorsed by).{0,30}(shark tank|dragons'? den|the news)\\b",
+        "\\b(quantum|instant|automated) (ai )?trading (app|platform|system)\\b",
+        "\\bturn \\$?\\d+ into \\$?\\d+\\b",
+        "(אלון מאסק|מפורסם|איש עסקים מפורסם).{0,30}(השקעה|פלטפורמה)|הפוך \\d+.{0,10}ל-?\\d+"
+      ],
+      "patterns_js": [
+        "\\b(elon musk|celebrity|famous (investor|billionaire)).{0,40}(investment|platform|giveaway|secret)\\b",
+        "\\b(as seen on|endorsed by).{0,30}(shark tank|dragons'? den|the news)\\b",
+        "\\b(quantum|instant|automated) (ai )?trading (app|platform|system)\\b",
+        "\\bturn \\$?\\d+ into \\$?\\d+\\b",
+        "(אלון מאסק|מפורסם|איש עסקים מפורסם).{0,30}(השקעה|פלטפורמה)|הפוך \\d+.{0,10}ל-?\\d+"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "charity_disaster",
+      "base_weight": 0.35,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(donate (now|today) to (help|support)|urgent appeal|disaster relief|victims of (the )?(earthquake|flood|war|hurricane)|every (dollar|pound) helps|tax[- ]?deductible donation)\\b"
+      ],
+      "patterns_js": [
+        "\\b(donate (now|today) to (help|support)|urgent appeal|disaster relief|victims of (the )?(earthquake|flood|war|hurricane)|every (dollar|pound) helps|tax[- ]?deductible donation)\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "crypto_giveaway",
+      "base_weight": 0.5,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(send \\d+ (btc|eth|usdt) .{0,15}(receive|get back) \\d+|(elon|musk|tesla|binance|coinbase) .{0,15}(giveaway|airdrop|double)|claim your (airdrop|tokens?|free crypto)|connect your wallet to (claim|verify)|seed phrase|recovery phrase)\\b"
+      ],
+      "patterns_js": [
+        "\\b(send \\d+ (btc|eth|usdt) .{0,15}(receive|get back) \\d+|(elon|musk|tesla|binance|coinbase) .{0,15}(giveaway|airdrop|double)|claim your (airdrop|tokens?|free crypto)|connect your wallet to (claim|verify)|seed phrase|recovery phrase)\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "debt_collection",
+      "base_weight": 0.38,
+      "action": "impersonation:government",
+      "patterns_py": [
+        "\\b(outstanding debt|you owe|final demand|debt collector|legal action will be taken|pay (now|today) to avoid (court|bailiff|marshals)|settle (the|your) (account|balance) (immediately|today))\\b"
+      ],
+      "patterns_js": [
+        "\\b(outstanding debt|you owe|final demand|debt collector|legal action will be taken|pay (now|today) to avoid (court|bailiff|marshals)|settle (the|your) (account|balance) (immediately|today))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "deepfake_voice",
+      "base_weight": 0.45,
+      "action": "impersonation:bank",
+      "patterns_py": [
+        "\\b(it'?s me,? .{0,15}(mum|dad|son|daughter|boss)|you (must )?recognise my voice|i can'?t talk long|i'?m in (trouble|an accident) .{0,20}(send|need) money)\\b"
+      ],
+      "patterns_js": [
+        "\\b(it'?s me,? .{0,15}(mum|dad|son|daughter|boss)|you (must )?recognise my voice|i can'?t talk long|i'?m in (trouble|an accident) .{0,20}(send|need) money)\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "fake_invoice_saas",
+      "base_weight": 0.34,
+      "action": "remote_access",
+      "patterns_py": [
+        "\\b(your (subscription|licen[cs]e|domain|antivirus|membership) (will|has) (auto[- ]?)?(renew|expire)|invoice (attached|for renewal)|(geek ?squad|norton|mcafee|paypal) .{0,20}(renewal|charged|\\$\\d+)|to cancel .{0,15}call \\+?\\d)\\b",
+        "\\b(if you (did not|didn'?t) (make|authori[sz]e|recogni[sz]e|place)[^.]{0,40}call [^.]{0,15}\\d{3}|to (dispute|cancel|refund)[^.]{0,20}call [^.]{0,12}\\d{3})"
+      ],
+      "patterns_js": [
+        "\\b(your (subscription|licen[cs]e|domain|antivirus|membership) (will|has) (auto[- ]?)?(renew|expire)|invoice (attached|for renewal)|(geek ?squad|norton|mcafee|paypal) .{0,20}(renewal|charged|\\$\\d+)|to cancel .{0,15}call \\+?\\d)\\b",
+        "\\b(if you (did not|didn'?t) (make|authori[sz]e|recogni[sz]e|place)[^.]{0,40}call [^.]{0,15}\\d{3}|to (dispute|cancel|refund)[^.]{0,20}call [^.]{0,12}\\d{3})"
+      ],
+      "flags_js": [
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "family_emergency",
+      "base_weight": 0.45,
+      "action": "impersonation:bank",
+      "patterns_py": [
+        "\\b(grandma|grandpa|nan|mum|mom|dad)\\b.{0,30}(it'?s me|new number|in trouble|accident|arrested|hospital|bail|need money|don'?t tell)\\b",
+        "\\b(it'?s|this is) your (grandson|granddaughter|grandchild|son|daughter|niece|nephew)\\b",
+        "\\b(i (lost|broke|dropped) my phone|my phone (broke|is broken|got (broken|damaged)|died)|this is my (new|temporary) number|save my new number|(texting|messaging|writing)( you)? from a friend'?s phone|using a friend'?s phone|borrowed (a |someone'?s )?phone|i'?m in (trouble|jail|hospital)|need (money|help) (urgently|right now))\\b",
+        "(?=.*(סבתא|סבא|אמא|אבא))(?=.*(זה אני|זו אני|מספר חדש|בצרה|תאונה|בבית חולים|איבדתי את הטלפון|נשבר לי הטלפון|כסף|₪|דחוף))",
+        "אני בצרה|(שלחי|שלח|תשלח|שתעבירי|תעביר).{0,15}(כסף|קודים|₪)"
+      ],
+      "patterns_js": [
+        "\\b(grandma|grandpa|nan|mum|mom|dad)\\b.{0,30}(it'?s me|new number|in trouble|accident|arrested|hospital|bail|need money|don'?t tell)\\b",
+        "\\b(it'?s|this is) your (grandson|granddaughter|grandchild|son|daughter|niece|nephew)\\b",
+        "\\b(i (lost|broke|dropped) my phone|my phone (broke|is broken|got (broken|damaged)|died)|this is my (new|temporary) number|save my new number|(texting|messaging|writing)( you)? from a friend'?s phone|using a friend'?s phone|borrowed (a |someone'?s )?phone|i'?m in (trouble|jail|hospital)|need (money|help) (urgently|right now))\\b",
+        "(?=.*(סבתא|סבא|אמא|אבא))(?=.*(זה אני|זו אני|מספר חדש|בצרה|תאונה|בבית חולים|איבדתי את הטלפון|נשבר לי הטלפון|כסף|₪|דחוף))",
+        "אני בצרה|(שלחי|שלח|תשלח|שתעבירי|תעביר).{0,15}(כסף|קודים|₪)"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "gov_impersonation_tax",
+      "base_weight": 0.48,
+      "action": "impersonation:government",
+      "patterns_py": [
+        "\\b(arrest warrant|court (summons|order)|deportation|outstanding (tax|fine|debt))\\b",
+        "\\b(irs|hmrc|tax office|social security|national insurance|customs|benefits? office)\\b.{0,45}(pay|owe|fine|penalt|arrest|warrant|immediately|press \\d|verify|click|suspend|legal action|gift ?card|back tax)",
+        "\\b((missed|failed to (appear|report) for) jury (duty|service)|bench warrant|failure to appear.{0,30}(warrant|fine|bond))\\b",
+        "\\byour (identity|ssn|social security number|id number?) (was|has been) (used|linked|involved|compromised) in\\b"
+      ],
+      "patterns_js": [
+        "\\b(arrest warrant|court (summons|order)|deportation|outstanding (tax|fine|debt))\\b",
+        "\\b(irs|hmrc|tax office|social security|national insurance|customs|benefits? office)\\b.{0,45}(pay|owe|fine|penalt|arrest|warrant|immediately|press \\d|verify|click|suspend|legal action|gift ?card|back tax)",
+        "\\b((missed|failed to (appear|report) for) jury (duty|service)|bench warrant|failure to appear.{0,30}(warrant|fine|bond))\\b",
+        "\\byour (identity|ssn|social security number|id number?) (was|has been) (used|linked|involved|compromised) in\\b"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "health_insurance",
+      "base_weight": 0.38,
+      "action": "impersonation:government",
+      "patterns_py": [
+        "\\b(medicare|medicaid|health insurance|new (medicare|health) card|your (coverage|benefits) (will|has) (lapse|expire|been updated)|confirm your (medicare|insurance|policy) number)\\b",
+        "קופת חולים|כרטיס.{0,10}(מגן|בריאות)|עדכון.{0,10}ביטוח.{0,10}בריאות"
+      ],
+      "patterns_js": [
+        "\\b(medicare|medicaid|health insurance|new (medicare|health) card|your (coverage|benefits) (will|has) (lapse|expire|been updated)|confirm your (medicare|insurance|policy) number)\\b",
+        "קופת חולים|כרטיס.{0,10}(מגן|בריאות)|עדכון.{0,10}ביטוח.{0,10}בריאות"
+      ],
+      "flags_js": [
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "il_bituach_leumi",
+      "base_weight": 0.45,
+      "action": "impersonation:government",
+      "patterns_py": [
+        "ביטוח לאומי|בטוח לאומי|מענק|החזר.{0,10}(מס|כספי)|זכאות.{0,10}(מענק|תשלום)|עדכן.{0,10}פרטי.{0,10}חשבון",
+        "\\b(bituach leumi|national insurance)\\b.{0,30}(grant|refund|update|claim|link)"
+      ],
+      "patterns_js": [
+        "ביטוח לאומי|בטוח לאומי|מענק|החזר.{0,10}(מס|כספי)|זכאות.{0,10}(מענק|תשלום)|עדכן.{0,10}פרטי.{0,10}חשבון",
+        "\\b(bituach leumi|national insurance)\\b.{0,30}(grant|refund|update|claim|link)"
+      ],
+      "flags_js": [
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "il_marketplace",
+      "base_weight": 0.4,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "יד2|יד שנייה|לוח.{0,10}מודעות|שליח.{0,10}(יבוא|יגיע)|תשלום.{0,10}(מקדמה|מראש).{0,15}(לשמור|להבטיח)|קישור.{0,10}תשלום.{0,10}מאובטח|bit\\.ly.{0,15}(תשלום|pay)"
+      ],
+      "patterns_js": [
+        "יד2|יד שנייה|לוח.{0,10}מודעות|שליח.{0,10}(יבוא|יגיע)|תשלום.{0,10}(מקדמה|מראש).{0,15}(לשמור|להבטיח)|קישור.{0,10}תשלום.{0,10}מאובטח|bit\\.ly.{0,15}(תשלום|pay)"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "il_police_fine",
+      "base_weight": 0.44,
+      "action": "impersonation:government",
+      "patterns_py": [
+        "משטרת ישראל|דו.?ח.{0,10}(תנועה|חניה)|קנס.{0,10}(תנועה|לתשלום)|צו.{0,10}(מעצר|בית משפט)|תשלום.{0,10}(דו.?ח|קנס).{0,15}(מיידי|היום)"
+      ],
+      "patterns_js": [
+        "משטרת ישראל|דו.?ח.{0,10}(תנועה|חניה)|קנס.{0,10}(תנועה|לתשלום)|צו.{0,10}(מעצר|בית משפט)|תשלום.{0,10}(דו.?ח|קנס).{0,15}(מיידי|היום)"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "il_post",
+      "base_weight": 0.42,
+      "action": "delivery_parcel",
+      "patterns_py": [
+        "חבילה.{0,15}(ממתינה|מעוכבת|בבית הדואר)|דמי.{0,10}(מכס|משלוח|שחרור)|עדכן.{0,10}כתובת.{0,10}(למסירה|משלוח)|החבילה שלך.{0,15}(ממתינה|מעוכבת|תשלום|מכס)|דואר ישראל.{0,30}(תשלום|דמי|קישור|לחץ|עדכן|מכס|http)"
+      ],
+      "patterns_js": [
+        "חבילה.{0,15}(ממתינה|מעוכבת|בבית הדואר)|דמי.{0,10}(מכס|משלוח|שחרור)|עדכן.{0,10}כתובת.{0,10}(למסירה|משלוח)|החבילה שלך.{0,15}(ממתינה|מעוכבת|תשלום|מכס)|דואר ישראל.{0,30}(תשלום|דמי|קישור|לחץ|עדכן|מכס|http)"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "investment_ponzi",
+      "base_weight": 0.45,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(high[- ]?yield|guaranteed (returns?|income|profit)|risk[- ]?free (investment|profit)|double your (money|investment)|\\d+% (guaranteed|per (day|week|month)|daily|weekly|monthly)|passive income|forex signals?|binary options|get rich|financial freedom)\\b",
+        "\\b(vip|exclusive|private) (stock|share|trading|investment|crypto|wealth|signal)s?[^.]{0,20}(group|channel|community|class)\\b",
+        "\\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\\b"
+      ],
+      "patterns_js": [
+        "\\b(high[- ]?yield|guaranteed (returns?|income|profit)|risk[- ]?free (investment|profit)|double your (money|investment)|\\d+% (guaranteed|per (day|week|month)|daily|weekly|monthly)|passive income|forex signals?|binary options|get rich|financial freedom)\\b",
+        "\\b(vip|exclusive|private) (stock|share|trading|investment|crypto|wealth|signal)s?[^.]{0,20}(group|channel|community|class)\\b",
+        "\\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\\b"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "job_scam",
+      "base_weight": 0.42,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\\$\\d+/(hour|hr|day))|earn \\$?\\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\\b"
+      ],
+      "patterns_js": [
+        "\\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\\$\\d+/(hour|hr|day))|earn \\$?\\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "loan_grant_advance",
+      "base_weight": 0.4,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(guaranteed (loan|approval)|no credit check|pre[- ]?approved (loan|grant)|government grant .{0,15}(you qualify|approved)|pay .{0,15}(insurance|processing|advance) fee .{0,15}(to release|before) (the )?(loan|grant|funds))\\b",
+        "\\b(you (qualify|are eligible)|check your eligibility) (for|to claim)[^.]{0,25}[\\$£€]?\\d[\\d,]*[^.]{0,25}(subsidy|relief|stimulus|grant|rebate)\\b",
+        "\\bclaim your[^.]{0,15}(relief|stimulus|subsidy|rebate) (payment|check|funds)\\b"
+      ],
+      "patterns_js": [
+        "\\b(guaranteed (loan|approval)|no credit check|pre[- ]?approved (loan|grant)|government grant .{0,15}(you qualify|approved)|pay .{0,15}(insurance|processing|advance) fee .{0,15}(to release|before) (the )?(loan|grant|funds))\\b",
+        "\\b(you (qualify|are eligible)|check your eligibility) (for|to claim)[^.]{0,25}[\\$£€]?\\d[\\d,]*[^.]{0,25}(subsidy|relief|stimulus|grant|rebate)\\b",
+        "\\bclaim your[^.]{0,15}(relief|stimulus|subsidy|rebate) (payment|check|funds)\\b"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "lottery_prize",
+      "base_weight": 0.5,
+      "action": "lottery_prize",
+      "patterns_py": [
+        "\\b(you('?ve| have) won|winning notification|lucky winner|claim your (prize|winnings|reward)|lottery|sweepstake|raffle|ballot|promo(tion)? draw|microsoft award|coca[- ]?cola award)\\b",
+        "\\b(processing fee|release fee|claim fee|handling charge) .{0,20}(prize|winnings)\\b",
+        "זכית(?![א-ת])|זכייה|הגרלה|פרס.{0,10}(כספי|גדול)?|ממש את הפרס|דמי\\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?"
+      ],
+      "patterns_js": [
+        "\\b(you('?ve| have) won|winning notification|lucky winner|claim your (prize|winnings|reward)|lottery|sweepstake|raffle|ballot|promo(tion)? draw|microsoft award|coca[- ]?cola award)\\b",
+        "\\b(processing fee|release fee|claim fee|handling charge) .{0,20}(prize|winnings)\\b",
+        "זכית(?![א-ת])|זכייה|הגרלה|פרס.{0,10}(כספי|גדול)?|ממש את הפרס|דמי\\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "loyalty_points",
+      "base_weight": 0.34,
+      "action": "impersonation:bank",
+      "patterns_py": [
+        "\\b(your (points|miles|rewards|cashback) (are|will) expir|redeem your \\d+[, ]?\\d* (points|miles)|loyalty (points|reward) .{0,15}(expire|claim)|(amex|airline|credit card) (points|miles) .{0,15}(expire|redeem now))\\b"
+      ],
+      "patterns_js": [
+        "\\b(your (points|miles|rewards|cashback) (are|will) expir|redeem your \\d+[, ]?\\d* (points|miles)|loyalty (points|reward) .{0,15}(expire|claim)|(amex|airline|credit card) (points|miles) .{0,15}(expire|redeem now))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
       "id": "otp_social_eng",
       "base_weight": 0.55,
       "action": "credential_otp",
@@ -16,6 +419,187 @@
       ],
       "patterns_js": [
         "\\b(read (out|me)?.{0,20}code|share (the|your) code|what('?s| is) the code|tell me the.{0,15}code|confirm the code (we|i) (sent|texted)|the code (we|i) (just )?(sent|texted)|do not share this code with anyone .{0,30}(unless|but))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "phishing_bank",
+      "base_weight": 0.45,
+      "action": "impersonation:bank",
+      "patterns_py": [
+        "\\b(verify your (account|identity|details)|confirm your (password|login|account|identity|details)|account (has been )?(locked|suspended|limited|on hold|restricted)|unusual (activity|sign[- ]?in|login)|update your (details|information|payment|card|payment method)|re[- ]?activate|log ?in to (verify|confirm))\\b",
+        "secure your account.{0,35}(here|now|immediately|http|www\\.|link|click|tap)",
+        "זוהתה כניסה חשודה|אמת את (זהותך|חשבונך|פרטיך)|חשבונך (ננעל|הוגבל|הושעה)|עדכן את פרטי (הכרטיס|התשלום|החשבון)"
+      ],
+      "patterns_js": [
+        "\\b(verify your (account|identity|details)|confirm your (password|login|account|identity|details)|account (has been )?(locked|suspended|limited|on hold|restricted)|unusual (activity|sign[- ]?in|login)|update your (details|information|payment|card|payment method)|re[- ]?activate|log ?in to (verify|confirm))\\b",
+        "secure your account.{0,35}(here|now|immediately|http|www\\.|link|click|tap)",
+        "זוהתה כניסה חשודה|אמת את (זהותך|חשבונך|פרטיך)|חשבונך (ננעל|הוגבל|הושעה)|עדכן את פרטי (הכרטיס|התשלום|החשבון)"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "pig_butchering",
+      "base_weight": 0.5,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(wrong number|is this (still )?\\w+\\?|sorry to bother)\\b",
+        "\\b(guaranteed (returns?|profit)|\\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\\b"
+      ],
+      "patterns_js": [
+        "\\b(wrong number|is this (still )?\\w+\\?|sorry to bother)\\b",
+        "\\b(guaranteed (returns?|profit)|\\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\\b"
+      ],
+      "flags_js": [
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "premium_rate_smishing",
+      "base_weight": 0.4,
+      "action": "lottery_prize",
+      "patterns_py": [
+        "\\b(txt|text) [a-z]{2,10} to \\d{4,6}\\b",
+        "\\bcall\\s?0?9(0|6)\\d{7,8}\\b",
+        "\\bcost\\s?\\d+p\\s?(/|per)\\s?min(ute)?s?\\b",
+        "\\b(account statement|un-?redeemed points)\\b.{0,80}\\bidentifier code\\b",
+        "\\b(special|exclusive|free) (prize|gift|cinema pass|membership)\\b.{0,40}\\bcall\\b"
+      ],
+      "patterns_js": [
+        "\\b(txt|text) [a-z]{2,10} to \\d{4,6}\\b",
+        "\\bcall\\s?0?9(0|6)\\d{7,8}\\b",
+        "\\bcost\\s?\\d+p\\s?(/|per)\\s?min(ute)?s?\\b",
+        "\\b(account statement|un-?redeemed points)\\b.{0,80}\\bidentifier code\\b",
+        "\\b(special|exclusive|free) (prize|gift|cinema pass|membership)\\b.{0,40}\\bcall\\b"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "prize_spin",
+      "base_weight": 0.36,
+      "action": "lottery_prize",
+      "patterns_py": [
+        "\\b(spin (the wheel|to win)|you('?re| are) (today'?s|our) (\\d+(st|th)|lucky) (visitor|winner)|claim your (free )?(iphone|prize|gift) .{0,15}(spin|answer|survey)|congratulations you have been chosen)\\b"
+      ],
+      "patterns_js": [
+        "\\b(spin (the wheel|to win)|you('?re| are) (today'?s|our) (\\d+(st|th)|lucky) (visitor|winner)|claim your (free )?(iphone|prize|gift) .{0,15}(spin|answer|survey)|congratulations you have been chosen)\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "puppy_goods_nondelivery",
+      "base_weight": 0.34,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(puppy|pet|kitten) .{0,20}(shipping|delivery|crate|insurance) fee\\b",
+        "\\b(concert|festival|match) tickets? .{0,20}(below face value|urgent sale|can'?t make it)\\b",
+        "\\b(pay (via|with) (gift ?card|zelle|crypto|wire) .{0,15}(to (reserve|hold|ship)))\\b"
+      ],
+      "patterns_js": [
+        "\\b(puppy|pet|kitten) .{0,20}(shipping|delivery|crate|insurance) fee\\b",
+        "\\b(concert|festival|match) tickets? .{0,20}(below face value|urgent sale|can'?t make it)\\b",
+        "\\b(pay (via|with) (gift ?card|zelle|crypto|wire) .{0,15}(to (reserve|hold|ship)))\\b"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "quishing_qr",
+      "base_weight": 0.4,
+      "action": "_danger",
+      "patterns_py": [
+        "\\b(scan (the|this) qr( ?code)?|scan to (pay|verify|park|confirm|log ?in)|qr code (to|for) (payment|parking|penalty|refund))\\b"
+      ],
+      "patterns_js": [
+        "\\b(scan (the|this) qr( ?code)?|scan to (pay|verify|park|confirm|log ?in)|qr code (to|for) (payment|parking|penalty|refund))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "ransomware_lure",
+      "base_weight": 0.4,
+      "action": "_danger",
+      "patterns_py": [
+        "\\b(open the attach(ed|ment)|enable (macros|content|editing)|view (your )?(invoice|document|voicemail|fax) .{0,15}attach|your (files|documents) (have been|are) encrypted|download to (view|unlock))\\b"
+      ],
+      "patterns_js": [
+        "\\b(open the attach(ed|ment)|enable (macros|content|editing)|view (your )?(invoice|document|voicemail|fax) .{0,15}attach|your (files|documents) (have been|are) encrypted|download to (view|unlock))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "recovery_scam",
+      "base_weight": 0.42,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(we can (help you )?recover (your )?(lost )?(funds|money|crypto)|(funds?|fund)[- ]recovery (agency|service|specialist)|(get|recover) (your |the )?(lost )?money back|pay .{0,15}(fee|tax|commission) .{0,15}(to release|before) .{0,15}(recovered|your) funds|pay .{0,10}\\d{1,3}%.{0,15}(release|recovery) fee|we recovered your (lost )?(money|funds))\\b"
+      ],
+      "patterns_js": [
+        "\\b(we can (help you )?recover (your )?(lost )?(funds|money|crypto)|(funds?|fund)[- ]recovery (agency|service|specialist)|(get|recover) (your |the )?(lost )?money back|pay .{0,15}(fee|tax|commission) .{0,15}(to release|before) .{0,15}(recovered|your) funds|pay .{0,10}\\d{1,3}%.{0,15}(release|recovery) fee|we recovered your (lost )?(money|funds))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "refund_overpay",
+      "base_weight": 0.42,
+      "action": "remote_access",
+      "patterns_py": [
+        "\\b(refund .{0,20}(overcharg|subscription|renewal|antivirus|order)|we (accidentally )?(refunded|sent) you too much|log ?in to your bank to (receive|confirm) (the|your) refund|install .{0,15}(to process|for) (the|your) refund)\\b"
+      ],
+      "patterns_js": [
+        "\\b(refund .{0,20}(overcharg|subscription|renewal|antivirus|order)|we (accidentally )?(refunded|sent) you too much|log ?in to your bank to (receive|confirm) (the|your) refund|install .{0,15}(to process|for) (the|your) refund)\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "rental_scam",
+      "base_weight": 0.4,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b(deposit to (hold|secure) the (flat|apartment|room|car)|i'?m (currently )?(abroad|overseas|out of town)|can'?t (show|meet) in person|use (a )?shipping (agent|company)|i'?ll send (a )?(cheque|check) for more|overpay|refund the difference|pay (via|with|through) (gift ?card|zelle|wire) to (reserve|confirm))\\b"
+      ],
+      "patterns_js": [
+        "\\b(deposit to (hold|secure) the (flat|apartment|room|car)|i'?m (currently )?(abroad|overseas|out of town)|can'?t (show|meet) in person|use (a )?shipping (agent|company)|i'?ll send (a )?(cheque|check) for more|overpay|refund the difference|pay (via|with|through) (gift ?card|zelle|wire) to (reserve|confirm))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "romance",
+      "base_weight": 0.4,
+      "action": "romance",
+      "patterns_py": [
+        "\\b(i love you|my love|my dear|soulmate|never felt this way|we have a connection|can'?t (video ?call|meet)|stuck (abroad|overseas)|on an? (oil rig|deployment|mission)|widow(er)?|army (general|doctor)|need (money|help) to (come|travel|clear customs))\\b"
+      ],
+      "patterns_js": [
+        "\\b(i love you|my love|my dear|soulmate|never felt this way|we have a connection|can'?t (video ?call|meet)|stuck (abroad|overseas)|on an? (oil rig|deployment|mission)|widow(er)?|army (general|doctor)|need (money|help) to (come|travel|clear customs))\\b"
       ],
       "flags_js": [
         "i"
@@ -57,6 +641,34 @@
       ]
     },
     {
+      "id": "sextortion",
+      "base_weight": 0.5,
+      "action": "extortion",
+      "patterns_py": [
+        "\\b(i (have|recorded|filmed) .{0,20}(video|footage|webcam)|i know your password|i('?ve| have) been watching|pay .{0,15}(bitcoin|btc|cash ?app|venmo|zelle|gift ?cards?) .{0,15}(or|otherwise|in \\d+)|i will (send|leak|expose|release|post|share) .{0,30}(to (all )?your (contacts|friends|family|followers)|video|school)|(or|otherwise) i('?ll| will)? (send|post|share|leak|expose) .{0,40}(followers|school|contacts|friends|family))\\b"
+      ],
+      "patterns_js": [
+        "\\b(i (have|recorded|filmed) .{0,20}(video|footage|webcam)|i know your password|i('?ve| have) been watching|pay .{0,15}(bitcoin|btc|cash ?app|venmo|zelle|gift ?cards?) .{0,15}(or|otherwise|in \\d+)|i will (send|leak|expose|release|post|share) .{0,30}(to (all )?your (contacts|friends|family|followers)|video|school)|(or|otherwise) i('?ll| will)? (send|post|share|leak|expose) .{0,40}(followers|school|contacts|friends|family))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "sim_swap",
+      "base_weight": 0.4,
+      "action": "credential_otp",
+      "patterns_py": [
+        "\\b(port(ing)? your number|sim (swap|replacement|card)|upgrade your sim|activate (your )?(new|e)?sim|network upgrade requires|your number will be (deactivated|ported))\\b"
+      ],
+      "patterns_js": [
+        "\\b(port(ing)? your number|sim (swap|replacement|card)|upgrade your sim|activate (your )?(new|e)?sim|network upgrade requires|your number will be (deactivated|ported))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
       "id": "smishing_delivery",
       "base_weight": 0.42,
       "action": "delivery_parcel",
@@ -72,6 +684,166 @@
       ],
       "flags_js": [
         "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "social_media_phish",
+      "base_weight": 0.42,
+      "action": "credential_otp",
+      "patterns_py": [
+        "\\b(your (instagram|facebook|tiktok|x|twitter|youtube|whatsapp|snapchat|linkedin|telegram) account.{0,45}(violat|suspend|disabl|delet|restrict|deactivat)|copyright (infringement|violation) (report|notice)|(apply|eligible) for (the )?(blue|verified) badge|appeal (form|within \\d+ hours)|community guidelines? .{0,20}(violation|strike))\\b",
+        "\\bis (this|that) (really )?you in (this|the|that) (video|photo|pic(ture)?)\\b.{0,45}(https?://|www\\.|bit\\.ly|t\\.co|click|tap here|link)",
+        "חשבון ה(אינסטגרם|פייסבוק|טיקטוק|וואטסאפ) שלך.{0,20}(יושעה|הופר|נחסם)"
+      ],
+      "patterns_js": [
+        "\\b(your (instagram|facebook|tiktok|x|twitter|youtube|whatsapp|snapchat|linkedin|telegram) account.{0,45}(violat|suspend|disabl|delet|restrict|deactivat)|copyright (infringement|violation) (report|notice)|(apply|eligible) for (the )?(blue|verified) badge|appeal (form|within \\d+ hours)|community guidelines? .{0,20}(violation|strike))\\b",
+        "\\bis (this|that) (really )?you in (this|the|that) (video|photo|pic(ture)?)\\b.{0,45}(https?://|www\\.|bit\\.ly|t\\.co|click|tap here|link)",
+        "חשבון ה(אינסטגרם|פייסבוק|טיקטוק|וואטסאפ) שלך.{0,20}(יושעה|הופר|נחסם)"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "subscription_trap",
+      "base_weight": 0.28,
+      "action": "_caution",
+      "patterns_py": [
+        "\\b(free trial .{0,20}(just pay|shipping)|you will be (auto[- ]?)?(billed|charged) .{0,15}(unless|after)|cancel any ?time .{0,15}(before|within)|risk[- ]?free trial|only pay (postage|shipping))\\b"
+      ],
+      "patterns_js": [
+        "\\b(free trial .{0,20}(just pay|shipping)|you will be (auto[- ]?)?(billed|charged) .{0,15}(unless|after)|cancel any ?time .{0,15}(before|within)|risk[- ]?free trial|only pay (postage|shipping))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "task_scam",
+      "base_weight": 0.45,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\b((easy|simple) (daily )?tasks?|complete (orders|tasks).{0,20}(commission|earn))\\b",
+        "\\bearn \\$?\\d+ ?(-|to) ?\\$?\\d+ (a |per )?(day|hour|week)\\b",
+        "\\b(like|review|rate) (videos|products|apps|hotels|songs).{0,30}(paid|earn|money|commission)\\b",
+        "\\bwork from (home|your phone).{0,30}(no experience|flexible|part[- ]time)\\b",
+        "\\b(deposit|top ?up).{0,25}(unlock|next level|higher level|withdraw)\\b",
+        "משימות פשוטות|הרווח \\d+.{0,10}ביום|לייקים בתשלום|עבודה מהבית.{0,20}(בלי ניסיון|מהנייד)"
+      ],
+      "patterns_js": [
+        "\\b((easy|simple) (daily )?tasks?|complete (orders|tasks).{0,20}(commission|earn))\\b",
+        "\\bearn \\$?\\d+ ?(-|to) ?\\$?\\d+ (a |per )?(day|hour|week)\\b",
+        "\\b(like|review|rate) (videos|products|apps|hotels|songs).{0,30}(paid|earn|money|commission)\\b",
+        "\\bwork from (home|your phone).{0,30}(no experience|flexible|part[- ]time)\\b",
+        "\\b(deposit|top ?up).{0,25}(unlock|next level|higher level|withdraw)\\b",
+        "משימות פשוטות|הרווח \\d+.{0,10}ביום|לייקים בתשלום|עבודה מהבית.{0,20}(בלי ניסיון|מהנייד)"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i",
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "tech_support",
+      "base_weight": 0.5,
+      "action": "remote_access",
+      "patterns_py": [
+        "\\b(microsoft|windows|apple) (support|security|technician|team)\\b",
+        "\\b(your (computer|device|pc) (is|has been) (infected|hacked|compromised|at risk)|virus detected|suspicious activity on your (device|computer)|error codes?|call (this|the) number (now|immediately|urgently|to (cancel|fix|verify|refund))|your subscription .{0,20}(renew(ed|s|al)?|auto[- ]?renew(ed|s|al)?|charged))\\b"
+      ],
+      "patterns_js": [
+        "\\b(microsoft|windows|apple) (support|security|technician|team)\\b",
+        "\\b(your (computer|device|pc) (is|has been) (infected|hacked|compromised|at risk)|virus detected|suspicious activity on your (device|computer)|error codes?|call (this|the) number (now|immediately|urgently|to (cancel|fix|verify|refund))|your subscription .{0,20}(renew(ed|s|al)?|auto[- ]?renew(ed|s|al)?|charged))\\b"
+      ],
+      "flags_js": [
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "toll_fine",
+      "base_weight": 0.42,
+      "action": "impersonation:government",
+      "patterns_py": [
+        "\\b(unpaid (toll|road ?toll|congestion charge)|outstanding (toll|fine|penalty charge)|(e[- ]?zpass|sunpass|dartford|m6 toll|clean air) .{0,20}(pay|link|fee)|final reminder .{0,15}(toll|fine) .{0,15}(before|to avoid))\\b",
+        "\\b(dmv|department of motor vehicles)\\b.{0,45}(pay|fine|ticket|penalt|suspend|final notice|link|http)",
+        "\\b(fastrak|fas ?trak|txtag|i-?pass|peach pass|toll ?way|turnpike)\\b.{0,30}(pay|balance|due|fee|link|http)",
+        "\\b(licen[cs]e|registration) (suspension|(will|may) be suspended)\\b"
+      ],
+      "patterns_js": [
+        "\\b(unpaid (toll|road ?toll|congestion charge)|outstanding (toll|fine|penalty charge)|(e[- ]?zpass|sunpass|dartford|m6 toll|clean air) .{0,20}(pay|link|fee)|final reminder .{0,15}(toll|fine) .{0,15}(before|to avoid))\\b",
+        "\\b(dmv|department of motor vehicles)\\b.{0,45}(pay|fine|ticket|penalt|suspend|final notice|link|http)",
+        "\\b(fastrak|fas ?trak|txtag|i-?pass|peach pass|toll ?way|turnpike)\\b.{0,30}(pay|balance|due|fee|link|http)",
+        "\\b(licen[cs]e|registration) (suspension|(will|may) be suspended)\\b"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "utility_impersonation",
+      "base_weight": 0.36,
+      "action": "impersonation:government",
+      "patterns_py": [
+        "\\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\\b"
+      ],
+      "patterns_js": [
+        "\\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "virtual_kidnapping",
+      "base_weight": 0.55,
+      "action": "payment_redirection",
+      "patterns_py": [
+        "\\bwe (have|took|are holding|'?ve got) your (son|daughter|child|kid|wife|husband|mother|father|mom|dad|grand(son|daughter|child))\\b",
+        "\\bif you (ever )?want to see (him|her|them|your \\w+) (again|alive)\\b",
+        "\\b(pay|send) (the |a )?ransom\\b",
+        "\\b(don'?t|do not) (call|contact|tell|involve) the (police|cops|authorities)\\b",
+        "(בתך|בנך|הילד שלך|הילדה שלך) (אצלנו|בידינו)|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב"
+      ],
+      "patterns_js": [
+        "\\bwe (have|took|are holding|'?ve got) your (son|daughter|child|kid|wife|husband|mother|father|mom|dad|grand(son|daughter|child))\\b",
+        "\\bif you (ever )?want to see (him|her|them|your \\w+) (again|alive)\\b",
+        "\\b(pay|send) (the |a )?ransom\\b",
+        "\\b(don'?t|do not) (call|contact|tell|involve) the (police|cops|authorities)\\b",
+        "(בתך|בנך|הילד שלך|הילדה שלך) (אצלנו|בידינו)|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "wallet_drainer",
+      "base_weight": 0.5,
+      "action": "credential_otp",
+      "patterns_py": [
+        "\\b(claim your (free )?(airdrop|tokens?|nft)|connect your wallet|validate your wallet|wallet (sync|verification|migration)|(seed|recovery) phrase|sign (this )?transaction|approve.{0,20}(token|contract)|your (wallet|assets) (will be|are) (suspended|lost) unless)\\b",
+        "חבר את הארנק|ביטול.{0,10}ארנק|משפט (השחזור|הזרע)"
+      ],
+      "patterns_js": [
+        "\\b(claim your (free )?(airdrop|tokens?|nft)|connect your wallet|validate your wallet|wallet (sync|verification|migration)|(seed|recovery) phrase|sign (this )?transaction|approve.{0,20}(token|contract)|your (wallet|assets) (will be|are) (suspended|lost) unless)\\b",
+        "חבר את הארנק|ביטול.{0,10}ארנק|משפט (השחזור|הזרע)"
+      ],
+      "flags_js": [
         "i",
         "i"
       ]
