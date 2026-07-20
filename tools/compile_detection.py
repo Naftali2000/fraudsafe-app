@@ -867,8 +867,11 @@ def emit_js(model: dict) -> str:
     lines.append("  const CATEGORIES = %s;"
                  % _jsval(sorted({f["category"] for f in model["families"]}), 1))
     lines.append("")
+    lines.append("  // RegExp objects are deliberately NOT frozen: a global/sticky regex writes")
+    lines.append("  // its own lastIndex during exec(), which throws on a frozen object in strict")
+    lines.append("  // mode. Their containers are frozen, so the graph is still tamper-evident.")
     lines.append("  const deepFreeze = (o) => {")
-    lines.append("    if (o && typeof o === \"object\" && !Object.isFrozen(o)) {")
+    lines.append("    if (o && typeof o === \"object\" && !Object.isFrozen(o) && !(o instanceof RegExp)) {")
     lines.append("      Object.freeze(o);")
     lines.append("      for (const k of Object.keys(o)) deepFreeze(o[k]);")
     lines.append("    }")
@@ -917,7 +920,11 @@ def emit_parity(model: dict) -> str:
              "pattern_js": to_js_regex(t["match"][0]["pattern"]),
              "flags_js": js_flags(t["match"][0]["flags"])}
             for t in model["tactics"]],
-        "normalize_sizes": {k: len(v) for k, v in sorted(model["normalize"].items())},
+        # Full tables, not just sizes: this is what makes DATA-05 provable rather
+        # than assumed. The Node check asserts taxonomy.js matches these, the
+        # Python test asserts taxonomy.py does, so "both engines de-obfuscate
+        # text from one normalize.yaml" is a checked fact.
+        "normalize": {k: v for k, v in sorted(model["normalize"].items())},
     }
     return json.dumps(doc, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
 

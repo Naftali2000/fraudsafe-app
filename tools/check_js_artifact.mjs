@@ -1,0 +1,174 @@
+/* FraudSafe generated-JS artifact check — the runtime half of the portability proof.
+ *
+ *     node tools/check_js_artifact.mjs      (after: py tools/compile_detection.py)
+ *
+ * tools/compile_detection.py lints every pattern for Python-re vs JS-RegExp
+ * portability BEFORE emitting. This script is the independent second opinion,
+ * run in a real JS engine rather than in the compiler's model of one: it loads
+ * the emitted artifact, constructs every regex, and asserts the ids, weights and
+ * pattern sources are exactly what the compiler recorded in parity.json.
+ *
+ * Why a separate manifest instead of comparing the two artifacts directly: the
+ * compiler writes taxonomy.py, taxonomy.js and parity.json from ONE in-memory
+ * model. tests/test_compiler.py proves taxonomy.py == parity.json here, this
+ * script proves taxonomy.js == parity.json, and the two together are a genuine
+ * Python-vs-JS parity proof rather than two artifacts agreeing with themselves.
+ *
+ * Scope (per D-07): this is structural + numeric parity. Running the full eval
+ * corpus through a JS engine is deferred to Phase 10 (offline-first), where the
+ * on-device engine that consumes this artifact actually exists.
+ */
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const require = createRequire(import.meta.url);
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const JS_PATH = join(ROOT, "frontend", "detection", "_generated", "taxonomy.js");
+const PARITY_PATH = join(ROOT, "backend", "detection", "_generated", "parity.json");
+
+const failures = [];
+const fail = (msg) => failures.push(msg);
+const eq = (got, want, what) => {
+  if (got !== want) fail(`${what}: got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+};
+
+let T, parity, source;
+try {
+  T = require(JS_PATH);
+  parity = JSON.parse(readFileSync(PARITY_PATH, "utf8"));
+  source = readFileSync(JS_PATH, "utf8");
+} catch (err) {
+  console.error("could not load the generated artifacts — run `py tools/compile_detection.py` first");
+  console.error(err.message);
+  process.exit(1);
+}
+
+/* ---- 1. every emitted pattern is a real, constructible RegExp -------------
+ * The artifact already calls `new RegExp(...)` at load time, so a syntactically
+ * unportable pattern would have thrown on require() above. Reconstructing each
+ * one here proves the source string itself round-trips, not just the object. */
+let regexCount = 0;
+const checkRegex = (re, where) => {
+  regexCount += 1;
+  if (!(re instanceof RegExp)) {
+    fail(`${where}: expected a RegExp, got ${typeof re}`);
+    return null;
+  }
+  try {
+    return new RegExp(re.source, re.flags);
+  } catch (err) {
+    fail(`${where}: source does not reconstruct — ${err.message}`);
+    return null;
+  }
+};
+
+/* Compare an emitted regex against the manifest by constructing the manifest's
+ * pattern too and comparing the ENGINE's normalized forms.
+ *
+ * A raw string comparison is the wrong test: RegExp.prototype.source rewrites
+ * `/` as `\/` so the source can legally sit between /.../ delimiters, so
+ * `new RegExp("https?://").source` is "https?:\\/\\/". That is a display detail
+ * with no effect on what the pattern matches. Round-tripping both sides through
+ * the engine compares meaning instead of spelling — and constructing the
+ * manifest pattern is itself part of the portability proof, since a pattern
+ * that only Python accepts throws right here. */
+const sameRegex = (got, wantSrc, wantFlags, where) => {
+  if (!got) return;
+  let want;
+  try {
+    want = new RegExp(wantSrc, wantFlags);
+  } catch (err) {
+    fail(`${where}: manifest pattern is not constructible in JS — ${err.message}`);
+    return;
+  }
+  eq(got.source, want.source, `${where}: source`);
+  eq(got.flags, want.flags, `${where}: flags`);
+};
+
+/* ---- 2. families: ids, weights and pattern sources match the manifest ---- */
+eq(T.FAMILIES.length, parity.families.length, "family count");
+parity.families.forEach((want, i) => {
+  const got = T.FAMILIES[i];
+  if (!got) {
+    fail(`family[${i}] ${want.id}: missing from taxonomy.js`);
+    return;
+  }
+  eq(got.id, want.id, `family[${i}].id (ordering must match the Python emit)`);
+  // Epsilon 0: the two engines must score identically, so a weight that merely
+  // rounds the same is not good enough.
+  eq(got.baseWeight, want.base_weight, `family ${want.id}: baseWeight`);
+  eq(got.action, want.action, `family ${want.id}: action`);
+  eq(got.patterns.length, want.patterns_js.length, `family ${want.id}: pattern count`);
+  want.patterns_js.forEach((wantSrc, n) => {
+    const where = `family ${want.id} pattern[${n}]`;
+    sameRegex(checkRegex(got.patterns[n], where), wantSrc, want.flags_js[n], where);
+  });
+});
+
+/* ---- 3. payment rails ----------------------------------------------------- */
+eq(Object.keys(T.PAYMENT_RAILS).length, parity.rails.length, "rail count");
+for (const want of parity.rails) {
+  const where = `rail ${want.id}`;
+  sameRegex(checkRegex(T.PAYMENT_RAILS[want.id], where), want.pattern_js, want.flags_js, where);
+  eq(T.RAIL_WEIGHT[want.id], want.weight, `rail ${want.id}: weight`);
+}
+
+/* ---- 4. tactic levers ----------------------------------------------------- */
+eq(Object.keys(T.TACTIC_SIGNALS).length, parity.tactics.length, "tactic count");
+for (const want of parity.tactics) {
+  const got = T.TACTIC_SIGNALS[want.id];
+  if (!got) {
+    fail(`tactic ${want.id}: missing from taxonomy.js`);
+    continue;
+  }
+  const where = `tactic ${want.id}`;
+  sameRegex(checkRegex(got.re, where), want.pattern_js, want.flags_js, where);
+  eq(got.weight, want.weight, `tactic ${want.id}: weight`);
+}
+
+/* ---- 5. normalization tables are the SAME tables (DATA-05) ----------------
+ * Not "the same size" — the same entries. Both runtimes de-obfuscate from one
+ * detection-data/normalize.yaml, and this is where that claim is checked. */
+const jsTable = { homoglyph: "homoglyph", invisible: "invisible", leet: "leet",
+                  hebrew_final_form: "hebrewFinalForm", translit: "translit" };
+for (const [srcName, jsName] of Object.entries(jsTable)) {
+  const want = parity.normalize[srcName] || {};
+  const got = T.NORMALIZE[jsName] || {};
+  eq(Object.keys(got).length, Object.keys(want).length, `normalize.${jsName}: entry count`);
+  for (const [k, v] of Object.entries(want)) {
+    if (!(k in got)) {
+      fail(`normalize.${jsName}: missing key U+${k.codePointAt(0).toString(16).toUpperCase()}`);
+    } else {
+      eq(got[k], v, `normalize.${jsName}[U+${k.codePointAt(0).toString(16).toUpperCase()}]`);
+    }
+  }
+}
+
+/* ---- 6. textual guarantees over the emitted file --------------------------
+ * A Python-style named group is valid-looking but throws in JS; an ASCII \b
+ * next to Hebrew does NOT throw, it silently matches different text, so the
+ * file-level scan is the only thing standing between that bug and production. */
+if (source.includes("(?P<") || source.includes("(?P=")) {
+  fail("taxonomy.js contains untranslated Python named-group syntax (?P<...>)");
+}
+if (/\\\\b[֐-׿]|[֐-׿]\\\\b/.test(source)) {
+  fail("taxonomy.js contains an ASCII \\b adjacent to Hebrew (JS \\b is ASCII-only)");
+}
+if (!source.includes("DO NOT EDIT")) {
+  fail("taxonomy.js is missing its do-not-edit banner");
+}
+
+/* ---- verdict -------------------------------------------------------------- */
+if (failures.length) {
+  console.error(`JS artifact check FAILED (${failures.length} problem(s)):\n`);
+  for (const f of failures) console.error("  - " + f);
+  console.error("\nIf detection-data/ changed, re-run: py tools/compile_detection.py");
+  process.exit(1);
+}
+console.log(
+  `JS artifact OK: ${T.FAMILIES.length} families, ${parity.rails.length} rails, ` +
+  `${parity.tactics.length} tactics, ${regexCount} regexes constructed, ` +
+  `normalize tables match parity.json`
+);

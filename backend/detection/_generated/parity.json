@@ -1,0 +1,240 @@
+{
+  "note": "GENERATED - DO NOT EDIT. Cross-runtime parity contract; see tools/compile_detection.py.",
+  "versions": {
+    "indicators": 1,
+    "normalize": 1,
+    "tactics": 1,
+    "taxonomy": 1
+  },
+  "families": [
+    {
+      "id": "otp_social_eng",
+      "base_weight": 0.55,
+      "action": "credential_otp",
+      "patterns_py": [
+        "\\b(read (out|me)?.{0,20}code|share (the|your) code|what('?s| is) the code|tell me the.{0,15}code|confirm the code (we|i) (sent|texted)|the code (we|i) (just )?(sent|texted)|do not share this code with anyone .{0,30}(unless|but))\\b"
+      ],
+      "patterns_js": [
+        "\\b(read (out|me)?.{0,20}code|share (the|your) code|what('?s| is) the code|tell me the.{0,15}code|confirm the code (we|i) (sent|texted)|the code (we|i) (just )?(sent|texted)|do not share this code with anyone .{0,30}(unless|but))\\b"
+      ],
+      "flags_js": [
+        "i"
+      ]
+    },
+    {
+      "id": "safe_account",
+      "base_weight": 0.55,
+      "action": "impersonation:bank",
+      "patterns_py": [
+        "\\b(move|transfer|send) (your )?(money|funds|savings|balance|cash) to (a|the|this|our|your)?\\s?(new )?(safe|secure|holding|protected|different) account\\b",
+        "\\btransfer (your )?(money|funds|savings|balance) (for your )?(safety|security|protection)\\b",
+        "\\bfor your (safety|security),? (please )?(move|transfer)\\b",
+        "\\byour account (is|has been) compromised .{0,25}(move|transfer)\\b",
+        "\\b(we('?ll| will) keep your money safe|your money is at risk .{0,25}(transfer|move))\\b",
+        "\\b(don'?t|do not) tell the (bank|teller|cashier|branch)\\b",
+        "\\bif (the (bank|teller)|they|anyone) asks?,? (say|tell them)\\b",
+        "(העבר|תעביר|להעביר).{0,30}לחשבון (בטוח|מאובטח)"
+      ],
+      "patterns_js": [
+        "\\b(move|transfer|send) (your )?(money|funds|savings|balance|cash) to (a|the|this|our|your)?\\s?(new )?(safe|secure|holding|protected|different) account\\b",
+        "\\btransfer (your )?(money|funds|savings|balance) (for your )?(safety|security|protection)\\b",
+        "\\bfor your (safety|security),? (please )?(move|transfer)\\b",
+        "\\byour account (is|has been) compromised .{0,25}(move|transfer)\\b",
+        "\\b(we('?ll| will) keep your money safe|your money is at risk .{0,25}(transfer|move))\\b",
+        "\\b(don'?t|do not) tell the (bank|teller|cashier|branch)\\b",
+        "\\bif (the (bank|teller)|they|anyone) asks?,? (say|tell them)\\b",
+        "(העבר|תעביר|להעביר).{0,30}לחשבון (בטוח|מאובטח)"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i",
+        "i",
+        "i",
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
+      "id": "smishing_delivery",
+      "base_weight": 0.42,
+      "action": "delivery_parcel",
+      "patterns_py": [
+        "\\b(parcel|package|shipment|delivery|courier)\\b.{0,45}(fee|pay\\b|charge|customs|held|re[- ]?deliver|re[- ]?schedul|verify|confirm|incomplete|invalid|https?://|bit\\.ly|update your)",
+        "\\b(re[- ]?schedule delivery|redelivery|held at (our )?(depot|warehouse|customs)|address (is )?(incomplete|invalid)|(customs|shipping|redelivery|service) (fee|charge))\\b",
+        "\\b(royal mail|usps|fedex|ups|dhl|an post|evri|hermes|dpd)\\b.{0,40}(fee|pay|link|track|deliver)"
+      ],
+      "patterns_js": [
+        "\\b(parcel|package|shipment|delivery|courier)\\b.{0,45}(fee|pay\\b|charge|customs|held|re[- ]?deliver|re[- ]?schedul|verify|confirm|incomplete|invalid|https?://|bit\\.ly|update your)",
+        "\\b(re[- ]?schedule delivery|redelivery|held at (our )?(depot|warehouse|customs)|address (is )?(incomplete|invalid)|(customs|shipping|redelivery|service) (fee|charge))\\b",
+        "\\b(royal mail|usps|fedex|ups|dhl|an post|evri|hermes|dpd)\\b.{0,40}(fee|pay|link|track|deliver)"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i"
+      ]
+    }
+  ],
+  "rails": [
+    {
+      "id": "bank_details",
+      "weight": 0.35,
+      "pattern_py": "\\b(account number|card number|cvv|full card details|card details|expiry date|online banking (password|login|credentials|details)|banking (password|credentials))\\b",
+      "pattern_js": "\\b(account number|card number|cvv|full card details|card details|expiry date|online banking (password|login|credentials|details)|banking (password|credentials))\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "gift_card",
+      "weight": 0.42,
+      "pattern_py": "\\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\\b|כרטיס(י|ים)?\\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\\s?פליי|קוד\\s?מימוש",
+      "pattern_js": "\\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\\b|כרטיס(י|ים)?\\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\\s?פליי|קוד\\s?מימוש",
+      "flags_js": "i"
+    },
+    {
+      "id": "otp",
+      "weight": 0.5,
+      "pattern_py": "\\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\\s+with)?)(\\s+me|\\s+us)?(\\s+the|\\s+your|\\s+a)?(\\s+[\\w-]+){0,3}?\\s+(codes?|otp|passcodes?|pins?)\\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד",
+      "pattern_js": "\\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\\s+with)?)(\\s+me|\\s+us)?(\\s+the|\\s+your|\\s+a)?(\\s+[\\w-]+){0,3}?\\s+(codes?|otp|passcodes?|pins?)\\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד",
+      "flags_js": "i"
+    },
+    {
+      "id": "p2p_app",
+      "weight": 0.3,
+      "pattern_py": "\\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
+      "pattern_js": "\\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
+      "flags_js": "i"
+    },
+    {
+      "id": "wire",
+      "weight": 0.32,
+      "pattern_py": "\\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\\b|\\bwire\\s+(the\\s+|your\\s+)?(balance|funds|money|payment)\\b|\\b(transfer|move|send)\\s+(the\\s+|your\\s+)?(balance|funds|money|savings|payment)\\s+(to|via|now|today)\\b",
+      "pattern_js": "\\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\\b|\\bwire\\s+(the\\s+|your\\s+)?(balance|funds|money|payment)\\b|\\b(transfer|move|send)\\s+(the\\s+|your\\s+)?(balance|funds|money|savings|payment)\\s+(to|via|now|today)\\b",
+      "flags_js": "i"
+    }
+  ],
+  "tactics": [
+    {
+      "id": "authority",
+      "weight": 0.22,
+      "pattern_py": "\\b(official|government|federal|irs|hmrc|police|court|legal action|law enforcement|tax office|social security|immigration|customs|the bank'?s? (security|fraud) team)\\b",
+      "pattern_js": "\\b(official|government|federal|irs|hmrc|police|court|legal action|law enforcement|tax office|social security|immigration|customs|the bank'?s? (security|fraud) team)\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "fear",
+      "weight": 0.24,
+      "pattern_py": "\\b(arrest(ed)?|warrant|lawsuit|penalt|fine|deport|account (closed|frozen|blocked)|legal (action|consequences)|criminal|owe|debt)\\b",
+      "pattern_js": "\\b(arrest(ed)?|warrant|lawsuit|penalt|fine|deport|account (closed|frozen|blocked)|legal (action|consequences)|criminal|owe|debt)\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "reward",
+      "weight": 0.2,
+      "pattern_py": "\\b(you('?ve| have) (won|been selected)|congratulations|prize|reward|refund|compensation|inheritance|grant|free (gift|money|iphone|vacation))\\b",
+      "pattern_js": "\\b(you('?ve| have) (won|been selected)|congratulations|prize|reward|refund|compensation|inheritance|grant|free (gift|money|iphone|vacation))\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "secrecy",
+      "weight": 0.3,
+      "pattern_py": "\\b(don'?t tell|keep (this|it) (secret|confidential|between us)|do not (share|discuss|mention)|stay on the (phone|line)|don'?t hang up|don'?t contact)\\b",
+      "pattern_js": "\\b(don'?t tell|keep (this|it) (secret|confidential|between us)|do not (share|discuss|mention)|stay on the (phone|line)|don'?t hang up|don'?t contact)\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "urgency",
+      "weight": 0.28,
+      "pattern_py": "\\b(urgent|immediately|right away|within \\d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\\b",
+      "pattern_js": "\\b(urgent|immediately|right away|within \\d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\\b",
+      "flags_js": "i"
+    }
+  ],
+  "normalize": {
+    "hebrew_final_form": {},
+    "homoglyph": {
+      "Α": "A",
+      "Ε": "E",
+      "Κ": "K",
+      "Ν": "N",
+      "Ο": "O",
+      "Ρ": "P",
+      "Τ": "T",
+      "α": "a",
+      "ι": "i",
+      "μ": "u",
+      "ν": "v",
+      "ο": "o",
+      "ρ": "p",
+      "τ": "t",
+      "Ѕ": "S",
+      "І": "I",
+      "Ј": "J",
+      "А": "A",
+      "В": "B",
+      "Е": "E",
+      "К": "K",
+      "М": "M",
+      "Н": "H",
+      "О": "O",
+      "Р": "P",
+      "С": "C",
+      "Т": "T",
+      "У": "Y",
+      "Х": "X",
+      "а": "a",
+      "е": "e",
+      "к": "k",
+      "о": "o",
+      "р": "p",
+      "с": "c",
+      "у": "y",
+      "х": "x",
+      "ь": "b",
+      "ѕ": "s",
+      "і": "i",
+      "ј": "j",
+      "ѵ": "v",
+      "һ": "h",
+      "ӏ": "l",
+      "ԁ": "d",
+      "ԛ": "q",
+      "ԝ": "w",
+      "ⅰ": "i",
+      "ⅼ": "l"
+    },
+    "invisible": {
+      "­": "",
+      "᠎": "",
+      "​": "",
+      "‌": "",
+      "‍": "",
+      "‎": "",
+      "‏": "",
+      "‪": "",
+      "‫": "",
+      "‬": "",
+      "‭": "",
+      "‮": "",
+      "⁠": "",
+      "⁦": "",
+      "⁧": "",
+      "⁨": "",
+      "⁩": "",
+      "﻿": ""
+    },
+    "leet": {
+      "$": "s",
+      "0": "o",
+      "1": "l",
+      "3": "e",
+      "4": "a",
+      "5": "s",
+      "7": "t",
+      "8": "b",
+      "@": "a"
+    },
+    "translit": {}
+  }
+}
