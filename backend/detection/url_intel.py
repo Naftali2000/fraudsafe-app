@@ -13,6 +13,13 @@ import re
 from urllib.parse import urlparse
 
 from ..schema import Signal
+# Brands commonly impersonated in URLs. The list is DATA and lives in the SSOT
+# (detection-data/indicators.yaml, `brands.url`), which also feeds the on-device
+# JS engine — a second copy here could only ever drift out of agreement with it.
+# ORDER IS BEHAVIOR: both loops below break on the first hit, so position decides
+# which brand gets reported and whether the typosquat signal weighs 0.6 or 0.5.
+# The compiler emits this list in authored order for exactly that reason.
+from ._generated.taxonomy import URL_BRANDS as KNOWN_BRANDS
 
 URL_RE = re.compile(r"""(?:https?://|www\.)[^\s<>"')]+""", re.IGNORECASE)
 
@@ -27,18 +34,6 @@ SUSPICIOUS_TLDS = {
     "rest", "country", "kim", "work", "gq", "cf", "ml", "tk", "ga",
 }
 
-# Brands commonly impersonated (extend per locale — see Phase 4 localization).
-# Short names (< 5 chars: ups, dhl, irs, usps…) are matched only as an exact
-# domain label, never fuzzily — otherwise "apps.com" flags as a typo of "ups".
-# Generic dictionary words ("discount", "gov") are deliberately excluded; they
-# need locale-aware handling to avoid flagging ordinary domains.
-KNOWN_BRANDS = [
-    "paypal", "apple", "microsoft", "amazon", "google", "netflix", "facebook",
-    "instagram", "whatsapp", "fedex", "ups", "dhl", "usps", "royalmail",
-    "chase", "wellsfargo", "bankofamerica", "hsbc", "barclays", "citibank",
-    "leumi", "hapoalim", "mizrahi", "israelpost", "bituachleumi",
-    "irs", "binance", "coinbase", "metamask", "ezpass",
-]
 _FUZZY_MIN_BRAND_LEN = 5   # no edit-distance matching for shorter brands
 
 HOMOGLYPHS = {

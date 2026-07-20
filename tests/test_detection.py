@@ -77,6 +77,66 @@ def test_benign_message_is_safe():
     assert v.risk_level == "safe", f"benign family text scored {v.risk_level}"
 
 
+# ---- Ranking determinism ----------------------------------------------------
+# Two families can score EXACTLY equal on the same message. Which one wins is a
+# real product decision — it picks the family name, the era and the recommended
+# action the user is shown — but until plan 02-04 it was decided by nothing more
+# than which family happened to be written first in fraud_taxonomy.py. Moving the
+# data into detection-data/*.yaml (where the compiler sorts families by id)
+# would have silently re-decided it. The engine now states the rule instead:
+# highest score first, ties broken by family id ascending.
+
+
+# "wallet validation + seed phrase" scores exactly 0.5 as BOTH crypto_giveaway
+# and wallet_drainer — a real tie taken from the shipping corpus, not a contrived
+# one. Both tests below use it, and both must be run against a REORDERED copy of
+# the family data: the compiled families arrive already sorted by id, so a test
+# that only ever sees them in that order passes just as happily under the old
+# position-dependent sort and pins nothing.
+_TIED_MESSAGE = "Your wallet needs validation. Enter your seed phrase to keep your crypto safe."
+
+
+def _rank_with_family_order(message: str, order):
+    """Rank `message` with engine._FAMILIES temporarily replaced by `order`."""
+    original = engine._FAMILIES
+    try:
+        engine._FAMILIES = order
+        return [(f["id"], score) for f, score, _hits in engine._match_families(message)]
+    finally:
+        engine._FAMILIES = original
+
+
+def test_tie_break_is_by_family_id_not_authoring_order():
+    """An exactly-tied pair resolves to the lower family id — whatever the data order."""
+    forward = _rank_with_family_order(_TIED_MESSAGE, list(engine._FAMILIES))
+    reversed_ = _rank_with_family_order(_TIED_MESSAGE, list(reversed(engine._FAMILIES)))
+
+    top_score = forward[0][1]
+    tied = [fid for fid, score in forward if score == top_score]
+    assert len(tied) >= 2, f"expected an exactly-tied pair to pin, got {forward[:3]}"
+
+    for label, ranked in (("data order", forward), ("reversed data order", reversed_)):
+        ids = [fid for fid, score in ranked if score == top_score]
+        assert ids == sorted(ids), f"[{label}] tied families must rank by id, got {ids}"
+        assert ranked[0][0] == min(tied), \
+            f"[{label}] tie must resolve to the lowest id ({min(tied)}), got {ranked[0][0]}"
+
+
+def test_tie_break_is_stable_under_data_reordering():
+    """Reordering the underlying family list must not change the ranking at all.
+
+    This is the actual regression the SSOT swap could have caused: the old sort
+    inherited its tie-break from list position, so re-ordering the data (which is
+    exactly what moving to a compiled, id-sorted module did) could silently change
+    which family — and therefore which name, era and recommended action — a tied
+    message is reported as.
+    """
+    forward = _rank_with_family_order(_TIED_MESSAGE, list(engine._FAMILIES))
+    reversed_ = _rank_with_family_order(_TIED_MESSAGE, list(reversed(engine._FAMILIES)))
+    assert forward == reversed_, \
+        f"ranking changed when the data was reordered:\n  {forward}\n  {reversed_}"
+
+
 # ---- True positives that must keep firing ----------------------------------
 
 def test_homoglyph_domain_is_caught():

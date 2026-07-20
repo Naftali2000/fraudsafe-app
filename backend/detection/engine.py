@@ -19,45 +19,22 @@ import re
 from ..schema import Signal
 from . import url_intel, normalize
 from .fraud_taxonomy import FAMILIES, PAYMENT_RAILS, TACTIC_SIGNALS, FAMILY_BY_ID
+# The rail weights, the rail evidence sentences and the sender brand list are
+# DATA, so they live in the SSOT (detection-data/indicators.yaml) with the rail
+# regexes they belong to — one record per rail instead of a regex here, a weight
+# there and a sentence in a third place. Bound to the historical private names so
+# the rest of this module reads exactly as before. Never re-declare them locally:
+# a second copy is a copy that drifts, and only the SSOT reaches the JS engine.
+from ._generated.taxonomy import (
+    RAIL_WEIGHT as _RAIL_WEIGHT,
+    RAIL_TEXT as _RAIL_TEXT,
+    SENDER_BRANDS as _BRANDS,
+)
 
 # ---- Compile once ---------------------------------------------------------
 _FAMILIES = [(f, [re.compile(p, re.I) for p in f["patterns"]]) for f in FAMILIES]
 _RAILS = {k: re.compile(v, re.I) for k, v in PAYMENT_RAILS.items()}
 _TACTICS = {k: (re.compile(v[0], re.I), v[1], v[2], v[3]) for k, v in TACTIC_SIGNALS.items()}
-
-_RAIL_WEIGHT = {"gift_card": 0.42, "crypto": 0.38, "wire": 0.32, "p2p_app": 0.30,
-                "prepaid": 0.36, "bank_details": 0.35, "otp": 0.50, "remote_access": 0.50,
-                "credential_harvest": 0.46, "premium_rate_call": 0.34}
-_RAIL_TEXT = {
-    "gift_card": ("Asks for payment in gift cards — a hallmark of scams; no real business is paid this way.",
-                  "מבקש תשלום בכרטיסי מתנה — סימן מובהק להונאה; אף עסק אמיתי לא מקבל תשלום כך."),
-    "crypto": ("Wants payment in cryptocurrency, which is fast and irreversible — a scammer favourite.",
-               "רוצה תשלום בקריפטו, שהוא מהיר ובלתי הפיך — מועדף על רמאים."),
-    "wire": ("Pushes a wire transfer (Western Union / bank wire) that can't be recalled once sent.",
-             "דוחף העברה בנקאית (ווסטרן יוניון / העברה) שלא ניתן לבטל לאחר השליחה."),
-    "p2p_app": ("Requests payment via an instant app (Zelle, Venmo, Cash App) where money can't be recovered.",
-                "מבקש תשלום דרך אפליקציה מיידית (זל, וונמו) שבה לא ניתן לשחזר כסף."),
-    "prepaid": ("Asks for prepaid or reload cards — untraceable, a classic scam payment method.",
-                "מבקש כרטיסים נטענים מראש — בלתי ניתנים למעקב, שיטת תשלום קלאסית בהונאות."),
-    "bank_details": ("Asks for full card or online-banking details — never share these.",
-                     "מבקש פרטי כרטיס מלאים או בנקאות מקוונת — לעולם אל תשתף אותם."),
-    "otp": ("Asks for a one-time / verification code — the key to your account. Never share it.",
-            "מבקש קוד חד-פעמי / אימות — המפתח לחשבון שלך. לעולם אל תשתף."),
-    "remote_access": ("Wants you to install remote-access software or share your screen — this hands over your device.",
-                      "רוצה שתתקין תוכנת גישה מרחוק או תשתף מסך — זה מוסר את המכשיר שלך."),
-    "credential_harvest": ("Asks you to reveal your password or login — never share these; real staff never ask.",
-                           "מבקש שתחשוף את הסיסמה או ההתחברות שלך — לעולם אל תשתף; גורם אמיתי לעולם לא מבקש."),
-    "premium_rate_call": ("Pushes you to call or text a premium-rate number, which charges you just for responding.",
-                          "דוחף אותך להתקשר או לשלוח הודעה למספר יקר במיוחד, שגובה תשלום רק על התגובה."),
-}
-
-# Brands checked against sender addresses. Only names of 5+ characters are used
-# for substring matching — short ones ("ups", "irs", "dhl") appear inside too
-# many ordinary words ("groups", "first") and generic words ("discount") flag
-# innocent senders, so they are excluded here and handled by URL intelligence.
-_BRANDS = ["paypal", "apple", "microsoft", "amazon", "google", "netflix", "facebook",
-           "whatsapp", "fedex", "barclays", "chase",
-           "wellsfargo", "leumi", "hapoalim", "binance", "coinbase"]
 
 
 def _match_families(text: str):
@@ -67,7 +44,17 @@ def _match_families(text: str):
         if hits:
             score = min(0.9, f["base_weight"] * (1 + 0.15 * (hits - 1)))
             out.append((f, round(score, 3), hits))
-    out.sort(key=lambda x: x[1], reverse=True)
+    # Highest score first, ties broken by family id (ascending). The tie-break is
+    # STATED, not inherited: this used to be a stable sort on score alone, so two
+    # families scoring exactly equal were ranked by whatever order they happened
+    # to be written in inside fraud_taxonomy.py. That made the classification of a
+    # tied message — "Enter your seed phrase" scores 0.5 as both crypto_giveaway
+    # and wallet_drainer — an accident of file layout, silently re-decidable by
+    # anyone reordering the source. Ranking by id is arbitrary too, but it is
+    # arbitrary ON PURPOSE, identical in both engines, and stable under any
+    # future re-ordering of the data. Pinned by test_tie_break_* in
+    # tests/test_detection.py; if you change this rule, change those with it.
+    out.sort(key=lambda x: (-x[1], x[0]["id"]))
     return out
 
 
