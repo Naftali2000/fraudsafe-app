@@ -34,7 +34,9 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. The harness fails CI if EN or HE FPR exceeds 4% or critical-family recall drops below 95%, evaluated per-language independently
   3. The harness fails any DANGER or CAUTION verdict that carries no human-readable evidence token
   4. `pip-audit` (or equivalent) runs in CI with a visible pass/fail status and no `|| true` swallow
-**Plans**: TBD
+**Plans**: 2 plans
+  - [ ] 01-01-PLAN.md — CI enforcement structure (3 named gate jobs + HIGH/CRITICAL pip-audit) & branch-protection doc [GATE-01, GATE-04]
+  - [ ] 01-02-PLAN.md — Harness per-language EN/HE budgets + evidence-grounding gate [GATE-02, GATE-03]
 
 ### Phase 2: Single Source of Truth Detection Data
 **Goal**: Detection knowledge lives in one schema-validated dataset compiled deterministically to Python and JS, so Python↔JS drift becomes structurally impossible and all downstream engine work consumes generated artifacts.
@@ -146,7 +148,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. CI Eval-Gate Enforcement | 0/TBD | Not started | - |
+| 1. CI Eval-Gate Enforcement | 0/2 | Not started | - |
 | 2. Single Source of Truth Detection Data | 0/TBD | Not started | - |
 | 3. Calibration & Corpus | 0/TBD | Not started | - |
 | 4. Compact ML Signal | 0/TBD | Not started | - |
