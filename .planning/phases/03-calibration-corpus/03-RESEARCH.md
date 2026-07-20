@@ -11,7 +11,7 @@
 
 **A. Corpus sourcing** *(user-directed; sourcing is CLOSED — do NOT re-research where data comes from)*
 - **D-01** — Grow the corpus from REAL, human-labeled scam text, mapped onto the FraudSafe family taxonomy by a **human confirmer**. The current engine may SUGGEST a label; it never assigns the ground-truth label.
-- **D-02** — EN sources (real, licensed): Mendeley "SMS Phishing Dataset" (**CC BY 4.0**, 638 smishing + 489 spam + 4,844 ham — anchor); UCI SMS Spam Collection (supplemental ham/spam); SpamShield (**CC BY 4.0**, 149K/23 langs — use the **real-sourced English/Arabic portion only; the ~20% synthetic rows are model-derived and MUST NOT be used as ground truth**, CALIB-05 forbids it); Nazario + MeAJOR + aggregated email sets (verify per-source license). **CC BY 4.0 requires attribution** (credit in `detection-data/LANDSCAPE.md` and/or a `NOTICE` file). **Do NOT bulk-ingest — sample** to hold EN:HE balance and per-family representativeness.
+- **D-02** — EN sources (real, licensed): Mendeley "SMS Phishing Dataset" (**CC BY 4.0**, 638 smishing + 489 spam + 4,844 ham — anchor); UCI SMS Spam Collection (supplemental ham/spam); SpamShield (**CC BY 4.0**, 149K/23 langs — use the **real-sourced English/Arabic portion only; the ~20% synthetic rows are model-derived and MUST NOT be used as ground truth**, CALIB-05 forbids it); Nazario + MeAJOR + aggregated email sets (verify per-source license). **(SUPERSEDED 2026-07-20: SpamShield + Nazario dropped for commercial-licensing; EN = Mendeley + UCI only.)** **CC BY 4.0 requires attribution** (credit in `detection-data/LANDSCAPE.md` and/or a `NOTICE` file). **Do NOT bulk-ingest — sample** to hold EN:HE balance and per-family representativeness.
 - **D-03** — HE sources (no dataset exists anywhere; hand-assemble with provenance): Israel Post phishing pages, gov.il / Israel Police impersonation page, Israel Tax Authority warnings, Ynet/ICE coverage, INCD impersonation mix. Each HE case carries `provenance` + source URL; reconstructed wording is **never** shown to a user as captured (D-12). Manual curation is a real budgeted cost.
 - **D-04** — The human confirmer is named; **family + channel labels are a human judgment**, never the engine's. Scrub PII from benign/ham before it enters the repo; scam artifacts (scammer URL/phone/wallet) are the signal and stay.
 
@@ -161,7 +161,7 @@ The load-bearing finding: **add no new runtime or test-path dependency.** The en
    GATES (CI):  drift = re-run fit --check ⇒ byte-identical calibration.yaml (git diff --exit-code)
                 budget = eval_harness reads calibration ⇒ FPR/recall on HELD-OUT slice (per language)
 ```
-`*` SpamShield: real-sourced rows only; the ~20% synthetic rows are excluded (CALIB-05 forbids model-derived labels) `[CITED: 03-CONTEXT.md D-02]`.
+`*` SpamShield: real-sourced rows only; the ~20% synthetic rows are excluded (CALIB-05 forbids model-derived labels) `[CITED: 03-CONTEXT.md D-02]`. **(SUPERSEDED 2026-07-20: SpamShield + Nazario dropped for commercial-licensing; EN = Mendeley + UCI only.)**
 
 ### Recommended Project Structure (additive to the repo)
 ```
@@ -539,7 +539,7 @@ def set_training_consent(device_id, on: bool):
 
 ## Environment Availability
 
-The fitting/clustering/version code and the whole test suite are **offline and deterministic** (no external dependency). The only network touch is a **one-time, human-run dataset download** at ingest time (Mendeley/UCI/SpamShield/Nazario), which is tooling, NOT the test path — the committed `corpus.py` carries the sampled, confirmed cases, so CI never fetches anything.
+The fitting/clustering/version code and the whole test suite are **offline and deterministic** (no external dependency). The only network touch is a **one-time, human-run dataset download** at ingest time (Mendeley + UCI only — SpamShield/Nazario dropped 2026-07-20 for commercial-licensing), which is tooling, NOT the test path — the committed `corpus.py` carries the sampled, confirmed cases, so CI never fetches anything.
 
 | Dependency | Required By | Available | Version | Fallback |
 |------------|------------|-----------|---------|----------|
@@ -547,7 +547,7 @@ The fitting/clustering/version code and the whole test suite are **offline and d
 | `PyYAML` | Compile `calibration.yaml` (build-time) | ✓ | 6.0.3 pinned | — |
 | `jsonschema` | Validate `calibration.schema.json` (build-time) | ✓ | 4.26.0 pinned | — |
 | `cryptography` (Fernet) | Encrypt review queue | ✓ | 48.0.1 pinned | Degrades to plaintext + "reduced" (existing behavior) — but the queue holds message content, so prefer failing closed here. |
-| Dataset files (Mendeley/UCI/SpamShield/Nazario) | Corpus ingest (one-time, human) | ✗ (not in repo) | — | Download per the D-02 URLs; ingest offline; commit only the sampled+confirmed cases. Not on the CI path. |
+| Dataset files (Mendeley + UCI only — SpamShield/Nazario dropped 2026-07-20, commercial-licensing) | Corpus ingest (one-time, human) | ✗ (not in repo) | — | Download per the D-02 URLs; ingest offline; commit only the sampled+confirmed cases. Not on the CI path. |
 | Node 20 | JS-artifact parity check (if calibration adds to parity) | ✓ | 20 in CI `[VERIFIED: ci.yml]` | Calibration is Python-runtime-only; no JS emit needed unless thresholds are shared with the on-device JS engine (they are not this phase). |
 
 **Missing dependencies with no fallback:** none block execution — the datasets are a human ingest step, not a build/test dependency.

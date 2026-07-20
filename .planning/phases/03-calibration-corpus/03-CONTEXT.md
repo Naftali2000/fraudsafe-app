@@ -32,8 +32,7 @@ Deep research on 2026-07-20 (documented in DISCUSSION-LOG) established a clear E
 - **D-02 — EN sources (real, licensed):**
   - **SMS:** Mendeley "SMS Phishing Dataset for ML and Pattern Recognition" — **CC BY 4.0**, 638 smishing + 489 spam + 4,844 ham. The *smishing* subset is real scam text; ham gives benign hard-negatives. Anchor source.
   - **SMS (supplemental):** UCI SMS Spam Collection — more ham/spam volume.
-  - **Multilingual:** SpamShield — **CC BY 4.0**, 149K msgs / 23 langs, labels {phishing, scam, crypto, marketing, giveaway, promo, adult, job_scam}. Use the **real-sourced** English (and regionally-relevant Arabic) portion only — **~20% is synthetically generated (paraphrase/translation/back-translation); the synthetic rows must NOT be used as ground truth** (they are model-derived, which CALIB-05 forbids).
-  - **Email channel:** Nazario Phishing Corpus (~4,572 hand-screened phishing emails) + MeAJOR Corpus + the aggregated multi-source sets (Nazario + Nigerian Fraud + TREC-05/06/07 + Enron Fraud). Verify per-source license before ingest; email extends channel coverage beyond SMS.
+  - **SpamShield and Nazario/MeAJOR were dropped 2026-07-20** for commercial-licensing reasons (the product is for-profit, so only directly-verified CC BY 4.0 sources are committed — SpamShield's CC BY 4.0 is only secondarily attested and it aggregates community datasets whose individual licenses aren't clear; Nazario states no commercial license). The email channel they'd have covered is deferred to the beta-captured corpus.
   - **CC BY 4.0 requires attribution** → credit sources in `detection-data/LANDSCAPE.md` and/or a `NOTICE` file. **Do NOT bulk-ingest** — sample to hold EN:HE balance and per-family representativeness (see the risk note under D-05-fit).
 
 - **D-03 — HE sources (no dataset exists; hand-assemble from authoritative documented campaigns, with provenance):**
@@ -99,8 +98,7 @@ Deep research on 2026-07-20 (documented in DISCUSSION-LOG) established a clear E
 ### External data sources (real, licensed) — verified 2026-07-20
 - Mendeley SMS Phishing Dataset (CC BY 4.0) — `https://data.mendeley.com/datasets/f45bkkt8pr/1` (638 smishing + 489 spam + 4,844 ham). **Attribution required.**
 - UCI SMS Spam Collection — `https://archive.ics.uci.edu/dataset/228/sms+spam+collection`.
-- SpamShield multilingual (CC BY 4.0, HuggingFace) — 149K/23 langs; **Hebrew NOT included; ~20% synthetic — exclude synthetic rows from ground truth.**
-- Nazario Phishing Corpus + MeAJOR Corpus + aggregated multi-source email sets (verify per-source license) — email-channel scam.
+- ~~SpamShield / Nazario / MeAJOR~~ — **DROPPED 2026-07-20 for commercial-licensing reasons** (product is for-profit; only directly-verified CC BY 4.0 sources committed). EN = Mendeley + UCI only.
 - HE (no dataset — cite per case): Israel Post phishing pages (israelpost.co.il), gov.il/Israel Police Israel-Post SMS impersonation page, Israel Tax Authority warnings, Ynet/ICE consumer coverage, INCD (impersonation mix + 119 hotline).
 - MAFAT Hebrew/Arabic NLP hub — `https://resources.nnlp-il.mafat.ai/` — lead to re-check for any Hebrew asset (not currently a scam dataset).
 
