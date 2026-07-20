@@ -173,3 +173,14 @@ Added to `deferred-items.md` as **D-ITEM-7**: a genuine *final-demand* toll noti
 |------|---------|
 | `b560241` | `feat(02-07): report the matched sub-campaign as Verdict.fraud_variant` |
 | `ae7c777` | `feat(02-07): il_toll_kvish6 — the Israeli toll wave, with Carmel Tunnels and Pango` |
+
+## Self-Check: PASSED
+
+All 11 claimed files exist on disk; all 3 claimed commits resolve in `git log`.
+Compiled artifact confirms `il_toll_kvish6` at base_weight 0.46,
+`impersonation:government`, regions `[IL]`, 3 variants
+(`carmel_tunnels`, `kvish6_enforcement_pressure`, `pango`) folded into 4 family
+patterns, and `examples[].provenance = reconstructed`. Gates re-run at `d97f1fe`:
+`eval_harness` PASS, `test_detection` 68/68, `test_compiler` 8 checks,
+`test_schema_contracts` PASS, `test_verdict_quality` PASS (63 strings),
+`check_js_artifact` PASS (48 families, 149 regexes), drift gate clean.

@@ -120,3 +120,24 @@ dedicated follow-up task; **not** fixed inside the plan that found them.
   names (`mizrahi`, `discount`, `max`, `cal`) were kept out of it in 02-06.
 - **Recommended follow-up:** Phase 3 — decide whether an uncorroborated sender-name mismatch should
   reach the danger floor, or whether it belongs just below it at ~0.35.
+
+## D-ITEM-7 — a genuine toll FINAL DEMAND still reaches DANGER on a real .il link
+
+- **Found during:** Plan 02-07, Task 2 (pricing the `il_toll_kvish6` patterns against a real
+  Derech Eretz notice).
+- **What:** the family requires toll identity + a debt claim + PRESSURE, which correctly clears a
+  routine overdue notice ("קיים חוב פתוח בחשבונך ... אזור האישי: https://www.kvish6.co.il" →
+  SAFE, 0.000, zero signals). But a genuine **final demand** — one that legitimately says
+  `הועבר להוצאה לפועל` or `יועבר לגבייה` — satisfies all three parts. At base_weight 0.46, which is
+  above `CRITICAL_WEIGHT`, that is DANGER unaided, and `il_official_domain` cannot rescue it
+  because a real `.il` link is exactly what suppresses the anchor.
+- **Why not fixed here:** the honest fix is to let a trusted `.il` link DAMP the family the way it
+  already damps the anchor — a new suppression path in the scoring layer, not a pattern edit. That
+  is a fusion change touching every IL family, and D-02 reserves scoring/threshold work for Phase 3.
+  Narrowing the pressure list to same-day deadlines only would drop the enforcement wording that is
+  the 2025 wave's documented signature, trading a rare false alarm for a common miss.
+- **Scope, honestly:** far narrower than the routine-bill case that 02-07 did fix. A final demand
+  by SMS is rarer than a monthly bill, and a user who verifies it is not badly served.
+- **Recommended follow-up:** Phase 3 — a general "an all-links-trusted `.il` message damps IL
+  impersonation families by N" rule, priced against the larger corpus, with this case added as a
+  benign hard negative at the same time.
