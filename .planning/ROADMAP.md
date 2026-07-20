@@ -88,7 +88,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [ ] 03-03-PLAN.md — Corpus provenance schema + leakage-safe campaign split machinery [CALIB-05]
   - [ ] 03-04-PLAN.md — Orchestrator: score() seam + read calibration + stamp versions + honesty gate [CALIB-01, CALIB-02]
   - [ ] 03-05-PLAN.md — Operator review + export CLI (queue -> human confirm -> corpus) [LEARN-01, CALIB-05]
-  - [ ] 03-06-PLAN.md — HE corpus hand-curation (benign hard-negatives -> ~80, scams proportional) [CALIB-05]
+  - [ ] 03-06-PLAN.md — Hebrew kept as-is (~64); HE growth deferred to beta-capture (LEARN-01); verify budget holds [CALIB-05]
   - [ ] 03-07-PLAN.md — EN corpus growth via licensed-dataset ingestion (-> >=500 total) [CALIB-05]
   - [ ] 03-08-PLAN.md — Fit + validate budget + behavioural-diff + CI drift gate [CALIB-01, CALIB-05]
 

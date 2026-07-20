@@ -10,7 +10,7 @@ Phase 3 turns hand-tuned constants into fitted, versioned, leakage-safe data, an
 
 1. **Calibration (CALIB-01):** `DANGER_T` / `CAUTION_T` (and, if it holds the budget, fusion weights) stop being code constants in `backend/detection/orchestrator.py` and become values *fitted* against the labeled corpus, stored in a versioned `calibration.yaml`.
 2. **Versioning (CALIB-02):** every `Verdict` is stamped with the `ruleset_version` and `model_version` that produced it.
-3. **Corpus (CALIB-05):** the eval corpus grows from **265 cases (201 EN / 64 HE)** to **≥500 human-confirmed EN+HE labeled cases**, split by campaign/template family, with time-based and novelty holdout slices — labels never derived solely from the current engine.
+3. **Corpus (CALIB-05):** the eval corpus grows from **265 cases (201 EN / 64 HE)** to **≥500 human-confirmed EN+HE labeled cases**, split by campaign/template family, with time-based and novelty holdout slices — labels never derived solely from the current engine. **HE stays at its current ~64 (user decision 2026-07-20: "keep what we have for the Hebrew, train as we go"); the ≥500 is EN-carried (EN → ~436). The EN:HE imbalance is a deliberate, accepted deferral — the Hebrew slice grows via the LEARN-01 beta-capture pipeline as real HE traffic arrives.**
 4. **Beta-capture foundation (NEW — user-directed 2026-07-20, pulls LEARN-01 forward):** a consented capture → encrypted review queue → human-confirmed → corpus-export pipeline, so real messages seen during beta grow the corpus. This is the *foundation* the Phase 7 continuous-learning loop later extends — same substrate, not a throwaway.
 
 **Explicitly OUT of scope (later phases, do NOT build here):**
@@ -33,15 +33,15 @@ Deep research on 2026-07-20 (documented in DISCUSSION-LOG) established a clear E
   - **SMS:** Mendeley "SMS Phishing Dataset for ML and Pattern Recognition" — **CC BY 4.0**, 638 smishing + 489 spam + 4,844 ham. The *smishing* subset is real scam text; ham gives benign hard-negatives. Anchor source.
   - **SMS (supplemental):** UCI SMS Spam Collection — more ham/spam volume.
   - **SpamShield and Nazario/MeAJOR were dropped 2026-07-20** for commercial-licensing reasons (the product is for-profit, so only directly-verified CC BY 4.0 sources are committed — SpamShield's CC BY 4.0 is only secondarily attested and it aggregates community datasets whose individual licenses aren't clear; Nazario states no commercial license). The email channel they'd have covered is deferred to the beta-captured corpus.
-  - **CC BY 4.0 requires attribution** → credit sources in `detection-data/LANDSCAPE.md` and/or a `NOTICE` file. **Do NOT bulk-ingest** — sample to hold EN:HE balance and per-family representativeness (see the risk note under D-05-fit).
+  - **CC BY 4.0 requires attribution** → credit sources in `detection-data/LANDSCAPE.md` and/or a `NOTICE` file. **Do NOT bulk-ingest** — sample to hold per-family representativeness (the EN:HE imbalance is now an accepted deferral — HE grows via capture, see D-03; risk note under D-05-fit).
 
-- **D-03 — HE sources (no dataset exists; hand-assemble from authoritative documented campaigns, with provenance):**
+- **D-03 — HE stays as-is; growth is capture-driven (REVISED 2026-07-20).** No Hebrew scam dataset exists anywhere; rather than a large hand-curation, the user chose to keep the current ~64 HE cases and grow the slice via the LEARN-01 beta-capture pipeline ("train as we go"). The existing HE cases keep their provenance; the documented sources below remain the provenance record for them (and for any minimal fit-insurance buffer):
   - **Israel Post** publishes actual fake-SMS examples on its official phishing-warning pages (israelpost.co.il) — authoritative, citable.
   - **gov.il / Israel Police** page on Israel-Post SMS impersonation — official examples.
   - **Israel Tax Authority** phishing warnings (and reputable secondary coverage) with documented example wording.
   - **Ynet / ICE** and similar consumer coverage showing real scam SMS text/screenshots.
   - **INCD** — source of record for the impersonation mix (Kvish 6 19.5%, banks 12%, Israel Post 10%, Tax Authority 3.25%, El Al 3%; report to the 119 hotline). No downloadable corpus.
-  - Each HE case carries `provenance` + a source URL; reconstructed wording is **never** shown to a user as captured (D-12). This is manual curation — a real effort/time cost the plan must budget.
+  - Each HE case carries `provenance` + a source URL; reconstructed wording is **never** shown to a user as captured (D-12). The large hand-curation is DROPPED (user decision 2026-07-20) — HE grows via beta-capture; only a minimal HE-benign fit-insurance buffer (≤ ~50 total) may be added if the n=35 FPR knife-edge needs slack.
 
 - **D-04 — The "human confirmer" is named, and family/channel labels are a human judgment.** Public-dataset labels are human-confirmed only at the coarse scam/ham/smishing level; mapping each case to a **specific FraudSafe family + channel** is a separate labeling decision a human (the user or a designated reviewer) confirms — never the engine. Scrub PII from benign/ham samples before they enter the repo (privacy is a core promise; scam artifacts like the scammer's URL/phone are the signal and stay).
 
