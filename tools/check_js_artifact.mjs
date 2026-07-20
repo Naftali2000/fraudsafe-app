@@ -115,6 +115,33 @@ for (const want of parity.rails) {
   eq(T.RAIL_WEIGHT[want.id], want.weight, `rail ${want.id}: weight`);
 }
 
+/* ---- 3b. the full indicator registry, non-rail half included --------------
+ * A url/struct indicator carries a named `heuristic` and its `params` instead of
+ * a regex. `params` is not metadata: it holds the brand-token lexicons and the
+ * trusted `.il` suffix list — the actual detection data — so it is compared
+ * byte-for-byte, key order included. If the on-device engine and the server
+ * disagree about which Hebrew tokens name Israel Post, that is a scam one of
+ * them catches and the other does not (DATA-05). */
+eq(Object.keys(T.INDICATORS || {}).length, parity.indicators.length, "indicator count");
+for (const want of parity.indicators) {
+  const got = (T.INDICATORS || {})[want.id];
+  if (!got) {
+    fail(`indicator ${want.id}: missing from taxonomy.js`);
+    continue;
+  }
+  const where = `indicator ${want.id}`;
+  eq(got.kind, want.kind, `${where}: kind`);
+  eq(got.weight, want.weight, `${where}: weight`);
+  eq(got.heuristic ?? null, want.heuristic ?? null, `${where}: heuristic`);
+  eq(JSON.stringify(got.params ?? null), JSON.stringify(want.params ?? null),
+     `${where}: params (this is detection data, not metadata)`);
+  if (want.pattern_js === null) {
+    eq(got.re, null, `${where}: re (a heuristic indicator carries no regex)`);
+  } else {
+    sameRegex(checkRegex(got.re, where), want.pattern_js, want.flags_js, where);
+  }
+}
+
 /* ---- 4. tactic levers ----------------------------------------------------- */
 eq(Object.keys(T.TACTIC_SIGNALS).length, parity.tactics.length, "tactic count");
 for (const want of parity.tactics) {

@@ -2069,6 +2069,40 @@ INDICATORS = {
         'evidence_en': 'Asks for full card or online-banking details — never share these.',
         'evidence_he': 'מבקש פרטי כרטיס מלאים או בנקאות מקוונת — לעולם אל תשתף אותם.'
     },
+    'bank_transfer_il': {
+        'kind': 'struct',
+        'weight': 0.15,
+        'regex': None,
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': 'il_iban_with_beneficiary_swap',
+        'params': {
+            'swap_tokens': [
+                'bank details have changed',
+                'banking details have changed',
+                'account details have changed',
+                'payment details have changed',
+                'updated our bank details',
+                'updated bank details',
+                'change of bank account',
+                'new bank account',
+                'new account details',
+                'remit to the new account',
+                'pay into the new account',
+                'update the beneficiary',
+                'change the beneficiary',
+                'פרטי החשבון שלנו השתנו',
+                'פרטי הבנק השתנו',
+                'שינוי פרטי חשבון',
+                'חשבון בנק חדש',
+                'לחשבון החדש',
+                'עדכן את פרטי החשבון',
+                'עדכון פרטי חשבון'
+            ]
+        },
+        'evidence_en': 'Gives a new Israeli bank account and asks you to send the money there instead.',
+        'evidence_he': 'נותן חשבון בנק ישראלי חדש ומבקש להעביר אליו את הכסף במקום.'
+    },
     'credential_harvest': {
         'kind': 'rail',
         'weight': 0.46,
@@ -2101,6 +2135,77 @@ INDICATORS = {
         'params': None,
         'evidence_en': 'Asks for payment in gift cards — a hallmark of scams; no real business is paid this way.',
         'evidence_he': 'מבקש תשלום בכרטיסי מתנה — סימן מובהק להונאה; אף עסק אמיתי לא מקבל תשלום כך.'
+    },
+    'il_official_domain': {
+        'kind': 'url',
+        'weight': 0.35,
+        'regex': None,
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': 'brand_claims_il_body_but_link_not_il',
+        'params': {
+            'brands': {
+                'israelpost': ['דואר ישראל', 'israel post', 'israelpost'],
+                'taxauthority': ['רשות המסים', 'רשות המיסים', 'מס הכנסה', 'israel tax authority'],
+                'bituachleumi': [
+                    'ביטוח לאומי',
+                    'בטוח לאומי',
+                    'המוסד לביטוח לאומי',
+                    'bituach leumi',
+                    'bituah leumi'
+                ],
+                'kvish6': ['כביש 6', 'כביש שש', 'דרך ארץ', 'מנהרות הכרמל', 'kvish 6', 'highway 6'],
+                'police': ['משטרת ישראל', 'המשטרה הישראלית', 'israel police'],
+                'bank': [
+                    'בנק לאומי',
+                    'בנק הפועלים',
+                    'בנק דיסקונט',
+                    'בנק מזרחי',
+                    'מזרחי טפחות',
+                    'הבנק הבינלאומי',
+                    'הבינלאומי',
+                    'דיסקונט',
+                    'ישראכרט',
+                    'מקס',
+                    'כאל',
+                    'bank leumi',
+                    'bank hapoalim',
+                    'bank discount',
+                    'mizrahi tefahot',
+                    'isracard'
+                ]
+            },
+            'trusted_suffixes': ['.gov.il', '.muni.il', '.idf.il', '.ac.il', '.co.il', '.org.il', '.net.il', '.il']
+        },
+        'evidence_en': 'Says it is from an official Israeli body, but the link does not go to an official .il address.',
+        'evidence_he': 'מציג את עצמו כגוף רשמי ישראלי, אך הקישור אינו מוביל לכתובת רשמית בסיומת il.'
+    },
+    'il_tracking_format': {
+        'kind': 'struct',
+        'weight': 0.12,
+        'regex': None,
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': 'il_parcel_claim_without_tracking_token',
+        'params': {
+            'brand_tokens': ['דואר ישראל', 'israel post', 'israelpost'],
+            'delivery_tokens': [
+                'חבילה',
+                'חבילת',
+                'חבילתך',
+                'משלוח',
+                'מרכז מיון',
+                'דמי מכס',
+                'parcel',
+                'package',
+                'shipment',
+                'delivery'
+            ],
+            'tracking_len': 13,
+            'requires_url': True
+        },
+        'evidence_en': 'Claims to be about an Israel Post parcel but has no valid 13-character tracking number.',
+        'evidence_he': 'טוען שמדובר בחבילה של דואר ישראל אך אין בו מספר מעקב תקין באורך 13 תווים.'
     },
     'otp': {
         'kind': 'rail',
@@ -2156,6 +2261,20 @@ INDICATORS = {
         'params': None,
         'evidence_en': 'Wants you to install remote-access software or share your screen — this hands over your device.',
         'evidence_he': 'רוצה שתתקין תוכנת גישה מרחוק או תשתף מסך — זה מוסר את המכשיר שלך.'
+    },
+    'sms_sender_id_untrust': {
+        'kind': 'struct',
+        'weight': 0.0,
+        'regex': None,
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': 'sender_display_name_is_not_authoritative',
+        'params': {
+            'may_reduce_risk': False,
+            'spoofable_channels': ['text', 'call', 'email']
+        },
+        'evidence_en': 'The sender name shown on a text can be faked, so it is not treated as proof of who sent it.',
+        'evidence_he': 'שם השולח שמוצג בהודעה ניתן לזיוף, ולכן אינו נחשב הוכחה לזהות השולח.'
     },
     'wire': {
         'kind': 'rail',

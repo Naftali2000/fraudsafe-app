@@ -958,6 +958,25 @@ def emit_js(model: dict) -> str:
             repr(t["weight"]), _jsstr(t["evidence_en"]), _jsstr(t["evidence_he"])))
     lines.append("  };")
     lines.append("")
+    lines.append("  // The full indicator registry — the non-rail half included (kind url /")
+    lines.append("  // struct / linguistic). Those carry a named `heuristic` and its `params`")
+    lines.append("  // instead of a regex, because a conjunction (\"an official-brand claim AND a")
+    lines.append("  // link that is not .il\") or an ABSENCE (\"a parcel claim with NO tracking")
+    lines.append("  // number\") cannot be expressed as one search(). The params are the tuning:")
+    lines.append("  // brand token lexicons, trusted domain suffixes, weights. They are emitted")
+    lines.append("  // here so the on-device engine reads the SAME lexicon the server does — a")
+    lines.append("  // heuristic whose data lived only in Python would be a scam the server")
+    lines.append("  // catches and the phone does not (DATA-05).")
+    lines.append("  const INDICATORS = {")
+    for i in model["indicators"]:
+        row = {"kind": i["kind"], "weight": i["weight"], "target": i["target"],
+               "heuristic": i["heuristic"], "params": i["params"],
+               "en": i["evidence_en"], "he": i["evidence_he"]}
+        body = ", ".join("%s: %s" % (_jsstr(k), _jsval(v, 2)) for k, v in row.items())
+        pattern = (_js_regex(i["regex"], i["flags"]) if i["regex"] else "null")
+        lines.append("    %s: { re: %s, %s }," % (_jsstr(i["id"]), pattern, body))
+    lines.append("  };")
+    lines.append("")
     lines.append("  // Lever metadata (same source as the Python TACTIC_META). `supersedes` is")
     lines.append("  // load-bearing: a fired lever listed here by another fired lever must be")
     lines.append("  // dropped before fusion, or one sentence is counted twice.")
@@ -999,8 +1018,8 @@ def emit_js(model: dict) -> str:
     lines.append("  };")
     lines.append("")
     lines.append("  return deepFreeze({ SOURCE_VERSIONS, FAMILIES, FAMILY_BY_ID, PAYMENT_RAILS,")
-    lines.append("    RAIL_WEIGHT, RAIL_TEXT, TACTIC_SIGNALS, TACTIC_META, SENDER_BRANDS,")
-    lines.append("    URL_BRANDS, NORMALIZE, CATEGORIES });")
+    lines.append("    RAIL_WEIGHT, RAIL_TEXT, INDICATORS, TACTIC_SIGNALS, TACTIC_META,")
+    lines.append("    SENDER_BRANDS, URL_BRANDS, NORMALIZE, CATEGORIES });")
     lines.append("})();")
     lines.append("")
     lines.append("if (typeof module !== \"undefined\" && module.exports) {")
@@ -1045,6 +1064,20 @@ def emit_parity(model: dict) -> str:
              "pattern_js": to_js_regex(t["match"][0]["pattern"]),
              "flags_js": js_flags(t["match"][0]["flags"])}
             for t in model["tactics"]],
+        # The whole indicator registry, rails included, so the non-rail half is
+        # covered too. `params` rides along VERBATIM and is compared byte-for-byte
+        # by both check scripts: it is where the brand-token lexicons and the
+        # trusted `.il` suffix list live, so a params drift is a detection drift,
+        # not a metadata one. `heuristic` is carried for the same reason — the two
+        # runtimes must agree on WHICH code implements an indicator, not just on
+        # its weight.
+        "indicators": [
+            {"id": i["id"], "kind": i["kind"], "weight": i["weight"],
+             "heuristic": i["heuristic"], "params": i["params"],
+             "pattern_py": i["regex"],
+             "pattern_js": to_js_regex(i["regex"]) if i["regex"] else None,
+             "flags_js": js_flags(i["flags"])}
+            for i in model["indicators"]],
         # Ordered, because order is behavior in both consumers (see _build_brands).
         # Carried here so the Node check proves the JS artifact has the same list
         # in the same order the Python artifact does — a set comparison would miss

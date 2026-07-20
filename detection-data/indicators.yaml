@@ -121,6 +121,117 @@ indicators:
       en: 'Pushes a wire transfer (Western Union / bank wire) that can''t be recalled once sent.'
       he: 'דוחף העברה בנקאית (ווסטרן יוניון / העברה) שלא ניתן לבטל לאחר השליחה.'
 
+  # ---- Israel-specific tells (plan 02-06) -----------------------------------
+  # These four are NOT rails. They carry a named `heuristic` instead of a regex,
+  # because each needs a conjunction or an ABSENCE that a single search() cannot
+  # express: "an official-brand claim AND a link that is not .il", "a parcel claim
+  # and NO tracking token". The tuning stays here as DATA (token lexicons, the
+  # trusted-suffix list, the weights); only the fixed matching idiom lives in code.
+  #
+  # WHY TOKEN LISTS AND NOT REGEXES IN `params`: the compiler lints `regex:` for
+  # Python-vs-JS portability (D-07), but it cannot lint an arbitrary string buried
+  # in `params`. A Hebrew token wrapped in an ASCII \b there would drift silently -
+  # exactly the failure this directory exists to prevent. So params carry plain
+  # tokens, and url_intel/engine wrap each one in the explicit, portable boundary
+  # form `(?<![א-ת])…(?![א-ת])` that D-07 requires. See url_intel._token_re().
+
+  - id: il_official_domain
+    # The #1 tell every Israeli authority publishes: a message claiming an Israeli
+    # official body whose link is NOT on a .il address. Fires only on the
+    # CONJUNCTION (brand claim + off-.il link), which is what keeps it FPR-safe -
+    # an ordinary .co.il link from a real body suppresses it entirely.
+    kind: url
+    weight: 0.35
+    heuristic: brand_claims_il_body_but_link_not_il
+    params:
+      # Ordered, first-match-wins (same convention as the brand lists below): the
+      # scan short-circuits on the first token that matches, so the order is what
+      # makes the scan deterministic. The evidence sentence is deliberately
+      # brand-neutral, so re-ordering changes cost, never the wording a user sees.
+      # Every token is matched with explicit Hebrew/ASCII boundaries, never as a
+      # bare substring - מקס ("Max") is a substring of מקסים ("lovely") and כאל
+      # ("Cal") of כאלה ("such"), so a substring match here would flag ordinary
+      # Hebrew. The short/ambiguous card issuers appear ONLY here, as Hebrew
+      # tokens, and never in the English substring brand list.
+      brands:
+        israelpost: ['דואר ישראל', 'israel post', 'israelpost']
+        taxauthority: ['רשות המסים', 'רשות המיסים', 'מס הכנסה', 'israel tax authority']
+        bituachleumi: ['ביטוח לאומי', 'בטוח לאומי', 'המוסד לביטוח לאומי', 'bituach leumi', 'bituah leumi']
+        kvish6: ['כביש 6', 'כביש שש', 'דרך ארץ', 'מנהרות הכרמל', 'kvish 6', 'highway 6']
+        police: ['משטרת ישראל', 'המשטרה הישראלית', 'israel police']
+        bank: ['בנק לאומי', 'בנק הפועלים', 'בנק דיסקונט', 'בנק מזרחי', 'מזרחי טפחות',
+               'הבנק הבינלאומי', 'הבינלאומי', 'דיסקונט', 'ישראכרט', 'מקס', 'כאל',
+               'bank leumi', 'bank hapoalim', 'bank discount', 'mizrahi tefahot', 'isracard']
+      # A registrable domain ending in any of these is treated as trustworthy for
+      # an Israeli-official claim. '.il' subsumes the rest; the finer entries are
+      # listed so a future tightening (e.g. government brands must be .gov.il) is
+      # a data change here rather than a code change.
+      trusted_suffixes: ['.gov.il', '.muni.il', '.idf.il', '.ac.il', '.co.il', '.org.il', '.net.il', '.il']
+    evidence:
+      en: 'Says it is from an official Israeli body, but the link does not go to an official .il address.'
+      he: 'מציג את עצמו כגוף רשמי ישראלי, אך הקישור אינו מוביל לכתובת רשמית בסיומת il.'
+
+  - id: sms_sender_id_untrust
+    # A GUARD, not a scorer - weight 0 on purpose. The alpha-sender display name
+    # on an Israeli SMS is attacker-controlled (spoofed "דואר ישראל" texts thread
+    # with genuine ones on the phone), so it carries no trust. This indicator
+    # records the invariant the engine enforces: nothing derived from the sender
+    # may ever REDUCE risk. engine._sender_signals reads may_reduce_risk and drops
+    # any non-positive sender signal, so flipping this flag is the only way to
+    # change that behaviour - it cannot be re-introduced by accident.
+    kind: struct
+    weight: 0.0
+    heuristic: sender_display_name_is_not_authoritative
+    params:
+      may_reduce_risk: false
+      spoofable_channels: [text, call, email]
+    evidence:
+      en: 'The sender name shown on a text can be faked, so it is not treated as proof of who sent it.'
+      he: 'שם השולח שמוצג בהודעה ניתן לזיוף, ולכן אינו נחשב הוכחה לזהות השולח.'
+
+  - id: il_tracking_format
+    # A real Israel Post tracking number is 13 straight letters/digits with no
+    # spaces or symbols. A parcel message that names Israel Post, sends you to a
+    # link, and carries NO such token is missing the one thing a genuine notice
+    # always has. Small weight on purpose: this corroborates, it never decides.
+    kind: struct
+    weight: 0.12
+    heuristic: il_parcel_claim_without_tracking_token
+    params:
+      brand_tokens: ['דואר ישראל', 'israel post', 'israelpost']
+      delivery_tokens: ['חבילה', 'חבילת', 'חבילתך', 'משלוח', 'מרכז מיון', 'דמי מכס',
+                        'parcel', 'package', 'shipment', 'delivery']
+      tracking_len: 13
+      # Only judge a message that also hands you a link. A delivery NOTICE with no
+      # link and no tracking number ("your parcel was left by the door") is an
+      # ordinary message, not a scam shape, and must stay silent.
+      requires_url: true
+    evidence:
+      en: 'Claims to be about an Israel Post parcel but has no valid 13-character tracking number.'
+      he: 'טוען שמדובר בחבילה של דואר ישראל אך אין בו מספר מעקב תקין באורך 13 תווים.'
+
+  - id: bank_transfer_il
+    # Israeli IBANs start IL + 2 check digits. An IBAN handed over together with
+    # "our bank details have changed" wording is the beneficiary-swap shape behind
+    # invoice/BEC fraud. The AND is the whole point: an IBAN alone is just an
+    # account number, and "new account" alone is ordinary business language.
+    kind: struct
+    weight: 0.15
+    heuristic: il_iban_with_beneficiary_swap
+    params:
+      swap_tokens: ['bank details have changed', 'banking details have changed',
+                    'account details have changed', 'payment details have changed',
+                    'updated our bank details', 'updated bank details',
+                    'change of bank account', 'new bank account', 'new account details',
+                    'remit to the new account', 'pay into the new account',
+                    'update the beneficiary', 'change the beneficiary',
+                    'פרטי החשבון שלנו השתנו', 'פרטי הבנק השתנו', 'שינוי פרטי חשבון',
+                    'חשבון בנק חדש', 'לחשבון החדש', 'עדכן את פרטי החשבון',
+                    'עדכון פרטי חשבון']
+    evidence:
+      en: 'Gives a new Israeli bank account and asks you to send the money there instead.'
+      he: 'נותן חשבון בנק ישראלי חדש ומבקש להעביר אליו את הכסף במקום.'
+
 
 # ---- brand-impersonation lists (D-03b) --------------------------------------
 # The two brand lists that used to live as Python literals in engine.py and

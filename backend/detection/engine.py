@@ -30,6 +30,7 @@ from ._generated.taxonomy import (
     RAIL_TEXT as _RAIL_TEXT,
     SENDER_BRANDS as _BRANDS,
     TACTIC_META as _TACTIC_META,
+    INDICATORS as _INDICATORS,
 )
 
 # ---- Compile once ---------------------------------------------------------
@@ -113,6 +114,22 @@ def _match_families(text: str):
     return out
 
 
+# sms_sender_id_untrust (T-02-06a). The alpha-sender name on a text is chosen by
+# whoever sent it: Israeli campaigns set it to "דואר ישראל" precisely so their
+# message threads with the genuine ones already in the victim's inbox. So a
+# recognised brand in the sender field is not evidence the message is real, and
+# nothing derived from the sender may ever REDUCE the score.
+#
+# This is enforced rather than merely intended. `_sender_signals` drops any
+# non-positive signal it produced, gated on the SSOT flag below, so re-introducing
+# a "trusted sender" discount takes a deliberate edit to
+# detection-data/indicators.yaml and cannot arrive by accident in a later patch.
+# (The noisy-OR in orchestrator._fuse_confidence clamps at 0 as well — belt and
+# braces, since a subtracting signal would also be wrong there.)
+_SENDER_MAY_REDUCE_RISK = bool(
+    ((_INDICATORS.get("sms_sender_id_untrust") or {}).get("params") or {}).get("may_reduce_risk", False))
+
+
 def _sender_signals(sender: str | None, lang: str) -> list[Signal]:
     sig: list[Signal] = []
     if not sender:
@@ -133,7 +150,19 @@ def _sender_signals(sender: str | None, lang: str) -> list[Signal]:
             sig.append(Signal(detector="sender:suspicious_tld", weight=0.25,
                 text_en="Sender's email domain uses an ending often seen in scams.",
                 text_he="דומיין האימייל של השולח משתמש בסיומת שנפוצה בהונאות."))
+    if not _SENDER_MAY_REDUCE_RISK:
+        sig = [s for s in sig if s.weight > 0]
     return sig
+
+
+# An Israeli IBAN: IL + 2 check digits + the account block, optionally grouped in
+# fours the way people paste them. Matched CASE-SENSITIVELY and on the ORIGINAL
+# text only, never the de-obfuscated copy: normalize._deleet rewrites digits to
+# letters inside alphanumeric runs, so "IL620108…" would arrive here as gibberish.
+_IL_IBAN = re.compile(r"(?<![A-Za-z0-9])IL\d{2}(?:[ -]?[0-9A-Z]){10,30}(?![0-9A-Z])")
+_BANK_SWAP_MATCHERS = [
+    url_intel.token_pattern(t)
+    for t in ((_INDICATORS.get("bank_transfer_il") or {}).get("params") or {}).get("swap_tokens") or ()]
 
 
 def _structural_signals(text: str, lang: str) -> list[Signal]:
@@ -160,6 +189,13 @@ def _structural_signals(text: str, lang: str) -> list[Signal]:
         sig.append(Signal(detector="struct:link_bypass", weight=0.45,
             text_en="Tells you to reply and reopen the message so a blocked link starts working — a trick to get around your phone's safety filter.",
             text_he="מנחה אותך להשיב ולפתוח מחדש את ההודעה כדי שקישור חסום יתחיל לעבוד — טריק לעקיפת מסנן הבטיחות של הטלפון."))
+    # bank_transfer_il: an Israeli IBAN handed over WITH beneficiary-swap wording.
+    # Both halves are required because each is innocent alone — an IBAN is just an
+    # account number, and "our new account" is ordinary business language. Together
+    # they are the invoice/BEC shape. Small weight: it corroborates safe_account and
+    # the wire rail, it never carries a verdict by itself.
+    if _IL_IBAN.search(text or "") and any(rx.search(text or "") for rx in _BANK_SWAP_MATCHERS):
+        sig.append(url_intel._signal("bank_transfer_il", "struct:bank_transfer_il"))
     return sig
 
 
@@ -331,6 +367,23 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
         url_sigs += [s for s in extra if s.text_en not in seen_u]
     signals += url_sigs
     has_url = bool(url_sigs)
+
+    # 4b. Israel-specific body tells (il_official_domain, il_tracking_format).
+    # Run on the original AND the de-obfuscated copy for the same reason the URL
+    # checks are — a final-form or homoglyph swap inside דואר ישראל must not dodge
+    # the brand claim — but as two separate calls rather than over the joined
+    # `hay`, because find_urls would otherwise swallow the \x01 seam into a URL and
+    # produce a host that parses to nothing.
+    #
+    # Kept OUT of `has_url` deliberately: that flag means "a link looked suspicious
+    # on its own" and feeds the romance/pig-butchering hook damper. These tells say
+    # something about the BODY's claim, not about the link's own reputation, so
+    # folding them in would quietly widen an unrelated damper.
+    il_sigs = url_intel.il_signals(text)
+    if evaded:
+        seen_il = {s.detector for s in il_sigs}
+        il_sigs += [s for s in url_intel.il_signals(norm) if s.detector not in seen_il]
+    signals += il_sigs
 
     # 5. Sender heuristics + 6. structural
     signals += _sender_signals(sender, lang)

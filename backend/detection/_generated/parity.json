@@ -1055,6 +1055,260 @@
       "flags_js": "i"
     }
   ],
+  "indicators": [
+    {
+      "id": "bank_details",
+      "kind": "rail",
+      "weight": 0.35,
+      "heuristic": null,
+      "params": null,
+      "pattern_py": "\\b(account number|card number|cvv|full card details|card details|expiry date|online banking (password|login|credentials|details)|banking (password|credentials))\\b",
+      "pattern_js": "\\b(account number|card number|cvv|full card details|card details|expiry date|online banking (password|login|credentials|details)|banking (password|credentials))\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "bank_transfer_il",
+      "kind": "struct",
+      "weight": 0.15,
+      "heuristic": "il_iban_with_beneficiary_swap",
+      "params": {
+        "swap_tokens": [
+          "bank details have changed",
+          "banking details have changed",
+          "account details have changed",
+          "payment details have changed",
+          "updated our bank details",
+          "updated bank details",
+          "change of bank account",
+          "new bank account",
+          "new account details",
+          "remit to the new account",
+          "pay into the new account",
+          "update the beneficiary",
+          "change the beneficiary",
+          "פרטי החשבון שלנו השתנו",
+          "פרטי הבנק השתנו",
+          "שינוי פרטי חשבון",
+          "חשבון בנק חדש",
+          "לחשבון החדש",
+          "עדכן את פרטי החשבון",
+          "עדכון פרטי חשבון"
+        ]
+      },
+      "pattern_py": null,
+      "pattern_js": null,
+      "flags_js": "i"
+    },
+    {
+      "id": "credential_harvest",
+      "kind": "rail",
+      "weight": 0.46,
+      "heuristic": null,
+      "params": null,
+      "pattern_py": "\\b(send|share|give|tell|forward|provide|read)(\\s+me|\\s+us)?(\\s+your|\\s+the)?(\\s+[\\w-]+){0,2}?\\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\\b|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)",
+      "pattern_js": "\\b(send|share|give|tell|forward|provide|read)(\\s+me|\\s+us)?(\\s+your|\\s+the)?(\\s+[\\w-]+){0,2}?\\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\\b|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)",
+      "flags_js": "i"
+    },
+    {
+      "id": "crypto",
+      "kind": "rail",
+      "weight": 0.38,
+      "heuristic": null,
+      "params": null,
+      "pattern_py": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b",
+      "pattern_js": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "gift_card",
+      "kind": "rail",
+      "weight": 0.42,
+      "heuristic": null,
+      "params": null,
+      "pattern_py": "\\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\\b|כרטיס(י|ים)?\\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\\s?פליי|קוד\\s?מימוש",
+      "pattern_js": "\\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\\b|כרטיס(י|ים)?\\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\\s?פליי|קוד\\s?מימוש",
+      "flags_js": "i"
+    },
+    {
+      "id": "il_official_domain",
+      "kind": "url",
+      "weight": 0.35,
+      "heuristic": "brand_claims_il_body_but_link_not_il",
+      "params": {
+        "brands": {
+          "israelpost": [
+            "דואר ישראל",
+            "israel post",
+            "israelpost"
+          ],
+          "taxauthority": [
+            "רשות המסים",
+            "רשות המיסים",
+            "מס הכנסה",
+            "israel tax authority"
+          ],
+          "bituachleumi": [
+            "ביטוח לאומי",
+            "בטוח לאומי",
+            "המוסד לביטוח לאומי",
+            "bituach leumi",
+            "bituah leumi"
+          ],
+          "kvish6": [
+            "כביש 6",
+            "כביש שש",
+            "דרך ארץ",
+            "מנהרות הכרמל",
+            "kvish 6",
+            "highway 6"
+          ],
+          "police": [
+            "משטרת ישראל",
+            "המשטרה הישראלית",
+            "israel police"
+          ],
+          "bank": [
+            "בנק לאומי",
+            "בנק הפועלים",
+            "בנק דיסקונט",
+            "בנק מזרחי",
+            "מזרחי טפחות",
+            "הבנק הבינלאומי",
+            "הבינלאומי",
+            "דיסקונט",
+            "ישראכרט",
+            "מקס",
+            "כאל",
+            "bank leumi",
+            "bank hapoalim",
+            "bank discount",
+            "mizrahi tefahot",
+            "isracard"
+          ]
+        },
+        "trusted_suffixes": [
+          ".gov.il",
+          ".muni.il",
+          ".idf.il",
+          ".ac.il",
+          ".co.il",
+          ".org.il",
+          ".net.il",
+          ".il"
+        ]
+      },
+      "pattern_py": null,
+      "pattern_js": null,
+      "flags_js": "i"
+    },
+    {
+      "id": "il_tracking_format",
+      "kind": "struct",
+      "weight": 0.12,
+      "heuristic": "il_parcel_claim_without_tracking_token",
+      "params": {
+        "brand_tokens": [
+          "דואר ישראל",
+          "israel post",
+          "israelpost"
+        ],
+        "delivery_tokens": [
+          "חבילה",
+          "חבילת",
+          "חבילתך",
+          "משלוח",
+          "מרכז מיון",
+          "דמי מכס",
+          "parcel",
+          "package",
+          "shipment",
+          "delivery"
+        ],
+        "tracking_len": 13,
+        "requires_url": true
+      },
+      "pattern_py": null,
+      "pattern_js": null,
+      "flags_js": "i"
+    },
+    {
+      "id": "otp",
+      "kind": "rail",
+      "weight": 0.5,
+      "heuristic": null,
+      "params": null,
+      "pattern_py": "\\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\\s+with)?)(\\s+me|\\s+us)?(\\s+the|\\s+your|\\s+a)?(\\s+[\\w-]+){0,3}?\\s+(codes?|otp|passcodes?|pins?)\\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד",
+      "pattern_js": "\\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\\s+with)?)(\\s+me|\\s+us)?(\\s+the|\\s+your|\\s+a)?(\\s+[\\w-]+){0,3}?\\s+(codes?|otp|passcodes?|pins?)\\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד",
+      "flags_js": "i"
+    },
+    {
+      "id": "p2p_app",
+      "kind": "rail",
+      "weight": 0.3,
+      "heuristic": null,
+      "params": null,
+      "pattern_py": "\\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
+      "pattern_js": "\\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
+      "flags_js": "i"
+    },
+    {
+      "id": "premium_rate_call",
+      "kind": "rail",
+      "weight": 0.34,
+      "heuristic": null,
+      "params": null,
+      "pattern_py": "\\bcall\\s?0?9(0|6)\\d{7,8}\\b|\\b0?871\\d{7}\\b|\\bcost\\s?\\d+p\\s?(/|per)\\s?min(ute)?s?\\b",
+      "pattern_js": "\\bcall\\s?0?9(0|6)\\d{7,8}\\b|\\b0?871\\d{7}\\b|\\bcost\\s?\\d+p\\s?(/|per)\\s?min(ute)?s?\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "prepaid",
+      "kind": "rail",
+      "weight": 0.36,
+      "heuristic": null,
+      "params": null,
+      "pattern_py": "\\b(prepaid|reload|greendot|paysafe|steam wallet)\\b",
+      "pattern_js": "\\b(prepaid|reload|greendot|paysafe|steam wallet)\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "remote_access",
+      "kind": "rail",
+      "weight": 0.5,
+      "heuristic": null,
+      "params": null,
+      "pattern_py": "\\b(anydesk|teamviewer|ultraviewer|rustdesk|supremo|splashtop|zoho assist|screen ?connect|connectwise|logmein|goto ?assist|remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\\b",
+      "pattern_js": "\\b(anydesk|teamviewer|ultraviewer|rustdesk|supremo|splashtop|zoho assist|screen ?connect|connectwise|logmein|goto ?assist|remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "sms_sender_id_untrust",
+      "kind": "struct",
+      "weight": 0.0,
+      "heuristic": "sender_display_name_is_not_authoritative",
+      "params": {
+        "may_reduce_risk": false,
+        "spoofable_channels": [
+          "text",
+          "call",
+          "email"
+        ]
+      },
+      "pattern_py": null,
+      "pattern_js": null,
+      "flags_js": "i"
+    },
+    {
+      "id": "wire",
+      "kind": "rail",
+      "weight": 0.32,
+      "heuristic": null,
+      "params": null,
+      "pattern_py": "\\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\\b|\\bwire\\s+(the\\s+|your\\s+)?(balance|funds|money|payment)\\b|\\b(transfer|move|send)\\s+(the\\s+|your\\s+)?(balance|funds|money|savings|payment)\\s+(to|via|now|today)\\b",
+      "pattern_js": "\\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\\b|\\bwire\\s+(the\\s+|your\\s+)?(balance|funds|money|payment)\\b|\\b(transfer|move|send)\\s+(the\\s+|your\\s+)?(balance|funds|money|savings|payment)\\s+(to|via|now|today)\\b",
+      "flags_js": "i"
+    }
+  ],
   "brands": {
     "sender": [
       "paypal",

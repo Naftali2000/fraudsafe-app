@@ -20,6 +20,12 @@ from ..schema import Signal
 # which brand gets reported and whether the typosquat signal weighs 0.6 or 0.5.
 # The compiler emits this list in authored order for exactly that reason.
 from ._generated.taxonomy import URL_BRANDS as KNOWN_BRANDS
+# The Israel-specific tells below read their weights, evidence sentences and —
+# critically — their brand-token lexicons from the compiled indicator registry,
+# so the tuning is data (detection-data/indicators.yaml) and only the fixed
+# matching idiom is code. See the il_official_domain entry there for why the
+# lexicons are plain tokens rather than regexes.
+from ._generated.taxonomy import INDICATORS as _INDICATORS
 
 URL_RE = re.compile(r"""(?:https?://|www\.)[^\s<>"')]+""", re.IGNORECASE)
 
@@ -73,6 +79,30 @@ def _host(url: str) -> str:
     return host
 
 
+# Second-level labels that are part of the PUBLIC SUFFIX rather than part of the
+# name, under a two-letter country TLD: israelpost.co.il, bank.gov.il, hsbc.co.uk.
+# Without this, the registrable domain of "israelpost.co.il" computes as "co.il",
+# the name computes as "co", and every legitimate Israeli (or British, or
+# Australian) brand domain is reported as impersonating ITSELF — at weight 0.55,
+# which is over the orchestrator's critical floor, so a real bank's own site
+# scored DANGER. That was the single biggest false-alarm source for exactly the
+# Israeli audience this plan is about.
+#
+# Honest scope: this is a short list, not the full Public Suffix List. Shipping a
+# PSL would mean a new dependency or a bundled data file that silently goes stale;
+# these are the ccSLDs that actually appear in the brand list and the corpus. A
+# domain under an unlisted ccSLD keeps the old, slightly-too-eager behaviour.
+_CCSLD = frozenset({"co", "com", "net", "org", "ac", "gov", "edu", "mil",
+                    "muni", "idf", "k12", "sch", "ne", "or", "gr", "ltd", "plc"})
+
+
+def _registrable(labels: list[str]) -> str:
+    """The name-bearing part of a host: 'israelpost.co.il', not 'co.il'."""
+    if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in _CCSLD:
+        return ".".join(labels[-3:])
+    return ".".join(labels[-2:]) if len(labels) >= 2 else ".".join(labels)
+
+
 def _levenshtein(a: str, b: str) -> int:
     if a == b:
         return 0
@@ -93,7 +123,7 @@ def analyze_url(url: str) -> list[Signal]:
 
     labels = host.split(".")
     tld = labels[-1] if len(labels) > 1 else ""
-    registrable = ".".join(labels[-2:]) if len(labels) >= 2 else host
+    registrable = _registrable(labels) if len(labels) >= 2 else host
 
     # 1. URL shortener hides the true destination.
     if registrable in SHORTENERS:
@@ -184,3 +214,133 @@ def analyze_text_urls(text: str) -> list[Signal]:
     for url in find_urls(text):
         signals.extend(analyze_url(url))
     return signals
+
+
+# ---- Israel-specific body tells -------------------------------------------
+# Two heuristics that judge the BODY against the LINK, so neither fits the
+# per-URL loop above. Both are conjunctions the rail/URL regexes cannot express:
+# "this claims an Israeli official body AND the link is not on .il", "this claims
+# an Israel Post parcel AND carries no tracking number". Their tuning lives in
+# detection-data/indicators.yaml; this module supplies only the matching idiom.
+
+_HEBREW_LETTER = re.compile(r"[א-ת]")
+
+
+def token_pattern(token: str) -> re.Pattern[str]:
+    """Compile one SSOT token with EXPLICIT, cross-runtime-safe boundaries.
+
+    This is the D-07 idiom, applied uniformly instead of left to each author.
+    An ASCII ``\\b`` cannot be used: it is Unicode-aware in Python and ASCII-only
+    in JS, so ``\\bמקס\\b`` means opposite things in the two engines. And a bare
+    substring test is not an option either — the short Israeli card brands are
+    substrings of ordinary Hebrew words (מקס inside מקסים "lovely", כאל inside
+    כאלה "such"), so matching them loosely would flag innocent Hebrew. Wrapping
+    each token in the explicit lookaround form gives one rule that behaves
+    identically in both runtimes and keeps the short brands FP-safe.
+
+    The guard is chosen per side from the token's own edge characters: Hebrew
+    edges get the Hebrew-letter lookaround, alphanumeric edges the ASCII one, and
+    a punctuation/space edge needs no guard at all. So "כביש 6" will not match
+    inside "כביש 60", and "israel post" will not match inside "israelposta".
+    """
+    if not token:
+        return re.compile(r"(?!)")                   # never matches
+    def guard(ch: str, behind: bool) -> str:
+        kind = "<" if behind else ""
+        if _HEBREW_LETTER.match(ch):
+            return "(?%s![א-ת])" % kind
+        if ch.isalnum():
+            return "(?%s![a-z0-9])" % kind
+        return ""
+    return re.compile(guard(token[0], True) + re.escape(token) + guard(token[-1], False),
+                      re.IGNORECASE)
+
+
+def _params(indicator_id: str) -> dict:
+    return (_INDICATORS.get(indicator_id) or {}).get("params") or {}
+
+
+def _signal(indicator_id: str, detector: str) -> Signal:
+    """Build the Signal for an indicator straight from the compiled registry, so
+    the weight and both evidence sentences have exactly one home."""
+    ind = _INDICATORS.get(indicator_id) or {}
+    return Signal(detector=detector, weight=float(ind.get("weight") or 0.0),
+                  text_en=ind.get("evidence_en") or "",
+                  text_he=ind.get("evidence_he") or "")
+
+
+# il_official_domain — the positive .il trust anchor.
+_IL_BRAND_MATCHERS = [(brand, token_pattern(tok))
+                      for brand, tokens in (_params("il_official_domain").get("brands") or {}).items()
+                      for tok in tokens]
+_IL_TRUSTED_SUFFIXES = tuple(_params("il_official_domain").get("trusted_suffixes") or ())
+
+# il_tracking_format — an Israel Post parcel claim with no tracking number.
+_IL_TRACK_BRAND = [token_pattern(t) for t in _params("il_tracking_format").get("brand_tokens") or ()]
+_IL_TRACK_DELIVERY = [token_pattern(t) for t in _params("il_tracking_format").get("delivery_tokens") or ()]
+_IL_TRACK_REQUIRES_URL = bool(_params("il_tracking_format").get("requires_url", True))
+# A real Israel Post tracking number is a run of exactly N letters/digits with no
+# spaces or symbols (N=13 today, carried as data). The lookarounds keep "13 in a
+# row" from matching the middle of a 20-character string.
+_IL_TRACK_TOKEN = re.compile(
+    r"(?<![A-Za-z0-9])[A-Za-z0-9]{%d}(?![A-Za-z0-9])"
+    % int(_params("il_tracking_format").get("tracking_len") or 13))
+
+
+def il_official_domain_signal(text: str) -> list[Signal]:
+    """The single most-published Israeli scam tell: an official-body claim whose
+    link is not on a .il address.
+
+    Deliberately silent unless BOTH halves are present, because either half alone
+    is ordinary. A brand claim with no link is just a message; a non-.il link with
+    no claim is most of the internet. Requiring the pair is what lets this carry
+    real weight without spending the false-positive budget.
+
+    A trusted .il link ANYWHERE in the message suppresses the signal entirely,
+    even if another link is not .il. That is the conservative reading on purpose:
+    it means an attacker can mute this one tell by pasting a decoy gov.il link
+    beside the phishing one. That trade is taken knowingly — this is a
+    corroborator layered on top of the family match and the per-URL checks, which
+    still see the bad link, and a false alarm on a genuine Israeli message costs
+    more trust than this single signal buys back.
+    """
+    if not _IL_BRAND_MATCHERS or not _IL_TRUSTED_SUFFIXES:
+        return []                                    # indicator absent from the SSOT
+    hosts = [h for h in (_host(u) for u in find_urls(text)) if h]
+    if not hosts or any(h.endswith(_IL_TRUSTED_SUFFIXES) for h in hosts):
+        return []
+    if not any(rx.search(text or "") for _brand, rx in _IL_BRAND_MATCHERS):
+        return []
+    return [_signal("il_official_domain", "url_intel:il_official_domain")]
+
+
+def il_tracking_format_signal(text: str) -> list[Signal]:
+    """An Israel Post parcel message that carries no valid tracking number.
+
+    Genuine notices quote the 13-character code; the smishing copies do not,
+    because the attacker has no parcel. Small weight, and three conditions must
+    hold — Israel Post named, a delivery claim, and a link — so an ordinary
+    "your parcel was left by the door" text stays silent.
+
+    The tracking token is searched for in the WHOLE message, links included: real
+    notices often carry the code inside the tracking URL, and it is far better to
+    stay quiet on a scam that happens to contain a 13-character path segment than
+    to alarm someone holding a genuine notice.
+    """
+    t = text or ""
+    if not (_IL_TRACK_BRAND and _IL_TRACK_DELIVERY):
+        return []
+    if _IL_TRACK_REQUIRES_URL and not find_urls(t):
+        return []
+    if not any(rx.search(t) for rx in _IL_TRACK_BRAND):
+        return []
+    if not any(rx.search(t) for rx in _IL_TRACK_DELIVERY):
+        return []
+    if _IL_TRACK_TOKEN.search(t):
+        return []                                    # it has a real tracking number
+    return [_signal("il_tracking_format", "struct:il_tracking_format")]
+
+
+def il_signals(text: str) -> list[Signal]:
+    """Every Israel-specific body tell, in one call for the engine."""
+    return il_official_domain_signal(text) + il_tracking_format_signal(text)

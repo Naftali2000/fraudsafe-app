@@ -1249,6 +1249,101 @@ const FRAUDSAFE_TAXONOMY = (function () {
     "urgency": { re: new RegExp("\\b(urgent|immediately|right away|within \\d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\\b", "i"), weight: 0.28, en: "It pressures you to act fast so you won't stop to think.", he: "זה לוחץ עליך לפעול מהר כדי שלא תעצור לחשוב." },
   };
 
+  // The full indicator registry — the non-rail half included (kind url /
+  // struct / linguistic). Those carry a named `heuristic` and its `params`
+  // instead of a regex, because a conjunction ("an official-brand claim AND a
+  // link that is not .il") or an ABSENCE ("a parcel claim with NO tracking
+  // number") cannot be expressed as one search(). The params are the tuning:
+  // brand token lexicons, trusted domain suffixes, weights. They are emitted
+  // here so the on-device engine reads the SAME lexicon the server does — a
+  // heuristic whose data lived only in Python would be a scam the server
+  // catches and the phone does not (DATA-05).
+  const INDICATORS = {
+    "bank_details": { re: new RegExp("\\b(account number|card number|cvv|full card details|card details|expiry date|online banking (password|login|credentials|details)|banking (password|credentials))\\b", "i"), "kind": "rail", "weight": 0.35, "target": "raw", "heuristic": null, "params": null, "en": "Asks for full card or online-banking details — never share these.", "he": "מבקש פרטי כרטיס מלאים או בנקאות מקוונת — לעולם אל תשתף אותם." },
+    "bank_transfer_il": { re: null, "kind": "struct", "weight": 0.15, "target": "raw", "heuristic": "il_iban_with_beneficiary_swap", "params": {
+      "swap_tokens": [
+        "bank details have changed",
+        "banking details have changed",
+        "account details have changed",
+        "payment details have changed",
+        "updated our bank details",
+        "updated bank details",
+        "change of bank account",
+        "new bank account",
+        "new account details",
+        "remit to the new account",
+        "pay into the new account",
+        "update the beneficiary",
+        "change the beneficiary",
+        "פרטי החשבון שלנו השתנו",
+        "פרטי הבנק השתנו",
+        "שינוי פרטי חשבון",
+        "חשבון בנק חדש",
+        "לחשבון החדש",
+        "עדכן את פרטי החשבון",
+        "עדכון פרטי חשבון"
+      ]
+    }, "en": "Gives a new Israeli bank account and asks you to send the money there instead.", "he": "נותן חשבון בנק ישראלי חדש ומבקש להעביר אליו את הכסף במקום." },
+    "credential_harvest": { re: new RegExp("\\b(send|share|give|tell|forward|provide|read)(\\s+me|\\s+us)?(\\s+your|\\s+the)?(\\s+[\\w-]+){0,2}?\\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\\b|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)", "i"), "kind": "rail", "weight": 0.46, "target": "raw", "heuristic": null, "params": null, "en": "Asks you to reveal your password or login — never share these; real staff never ask.", "he": "מבקש שתחשוף את הסיסמה או ההתחברות שלך — לעולם אל תשתף; גורם אמיתי לעולם לא מבקש." },
+    "crypto": { re: new RegExp("\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b", "i"), "kind": "rail", "weight": 0.38, "target": "raw", "heuristic": null, "params": null, "en": "Wants payment in cryptocurrency, which is fast and irreversible — a scammer favourite.", "he": "רוצה תשלום בקריפטו, שהוא מהיר ובלתי הפיך — מועדף על רמאים." },
+    "gift_card": { re: new RegExp("\\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\\b|כרטיס(י|ים)?\\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\\s?פליי|קוד\\s?מימוש", "i"), "kind": "rail", "weight": 0.42, "target": "raw", "heuristic": null, "params": null, "en": "Asks for payment in gift cards — a hallmark of scams; no real business is paid this way.", "he": "מבקש תשלום בכרטיסי מתנה — סימן מובהק להונאה; אף עסק אמיתי לא מקבל תשלום כך." },
+    "il_official_domain": { re: null, "kind": "url", "weight": 0.35, "target": "raw", "heuristic": "brand_claims_il_body_but_link_not_il", "params": {
+      "brands": {
+        "israelpost": ["דואר ישראל", "israel post", "israelpost"],
+        "taxauthority": ["רשות המסים", "רשות המיסים", "מס הכנסה", "israel tax authority"],
+        "bituachleumi": ["ביטוח לאומי", "בטוח לאומי", "המוסד לביטוח לאומי", "bituach leumi", "bituah leumi"],
+        "kvish6": ["כביש 6", "כביש שש", "דרך ארץ", "מנהרות הכרמל", "kvish 6", "highway 6"],
+        "police": ["משטרת ישראל", "המשטרה הישראלית", "israel police"],
+        "bank": [
+          "בנק לאומי",
+          "בנק הפועלים",
+          "בנק דיסקונט",
+          "בנק מזרחי",
+          "מזרחי טפחות",
+          "הבנק הבינלאומי",
+          "הבינלאומי",
+          "דיסקונט",
+          "ישראכרט",
+          "מקס",
+          "כאל",
+          "bank leumi",
+          "bank hapoalim",
+          "bank discount",
+          "mizrahi tefahot",
+          "isracard"
+        ]
+      },
+      "trusted_suffixes": [".gov.il", ".muni.il", ".idf.il", ".ac.il", ".co.il", ".org.il", ".net.il", ".il"]
+    }, "en": "Says it is from an official Israeli body, but the link does not go to an official .il address.", "he": "מציג את עצמו כגוף רשמי ישראלי, אך הקישור אינו מוביל לכתובת רשמית בסיומת il." },
+    "il_tracking_format": { re: null, "kind": "struct", "weight": 0.12, "target": "raw", "heuristic": "il_parcel_claim_without_tracking_token", "params": {
+      "brand_tokens": ["דואר ישראל", "israel post", "israelpost"],
+      "delivery_tokens": [
+        "חבילה",
+        "חבילת",
+        "חבילתך",
+        "משלוח",
+        "מרכז מיון",
+        "דמי מכס",
+        "parcel",
+        "package",
+        "shipment",
+        "delivery"
+      ],
+      "tracking_len": 13,
+      "requires_url": true
+    }, "en": "Claims to be about an Israel Post parcel but has no valid 13-character tracking number.", "he": "טוען שמדובר בחבילה של דואר ישראל אך אין בו מספר מעקב תקין באורך 13 תווים." },
+    "otp": { re: new RegExp("\\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\\s+with)?)(\\s+me|\\s+us)?(\\s+the|\\s+your|\\s+a)?(\\s+[\\w-]+){0,3}?\\s+(codes?|otp|passcodes?|pins?)\\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד", "i"), "kind": "rail", "weight": 0.5, "target": "raw", "heuristic": null, "params": null, "en": "Asks for a one-time / verification code — the key to your account. Never share it.", "he": "מבקש קוד חד-פעמי / אימות — המפתח לחשבון שלך. לעולם אל תשתף." },
+    "p2p_app": { re: new RegExp("\\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])", "i"), "kind": "rail", "weight": 0.3, "target": "raw", "heuristic": null, "params": null, "en": "Requests payment via an instant app (Zelle, Venmo, Cash App) where money can't be recovered.", "he": "מבקש תשלום דרך אפליקציה מיידית (זל, וונמו) שבה לא ניתן לשחזר כסף." },
+    "premium_rate_call": { re: new RegExp("\\bcall\\s?0?9(0|6)\\d{7,8}\\b|\\b0?871\\d{7}\\b|\\bcost\\s?\\d+p\\s?(/|per)\\s?min(ute)?s?\\b", "i"), "kind": "rail", "weight": 0.34, "target": "raw", "heuristic": null, "params": null, "en": "Pushes you to call or text a premium-rate number, which charges you just for responding.", "he": "דוחף אותך להתקשר או לשלוח הודעה למספר יקר במיוחד, שגובה תשלום רק על התגובה." },
+    "prepaid": { re: new RegExp("\\b(prepaid|reload|greendot|paysafe|steam wallet)\\b", "i"), "kind": "rail", "weight": 0.36, "target": "raw", "heuristic": null, "params": null, "en": "Asks for prepaid or reload cards — untraceable, a classic scam payment method.", "he": "מבקש כרטיסים נטענים מראש — בלתי ניתנים למעקב, שיטת תשלום קלאסית בהונאות." },
+    "remote_access": { re: new RegExp("\\b(anydesk|teamviewer|ultraviewer|rustdesk|supremo|splashtop|zoho assist|screen ?connect|connectwise|logmein|goto ?assist|remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\\b", "i"), "kind": "rail", "weight": 0.5, "target": "raw", "heuristic": null, "params": null, "en": "Wants you to install remote-access software or share your screen — this hands over your device.", "he": "רוצה שתתקין תוכנת גישה מרחוק או תשתף מסך — זה מוסר את המכשיר שלך." },
+    "sms_sender_id_untrust": { re: null, "kind": "struct", "weight": 0.0, "target": "raw", "heuristic": "sender_display_name_is_not_authoritative", "params": {
+      "may_reduce_risk": false,
+      "spoofable_channels": ["text", "call", "email"]
+    }, "en": "The sender name shown on a text can be faked, so it is not treated as proof of who sent it.", "he": "שם השולח שמוצג בהודעה ניתן לזיוף, ולכן אינו נחשב הוכחה לזהות השולח." },
+    "wire": { re: new RegExp("\\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\\b|\\bwire\\s+(the\\s+|your\\s+)?(balance|funds|money|payment)\\b|\\b(transfer|move|send)\\s+(the\\s+|your\\s+)?(balance|funds|money|savings|payment)\\s+(to|via|now|today)\\b", "i"), "kind": "rail", "weight": 0.32, "target": "raw", "heuristic": null, "params": null, "en": "Pushes a wire transfer (Western Union / bank wire) that can't be recalled once sent.", "he": "דוחף העברה בנקאית (ווסטרן יוניון / העברה) שלא ניתן לבטל לאחר השליחה." },
+  };
+
   // Lever metadata (same source as the Python TACTIC_META). `supersedes` is
   // load-bearing: a fired lever listed here by another fired lever must be
   // dropped before fusion, or one sentence is counted twice.
@@ -1403,8 +1498,8 @@ const FRAUDSAFE_TAXONOMY = (function () {
   };
 
   return deepFreeze({ SOURCE_VERSIONS, FAMILIES, FAMILY_BY_ID, PAYMENT_RAILS,
-    RAIL_WEIGHT, RAIL_TEXT, TACTIC_SIGNALS, TACTIC_META, SENDER_BRANDS,
-    URL_BRANDS, NORMALIZE, CATEGORIES });
+    RAIL_WEIGHT, RAIL_TEXT, INDICATORS, TACTIC_SIGNALS, TACTIC_META,
+    SENDER_BRANDS, URL_BRANDS, NORMALIZE, CATEGORIES });
 })();
 
 if (typeof module !== "undefined" && module.exports) {
