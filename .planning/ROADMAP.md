@@ -81,7 +81,16 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. After re-fitting, the harness still passes FPR ≤ 4% and critical-family recall ≥ 95% independently for EN and HE
   5. Beta messages (external testers, opt-in) land in an encrypted review queue with the engine verdict as a suggestion only; a case enters the corpus only on per-case human confirmation; no report auto-moves a detection weight or the shipping model (LEARN-01); queue submission is rate-limited and PII-scrubbed
 
-**Plans**: TBD
+**Plans**: 8 plans
+
+  - [ ] 03-01-PLAN.md — Calibration SSOT scaffold + version hashing (bootstrap = current constants) [CALIB-01, CALIB-02]
+  - [ ] 03-02-PLAN.md — Capture substrate: consent + encrypted review queue + hooks [LEARN-01]
+  - [ ] 03-03-PLAN.md — Corpus provenance schema + leakage-safe campaign split machinery [CALIB-05]
+  - [ ] 03-04-PLAN.md — Orchestrator: score() seam + read calibration + stamp versions + honesty gate [CALIB-01, CALIB-02]
+  - [ ] 03-05-PLAN.md — Operator review + export CLI (queue -> human confirm -> corpus) [LEARN-01, CALIB-05]
+  - [ ] 03-06-PLAN.md — HE corpus hand-curation (benign hard-negatives -> ~80, scams proportional) [CALIB-05]
+  - [ ] 03-07-PLAN.md — EN corpus growth via licensed-dataset ingestion (-> >=500 total) [CALIB-05]
+  - [ ] 03-08-PLAN.md — Fit + validate budget + behavioural-diff + CI drift gate [CALIB-01, CALIB-05]
 
 ### Phase 4: Compact ML Signal
 
@@ -194,7 +203,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 |-------|----------------|--------|-----------|
 | 1. CI Eval-Gate Enforcement | 2/2 | Complete | 2026-07-20 |
 | 2. Comprehensive Single-Source Fraud Knowledge Engine | 9/9 | Complete | 2026-07-20 |
-| 3. Calibration & Corpus | 0/TBD | Not started | - |
+| 3. Calibration & Corpus | 0/8 | Not started | - |
 | 4. Compact ML Signal | 0/TBD | Not started | - |
 | 5. URL Threat Intelligence | 0/TBD | Not started | - |
 | 6. LLM Tier Hardening | 0/TBD | Not started | - |
