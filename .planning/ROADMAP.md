@@ -13,7 +13,7 @@ This milestone upgrades FraudSafe from a working single-household demo to a mass
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: CI Eval-Gate Enforcement** - Make the three harness gates hard, merge-blocking CI checks so no later change regresses FPR silently
-- [ ] **Phase 2: Single Source of Truth Detection Data** - One schema-validated dataset compiled to Python + JS at build time, killing drift
+- [ ] **Phase 2: Comprehensive Single-Source Fraud Knowledge Engine** - One schema-validated, exhaustively-researched fraud dataset (every known scam family, EN+HE) compiled to Python + JS at build time, killing drift
 - [ ] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights and a leakage-safe ≥500-case corpus
 - [ ] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine
 - [ ] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
@@ -38,15 +38,16 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [x] 01-01-PLAN.md — CI enforcement structure (3 named gate jobs + HIGH/CRITICAL pip-audit) & branch-protection doc [GATE-01, GATE-04]
   - [x] 01-02-PLAN.md — Harness per-language EN/HE budgets + evidence-grounding gate [GATE-02, GATE-03]
 
-### Phase 2: Single Source of Truth Detection Data
-**Goal**: Detection knowledge lives in one schema-validated dataset compiled deterministically to Python and JS, so Python↔JS drift becomes structurally impossible and all downstream engine work consumes generated artifacts.
+### Phase 2: Comprehensive Single-Source Fraud Knowledge Engine
+**Goal**: Detection knowledge becomes both *authoritative* and *comprehensive*: one schema-validated dataset holding an exhaustively-researched catalog of the global scam landscape (every known fraud family, its variants, payment rails, tactic patterns, brand targets — EN+HE), compiled deterministically to Python and JS so drift is structurally impossible. This is the knowledge core of the product; Phases 3-5 make it measurable, adaptive, and live. Coverage expansion is governed by the Phase 1 gates — every added family ships with corpus cases and must hold the per-language FPR budget (comprehensiveness never buys a false alarm).
 **Depends on**: Phase 1
-**Requirements**: DATA-01, DATA-02, DATA-03, DATA-04, DATA-05
+**Requirements**: DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06
 **Success Criteria** (what must be TRUE):
   1. Taxonomy, payment rails, tactic patterns, brand lists, and homoglyph/normalization maps live in one schema-validated dataset under `detection-data/`, with generated Python and JS artifacts marked do-not-edit
   2. A CI check fails the build when the compiled JS dataset and the Python source diverge (drift is a red build)
-  3. The eval harness passes unchanged against the generated Python data, proving behavioral equivalence to the pre-migration `fraud_taxonomy.py`
+  3. The eval harness passes against the generated Python data — behavioral equivalence for pre-existing families, and every NEWLY added family has corpus cases proving detection while EN FPR stays within budget
   4. Text is normalized identically (NFKC, homoglyph folding, zero-width / RTL-override stripping) before both the Python and JS engines see it, from the single-source normalizer
+  5. The taxonomy demonstrably covers the researched 2026 global scam landscape: a documented landscape catalog (`detection-data/LANDSCAPE.md`) maps every researched fraud category to a taxonomy family (or a documented deliberate exclusion), with no unmapped categories
 **Plans**: TBD
 
 ### Phase 3: Calibration & Corpus

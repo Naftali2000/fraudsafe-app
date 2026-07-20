@@ -21,6 +21,7 @@ Requirements for this milestone: the upgrade from working single-household demo 
 - [ ] **DATA-03**: A CI check fails the build when the compiled JS dataset and the Python source diverge (drift becomes a red build)
 - [ ] **DATA-04**: Generated Python detection data is behaviorally equivalent to the pre-migration `fraud_taxonomy.py`, proven by the eval harness passing unchanged
 - [ ] **DATA-05**: Text is normalized identically (NFKC, homoglyph folding, zero-width / RTL-override stripping) before both the Python and JS engines see it, from the single-source normalizer
+- [ ] **DATA-06**: The taxonomy comprehensively covers the researched 2026 global scam landscape — a documented landscape catalog maps every researched fraud category to a taxonomy family or a deliberate, reasoned exclusion; every newly added family ships with corpus cases and holds the per-language FPR budget
 
 ### Calibration & Compact ML Signal (CALIB)
 
@@ -112,6 +113,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | DATA-03 | Phase 2 | Pending |
 | DATA-04 | Phase 2 | Pending |
 | DATA-05 | Phase 2 | Pending |
+| DATA-06 | Phase 2 | Pending |
 | CALIB-01 | Phase 3 | Pending |
 | CALIB-02 | Phase 3 | Pending |
 | CALIB-05 | Phase 3 | Pending |
@@ -144,8 +146,8 @@ Which phases cover which requirements. Filled during roadmap creation.
 | OFFLINE-05 | Phase 10 | Pending |
 
 **Coverage:**
-- v1 requirements: 39 total
-- Mapped to phases: 39 (100%)
+- v1 requirements: 40 total
+- Mapped to phases: 40 (100%)
 - Unmapped: 0
 
 ---
