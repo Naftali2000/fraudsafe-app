@@ -48,7 +48,7 @@ Requirements for this milestone: the upgrade from working single-household demo 
 
 ### Learning Loop & Community Feed (LEARN)
 
-- [ ] **LEARN-01**: User reports land in a review queue; no report auto-updates the shipping model
+- [ ] **LEARN-01**: User reports land in a review queue; no report auto-updates the shipping model *(review-queue capture substrate pulled forward to Phase 3, 2026-07-20, to grow the CALIB-05 corpus from beta traffic; the automated promotion/corroboration/aggregation in LEARN-02..05 stays Phase 7)*
 - [ ] **LEARN-02**: Confirmed reports update a candidate ruleset; promotion to production is an explicit, versioned, human-approved release with rollback, and must pass the full eval harness before shipping
 - [ ] **LEARN-03**: All indicator types (including specific URLs/phones/handles) require corroboration from multiple distinct reporters before any detection weight moves; coordinated bursts are rate-limited and deduplicated by device and indicator
 - [ ] **LEARN-04**: The fabricated `/api/community` demo feed is deleted and replaced with real aggregates, each labeled with data freshness (or "not enough data yet" — never a fabricated number)
@@ -128,7 +128,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | LLM-02 | Phase 6 | Pending |
 | LLM-03 | Phase 6 | Pending |
 | LLM-04 | Phase 6 | Pending |
-| LEARN-01 | Phase 7 | Pending |
+| LEARN-01 | Phase 3 | Pending |
 | LEARN-02 | Phase 7 | Pending |
 | LEARN-03 | Phase 7 | Pending |
 | LEARN-04 | Phase 7 | Pending |

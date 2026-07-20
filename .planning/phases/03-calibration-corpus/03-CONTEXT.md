@@ -6,46 +6,70 @@
 <domain>
 ## Phase Boundary
 
-Phase 3 turns two hand-tuned things into fitted, versioned, leakage-safe data:
+Phase 3 turns hand-tuned constants into fitted, versioned, leakage-safe data, and stands up the mechanism that grows the corpus from real traffic:
 
 1. **Calibration (CALIB-01):** `DANGER_T` / `CAUTION_T` (and, if it holds the budget, fusion weights) stop being code constants in `backend/detection/orchestrator.py` and become values *fitted* against the labeled corpus, stored in a versioned `calibration.yaml`.
 2. **Versioning (CALIB-02):** every `Verdict` is stamped with the `ruleset_version` and `model_version` that produced it.
 3. **Corpus (CALIB-05):** the eval corpus grows from **265 cases (201 EN / 64 HE)** to **≥500 human-confirmed EN+HE labeled cases**, split by campaign/template family, with time-based and novelty holdout slices — labels never derived solely from the current engine.
+4. **Beta-capture foundation (NEW — user-directed 2026-07-20, pulls LEARN-01 forward):** a consented capture → encrypted review queue → human-confirmed → corpus-export pipeline, so real messages seen during beta grow the corpus. This is the *foundation* the Phase 7 continuous-learning loop later extends — same substrate, not a throwaway.
 
-**Explicitly OUT of scope (Phase 4, do not build here):** the compact ML classifier (CALIB-03) and its bounded-additive fusion (CALIB-04). Phase 3 is thresholds + (maybe) weights + corpus + version stamping only.
+**Explicitly OUT of scope (later phases, do NOT build here):**
+- The compact ML classifier (CALIB-03) + bounded-additive fusion (CALIB-04) → **Phase 4**.
+- Automated ruleset promotion, multi-reporter weight-corroboration, coordinated-burst dedup, k-anonymous community aggregates (**LEARN-02/03/04/05**) → **Phase 7**. Phase 3 builds the human-gated capture substrate ONLY; no report may move a detection weight or enter the shipping model automatically.
 
-**The governing constraint is unchanged and absolute:** after re-fitting, the harness must still pass EN & HE FPR ≤ 4% and every critical-family recall ≥ 95%, evaluated per language. A calibration that improves recall but blows FPR does not ship. Thresholds are being *fitted* here — that is the sanctioned way to change them; it is NOT a license to loosen the budget.
+**The governing constraint is unchanged and absolute:** after re-fitting, the harness must still pass EN & HE FPR ≤ 4% and every critical-family recall ≥ 95%, per language. Fitting thresholds is the sanctioned way to change them; it is NOT a license to loosen the budget.
 </domain>
 
 <decisions>
 ## Implementation Decisions
 
-### Corpus sourcing (user-directed: "look online for legitimate scam fraud databases and take it from there")
+### A. Corpus sourcing (user-directed: "look online for legitimate scam fraud databases … find as much online for use as possible")
 
-- **D-01 — Grow the corpus from REAL, human-labeled scam text in legitimate licensed public databases, mapped onto the FraudSafe family taxonomy by a human confirmer.** This is the honest reading of CALIB-05 ("human-confirmed, never derived solely from the current engine") and D-12. We ingest already-labeled real messages; we do not synthesize cases and call them confirmed, and we never let the current engine assign the ground-truth label.
+Deep research on 2026-07-20 (documented in DISCUSSION-LOG) established a clear EN/HE asymmetry: **English is abundant and licensed; Hebrew has no off-the-shelf dataset anywhere** (verified across Kaggle, HuggingFace, academia, and SpamShield's 23-language list — Hebrew is not among them).
 
-- **D-02 — EN half: anchor on the Mendeley "SMS Phishing Dataset for Machine Learning and Pattern Recognition" (CC BY 4.0).** 5,971 messages, human-labeled: **638 smishing + 489 spam + 4,844 ham**. The *smishing* subset is real scam text that maps to our scam families; ham supplies benign hard-negatives. Supplement benign/ham from the UCI SMS Spam Collection if more benign volume is needed. **CC BY 4.0 requires attribution** → credit the source in `detection-data/LANDSCAPE.md` and/or a `NOTICE` file. **Do NOT bulk-ingest all ~6k messages** — sample to keep EN:HE balanced and per-family representative (see D-08 risk).
+- **D-01 — Grow the corpus from REAL, human-labeled scam text, mapped onto the FraudSafe family taxonomy by a human confirmer.** Honest reading of CALIB-05 ("human-confirmed, never derived solely from the current engine") + D-12. We ingest already-labeled real messages and/or human-confirm captured ones; we never let the current engine assign the ground-truth label.
 
-- **D-03 — HE half is hand-assembled from real reported Israeli campaigns; there is NO off-the-shelf Hebrew scam dataset.** Verified across Kaggle, HuggingFace, and academic sources — Hebrew is low-resource and no labeled scam/phishing corpus exists. Assemble HE cases by transcribing **real reported campaigns** with provenance:
-  - **Israel National Cyber Directorate (INCD)** publications — already our catalog's source of record (they publish the exact impersonation mix Phase 2 encoded: Kvish 6 19.5%, banks/cards 12%, Israel Post 10%, Tax Authority 3.25%, El Al 3%; 31,657 phishing attacks blocked in 2025).
-  - Press-documented Israeli campaigns (e.g. fake Home Front Command "shelter app," GOV.IL message-thread injection, IRGC panic texts).
-  - Each case carries `provenance` + a source; reconstructed wording is **never** shown to a user as captured (D-12). This is manual curation, not a download — a real effort/time reality the plan must budget for.
+- **D-02 — EN sources (real, licensed):**
+  - **SMS:** Mendeley "SMS Phishing Dataset for ML and Pattern Recognition" — **CC BY 4.0**, 638 smishing + 489 spam + 4,844 ham. The *smishing* subset is real scam text; ham gives benign hard-negatives. Anchor source.
+  - **SMS (supplemental):** UCI SMS Spam Collection — more ham/spam volume.
+  - **Multilingual:** SpamShield — **CC BY 4.0**, 149K msgs / 23 langs, labels {phishing, scam, crypto, marketing, giveaway, promo, adult, job_scam}. Use the **real-sourced** English (and regionally-relevant Arabic) portion only — **~20% is synthetically generated (paraphrase/translation/back-translation); the synthetic rows must NOT be used as ground truth** (they are model-derived, which CALIB-05 forbids).
+  - **Email channel:** Nazario Phishing Corpus (~4,572 hand-screened phishing emails) + MeAJOR Corpus + the aggregated multi-source sets (Nazario + Nigerian Fraud + TREC-05/06/07 + Enron Fraud). Verify per-source license before ingest; email extends channel coverage beyond SMS.
+  - **CC BY 4.0 requires attribution** → credit sources in `detection-data/LANDSCAPE.md` and/or a `NOTICE` file. **Do NOT bulk-ingest** — sample to hold EN:HE balance and per-family representativeness (see the risk note under D-05-fit).
 
-- **D-04 — The "human confirmer" must be named, and family/channel labels are a human judgment.** Public-dataset labels are human-confirmed only at the coarse *scam / ham / smishing* level. Mapping each ingested case to a **specific FraudSafe family + channel** is a separate labeling decision that a human (the user or a designated reviewer) must confirm — the engine must not assign it. Scrub PII from benign/ham samples before they enter the repo (privacy is a core product promise; scam messages are the attacker's artifacts and are fine as-is).
+- **D-03 — HE sources (no dataset exists; hand-assemble from authoritative documented campaigns, with provenance):**
+  - **Israel Post** publishes actual fake-SMS examples on its official phishing-warning pages (israelpost.co.il) — authoritative, citable.
+  - **gov.il / Israel Police** page on Israel-Post SMS impersonation — official examples.
+  - **Israel Tax Authority** phishing warnings (and reputable secondary coverage) with documented example wording.
+  - **Ynet / ICE** and similar consumer coverage showing real scam SMS text/screenshots.
+  - **INCD** — source of record for the impersonation mix (Kvish 6 19.5%, banks 12%, Israel Post 10%, Tax Authority 3.25%, El Al 3%; report to the 119 hotline). No downloadable corpus.
+  - Each HE case carries `provenance` + a source URL; reconstructed wording is **never** shown to a user as captured (D-12). This is manual curation — a real effort/time cost the plan must budget.
 
-### Claude's Discretion — recommended defaults for the three gray areas not selected for discussion (planner/researcher to confirm)
+- **D-04 — The "human confirmer" is named, and family/channel labels are a human judgment.** Public-dataset labels are human-confirmed only at the coarse scam/ham/smishing level; mapping each case to a **specific FraudSafe family + channel** is a separate labeling decision a human (the user or a designated reviewer) confirms — never the engine. Scrub PII from benign/ham samples before they enter the repo (privacy is a core promise; scam artifacts like the scammer's URL/phone are the signal and stay).
 
-- **D-05 — What gets fitted (recommend: thresholds first, weights only if the budget holds).** Fit the two decision thresholds (`DANGER_T`, `CAUTION_T`) against the corpus first and keep the noisy-OR fusion weights fixed. Rationale: 500 cases is a small fit set and the per-language FPR budget is sacred — fewer knobs = less overfitting. Store fitted values in a versioned `calibration.yaml` **loaded at runtime, mirroring the Phase 2 `detection-data/` SSOT pattern** (compile step + drift gate so the fitted values can't silently drift from what ships). Per-signal weight fitting is a *stretch*, admissible only if it does not regress held-out FPR.
+### B. Beta capture → continuous learning (user-directed: "both beta learning and continuous learning as the product grows — take the best path")
 
-- **D-06 — Leakage-safe splitting (recommend).** Define a **campaign/template family** by shared template / URL / indicator signature and keep an entire family on one side of the train/holdout split — scam kits reuse templates, so a naive random split leaks and inflates the numbers (per the Phase 2 handoff warning). Add a **time-based** holdout (fit on older cases, validate on newer) and a **novelty** slice. Validate the FPR/recall budget on the **held-out** slice, not the fit set.
+**The chosen path: build the shared human-gated capture substrate in Phase 3; layer the automated learning on top in Phase 7.** The review-queue/labeling/export substrate serves beta corpus-growth now AND is exactly what the Phase 7 loop plugs into later — one foundation, extended, not rebuilt.
 
-- **D-07 — Versioning scheme (recommend).** `ruleset_version` = version/content-hash of the `detection-data/` SSOT; `model_version` = version of `calibration.yaml`. They change independently, so two fields. Stamp both on the `Verdict` (schema field) and in the audit log; **never shown to end users** (no raw scores / versions in user-facing copy).
+- **D-05 — Phase 3 delivers the capture substrate (pulls LEARN-01 forward, in service of CALIB-05):**
+  1. **Consent (external testers are in scope):** an explicit, revocable opt-in, separate from the core protection consent — "allow flagged messages to be reviewed and possibly added to the training set." A tester consented to protect their device, not to donate data, so the training-capture consent is its own affirmative step. No capture without it.
+  2. **Capture:** on `/api/report`, `/api/feedback`, or an explicit "add to training" action, enqueue `{message, engine_verdict (SUGGESTION only), channel, lang, device_pseudonym, timestamp}` into an **encrypted pending-review store** (reuse `store.py` Fernet-at-rest). NOT the corpus.
+  3. **Human review gate = the poisoning defense:** nothing enters the corpus without the reviewer's per-case confirmation. A malicious tester can flood the queue but cannot reach the corpus. Add submission **rate-limiting + queue caps** (reuse `security.LIMITER`) so the queue itself can't be DoS'd. The engine verdict only *pre-fills* a suggestion to speed review; it is never auto-accepted as ground truth (CALIB-05).
+  4. **PII scrub on capture:** strip the recipient-side PII (the tester's name, their contacts' numbers) from benign content; keep the scam artifacts (the scammer's URL/phone/wallet) which are the detection signal.
+  5. **Export:** confirmed cases → `tests/corpus.py` format with `lang`, `family_hint`, `provenance: beta-confirmed`, source pseudonym + capture date. The capture date feeds CALIB-05's **time-based** holdout; the dedup/cluster id feeds the **campaign/template-family** split.
+  6. **Design for Phase 7 extension:** shape the queue + case schema so Phase 7's automated promotion, multi-reporter corroboration, and k-anon aggregates attach without a rewrite.
 
-### Governing rules carried forward (from Phase 2 CONTEXT D-02, D-12, and the handoff)
+- **D-06 — Phase 7 owns the automation (NOT built here):** automated candidate-ruleset promotion (LEARN-02 full), multi-distinct-reporter corroboration before any weight moves + coordinated-burst dedup by device+indicator (LEARN-03), and salted-hash k-anonymous community aggregates (LEARN-04/05). These need a reporter base (scale) to be meaningful and are a security boundary — premature/rushed here. `adaptive.py`'s existing runtime weight-learning stays as-is; Phase 3 does not touch it and does not let any report auto-move a weight.
 
-- Never renegotiate the FPR budget to make a fit "work." If the fitted thresholds can't hold EN/HE FPR ≤ 4% with critical recall ≥ 95%, that is a signal about the corpus or the weights — fix those, don't loosen the gate.
-- Aggregate metrics cannot prove equivalence; re-fitting is a scoring change, so diff a per-case behavioural profile before/after (handoff lesson #2).
-- No research statistic (the INCD percentages, dollar figures) reaches a user. They are internal provenance only (D-12).
+### C. Claude's Discretion — recommended defaults for the calibration mechanics (planner/researcher to confirm)
+
+- **D-07 — What gets fitted (recommend: thresholds first, weights only if the budget holds).** Fit the two thresholds (`DANGER_T`, `CAUTION_T`) against the corpus first, hold noisy-OR fusion weights. 500 cases is a small fit set and the FPR budget is sacred → fewer knobs, less overfit. Store fitted values in a versioned `calibration.yaml` **loaded at runtime, mirroring the Phase 2 `detection-data/` SSOT pattern** (compile step + drift gate, no shadow constant). Per-signal weight fitting is a *stretch*, admissible only if held-out FPR does not regress.
+- **D-08 — Leakage-safe splitting.** Define a **campaign/template family** by shared template / URL / indicator signature; keep a whole family on one side of the split (scam kits reuse templates → naive random split leaks and inflates numbers, per the Phase 2 handoff). Add a **time-based** holdout (fit older, validate newer) and a **novelty** slice. Validate the budget on the **held-out** slice, not the fit set. Beta-captured near-duplicates cluster into one family so many testers reporting one campaign can't leak across the split.
+- **D-09 — Versioning.** `ruleset_version` = version/content-hash of the `detection-data/` SSOT; `model_version` = version of `calibration.yaml` (they change independently → two fields). Stamp both on the `Verdict` (schema field, additive like `fraud_variant`) + audit log; **never shown to end users** (no raw scores/versions in user copy).
+
+### Governing rules carried forward (Phase 2 CONTEXT D-02/D-12 + the handoff)
+- Never renegotiate the FPR budget to make a fit "work." If fitted thresholds can't hold EN/HE FPR ≤ 4% at critical recall ≥ 95%, fix the corpus or weights — don't loosen the gate.
+- Aggregate metrics can't prove equivalence; re-fitting is a scoring change → diff a per-case behavioural profile before/after (handoff lesson #2).
+- No research statistic (INCD percentages, dollar figures) reaches a user — internal provenance only (D-12).
 </decisions>
 
 <canonical_refs>
@@ -54,26 +78,31 @@ Phase 3 turns two hand-tuned things into fitted, versioned, leakage-safe data:
 **Downstream agents (researcher, planner) MUST read these before planning or implementing.**
 
 ### Requirements & scope
-- `.planning/REQUIREMENTS.md` — CALIB-01, CALIB-02, CALIB-05 (Phase 3); CALIB-03/04 are Phase 4 and must NOT be built here.
-- `.planning/ROADMAP.md` §"Phase 3: Calibration & Corpus" — goal + 4 success criteria.
-- `.planning/phases/02-comprehensive-single-source-fraud-knowledge-engine/02-CONTEXT.md` — D-02 (never touch thresholds outside calibration), D-12 (honesty/provenance) carry forward.
+- `.planning/REQUIREMENTS.md` — CALIB-01, CALIB-02, CALIB-05 (Phase 3). CALIB-03/04 are Phase 4; **LEARN-01 is pulled forward into Phase 3 as the capture substrate, LEARN-02/03/04/05 stay Phase 7** — do NOT build the automated loop here.
+- `.planning/ROADMAP.md` §"Phase 3" (goal + criteria) and §"Phase 7: Learning Loop & Community Feed" (the automation this phase's substrate feeds).
+- `.planning/phases/02-comprehensive-single-source-fraud-knowledge-engine/02-CONTEXT.md` — D-02 (thresholds only via calibration), D-12 (honesty/provenance) carry forward.
 
-### The fraud catalog (source of record for families + the Israeli impersonation mix)
-- `.planning/research/scam-landscape/00-CATALOG.md` — the reconciliation of record; the INCD impersonation percentages already live here.
-- `detection-data/LANDSCAPE.md` — the coverage map; the 15 `planned-P3` families listed here are candidates the ≥500-case corpus is a prerequisite for.
+### The fraud catalog (families + the Israeli impersonation mix)
+- `.planning/research/scam-landscape/00-CATALOG.md` — reconciliation of record.
+- `detection-data/LANDSCAPE.md` — coverage map; the 15 `planned-P3` families the ≥500 corpus is a prerequisite for.
 
-### Current calibration + corpus code (what this phase replaces/extends)
-- `backend/detection/orchestrator.py:20-35` — `DANGER_T = 0.62`, `CAUTION_T = 0.30`, `CRITICAL_WEIGHT = 0.40` (the hand-tuned constants to be fitted).
-- `tests/corpus.py` — `SCAMS`, `BENIGN`, `RED_TEAM`, `CRITICAL_FAMILIES`, `all_cases()`; the `lang` field; where new cases land.
-- `tests/eval_harness.py` — the budget gate the re-fit must still pass; `HE_GATE_MIN_CASES` auto-flip logic.
-- `backend/schema.py` — `Verdict` model; where `ruleset_version` / `model_version` fields get added.
+### Current calibration + corpus + learning code (what this phase fits / extends / must NOT auto-touch)
+- `backend/detection/orchestrator.py:20-35` — `DANGER_T = 0.62`, `CAUTION_T = 0.30`, `CRITICAL_WEIGHT = 0.40` (hand-tuned constants to fit).
+- `tests/corpus.py` — `SCAMS`, `BENIGN`, `RED_TEAM`, `CRITICAL_FAMILIES`, `all_cases()`, the `lang` field; where cases land.
+- `tests/eval_harness.py` — the budget gate the re-fit must still pass; `HE_GATE_MIN_CASES` auto-flip.
+- `backend/schema.py` — `Verdict`; where `ruleset_version` / `model_version` fields get added.
+- `backend/main.py:186-207` — `/api/report` + `/api/feedback` endpoints (the consented capture hooks).
+- `backend/store.py` (`add_report`, `REPORT_FILE`, Fernet-at-rest) — the persistence pattern the review queue reuses.
+- `backend/detection/adaptive.py` — existing runtime weight-learning (`ingest_report`, `ingest_feedback`, `observe`). **Phase 3 must NOT let capture auto-move these weights** — that is Phase 7.
+- `backend/security.py` (`LIMITER`) — rate-limiting reused for queue-flood protection.
 
 ### External data sources (real, licensed) — verified 2026-07-20
-- Mendeley SMS Phishing Dataset (CC BY 4.0), 638 smishing + 489 spam + 4,844 ham — `https://data.mendeley.com/datasets/f45bkkt8pr/1`. EN scam + benign anchor. **Attribution required.**
-- UCI SMS Spam Collection — `https://archive.ics.uci.edu/dataset/228/sms+spam+collection`. Supplemental EN ham/spam.
-- HuggingFace `ealvaradob/phishing-dataset` — aggregated phishing text/URL/email; secondary EN source (verify per-record license).
-- Israel National Cyber Directorate (INCD) — the HE source of record for real reported campaigns and the impersonation mix (no downloadable corpus; transcribe with provenance).
-- MAFAT Hebrew/Arabic NLP resource hub — `https://resources.nnlp-il.mafat.ai/` — lead for Hebrew NLP assets (not a scam dataset, but the place to check for one).
+- Mendeley SMS Phishing Dataset (CC BY 4.0) — `https://data.mendeley.com/datasets/f45bkkt8pr/1` (638 smishing + 489 spam + 4,844 ham). **Attribution required.**
+- UCI SMS Spam Collection — `https://archive.ics.uci.edu/dataset/228/sms+spam+collection`.
+- SpamShield multilingual (CC BY 4.0, HuggingFace) — 149K/23 langs; **Hebrew NOT included; ~20% synthetic — exclude synthetic rows from ground truth.**
+- Nazario Phishing Corpus + MeAJOR Corpus + aggregated multi-source email sets (verify per-source license) — email-channel scam.
+- HE (no dataset — cite per case): Israel Post phishing pages (israelpost.co.il), gov.il/Israel Police Israel-Post SMS impersonation page, Israel Tax Authority warnings, Ynet/ICE consumer coverage, INCD (impersonation mix + 119 hotline).
+- MAFAT Hebrew/Arabic NLP hub — `https://resources.nnlp-il.mafat.ai/` — lead to re-check for any Hebrew asset (not currently a scam dataset).
 
 </canonical_refs>
 
@@ -81,33 +110,38 @@ Phase 3 turns two hand-tuned things into fitted, versioned, leakage-safe data:
 ## Existing Code Insights
 
 ### Reusable Assets
-- **The Phase 2 SSOT machinery** (`tools/compile_detection.py`, the `_generated/` targets, the CI drift gate) is the exact pattern to mirror for `calibration.yaml` → runtime: author data, compile, gate against drift. Reuse the discipline, don't reinvent it.
-- **`tests/corpus.py`** already carries the `lang` field and per-family structure the corpus growth extends — new cases slot in with `lang` + `family_hint` + `provenance`.
-- **`tests/eval_harness.py`** already reports EN/HE independently and auto-gates HE at `HE_GATE_MIN_CASES` — the re-fit validation harness already exists.
+- **The Phase 2 SSOT machinery** (`tools/compile_detection.py`, `_generated/`, the CI drift gate) is the exact pattern to mirror for `calibration.yaml` → runtime: author data, compile, gate drift.
+- **`/api/report` + `/api/feedback` + `store.add_report`** already carry a human judgment and are consented — the capture pipeline builds on them rather than siphoning all traffic.
+- **`store.py` Fernet-at-rest + `security.LIMITER`** give encrypted persistence + rate-limiting for the review queue for free.
+- **`tests/corpus.py`** already carries `lang` + per-family structure; **`eval_harness.py`** already reports EN/HE independently and auto-gates HE.
 
 ### Established Patterns
-- Fitted values, like detection data, must be **read from a generated/compiled source at runtime**, never a hand-maintained shadow constant (Phase 2 D-03b). `calibration.yaml` should follow the same no-shadow-copy rule.
+- Fitted values, like detection data, must be **read from a compiled source at runtime** — no hand-maintained shadow constant (Phase 2 D-03b). `calibration.yaml` follows the same no-shadow rule.
 - Provenance on every example; reconstructed ≠ captured (D-12).
+- Report/feedback → `adaptive.py` weights is RUNTIME learning; it is **separate** from the eval corpus and must not become its label source.
 
 ### Integration Points
-- `orchestrator.py` reads the fitted thresholds (today: module constants) → change to load from the compiled calibration source.
-- `schema.Verdict` gains `ruleset_version` + `model_version` (additive, like the Phase 2 `fraud_variant` field).
-- `eval_harness.py` / a new calibration script consumes the campaign-split corpus and produces `calibration.yaml`.
+- `orchestrator.py` reads thresholds → change from module constants to the compiled calibration source.
+- `schema.Verdict` gains `ruleset_version` + `model_version` (additive).
+- `/api/report`/`/api/feedback` (+ a new capture/consent path) → encrypted review queue → human confirm → `tests/corpus.py` export.
 
 </code_context>
 
 <specifics>
 ## Specific Ideas
 
-- The user's explicit direction: source the corpus from **legitimate scam/fraud databases found online**, then proceed. The research done during this discussion (2026-07-20) found EN is well-covered by CC BY 4.0 public datasets; HE has no off-the-shelf dataset and must be hand-assembled from real reported Israeli campaigns (INCD + press). This EN/HE asymmetry is the single biggest planning reality for the phase.
+- User's explicit direction (2026-07-20): (1) source the corpus from legitimate online scam databases — done, EN abundant / HE hand-assembled; (2) as the app is beta-tested by **external testers**, learn from received messages to grow the corpus; (3) support **both** beta learning now **and** continuous learning as the product grows — "take the best path." Best path chosen: shared human-gated capture substrate in Phase 3 (serves the corpus + is the Phase 7 foundation), automated learning layered on in Phase 7.
+- The EN/HE asymmetry (EN downloadable, HE hand-curated) is the dominant corpus-sourcing reality.
+- The human review gate doubles as the corpus poisoning-defense for untrusted external testers — no case enters the corpus without per-case confirmation.
 </specifics>
 
 <deferred>
 ## Deferred Ideas
 
-- **The 15 `planned-P3` families** (`crypto_investment_platform`, `forex_binary_options`, `address_poisoning`, `money_mule_reshipping`, … — full list in `detection-data/LANDSCAPE.md`). They are documented-not-built and depend on this phase's ≥500-case corpus to stay FPR-safe. Building them is downstream of the corpus, not part of the calibration/versioning work itself — sequence them after the corpus lands.
-- **Per-signal fusion-weight fitting** — admissible as a stretch within D-05 only if held-out FPR does not regress; otherwise defer beyond the two-threshold fit.
-- **The ML classifier (CALIB-03/04)** — Phase 4, explicitly not this phase.
+- **Phase 7 continuous-learning automation (LEARN-02/03/04/05):** automated candidate-ruleset promotion, multi-reporter weight-corroboration + coordinated-burst dedup, k-anonymous salted-hash community aggregates. Built on the Phase 3 capture substrate once a reporter base exists. This is the "continuous learning as the product grows" half.
+- **The 15 `planned-P3` families** (`detection-data/LANDSCAPE.md`) — documented-not-built; depend on the ≥500 corpus. Promote after the corpus lands.
+- **Per-signal fusion-weight fitting** — stretch within D-07, only if held-out FPR holds.
+- **The ML classifier (CALIB-03/04)** — Phase 4.
 
 </deferred>
 

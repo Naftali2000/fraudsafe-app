@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: CI Eval-Gate Enforcement** - Make the three harness gates hard, merge-blocking CI checks so no later change regresses FPR silently
 - [x] **Phase 2: Comprehensive Single-Source Fraud Knowledge Engine** - One schema-validated, exhaustively-researched fraud dataset (every known scam family, EN+HE) compiled to Python + JS at build time, killing drift
-- [ ] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights and a leakage-safe ≥500-case corpus
+- [ ] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights, a leakage-safe ≥500-case corpus, and a human-gated beta-capture pipeline (LEARN-01 foundation)
 - [ ] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine
 - [ ] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
 - [ ] **Phase 6: LLM Tier Hardening** - Cached, budgeted, timed, circuit-broken cloud adjudication that never blocks a verdict
@@ -70,15 +70,16 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 ### Phase 3: Calibration & Corpus
 
-**Goal**: Thresholds and fusion weights become fitted, versioned data (not hand-tuned constants), and the corpus grows to a leakage-safe ≥500 cases that both the calibration fit and the later ML signal depend on.
+**Goal**: Thresholds and fusion weights become fitted, versioned data (not hand-tuned constants); the corpus grows to a leakage-safe ≥500 cases that both the calibration fit and the later ML signal depend on; and a human-gated beta-capture pipeline lets real messages seen during beta grow that corpus (the foundation the Phase 7 learning loop later extends).
 **Depends on**: Phase 2
-**Requirements**: CALIB-01, CALIB-02, CALIB-05
+**Requirements**: CALIB-01, CALIB-02, CALIB-05, LEARN-01 *(pulled forward 2026-07-20 — the review-queue capture substrate; LEARN-02..05 automation stays Phase 7)*
 **Success Criteria** (what must be TRUE):
 
   1. Fusion weights and DANGER_T / CAUTION_T thresholds are fitted against the eval corpus and stored as versioned `calibration.yaml`, not code constants
   2. Every verdict is stamped with the `ruleset_version` and `model_version` that produced it
   3. The corpus reaches ≥500 human-confirmed EN+HE labeled cases, split by campaign/template family, with time-based and novelty holdout slices
   4. After re-fitting, the harness still passes FPR ≤ 4% and critical-family recall ≥ 95% independently for EN and HE
+  5. Beta messages (external testers, opt-in) land in an encrypted review queue with the engine verdict as a suggestion only; a case enters the corpus only on per-case human confirmation; no report auto-moves a detection weight or the shipping model (LEARN-01); queue submission is rate-limited and PII-scrubbed
 
 **Plans**: TBD
 
