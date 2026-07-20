@@ -38,10 +38,10 @@ from pydantic import BaseModel
 
 from .schema import (
     AnalyzeRequest, BlockRequest, ReportRequest, FeedbackRequest,
-    RegisterRequest, RenameRequest,
+    RegisterRequest, RenameRequest, ConsentRequest, ContributeRequest,
     FamilyCreateRequest, FamilyJoinRequest, FamilyBlockRequest, AlertActionRequest,
 )
-from .detection import orchestrator
+from .detection import orchestrator, review_capture
 from . import store, security
 
 app = FastAPI(title="FraudSafe", version="3.0.0")
@@ -194,6 +194,14 @@ def report(req: ReportRequest, request: Request,
     if req.content:
         from .detection.adaptive import MODEL as ADAPTIVE
         campaign = ADAPTIVE.ingest_report(req.content, req.fraud_family)
+    # BESIDE (never through) the adaptive path above: if the user opted into
+    # training-capture, also enqueue this reported message for human review so it
+    # can grow the corpus (LEARN-01). This writes ONLY to the encrypted review
+    # queue and moves NO adaptive weight — the ingest_report call above is left
+    # exactly as-is (D-06).
+    if req.content and store.has_training_consent(dev["id"]):
+        suggestion = orchestrator.analyze(AnalyzeRequest(channel="text", content=req.content))
+        review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(), "text", "en")
     return {"ok": True, "report": record, "campaign": campaign and campaign.get("id")}
 
 
@@ -205,7 +213,43 @@ def feedback(req: FeedbackRequest, request: Request,
     if req.content:
         from .detection.adaptive import MODEL as ADAPTIVE
         ADAPTIVE.ingest_feedback(req.content, req.was_actually_fine)
+    # Consent-gated capture beside the adaptive path (D-06): a "was actually fine"
+    # hard-negative is as valuable to the corpus as a confirmed scam — the human
+    # reviewer, not the engine, decides the label (CALIB-05).
+    if req.content and store.has_training_consent(dev["id"]):
+        suggestion = orchestrator.analyze(AnalyzeRequest(channel="text", content=req.content))
+        review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(), "text", "en")
     return {"ok": True}
+
+
+# ---- training-capture (consent-gated corpus growth, LEARN-01) ----------------
+@app.post("/api/consent")
+def consent(req: ConsentRequest, request: Request,
+            x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    """Opt in/out of training-capture — a SEPARATE, revocable consent from core
+    protection (D-05.1). Opting out also purges this device's pending captures.
+    No message is ever captured for training without this flag on."""
+    dev = _auth(request, x_device_id, x_device_token)
+    store.set_training_consent(dev["id"], req.training_capture)
+    return {"ok": True, "training_capture": req.training_capture}
+
+
+@app.post("/api/contribute")
+def contribute(req: ContributeRequest, request: Request,
+               x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    """Explicit 'add this message to the training set' action. Consent-gated and
+    rate-limited (a dedicated flood guard, like /api/family/join). The message is
+    analyzed only to PRE-FILL an engine SUGGESTION for the human reviewer; it is
+    never auto-labeled and never auto-added to the corpus (CALIB-05). Writes ONLY
+    to the encrypted review queue."""
+    dev = _auth(request, x_device_id, x_device_token)
+    if not security.CAPTURE_LIMITER.allow(dev["id"]):
+        raise HTTPException(status_code=429, detail="Too many contributions — slow down.")
+    suggestion = orchestrator.analyze(
+        AnalyzeRequest(channel=req.channel, content=req.content, lang=req.lang))
+    queued = review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(),
+                                    req.channel, req.lang)
+    return {"ok": True, "queued": queued}
 
 
 @app.get("/api/stats")

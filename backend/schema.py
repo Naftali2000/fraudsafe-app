@@ -126,6 +126,26 @@ class FeedbackRequest(BaseModel):
     content: Optional[str] = Field(None, max_length=MAX_CONTENT)   # message text, to update weights
 
 
+class ConsentRequest(BaseModel):
+    """Toggle training-capture consent — a SEPARATE, revocable opt-in from
+    core-protection consent (D-05.1)."""
+    training_capture: bool
+
+
+class ContributeRequest(BaseModel):
+    """An explicit 'add this message to the training set' submission. Sanitized
+    (control chars stripped) and capped by the validator below, which truncates
+    rather than rejects so a long paste still gets captured."""
+    content: str = Field(..., description="Message to enqueue for human review.")
+    channel: Channel = "text"
+    lang: Lang = "en"
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def _clean_content(cls, v) -> str:
+        return _clean(str(v) if v is not None else "", MAX_CONTENT) or ""
+
+
 class RegisterRequest(BaseModel):
     name: str = Field("My device", max_length=40)
 

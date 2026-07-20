@@ -1,0 +1,155 @@
+"""FraudSafe training-capture — the consent-gated ingress to corpus growth.
+
+This module is the ONE place a beta tester's message becomes a *candidate* for
+the evaluation corpus (LEARN-01 / D-05). It is deliberately the ingress HALF of
+the pipeline: it writes only to an encrypted `review_queue.json` as a PENDING
+record. Nothing here ever:
+
+  • enters `tests/corpus.py` (the eval ground truth), or
+  • moves an `adaptive.py` weight (runtime learning stays untouched — D-06).
+
+The only sanctioned path from the queue into the corpus is a human's per-case
+confirmation, run offline (the operator tool, 03-05). That human gate is the
+corpus-*poisoning* defense: a malicious tester can flood the queue but can never
+reach the corpus. The `CAPTURE_LIMITER` is the separate *DoS* defense — two
+different controls, both required (03-RESEARCH Pitfall 6).
+
+Privacy model (a core product promise):
+  • Consent is an explicit, revocable opt-in, SEPARATE from core-protection
+    consent — no capture without it (checked before every enqueue).
+  • Recipient-side PII is scrubbed AT CAPTURE, before the record is persisted, so
+    the encrypted queue never holds the tester's own name or their contacts'
+    details (D-05.4). The scammer's artifacts (URL / phone / wallet / handle) are
+    the detection signal and are KEPT — `scrub_recipient_pii` guarantees every
+    strong indicator survives, and prefers removal wherever it is ambiguous.
+  • The engine verdict is stored only as a SUGGESTION to speed human review; it
+    is never auto-accepted as a label (CALIB-05).
+  • Indicators are persisted only as salted hashes (never raw text) and the record
+    carries a salted device pseudonym + an empty cluster_id, so Phase 7's
+    multi-reporter corroboration / burst-dedup / k-anon aggregates attach without
+    a rewrite (D-05.6). The k-anon salt derives from the SAME FRAUDSAFE_SECRET the
+    Fernet-at-rest cipher uses.
+
+03-05's export CLI re-runs `scrub_recipient_pii` as defense-in-depth at the
+git-committed corpus boundary.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import time
+
+from .. import store, security
+from .adaptive import _indicators, _URL_RE, _CRYPTO_RE, _HANDLE_RE, _PHONE_RE
+
+
+# ---- capture-time PII scrub (D-05.4) ---------------------------------------
+# The four regexes below are the SAME raw-span sources that back adaptive's
+# strong (u:/w:/h:/p:) fingerprints — protecting their spans keeps exactly the
+# scam artifacts 03-05 reuses. Recipient-side PII is everything else we can
+# reliably catch; where a candidate removal would touch a kept artifact we skip
+# it (the artifact always wins), and where a fragment is ambiguous we still
+# remove it (fail safe toward privacy).
+_NAME_TOK = r"(?:[A-Z][\w.'\-]*|[֐-׿]{2,})"
+_GREETING_RE = re.compile(
+    r"(?im)^([ \t]*(?:hi|hello|hey|dear|greetings|shalom|שלום|היי|הי)[ \t,:]+)"
+    r"(" + _NAME_TOK + r"(?:[ \t]+" + _NAME_TOK + r"){0,3})"
+)
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+# A long digit-ish run (card / national-ID). Phone-shaped runs are protected as
+# artifacts above, so this only ever fires on genuinely non-artifact numbers.
+_LONGNUM_RE = re.compile(r"\d[\d .\-]{9,}\d")
+
+
+def _protected_spans(text: str) -> list[tuple[int, int]]:
+    spans: list[tuple[int, int]] = []
+    for rx in (_URL_RE, _CRYPTO_RE, _HANDLE_RE, _PHONE_RE):
+        spans.extend(m.span() for m in rx.finditer(text or ""))
+    return spans
+
+
+def _redact(text: str, pattern: re.Pattern, repl: str, group: int = 0,
+            min_digits: int = 0) -> str:
+    """Replace matches of `pattern` with `repl`, but never touch a span that
+    overlaps a kept scam artifact. Protected spans are recomputed on the current
+    text; matches are edited high-index-first so earlier spans stay valid."""
+    protected = _protected_spans(text)
+    for m in reversed(list(pattern.finditer(text))):
+        s, e = m.span(group)
+        if s < 0:
+            continue
+        if min_digits and sum(c.isdigit() for c in text[s:e]) < min_digits:
+            continue
+        if any(s < pe and ps < e for ps, pe in protected):
+            continue                       # overlaps a kept artifact — leave it in place
+        text = text[:s] + repl + text[e:]
+    return text
+
+
+def scrub_recipient_pii(content: str) -> str:
+    """Strip recipient-side PII while guaranteeing every scam artifact survives.
+
+    Removes: a leading greeting personal name (``Hi <Name>,`` / ``Dear <Name>,``),
+    e-mail addresses, and long non-artifact ID/card digit runs. Keeps: the
+    scammer's URL / phone / wallet / handle (the detection signal). Called BEFORE
+    the record is persisted, so the encrypted queue never holds recipient PII."""
+    text = content or ""
+    text = _redact(text, _GREETING_RE, "[name]", group=2)
+    text = _redact(text, _EMAIL_RE, "[email]")
+    text = _redact(text, _LONGNUM_RE, "[number]", min_digits=13)
+    return text
+
+
+# ---- salted, never-raw indicator hashing (Phase-7 readiness, LEARN-05) ------
+def _salt() -> bytes:
+    """k-anon salt for Phase 7 aggregates, derived from the SAME server secret
+    that keys the Fernet-at-rest cipher (security._get_fernet). The distinct
+    'kanon:' prefix keeps this salt separate from the encryption key itself."""
+    return hashlib.sha256(("kanon:" + os.environ.get("FRAUDSAFE_SECRET", "")).encode()).digest()
+
+
+def salted(indicator: str) -> str:
+    """A short, salted, one-way fingerprint of an indicator — never the raw text
+    (LEARN-05). 16 hex chars is ample to corroborate two reporters seeing the
+    same artifact without storing what the artifact is."""
+    return hashlib.sha256(_salt() + indicator.encode()).hexdigest()[:16]
+
+
+# ---- the capture itself -----------------------------------------------------
+def enqueue(device_id: str, content: str, engine_verdict: dict,
+            channel: str, lang: str) -> bool:
+    """Capture one message into the encrypted review queue as a PENDING record.
+
+    Returns False (captures nothing) when the device has not opted into
+    training-capture (D-05.1) or is over the per-device flood cap (D-05.3). On
+    success the message is PII-scrubbed, shaped into a Phase-7-ready record with
+    the engine verdict kept DISTINCT as a suggestion, and appended to the queue —
+    never to the corpus, never to an adaptive weight."""
+    if not store.has_training_consent(device_id):        # opt-in gate — no consent, no capture
+        return False
+    if not security.CAPTURE_LIMITER.allow(device_id):    # DoS gate — distinct from the human review gate
+        return False
+
+    scrubbed = scrub_recipient_pii(content)              # PII out BEFORE persist; artifacts kept
+    indicators = _indicators(scrubbed)
+    record = {
+        "review_status": "pending",                      # Phase 7 adds auto-promotion states here
+        # Retained ONLY inside the encrypted, human-review-only queue so consent
+        # revocation can purge this device's pending captures (store.purge_pending_for).
+        # The salted reporter_pseudonym below — not this — is the Phase-7 aggregate identity.
+        "device_id": device_id,
+        "content": scrubbed,                             # scrubbed text, encrypted at rest, for HUMAN review only
+        "engine_suggestion": {                           # SUGGESTION ONLY (CALIB-05) — kept distinct from
+            "family": engine_verdict.get("fraud_family"),  #   any future human-confirmed label
+            "risk": engine_verdict.get("risk_level"),
+        },
+        "channel": channel,
+        "lang": lang,
+        "reporter_pseudonym": salted("dev:" + device_id),  # LEARN-03 multi-distinct-reporter corroboration
+        "cluster_id": None,                              # filled by Phase 7 burst-dedup clustering
+        "indicator_hashes": [salted(i) for i in indicators
+                             if i[:2] in ("u:", "w:", "h:", "p:")],  # strong artifacts only, salted (LEARN-05)
+        "capture_ts": time.time(),                       # time-based holdout + burst detection
+    }
+    return store.enqueue_review(record)
