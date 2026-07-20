@@ -1,0 +1,115 @@
+# Requirements: FraudSafe
+
+**Defined:** 2026-07-19
+**Core Value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict — right often enough that they trust it — under a defended false-positive budget that cannot regress.
+
+## v1 Requirements
+
+Requirements for this milestone: the upgrade from working single-household demo to mass-deployable product. Each maps to exactly one roadmap phase. Categories are ordered by the research-validated dependency chain (eval-gate first, then data → logic → packaging).
+
+### Eval-Gate & Test Enforcement (GATE)
+
+- [ ] **GATE-01**: `tests/test_detection.py`, `tests/eval_harness.py`, and `tests/test_verdict_quality.py` run as hard, merge-blocking CI checks on every pull request (not manually)
+- [ ] **GATE-02**: The eval harness enforces FPR ≤ 4% and critical-family recall ≥ 95% independently for English and Hebrew, failing CI if either language regresses
+- [ ] **GATE-03**: The harness fails any DANGER or CAUTION verdict that carries no human-readable evidence token (evidence-grounding gate)
+- [ ] **GATE-04**: `pip-audit` (or equivalent dependency scan) runs in CI and its pass/fail status is visible (no silent `|| true`)
+
+### Single Source of Truth Detection Data (DATA)
+
+- [ ] **DATA-01**: Taxonomy, payment rails, tactic patterns, brand lists, and homoglyph/normalization maps live in one schema-validated dataset under `detection-data/`
+- [ ] **DATA-02**: A deterministic build-time compiler emits the Python and JS detection artifacts from the single dataset; generated files are marked do-not-edit
+- [ ] **DATA-03**: A CI check fails the build when the compiled JS dataset and the Python source diverge (drift becomes a red build)
+- [ ] **DATA-04**: Generated Python detection data is behaviorally equivalent to the pre-migration `fraud_taxonomy.py`, proven by the eval harness passing unchanged
+- [ ] **DATA-05**: Text is normalized identically (NFKC, homoglyph folding, zero-width / RTL-override stripping) before both the Python and JS engines see it, from the single-source normalizer
+
+### Calibration & Compact ML Signal (CALIB)
+
+- [ ] **CALIB-01**: Fusion weights and DANGER_T / CAUTION_T thresholds are fitted against the eval corpus and stored as versioned `calibration.yaml`, not hand-tuned code constants
+- [ ] **CALIB-02**: Every verdict is stamped with the `ruleset_version` and `model_version` that produced it
+- [ ] **CALIB-03**: A compact multilingual (EN+HE) text classifier (embedding + calibrated logistic head, ONNX-exported) contributes one calibrated, probability-valid signal to fusion
+- [ ] **CALIB-04**: The ML signal is additive and bounded — a benign-looking message cannot be pushed to DANGER by the model alone without a corroborating explainable rule
+- [ ] **CALIB-05**: The corpus reaches ≥500 labeled cases (EN+HE, per fraud family and channel) split by campaign/template family, with time-based and novelty holdout slices, and labels are human-confirmed (never derived solely from the current engine)
+
+### URL Threat Intelligence (URL)
+
+- [ ] **URL-01**: The engine integrates at least two obtainable live URL feeds (URLhaus + OpenPhish) plus Google Safe Browsing v5, refreshed by a background job into a local hashed cache
+- [ ] **URL-02**: Feeds ship as Ed25519-signed, versioned bundles that the client verifies before swap-in; the verdict path reads the local cache and never blocks on a live feed fetch
+- [ ] **URL-03**: A feed hit is one weighted signal with freshness decay and a high-trust-domain allowlist; a feed hit alone on a shortener/CDN/shared host never yields DANGER
+- [ ] **URL-04**: RDAP domain-age lookup (via `whodap`) contributes a signal, cached and off the live critical path with a timeout and graceful fallback
+- [ ] **URL-05**: Each integrated feed has a documented license summary in the repo confirming caching/redistribution/attribution terms for the on-device bundle use case
+
+### LLM Tier Hardening (LLM)
+
+- [ ] **LLM-01**: Identical/near-identical adjudications are served from a Redis request cache keyed on `(normalized_text, model, prompt_version)`
+- [ ] **LLM-02**: A per-device daily budget gates LLM invocation; over budget, the engine degrades gracefully to the rules/ML verdict
+- [ ] **LLM-03**: Every LLM call has a hard timeout and is wrapped in an async circuit breaker (`purgatory`); an open circuit or timeout falls straight to the offline engine and never blocks the live verdict
+- [ ] **LLM-04**: Cost and escalation-rate (fraction of messages hitting the LLM) metrics are emitted
+
+### Learning Loop & Community Feed (LEARN)
+
+- [ ] **LEARN-01**: User reports land in a review queue; no report auto-updates the shipping model
+- [ ] **LEARN-02**: Confirmed reports update a candidate ruleset; promotion to production is an explicit, versioned, human-approved release with rollback, and must pass the full eval harness before shipping
+- [ ] **LEARN-03**: All indicator types (including specific URLs/phones/handles) require corroboration from multiple distinct reporters before any detection weight moves; coordinated bursts are rate-limited and deduplicated by device and indicator
+- [ ] **LEARN-04**: The fabricated `/api/community` demo feed is deleted and replaced with real aggregates, each labeled with data freshness (or "not enough data yet" — never a fabricated number)
+- [ ] **LEARN-05**: Community aggregation uses only server-secret-salted indicator hashes (URL hosts, wallet addresses, phone numbers, template hashes) — never raw message text — enforced by a test; a trend surfaces only after ≥k distinct reporters (k-anonymity)
+
+### Multi-User Backend & Ops (BACKEND)
+
+- [ ] **BACKEND-01**: The JSON-file store is replaced by Postgres (SQLAlchemy 2.0 async + Alembic) behind the unchanged `store.py` interface
+- [ ] **BACKEND-02**: The JSON→Postgres migration verifies row counts and field checksums, fails loudly on any mismatch, has a tested downgrade, and backs up the source immutably before cutover
+- [ ] **BACKEND-03**: Every `/api/*` route is scoped to the authenticated device/family at a single repository choke point; negative authz tests prove device B cannot read device A's data
+- [ ] **BACKEND-04**: Rate limiting and the LLM cache move to Redis so limits hold across a stateless, multi-instance API tier (the `MODEL`/`TRACKER`/`LIMITER` singletons are removed)
+- [ ] **BACKEND-05**: The API tier has structured logging with request IDs and PII scrubbing, plus `/healthz` and `/readyz` probes
+- [ ] **BACKEND-06**: Crypto fails closed — a missing `cryptography` package or secret aborts startup rather than silently storing plaintext; corrupt data reads fail loudly rather than returning empty
+
+### Offline-First Distribution & Accessibility (OFFLINE)
+
+- [ ] **OFFLINE-01**: The on-device engine (single-source rules + compact ML + cached signed feed snapshot) produces a full explainable verdict with no network
+- [ ] **OFFLINE-02**: The shared eval corpus runs against both the Python and JS engines in CI and proves identical risk-tier parity for a sampled case set
+- [ ] **OFFLINE-03**: Feeds and rulesets sync to devices as signed, version-pinned bundles; unsigned or downgrade bundles are refused, and an on-device bundle older than N days surfaces an honest staleness note
+- [ ] **OFFLINE-04**: Android integrates CallScreeningService and in-place SMS handling; iOS adds a Share-sheet extension for messages/screenshots
+- [ ] **OFFLINE-05**: Large-text and high-contrast modes, full RTL polish, and screen-reader labels on every verdict element are audited against WCAG 2.2 AA
+
+## v2 Requirements
+
+Deferred to a future milestone. Tracked but not in this roadmap.
+
+### Detection (DET2)
+
+- **DET2-01**: End-to-end distilled/fine-tuned multilingual transformer (only past a few thousand labeled cases)
+- **DET2-02**: Live deepfake / voice-clone analysis on call audio streams (PRD Phase 2/3 scope)
+
+### Scale (SCALE2)
+
+- **SCALE2-01**: Async campaign-clustering worker off the request path (100k+ users)
+- **SCALE2-02**: Per-region CDN feed edges and batched LLM sharpening (100k+ users)
+
+## Out of Scope
+
+Explicitly excluded. Documented to prevent scope creep.
+
+| Feature | Reason |
+|---------|--------|
+| General antivirus / endpoint-security suite | FraudSafe is anti-scam messaging protection, not device security |
+| Enterprise / SOC product | Audience is consumers and families, especially vulnerable individuals |
+| Hardcoded pricing / billing | Business model validated separately; do not encode a price |
+| Replacing user judgment | Goal is to strengthen scam-spotting skill; education is core, not cosmetic |
+| Required PhishTank feed integration | Registration closed since 2020, future uncertain — consume opportunistically only |
+| Live per-request feed/LLM fetch on the verdict path | Blows latency budget; the live path must read local cache and never block |
+
+## Traceability
+
+Which phases cover which requirements. Filled during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| (pending roadmap) | — | Pending |
+
+**Coverage:**
+- v1 requirements: 39 total
+- Mapped to phases: 0 (pending roadmap)
+- Unmapped: 39 ⚠️
+
+---
+*Requirements defined: 2026-07-19*
+*Last updated: 2026-07-19 after initialization*
