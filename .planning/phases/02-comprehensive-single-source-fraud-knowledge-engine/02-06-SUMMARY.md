@@ -50,7 +50,7 @@ metrics:
   duration: "~1h"
   completed: 2026-07-20
   tasks: 3
-  commits: 3
+  commits: 5
 ---
 
 # Phase 2 Plan 06: Israel-Specific Detection Tells Summary
