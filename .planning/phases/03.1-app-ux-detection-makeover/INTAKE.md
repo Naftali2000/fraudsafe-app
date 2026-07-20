@@ -51,6 +51,14 @@
 
 ---
 
+### C3 — Real-data recall gaps (measured 2026-07-20 during Phase 3 corpus ingest)
+
+Running the real Mendeley SMS Phishing set (CC BY 4.0) through the current engine surfaced **~88 real smishing messages the engine misses entirely** (scored no family) — excluded from the corpus because adding undetected scams would breach the recall budget, but a direct measurement of where detection is weak.
+
+- **The dominant miss class: "call this number to claim your prize/cash" UK-style premium-rate + lottery smishing.** Of the ~88 missed, **62 contain "call"**, 23 "claim", 15 "prize", 13 "free", plus winner/voucher/cash themes — e.g. an *"Apple ID expiring — Final Notification"* phish and a *"£350 award"* Vodafone lottery. The engine catches *some* `lottery_prize`/`premium_rate_smishing` but misses many real-world variants (UK short-codes, "call 09xxx", specific brand/voucher phrasings).
+- **Why it matters for the makeover:** these are exactly the "see the big picture" gaps — a message whose *structure* (unsolicited prize + urgency + a call-to-action number) is scam-shaped even when the specific tokens don't match a pattern. Improving recall here pairs with the FP work (C1/C2): the goal is the engine reading intent/structure, not just keywords.
+- **Regenerating the evidence:** the full 88 are reproducible from the local (gitignored) Mendeley CSV via `py tools/ingest_dataset.py ingest --source mendeley --csv data/datasets/Dataset_5971.csv --sample N` then filtering `confirmed=false` smishing rows — no raw dataset text is committed (repo posture). Once the engine is improved to catch them, they become recall test-cases (corpus growth).
+
 ## What this phase needs from the user (at plan time)
 
 1. The **actual LinkedIn email** that false-flagged (text or screenshot) — to reproduce C1 on the real path.
