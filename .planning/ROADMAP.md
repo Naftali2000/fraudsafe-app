@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: CI Eval-Gate Enforcement** - Make the three harness gates hard, merge-blocking CI checks so no later change regresses FPR silently
 - [x] **Phase 2: Comprehensive Single-Source Fraud Knowledge Engine** - One schema-validated, exhaustively-researched fraud dataset (every known scam family, EN+HE) compiled to Python + JS at build time, killing drift
-- [ ] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights, a leakage-safe ≥500-case corpus, and a human-gated beta-capture pipeline (LEARN-01 foundation)
+- [x] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights, a leakage-safe ≥500-case corpus, and a human-gated beta-capture pipeline (LEARN-01 foundation)
 - [ ] **Phase 3.1: App UX & Detection-Context Makeover** (INSERTED 2026-07-20) - Alert-threshold notification policy, notification-listener bug fixes (stuck/repeat alert, deep-link), and first-cut sender/channel/intent "big-picture" detection — from real beta issues
 - [ ] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine
 - [ ] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
@@ -91,7 +91,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [x] 03-05-PLAN.md — Operator review + export CLI (tools/review_queue.py: queue -> human confirm -> corpus; PII re-scrub at export; local, no HTTP surface). LEARN-01 COMPLETE (ingress 03-02 + export 03-05); CALIB-05 export path [LEARN-01, CALIB-05]
   - [x] 03-06-PLAN.md — Hebrew kept as-is (~64: 35 benign / 29 scam); "train as we go" capture-driven growth documented in corpus.py; HE FPR budget verified holding at n=35 (measured 0.12 margin below caution — no fit-insurance buffer needed) [CALIB-05 HE half; fit is 03-08]
   - [x] 03-07-PLAN.md — EN corpus growth: stdlib ingest CLI (suggest→human-confirm→export) + 249 human-confirmed Mendeley cases + 46 curated EN hard-negatives (recruiter/finance FP class) → corpus 265→560 (>=500 GREEN); CC BY 4.0 attribution (NOTICE + LANDSCAPE.md §7); budget held (EN FPR 0/238, HE 0/35, crit 67/67 & 15/15) [CALIB-05 corpus half — fit is 03-08]
-  - [ ] 03-08-PLAN.md — Fit + validate budget + behavioural-diff + CI drift gate [CALIB-01, CALIB-05]
+  - [x] 03-08-PLAN.md — Fit (constrained max-margin operating point over the 560-case corpus): caution_t 0.30→0.29, critical_weight 0.40→0.37, danger_t retained 0.62 (non-identifiable under the critical floor); budget holds per language, drift-gated + behavioural-diff non-regressing [CALIB-01, CALIB-05]
 
 ### Phase 3.1: App UX & Detection-Context Makeover (INSERTED)
 
@@ -220,7 +220,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 |-------|----------------|--------|-----------|
 | 1. CI Eval-Gate Enforcement | 2/2 | Complete | 2026-07-20 |
 | 2. Comprehensive Single-Source Fraud Knowledge Engine | 9/9 | Complete | 2026-07-20 |
-| 3. Calibration & Corpus | 6/8 | In progress | - |
+| 3. Calibration & Corpus | 8/8 | Complete | 2026-07-21 |
 | 4. Compact ML Signal | 0/TBD | Not started | - |
 | 5. URL Threat Intelligence | 0/TBD | Not started | - |
 | 6. LLM Tier Hardening | 0/TBD | Not started | - |
