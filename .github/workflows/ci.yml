@@ -127,6 +127,28 @@ jobs:
       - name: Compiler gate tests (integrity, bilingual, provenance, portability)
         run: python tests/test_compiler.py
 
+      # CALIB-01 reproducibility gate — folded in here (RESEARCH: extend the drift
+      # job, don't add a new one). The recompile + generated-artifact diff above
+      # already prove yaml -> _generated/calibration.py. This step proves the OTHER
+      # half, corpus -> calibration.yaml: re-fit the committed corpus and fail if
+      # detection-data/calibration.yaml is not byte-identical to a fresh fit. Together
+      # the chain corpus -> yaml -> py is fully drift-gated, so a hand-edited threshold
+      # or a corpus change that was never re-fit is a red build. --check writes nothing;
+      # the explicit git diff is a belt-and-braces guard.
+      - name: Re-fit the calibration and fail on any drift (corpus -> calibration.yaml)
+        run: |
+          python tools/fit_calibration.py --check
+          git diff --exit-code -- detection-data/calibration.yaml
+
+      - name: Calibration gate tests (no-shadow, versions, fit-set budget, behavioural diff)
+        run: python tests/test_calibration.py
+
+      # The four REQUIRED status checks on master (detection-tests, eval-harness,
+      # verdict-quality, dependency-audit) are UNCHANGED by this addition. This
+      # detection-data-drift job remains the SSOT-integrity gate; the still-open
+      # maintainer item to also mark it required (STATE.md "Pending Human Step") is
+      # unaffected — these two steps only widen what this job already checks.
+
       # The generated-vs-fraud_taxonomy.py equivalence step that lived here was
       # deleted by plan 02-04 along with its test file. It existed only while
       # there were two hand-maintained copies of the same knowledge to compare;
