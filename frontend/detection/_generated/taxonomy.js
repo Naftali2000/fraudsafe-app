@@ -1117,6 +1117,10 @@ const FRAUDSAFE_TAXONOMY = (function () {
 
   // Patterns are constructed at load time: a non-portable regex throws here,
   // loudly, instead of silently never matching on a victim's phone.
+  // `patterns` includes each variant's rules, folded in after the family's
+  // own, so a sub-campaign contributes to the same hit count in both engines.
+  // `variantPatterns` is that same data kept separable, so the engine can
+  // also report WHICH sub-campaign matched (Verdict.fraud_variant, D-05).
   FAMILIES[0].patterns = [new RegExp("\\b(sent|transferred|paid) you [^.]{0,20}(by (mistake|accident)|in error)\\b", "i"), new RegExp("\\baccidentally (sent|transferred|paid) you\\b", "i"), new RegExp("\\b(that was (my|a) mistake|wrong (person|number))[^.]{0,30}(send|pay|transfer|give) (it|the money) back\\b", "i"), new RegExp("העברתי לך בטעות|שלחתי לך בטעות", "i")];
   FAMILIES[1].patterns = [new RegExp("\\b(new (sign[- ]?in|login|device) (detected|to your account)|was this you\\??|reset your (password|2fa|two[- ]?factor)|your (apple id|google account|facebook|instagram|paypal) (was|has been) (locked|limited|disabled))\\b", "i")];
   FAMILIES[2].patterns = [new RegExp("\\b(next of kin|beneficiary|dormant account|late (mr|mrs|dr)|deceased client|transfer.{0,20}(fund|sum)|million (usd|dollars|pounds)|barrister|attorney to the late|business proposal|100%\\s*(risk[- ]?free|confidential)|reconfirm your)\\b", "i"), new RegExp("\\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\\b", "i")];

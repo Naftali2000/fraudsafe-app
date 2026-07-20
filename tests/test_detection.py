@@ -807,6 +807,57 @@ def test_il_indicators_are_wired_from_the_ssot():
     assert gen.HEBREW_FINAL_FORM, "the final-form table must reach the generated artifact"
 
 
+def test_top_variant_picks_the_best_match_and_breaks_ties_by_order():
+    """The sub-campaign report (D-05) must be earned, and must be deterministic.
+
+    Exercised against an injected family rather than a shipping one so the rule
+    itself is pinned — most matches wins, a tie goes to the first-listed variant
+    (the compiler sorts by id, so "first" survives any re-ordering of the YAML),
+    and NO match means None. That last case is the one that matters to a user: a
+    family hit is not evidence for a particular sub-campaign, and naming one
+    anyway would put a confident, unearned label in front of a frightened person.
+    """
+    import re
+    from backend.detection import engine as E
+    injected = {"aaa": [re.compile("alpha", re.I), re.compile("beta", re.I)],
+                "zzz": [re.compile("zebra", re.I)]}
+    E._VARIANT_PATTERNS["_test_family"] = list(injected.items())
+    try:
+        cases = [
+            ("nothing relevant here", None, "no variant matched"),
+            ("just zebra", "zzz", "the only match wins"),
+            ("alpha and beta together", "aaa", "most matches wins"),
+            ("alpha and zebra", "aaa", "1-1 tie goes to the first-listed variant"),
+            ("zebra then beta", "aaa", "tie-break does not depend on order in the text"),
+        ]
+        for text, want, why in cases:
+            got = E._top_variant("_test_family", text)
+            assert got == want, f"_top_variant({text!r}) = {got!r}, expected {want!r} ({why})"
+        assert E._top_variant("no_such_family", "alpha") is None
+        assert E._top_variant(None, "alpha") is None
+    finally:
+        E._VARIANT_PATTERNS.pop("_test_family", None)
+
+
+def test_variant_less_families_carry_no_variant_key():
+    """The mechanism must be invisible to the 47 families that do not use it.
+
+    Not cosmetic: `variant_patterns` present-but-empty would make
+    engine._VARIANT_PATTERNS carry an entry for every family, and would put an
+    empty `variantPatterns` object on every family in the JS artifact. Absent
+    means absent — which is also what makes introducing the mechanism a
+    byte-identical no-op for all of them.
+    """
+    from backend.detection._generated import taxonomy as gen
+    from backend.detection import engine as E
+    for f in gen.FAMILIES:
+        if not f.get("variant_patterns"):
+            assert "variant_patterns" not in f, \
+                f"{f['id']}: a variant-less family must carry no variant_patterns key"
+            assert f["id"] not in E._VARIANT_PATTERNS, \
+                f"{f['id']}: variant-less, but present in the compiled variant lookup"
+
+
 # ---- helpers ----------------------------------------------------------------
 
 def _url_intel_hits(url: str, needle: str) -> list[str]:

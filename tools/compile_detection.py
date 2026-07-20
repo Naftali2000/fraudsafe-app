@@ -671,6 +671,37 @@ def _build_normalize(doc: dict) -> dict:
     return out
 
 
+# ---- variants: how a sub-campaign folds into its parent family -------------
+
+def _family_match(f: dict) -> list[dict]:
+    """Every match rule the family scores with — its own, then its variants'.
+
+    A `variant` is a named sub-campaign INSIDE a family (il_toll_kvish6 /
+    carmel_tunnels), not a family of its own. Its patterns therefore have to
+    count toward the SAME hit count the parent already uses: engine._match_families
+    scores `base_weight * (1 + 0.15 * (hits - 1))`, so if a variant's patterns were
+    scored separately, authoring one would make the parent score LOWER on exactly
+    the messages the variant was written to describe. Folding is what makes a
+    variant free to add.
+
+    Variant rules come strictly AFTER the family's own, and a family with no
+    variants gets a list identical to `f["match"]` — which is why adding this
+    mechanism leaves all 47 shipping families byte-identical in every artifact.
+    """
+    return list(f["match"]) + [m for v in f["variants"] for m in v["match"]]
+
+
+def _variant_patterns(f: dict) -> dict[str, list[str]]:
+    """variant id -> its own pattern strings, for the "which sub-campaign?" report.
+
+    Only variants that actually carry patterns appear: a note-only variant can
+    never be the top match, so listing it would offer the engine a choice it can
+    never justify. Empty for every family without variants, and the emitters skip
+    the key entirely in that case rather than writing `{}` onto all 47 families.
+    """
+    return {v["id"]: [m["pattern"] for m in v["match"]] for v in f["variants"] if v["match"]}
+
+
 # ---- deterministic Python emit --------------------------------------------
 
 def _pystr(s: str) -> str:
@@ -726,7 +757,8 @@ def _pyval(v, indent: int = 0) -> str:
 _FAMILY_ORDER = ["id", "name", "name_he", "category", "subcategory", "regions", "era",
                  "channels", "risk_tier", "base_weight", "patterns", "match",
                  "payment_rails", "url_indicators", "linguistic_indicators", "tactics",
-                 "aliases", "examples", "variants", "action", "explain_en", "explain_he"]
+                 "aliases", "examples", "variants", "variant_patterns", "action",
+                 "explain_en", "explain_he"]
 
 _BANNER_PY = '''"""GENERATED FILE — DO NOT EDIT.
 
@@ -749,7 +781,12 @@ def emit_python(model: dict) -> str:
     fams = []
     for f in model["families"]:
         row = dict(f)
-        row["patterns"] = [m["pattern"] for m in f["match"]]
+        row["patterns"] = [m["pattern"] for m in _family_match(f)]
+        vpats = _variant_patterns(f)
+        if vpats:
+            row["variant_patterns"] = vpats
+        else:
+            row.pop("variant_patterns", None)
         fams.append({k: row[k] for k in _FAMILY_ORDER if k in row})
 
     rails = {i["id"]: i["regex"] for i in model["indicators"]
@@ -935,10 +972,21 @@ def emit_js(model: dict) -> str:
     lines.append("")
     lines.append("  // Patterns are constructed at load time: a non-portable regex throws here,")
     lines.append("  // loudly, instead of silently never matching on a victim's phone.")
+    lines.append("  // `patterns` includes each variant's rules, folded in after the family's")
+    lines.append("  // own, so a sub-campaign contributes to the same hit count in both engines.")
+    lines.append("  // `variantPatterns` is that same data kept separable, so the engine can")
+    lines.append("  // also report WHICH sub-campaign matched (Verdict.fraud_variant, D-05).")
+    index = {x["id"]: n for n, x in enumerate(model["families"])}
     for f in model["families"]:
-        pats = ", ".join(_js_regex(m["pattern"], m["flags"]) for m in f["match"])
-        lines.append("  FAMILIES[%d].patterns = [%s];"
-                     % ([x["id"] for x in model["families"]].index(f["id"]), pats))
+        pats = ", ".join(_js_regex(m["pattern"], m["flags"]) for m in _family_match(f))
+        lines.append("  FAMILIES[%d].patterns = [%s];" % (index[f["id"]], pats))
+        vmatch = {v["id"]: v["match"] for v in f["variants"] if v["match"]}
+        if vmatch:
+            body = ", ".join(
+                "%s: [%s]" % (_jsstr(vid),
+                              ", ".join(_js_regex(m["pattern"], m["flags"]) for m in ms))
+                for vid, ms in vmatch.items())
+            lines.append("  FAMILIES[%d].variantPatterns = { %s };" % (index[f["id"]], body))
     lines.append("")
     rails = [i for i in model["indicators"] if i["kind"] == "rail" and i["regex"]]
     lines.append("  const PAYMENT_RAILS = {")
@@ -1033,6 +1081,35 @@ def emit_js(model: dict) -> str:
 
 # ---- parity manifest -------------------------------------------------------
 
+def _parity_family(f: dict) -> dict:
+    """One family's cross-runtime contract.
+
+    patterns_* are the FOLDED list (family rules THEN every variant's), because
+    that is the list each engine actually scores with. Comparing only the family's
+    own half would leave variant rules free to differ between Python and JS — a
+    scam the server catches and the phone does not, which is the precise failure
+    this manifest exists to make impossible.
+
+    `variants` carries the same rules keyed by sub-campaign, so the "which variant
+    matched" report is compared too, and is OMITTED when a family has none — that
+    is what keeps all 47 variant-less families byte-identical in this manifest
+    when the mechanism is introduced.
+    """
+    match = _family_match(f)
+    row = {"id": f["id"], "base_weight": f["base_weight"], "action": f["action"],
+           "patterns_py": [m["pattern"] for m in match],
+           "patterns_js": [to_js_regex(m["pattern"]) for m in match],
+           "flags_js": [js_flags(m["flags"]) for m in match]}
+    variants = [{"id": v["id"],
+                 "patterns_py": [m["pattern"] for m in v["match"]],
+                 "patterns_js": [to_js_regex(m["pattern"]) for m in v["match"]],
+                 "flags_js": [js_flags(m["flags"]) for m in v["match"]]}
+                for v in f["variants"] if v["match"]]
+    if variants:
+        row["variants"] = variants
+    return row
+
+
 def emit_parity(model: dict) -> str:
     """The cross-runtime contract both check scripts assert against.
 
@@ -1044,12 +1121,7 @@ def emit_parity(model: dict) -> str:
     doc = {
         "note": "GENERATED - DO NOT EDIT. Cross-runtime parity contract; see tools/compile_detection.py.",
         "versions": dict(sorted(model["versions"].items())),
-        "families": [
-            {"id": f["id"], "base_weight": f["base_weight"], "action": f["action"],
-             "patterns_py": [m["pattern"] for m in f["match"]],
-             "patterns_js": [to_js_regex(m["pattern"]) for m in f["match"]],
-             "flags_js": [js_flags(m["flags"]) for m in f["match"]]}
-            for f in model["families"]],
+        "families": [_parity_family(f) for f in model["families"]],
         "rails": [
             {"id": i["id"], "weight": i["weight"], "pattern_py": i["regex"],
              "pattern_js": to_js_regex(i["regex"]), "flags_js": js_flags(i["flags"])}

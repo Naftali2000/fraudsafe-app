@@ -38,6 +38,42 @@ _FAMILIES = [(f, [re.compile(p, re.I) for p in f["patterns"]]) for f in FAMILIES
 _RAILS = {k: re.compile(v, re.I) for k, v in PAYMENT_RAILS.items()}
 _TACTICS = {k: (re.compile(v[0], re.I), v[1], v[2], v[3]) for k, v in TACTIC_SIGNALS.items()}
 
+# Sub-campaign patterns, per family, compiled once alongside the family patterns.
+#
+# A variant is a named campaign INSIDE a family — il_toll_kvish6 covers the Kvish 6
+# toll-debt wave, and `carmel_tunnels` / `pango` are the same operation wearing a
+# different brand. The compiler has ALREADY folded these patterns into the family's
+# `patterns` above, so they contribute to the family's hit count exactly like any
+# other family pattern; this second, separable copy exists only to answer "which
+# one?" after the family is chosen. Reporting is all it does — nothing here feeds
+# the score, which is why introducing it could not move a single existing verdict.
+#
+# Families with no variants are absent from this dict entirely (the compiler omits
+# the key), so the lookup below costs one dict miss for the other 46.
+_VARIANT_PATTERNS = {
+    f["id"]: [(vid, [re.compile(p, re.I) for p in pats])
+              for vid, pats in f["variant_patterns"].items()]
+    for f in FAMILIES if f.get("variant_patterns")
+}
+
+
+def _top_variant(family_id: str | None, text: str) -> str | None:
+    """Which named sub-campaign of `family_id` best fits this message?
+
+    The variant with the most matching patterns wins; a tie goes to the one listed
+    first (the compiler sorts variants by id, so "first" is stable across both
+    runtimes and survives any re-ordering of the YAML). Returns None when the
+    family has no variants OR when none of them matched — a family hit is not
+    evidence for a particular sub-campaign, and naming one anyway would put a
+    confident, unearned label in front of a frightened user.
+    """
+    best_id, best_hits = None, 0
+    for vid, regs in _VARIANT_PATTERNS.get(family_id) or ():
+        hits = sum(1 for r in regs if r.search(text))
+        if hits > best_hits:
+            best_id, best_hits = vid, hits
+    return best_id
+
 
 def _apply_supersedes(fired: list[str]) -> set[str]:
     """Which of the fired levers are absorbed by a finer lever that also fired?
@@ -420,6 +456,9 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
         "family_name": FAMILY_BY_ID[top_family]["name"] if top_family else None,
         "family_era": FAMILY_BY_ID[top_family]["era"][0] if top_family else None,
         "action": FAMILY_BY_ID[top_family]["action"] if top_family else None,
+        # The matched sub-campaign, or None (D-05). Searched over the same `hay`
+        # the families were, so an obfuscated variant name is caught the same way.
+        "variant": _top_variant(top_family, hay),
         "rails": rails,
         "tactics": tactics,
         "novelty": round(novelty, 3),

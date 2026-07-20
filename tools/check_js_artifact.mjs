@@ -105,6 +105,38 @@ parity.families.forEach((want, i) => {
     const where = `family ${want.id} pattern[${n}]`;
     sameRegex(checkRegex(got.patterns[n], where), wantSrc, want.flags_js[n], where);
   });
+
+  /* Variants (D-05). `patterns` above is the FOLDED list, so a variant already
+   * contributes to the family hit count in both runtimes. This checks the
+   * separable copy the engine uses to report WHICH sub-campaign matched: the
+   * ids, their order (first-listed wins a tie, so order is behavior), and each
+   * pattern source. A family with no variants must expose no variantPatterns —
+   * an empty object there would mean the emit is writing dead keys. */
+  const wantVariants = want.variants || [];
+  const gotVariants = got.variantPatterns || null;
+  if (!wantVariants.length) {
+    if (gotVariants) fail(`family ${want.id}: has variantPatterns but the manifest lists none`);
+    return;
+  }
+  if (!gotVariants) {
+    fail(`family ${want.id}: missing variantPatterns (manifest lists ${wantVariants.length})`);
+    return;
+  }
+  const gotIds = Object.keys(gotVariants);
+  eq(gotIds.length, wantVariants.length, `family ${want.id}: variant count`);
+  wantVariants.forEach((wv, vi) => {
+    eq(gotIds[vi], wv.id, `family ${want.id}: variant[${vi}] id (order breaks ties)`);
+    const gotPats = gotVariants[wv.id];
+    if (!gotPats) {
+      fail(`family ${want.id}: variant ${wv.id} missing from taxonomy.js`);
+      return;
+    }
+    eq(gotPats.length, wv.patterns_js.length, `family ${want.id} variant ${wv.id}: pattern count`);
+    wv.patterns_js.forEach((wantSrc, n) => {
+      const where = `family ${want.id} variant ${wv.id} pattern[${n}]`;
+      sameRegex(checkRegex(gotPats[n], where), wantSrc, wv.flags_js[n], where);
+    });
+  });
 });
 
 /* ---- 3. payment rails ----------------------------------------------------- */

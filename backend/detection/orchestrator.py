@@ -158,12 +158,21 @@ def analyze(req: AnalyzeRequest) -> Verdict:
 
     # Family metadata: the engine knows era/name for taxonomy families; an
     # LLM-named family outside the taxonomy gets a prettified label only.
+    #
+    # The variant (D-05) is gated on the SAME condition as the name and era, and
+    # for a sharper reason: the engine's sub-campaign was matched against the
+    # engine's family, so if the LLM overrode the family the variant now describes
+    # something the verdict no longer claims. Reporting "kvish6_enforcement_pressure"
+    # beside a family the LLM renamed would be a detail that reads as precision and
+    # is simply stale.
     if family and family == result.get("family"):
         family_name, family_since = result.get("family_name"), result.get("family_era")
+        family_variant = result.get("variant")
     elif family:
         family_name, family_since = family.replace("_", " ").title(), None
+        family_variant = None
     else:
-        family_name = family_since = None
+        family_name = family_since = family_variant = None
 
     return Verdict(
         channel=req.channel,
@@ -182,6 +191,7 @@ def analyze(req: AnalyzeRequest) -> Verdict:
         },
         fraud_family=family,
         fraud_family_name=family_name,
+        fraud_variant=family_variant,
         family_since=family_since,
         novelty=result.get("novelty", 0.0),
         sender=req.sender,
