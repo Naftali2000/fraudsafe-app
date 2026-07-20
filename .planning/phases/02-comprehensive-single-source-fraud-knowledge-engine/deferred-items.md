@@ -170,3 +170,28 @@ dedicated follow-up task; **not** fixed inside the plan that found them.
 - **Recommended follow-up:** Phase 3 — give `sextortion` Hebrew patterns (webcam/recording claim +
   crypto demand + exposure threat, as a conjunction), add the two messages above as HE scam cases
   and a benign twin, and re-measure the Hebrew slice.
+
+## D-ITEM-9 — the phantom_hacker arc signal cannot yet RESCUE a miss, only corroborate
+
+- **Found during:** Plan 02-08, Task 2 — while pricing the `conversation:phantom_hacker` arc signal.
+- **What:** the arc signal (0.30, below `CRITICAL_WEIGHT`) fires when a sender was earlier in
+  tech-support/remote-access territory and now brings a money-move ask. Measured across five
+  phrasings, it changes **no verdict** and cannot: every family it keys on
+  (`safe_account` 0.55, `phantom_hacker` 0.50, `gov_impersonation_tax` 0.48) already sits above the
+  critical floor, so the single-message layer floors those messages to DANGER before the arc is
+  consulted. Its value today is entirely on the EXPLANATION (naming the hand-off, which is D-10's
+  stated harm) — which is real and worth having, but is not the miss-rescue an arc ultimately should be.
+- **The version that would rescue a miss:** fire the arc lift on a money-move ask that classified
+  into NO family at all (or a sub-critical one) — the case where the single message looks innocent
+  and only the history convicts. That is where a cross-institution arc earns danger recall rather
+  than just sharper wording.
+- **Why deferred:** that lift widens a NEW false-alarm path — any sender who genuinely called their
+  bank after a genuine IT incident trips the same shape — and the current corpus has almost no
+  sender-threaded (multi-message, same-sender) cases to price it against. D-02 reserves that for the
+  wave with the corpus to measure it. The deeper form, distinct callers per stage (support desk,
+  then a different "bank" number, then a "government" number), also belongs here: it needs the
+  tracker to key on more than a single sender, a change to its storage shape and privacy story.
+- **Recommended follow-up:** the arc work / Phase 3+ — add a sub-critical escalation-lift with
+  sender-threaded corpus cases and their benign twins (post-IT-incident bank calls), and consider
+  the distinct-caller-per-stage model. The in-code comment in `backend/detection/conversation.py`
+  names this deferral at the signal.
