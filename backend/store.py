@@ -472,9 +472,24 @@ def set_training_consent(device_id: str, on: bool) -> None:
     """Set the per-device training-capture consent flag. This is a SEPARATE,
     affirmative opt-in from core-protection consent — a tester consented to
     protect their device, not to donate data (D-05.1). Revoking (on=False) also
-    purges that device's pending captures so opt-out is retroactive."""
+    purges that device's pending captures so opt-out is retroactive.
+
+    Upserts: in the live flow the device is always pre-registered (consent is set
+    behind _auth), so the loop updates it. If the id is unknown we still record
+    the flag on a minimal, inert record (token_hash=None keeps it
+    un-authenticatable) so consent set directly — via tooling or tests — is
+    honored rather than silently lost."""
     with _lock:
-        _update_device(device_id, training_capture_consent=on, consent_ts=time.time())
+        devices = _read(DEVICE_FILE)
+        for d in devices:
+            if d["id"] == device_id:
+                d["training_capture_consent"] = on
+                d["consent_ts"] = time.time()
+                break
+        else:
+            devices.append({"id": device_id, "token_hash": None,
+                            "training_capture_consent": on, "consent_ts": time.time()})
+        _write(DEVICE_FILE, devices)
         if not on:
             purge_pending_for(device_id)
 
