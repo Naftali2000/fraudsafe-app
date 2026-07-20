@@ -26,7 +26,7 @@ Requirements for this milestone: the upgrade from working single-household demo 
 ### Calibration & Compact ML Signal (CALIB)
 
 - [ ] **CALIB-01**: Fusion weights and DANGER_T / CAUTION_T thresholds are fitted against the eval corpus and stored as versioned `calibration.yaml`, not hand-tuned code constants
-- [ ] **CALIB-02**: Every verdict is stamped with the `ruleset_version` and `model_version` that produced it
+- [x] **CALIB-02**: Every verdict is stamped with the `ruleset_version` and `model_version` that produced it
 - [ ] **CALIB-03**: A compact multilingual (EN+HE) text classifier (embedding + calibrated logistic head, ONNX-exported) contributes one calibrated, probability-valid signal to fusion
 - [ ] **CALIB-04**: The ML signal is additive and bounded — a benign-looking message cannot be pushed to DANGER by the model alone without a corroborating explainable rule
 - [ ] **CALIB-05**: The corpus reaches ≥500 labeled cases (EN+HE, per fraud family and channel) split by campaign/template family, with time-based and novelty holdout slices, and labels are human-confirmed (never derived solely from the current engine)
@@ -115,7 +115,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | DATA-05 | Phase 2 | Complete |
 | DATA-06 | Phase 2 | Complete |
 | CALIB-01 | Phase 3 | Pending |
-| CALIB-02 | Phase 3 | Pending |
+| CALIB-02 | Phase 3 | Complete |
 | CALIB-05 | Phase 3 | Pending |
 | CALIB-03 | Phase 4 | Pending |
 | CALIB-04 | Phase 4 | Pending |
@@ -153,4 +153,4 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 ---
 *Requirements defined: 2026-07-19*
-*Last updated: 2026-07-20 — Phase 1 (GATE-01..04) and Phase 2 (DATA-01..06) complete*
+*Last updated: 2026-07-20 — Phase 1 (GATE-01..04), Phase 2 (DATA-01..06), and Phase 3 CALIB-02 (verdict version stamping) complete; CALIB-01 runtime-load half done, fit is 03-08*

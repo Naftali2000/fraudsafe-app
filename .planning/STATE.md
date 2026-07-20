@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 3 plan 03-03 executed (corpus 6-tuple provenance behavior-preserving + stdlib campaign clusterer + leakage-safe group split; CALIB-05 mechanism gates green, >=500 gate honestly RED)
-last_updated: "2026-07-20T19:40:00.000Z"
-last_activity: 2026-07-20 — plan 03-03 executed; corpus tagged 6-tuple provenance (harness byte-identical), tools/campaign_split.py (union-find clustering + time/novelty holdout + grouped K-fold, fit/holdout campaigns disjoint), tests/test_corpus.py mechanism gates green; fixed adaptive u:http: URL-host quirk in the reuser (adaptive.py untouched)
+stopped_at: Phase 3 plan 03-04 executed (orchestrator reads compiled CALIBRATION — 3 literals deleted, no shadow constant; threshold-free score() seam for the 03-08 fitter; ruleset/model versions stamped on all 3 Verdict sites; eval-harness byte-identical; honesty gate green; CALIB-02 complete, CALIB-01 runtime half done — fit is 03-08)
+last_updated: "2026-07-20T20:10:00.000Z"
+last_activity: 2026-07-20 — plan 03-04 executed; orchestrator swapped to the compiled calibration source (behavior-preserving, eval_harness diff empty), score() fusion seam exposed (fit/serve-skew defense), ruleset_version/model_version stamped on analyze/blocked_verdict/analyze_image and gated out of user copy (D-09/D-12); test_detection 78/78, verdict-quality green, drift clean
 progress:
   total_phases: 11
   completed_phases: 2
   total_plans: 19
-  completed_plans: 14
+  completed_plans: 15
   percent: 18
 ---
 
@@ -21,21 +21,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 3 EXECUTING (3/8). 03-03 landed the 6-tuple provenance corpus + leakage-safe campaign-split machinery; next is 03-04 (orchestrator score() seam + read calibration + stamp versions).
+**Current focus:** Phase 3 EXECUTING (4/8). 03-04 wired the orchestrator to the compiled calibration source, exposed the threshold-free score() seam, and stamped ruleset/model versions on every verdict (behavior-preserving); next is 03-05 (operator review + export CLI).
 
 ## Current Position
 
 Phase: 3 of 11 (Calibration & Corpus) — 🔨 IN PROGRESS
-Plan: 3 of 8 complete (03-01, 03-02, 03-03 done; 03-04..03-08 pending)
-Status: Phase 3 executing; corpus provenance schema + leakage-safe campaign-split machinery landed (CALIB-05 mechanism half — provenance allowlist, no-engine-derived, disjoint fit/holdout split)
-Last activity: 2026-07-20 — plan 03-03 executed; 6-tuple provenance (harness byte-identical), tools/campaign_split.py (clustering + time/novelty holdout + grouped K-fold), tests/test_corpus.py mechanism gates green, >=500 gate honestly RED
+Plan: 4 of 8 complete (03-01, 03-02, 03-03, 03-04 done; 03-05..03-08 pending)
+Status: Phase 3 executing; orchestrator now reads the compiled calibration (no shadow constant), shares the threshold-free score() seam with the 03-08 fitter, and stamps ruleset/model versions on every verdict (CALIB-01 runtime half + CALIB-02 complete); the swap is behavior-preserving (eval-harness byte-identical)
+Last activity: 2026-07-20 — plan 03-04 executed; calibration runtime swap + score() fusion seam + version stamping on analyze/blocked_verdict/analyze_image, honesty gate green (versions never in user copy), test_detection 78/78, drift clean
 
-Progress: [███░░░░░] 3 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
+Progress: [████░░░░] 4 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
 
 ## Resume Here
 
-Next action: execute plan 03-04 (`/gsd:execute-phase 3`) — orchestrator score() seam + read compiled calibration + stamp ruleset/model versions + honesty gate [CALIB-01, CALIB-02].
-Phase 3 plans 03-01, 03-02, 03-03 are complete; 03-03 shipped the 6-tuple provenance corpus + tools/campaign_split.py (the leakage-safe split that both the fit 03-08 and the leakage test import) + tests/test_corpus.py mechanism gates. The >=500 growth gate is present and honestly RED until 03-06/03-07.
+Next action: execute plan 03-05 (`/gsd:execute-phase 3`) — operator review + export CLI (queue -> human confirm -> corpus) [LEARN-01, CALIB-05].
+Phase 3 plans 03-01..03-04 are complete; 03-04 wired the orchestrator to the compiled calibration source (three literals deleted, no shadow constant), exposed the threshold-free score() seam the 03-08 fitter imports, and stamped ruleset_version/model_version on all three Verdict sites (CALIB-02 complete). The swap is behavior-preserving (eval_harness byte-identical). The >=500 growth gate is present and honestly RED until 03-06/03-07; the calibration FIT (CALIB-01) is 03-08.
 Full context handoff: `.planning/HANDOFF.md`
 
 **Phase 2 outcome (what Phase 3 inherits):**
@@ -55,7 +55,7 @@ Full context handoff: `.planning/HANDOFF.md`
 
 **Velocity:**
 
-- Total plans completed: 14 (Phase 1: 2, Phase 2: 9, Phase 3: 3)
+- Total plans completed: 15 (Phase 1: 2, Phase 2: 9, Phase 3: 4)
 - Average duration: ~1.7h per plan (measured over the plans that recorded one)
 - Total execution time: not tracked for 02-01..02-05; 02-06 1h, 02-07 2h, 02-08 2.5h, 02-09 ~1.4h
 
@@ -77,6 +77,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 3 P01 | 25min | 2 tasks | 6 files |
 | Phase 3 P02 | ~30min | 3 tasks | 6 files |
 | Phase 3 P03 | ~40min | 3 tasks | 3 files |
+| Phase 3 P04 | ~25min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -113,6 +114,9 @@ Recent decisions affecting current work:
 - [Phase 3]: 03-03: adaptive._indicators collapses every scheme-prefixed URL to the useless token u:http: (its url.split("/")[0] grabs the scheme before the host is stripped), which falsely merged 29 unrelated cases into one campaign. adaptive.py is read-only (D-06/constraint), so campaign_split re-derives the host from adaptive's OWN _URL_RE — a Rule 1 fix in the reuser, not the engine. Result: 261 campaigns; the one genuine 2-case campaign is the EN+HE parcel pair sharing the exact bit.ly scam URL.
 - [Phase 3]: 03-03: campaign_id = smallest member index of the union-find component, so cluster labels are independent of union order (the determinism the drift gate needs). split() reserves time (recency proxy = append order, no date field added) + novelty (unseen-family scam singletons) holdouts, campaign-grouped K-fold (k=5) on the rest, and asserts no campaign_id straddles fit/holdout — that assertion IS the CALIB-05 leakage test (fit/time/novelty = 212/39/10 campaigns, disjoint).
 - [Phase 3]: 03-03: CALIB-05 left PENDING (mechanism half only). test_corpus_size (>=500) is honestly RED and deliberately NOT wired into CI by this plan; it is EN-carried (NO HE-benign floor — HE stays ~thin and grows via LEARN-01 capture), turns green in 03-06/03-07, and the fit is 03-08. Marking CALIB-05 complete now would be a false status (honesty gate, same as 03-01 CALIB-01/02 and 03-02 LEARN-01).
+- [Phase 3]: 03-04: the runtime calibration swap is behavior-preserving PROVEN not asserted — eval_harness output is BYTE-IDENTICAL before/after (empty diff), because 03-01 seeded calibration byte-equal to the deleted 0.62/0.30/0.40 constants. orchestrator now reads CALIBRATION["danger_t"/"caution_t"/"critical_weight"] with no shadow constant (test asserts DANGER_T/CAUTION_T/CRITICAL_WEIGHT attributes are gone from the module).
+- [Phase 3]: 03-04: a SINGLE threshold-free score(signals)->(conf,critical) seam is the structural fit/serve-skew defense (T-03-04b) — analyze AND analyze_image route their fusion through it (not just the 03-08 fitter), so runtime and fitter share ONE noisy-OR implementation; _fuse_confidence stays private, score() is the public contract the fitter imports. Routing the runtime through it too is behavior-identical (score wraps the same two functions already called) and is the strongest form of the mitigation.
+- [Phase 3]: 03-04: CALIB-02 marked COMPLETE — every verdict is now stamped with ruleset_version+model_version at ALL THREE sites (analyze, blocked_verdict via main.py:143, analyze_image), deterministic, riding into audit_log via LogEntry.model_dump(), and gated out of user copy by the check_versions_absent honesty test (D-09/D-12). CALIB-01 stays PENDING: the constants are gone and read from the versioned source, but the values are still the 03-01 bootstrap — the "fitted against the corpus" clause is 03-08. Marking CALIB-01 complete now would be a false status (honesty gate). The two scalar version fields are ADDITIVE and DISTINCT from the existing model_versions dict.
 
 ### Pending Todos
 
@@ -135,6 +139,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-20T19:40:00.000Z
-Stopped at: Phase 3 plan 03-03 executed (6-tuple provenance corpus + leakage-safe campaign split; mechanism gates green, >=500 gate honestly RED)
-Resume file: .planning/phases/03-calibration-corpus/03-04-PLAN.md
+Last session: 2026-07-20T20:10:00.000Z
+Stopped at: Phase 3 plan 03-04 executed (orchestrator reads compiled CALIBRATION + threshold-free score() seam + ruleset/model version stamping on all 3 Verdict sites; eval-harness byte-identical; CALIB-02 complete, CALIB-01 runtime half done — fit is 03-08)
+Resume file: .planning/phases/03-calibration-corpus/03-05-PLAN.md
