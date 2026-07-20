@@ -51,6 +51,20 @@ def _risk(text, channel, sender):
     return analyze(AnalyzeRequest(channel=channel, content=text, sender=sender)).risk_level
 
 
+def evidence_ok(verdict) -> bool:
+    """Evidence-grounding predicate (GATE-03 / D-05).
+
+    Every DANGER or CAUTION verdict must carry at least one non-empty,
+    human-readable evidence token; a high-risk verdict with an empty (or
+    whitespace-only) evidence list is a scoreless "our AI thinks so" reason and
+    is rejected. SAFE verdicts need no evidence. Pure and side-effect free so it
+    is unit-testable against a fabricated Verdict.
+    """
+    if verdict.risk_level in ("danger", "caution"):
+        return any(e.strip() for e in verdict.evidence)
+    return True
+
+
 def run() -> int:
     LANGS = ("en", "he")
     # Per-language accounting (GATE-02 / D-04): FPR, danger recall, and each
@@ -66,11 +80,19 @@ def run() -> int:
     # Non-critical flag recall stays an aggregate budget (unchanged).
     noncrit_total = noncrit_flagged = 0
     false_pos, danger_misses, caution_misses = [], [], []
+    # Evidence-grounding (GATE-03 / D-05): any DANGER/CAUTION verdict produced
+    # anywhere in the corpus — scam or benign — must carry real evidence.
+    evidence_violations = []
 
     for c in all_cases():
         lang = c["lang"] if c["lang"] in LANGS else "en"
         lang_count[lang] += 1
-        r = _risk(c["text"], c["channel"], c["sender"])
+        # One analyze() per case: reuse the full verdict for both the risk-level
+        # accounting and the evidence-grounding check (single pass, no re-run).
+        v = analyze(AnalyzeRequest(channel=c["channel"], content=c["text"], sender=c["sender"]))
+        r = v.risk_level
+        if not evidence_ok(v):
+            evidence_violations.append((lang, r, c["text"]))
         flagged = r != "safe"
         if c["label"] == "benign":
             benign[lang] += 1
@@ -172,12 +194,17 @@ def run() -> int:
         print(f"\n  RED-TEAM MISSES ({len(ev_miss)}):")
         for m in ev_miss:
             print("    " + m[:66])
+    print(f"\n  EVIDENCE-GROUNDING VIOLATIONS ({len(evidence_violations)})"
+          "  — DANGER/CAUTION with empty evidence:")
+    for lang, r, text in evidence_violations:
+        print(f"    [{lang}/{r}] {text[:60]}")
     print("=" * 60)
 
     en_fails = slice_fails("en")                       # EN always hard-gated
     he_fails = slice_fails("he") if he_gated else []   # HE gates only at threshold
     ok = (not en_fails and not he_fails
-          and recall_caution >= MIN_RECALL_CAUTION and redteam_score >= MIN_REDTEAM)
+          and recall_caution >= MIN_RECALL_CAUTION and redteam_score >= MIN_REDTEAM
+          and not evidence_violations)
     reasons = []
     if en_fails:
         reasons.append("EN " + "/".join(en_fails))
@@ -187,6 +214,8 @@ def run() -> int:
         reasons.append("flag-recall")
     if redteam_score < MIN_REDTEAM:
         reasons.append("red-team")
+    if evidence_violations:
+        reasons.append(f"evidence-grounding ({len(evidence_violations)})")
     print("  RESULT:", "PASS ✓" if ok else "FAIL ✗  (" + ", ".join(reasons) + ")")
     return 0 if ok else 1
 
