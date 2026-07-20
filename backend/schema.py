@@ -95,6 +95,16 @@ class Verdict(BaseModel):
     # "kvish6_enforcement_pressure". Optional/nullable — no breaking change; it
     # simply rides along when the top-matching variant differs from the family.
     fraud_variant: Optional[str] = None
+    # Version stamps of the pipeline that produced this verdict (D-09), stamped
+    # from the compiled calibration source: ruleset_version tracks the
+    # detection-data SSOT, model_version tracks the fitted calibration.yaml.
+    # Additive/nullable like fraud_variant above — no breaking change; clients
+    # render the Verdict, they never reinterpret these. Persisted to the audit
+    # log ONLY; NEVER shown to end users (D-12, same rule as raw scores). These
+    # are DISTINCT from the model_versions dict above (which names engine/LLM
+    # builds) — the two scalars are the calibration/ruleset provenance stamp.
+    ruleset_version: Optional[str] = None
+    model_version: Optional[str] = None
     family_since: Optional[int] = None           # year this scam family first appeared
     novelty: float = 0.0                         # 0..1 how unfamiliar vs. known scams
     # Echoed context so the log is self-describing:

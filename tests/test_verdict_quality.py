@@ -15,13 +15,22 @@ from __future__ import annotations
 import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+# Isolate any store side effects (adaptive-model write from analyze()) into a
+# throwaway dir and keep the cloud tier off — the honesty check runs the real
+# orchestrator, and this is the sanctioned test-isolation seam (FRAUDSAFE_DATA_DIR).
+os.environ.setdefault("FRAUDSAFE_DATA_DIR", tempfile.mkdtemp(prefix="fraudsafe-vq-"))
+os.environ.pop("ANTHROPIC_API_KEY", None)
+
 from backend import i18n                                   # noqa: E402
 from backend.detection.fraud_taxonomy import FAMILIES      # noqa: E402
+from backend.detection.orchestrator import analyze         # noqa: E402
+from backend.schema import AnalyzeRequest                  # noqa: E402
 
 JARGON = ["phishing", "otp", "homoglyph", "typosquat", "adjudicat", "credential",
           "novelty", "taxonomy", "exfiltrat", "heuristic", "payload", "verdict",
@@ -86,8 +95,37 @@ def check_explanations():
     return fails
 
 
+def check_versions_absent():
+    """D-09/D-12 honesty gate: the audit-only version stamps must NEVER surface in
+    user-facing copy. `ruleset_version` / `model_version` are stamped on every
+    Verdict for the audit log (store.add_log), but a scared user must never see a
+    raw version string — the same rule that keeps raw scores out of the UI. Run a
+    representative scam and a representative benign message through the REAL
+    orchestrator and assert neither stamp leaks into the explanation, the
+    recommended action, or any evidence line."""
+    fails = []
+    cases = [
+        ("scam", "Send me the one-time code you just received."),
+        ("benign", "Hi, are we still on for coffee tomorrow morning?"),
+    ]
+    for label, content in cases:
+        v = analyze(AnalyzeRequest(channel="text", content=content))
+        stamps = [s for s in (v.ruleset_version, v.model_version) if s]
+        if not stamps:
+            # Nothing stamped ⇒ no string can leak, so the honesty property holds
+            # trivially. Once the orchestrator stamps versions the list is
+            # non-empty and this check bites for real.
+            continue
+        user_copy = [v.plain_explanation, v.recommended_action, *v.evidence]
+        for stamp in stamps:
+            for field in user_copy:
+                if field and stamp in field:
+                    fails.append(f"versions '{label}' leaked {stamp!r} into user copy: {field!r}")
+    return fails
+
+
 def run() -> int:
-    fails = check_actions() + check_explanations()
+    fails = check_actions() + check_explanations() + check_versions_absent()
     if fails:
         print("VERDICT QUALITY FAILURES:")
         for f in fails:
@@ -95,7 +133,8 @@ def run() -> int:
         print(f"\n{len(fails)} issue(s)")
         return 1
     n = len(i18n.ACTIONS["en"]) + len(FAMILIES) + 2
-    print(f"Verdict quality OK — {n} user-facing strings pass (grade<=8, no jargon, imperative).")
+    print(f"Verdict quality OK — {n} user-facing strings pass (grade<=8, no jargon, imperative);")
+    print("  ruleset_version / model_version confirmed absent from all user copy (D-09/D-12).")
     return 0
 
 
@@ -106,6 +145,10 @@ def test_recommended_actions_quality():
 
 def test_explanations_quality():
     assert check_explanations() == []
+
+
+def test_versions_absent():
+    assert check_versions_absent() == []
 
 
 if __name__ == "__main__":
