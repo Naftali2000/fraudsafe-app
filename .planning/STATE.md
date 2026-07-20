@@ -5,16 +5,22 @@
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 2 — Single Source of Truth Detection Data (next)
+**Current focus:** Phase 2 — Comprehensive Single-Source Fraud Knowledge Engine (IN PROGRESS, 5/9 plans done)
 
 ## Current Position
 
-Phase: 2 of 10 (Single Source of Truth Detection Data) — next to plan
-Plan: Phase 1 complete (2/2 plans); Phase 2 not yet planned
-Status: Phase 1 verified passed; ready to plan Phase 2
-Last activity: 2026-07-20 — Phase 1 executed & verified (13/13 must-haves)
+Phase: 2 of 10 (Comprehensive Single-Source Fraud Knowledge Engine) — IN PROGRESS
+Plan: 5 of 9 complete (02-01..02-05 done; next is 02-06)
+Status: PAUSED for session handoff. Migration half COMPLETE — the detection-data/ SSOT is the live runtime source and the harness is byte-identical to pre-migration. Expansion half in progress.
+Last activity: 2026-07-20 — plan 02-05 (5 tactic levers + pay_to_withdraw) executed; harness green
 
-Progress: [█░░░░░░░░░] 10% (1 of 10 phases complete)
+Progress: [██░░░░░░░░] ~15% (Phase 1 complete; Phase 2 at 5/9 plans)
+
+## Resume Here
+
+Next action: execute plan 02-06 (`/gsd:execute-phase 2` continues from the first incomplete plan, or run 02-06 directly).
+Remaining Phase 2 plans: 02-06 (il_official_domain + sms_sender_id_untrust + brands + Hebrew final-form normalize + the folded-in il_tracking_format/bank_transfer_il), 02-07 (il_toll_kvish6 + fraud_variant), 02-08 (financial_sextortion_minor crisis routing + phantom_hacker arc), 02-09 (LANDSCAPE.md coverage map + final gates).
+Full context handoff: `.planning/HANDOFF.md`
 
 ## Pending Human Step
 

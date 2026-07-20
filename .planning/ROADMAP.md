@@ -49,11 +49,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. Text is normalized identically (NFKC, homoglyph folding, zero-width / RTL-override stripping) before both the Python and JS engines see it, from the single-source normalizer
   5. The taxonomy demonstrably covers the researched 2026 global scam landscape: a documented landscape catalog (`detection-data/LANDSCAPE.md`) maps every researched fraud category to a taxonomy family (or a documented deliberate exclusion), with no unmapped categories
 **Plans**: 9 plans
-  - [ ] 02-01-PLAN.md — SSOT JSON-Schema contract + additive schema.Channel/Verdict changes + build deps [DATA-01]
-  - [ ] 02-02-PLAN.md — Deterministic compiler (regex-portability lint) + single-source normalize + CI drift gate [DATA-02, DATA-03, DATA-05]
-  - [ ] 02-03-PLAN.md — Migrate all 47 families + rails + tactics into the SSOT (structural equivalence) [DATA-01, DATA-04]
-  - [ ] 02-04-PLAN.md — Swap engine to generated data + behavioral-equivalence proof (harness unchanged) [DATA-04]
-  - [ ] 02-05-PLAN.md — 5 tactic levers + pay_to_withdraw (supersedes-aware, arc-level) [DATA-06]
+  - [x] 02-01-PLAN.md — SSOT JSON-Schema contract + additive schema.Channel/Verdict changes + build deps [DATA-01]
+  - [x] 02-02-PLAN.md — Deterministic compiler (regex-portability lint) + single-source normalize + CI drift gate [DATA-02, DATA-03, DATA-05]
+  - [x] 02-03-PLAN.md — Migrate all 47 families + rails + tactics into the SSOT (structural equivalence) [DATA-01, DATA-04]
+  - [x] 02-04-PLAN.md — Swap engine to generated data + behavioral-equivalence proof (harness unchanged) [DATA-04]
+  - [x] 02-05-PLAN.md — 5 tactic levers + pay_to_withdraw (supersedes-aware, arc-level) [DATA-06]
   - [ ] 02-06-PLAN.md — il_official_domain + sms_sender_id_untrust + _BRANDS + Hebrew final-form normalize [DATA-05, DATA-06]
   - [ ] 02-07-PLAN.md — il_toll_kvish6 (+ variants) + fraud_variant reporting [DATA-06]
   - [ ] 02-08-PLAN.md — financial_sextortion_minor (crisis routing) + phantom_hacker (arc) [DATA-06]
