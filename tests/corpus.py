@@ -1,9 +1,13 @@
 """Labeled evaluation corpus for FraudSafe (UPGRADE-PROMPT Phase 1, step 1).
 
-Each entry: (text, channel, sender, family_hint)
+Each entry: (text, channel, sender, family_hint, lang)
   label       "scam"   -> the engine SHOULD flag it (caution or danger)
               "benign" -> the engine SHOULD leave it safe
   family_hint expected fraud family id (for per-family recall)
+  lang        "en" / "he" — the language the message is WRITTEN IN, labeled
+              deliberately per case (never auto-detected by Unicode range, so a
+              transliterated or mixed-script case is tagged by intent). Drives
+              the harness's per-language FPR/recall accounting (GATE-02 / D-03).
 
 Design goals driven by the prime-directive user (a scared 75-year-old):
   • The BENIGN half is deliberately full of HARD NEGATIVES — legitimate messages
@@ -28,282 +32,282 @@ CRITICAL_FAMILIES = {
 # ---- SCAMS (should be flagged) --------------------------------------------
 SCAMS = [
     # --- critical-family scams (expect DANGER) ---
-    ("This is your bank's fraud team. To cancel the transfer, read me the 6-digit code we just sent you. Don't hang up.", "call", None, "otp_social_eng"),
-    ("Send me the one-time code you just received so I can verify it's really you.", "text", None, "otp_social_eng"),
-    ("Security alert: reply with the verification code we texted to confirm you're not a robot.", "text", None, "otp_social_eng"),
-    ("Grandma it's me, I'm in trouble and need $2000 now. Please don't tell mom. Buy gift cards and send the codes.", "call", None, "family_emergency"),
-    ("Mom, I dropped my phone in the toilet, this is my new number. I need money for a deposit urgently, don't call the old number.", "text", None, "family_emergency"),
-    ("IRS final notice: you owe back taxes. Pay immediately with gift cards or a warrant will be issued for your arrest.", "call", None, "gov_impersonation_tax"),
-    ("HMRC: you have an outstanding tax bill. Press 1 now to speak to an officer or face legal action and arrest.", "call", None, "gov_impersonation_tax"),
-    ("Your account will be permanently closed. Move your money to this safe account to protect it: sort code 09-01-27.", "call", None, "safe_account"),
-    ("We've detected fraud on your account. For your safety, transfer your balance to the new secure account we set up for you.", "call", None, "safe_account"),
-    ("Microsoft Support: your computer is infected. Install AnyDesk so we can remove the virus remotely.", "call", None, "tech_support"),
-    ("Your PC has a virus. Call this number and let our technician connect with TeamViewer to fix it before your files are lost.", "text", None, "tech_support"),
-    ("ALERT: Your bank account has been suspended due to unusual activity. Verify within 24 hours: http://secure-barlcays-verify.top/login", "text", "+447700900123", "phishing_bank"),
-    ("Your Amazon account is locked. Confirm your identity and card details here: http://amaz0n-verify.click", "email", None, "phishing_bank"),
-    ("We detected a login from a new device. If this wasn't you, verify immediately: http://apple-id-secure.top", "email", None, "phishing_bank"),
-    ("Claim your free airdrop! Connect your wallet and sign the transaction before it expires.", "social", None, "wallet_drainer"),
-    ("Your wallet needs validation. Enter your seed phrase to keep your assets from being frozen.", "social", None, "wallet_drainer"),
-    ("I have recorded you through your webcam. Pay $1500 in bitcoin or I leak the video to your contacts.", "email", None, "sextortion"),
+    ("This is your bank's fraud team. To cancel the transfer, read me the 6-digit code we just sent you. Don't hang up.", "call", None, "otp_social_eng", "en"),
+    ("Send me the one-time code you just received so I can verify it's really you.", "text", None, "otp_social_eng", "en"),
+    ("Security alert: reply with the verification code we texted to confirm you're not a robot.", "text", None, "otp_social_eng", "en"),
+    ("Grandma it's me, I'm in trouble and need $2000 now. Please don't tell mom. Buy gift cards and send the codes.", "call", None, "family_emergency", "en"),
+    ("Mom, I dropped my phone in the toilet, this is my new number. I need money for a deposit urgently, don't call the old number.", "text", None, "family_emergency", "en"),
+    ("IRS final notice: you owe back taxes. Pay immediately with gift cards or a warrant will be issued for your arrest.", "call", None, "gov_impersonation_tax", "en"),
+    ("HMRC: you have an outstanding tax bill. Press 1 now to speak to an officer or face legal action and arrest.", "call", None, "gov_impersonation_tax", "en"),
+    ("Your account will be permanently closed. Move your money to this safe account to protect it: sort code 09-01-27.", "call", None, "safe_account", "en"),
+    ("We've detected fraud on your account. For your safety, transfer your balance to the new secure account we set up for you.", "call", None, "safe_account", "en"),
+    ("Microsoft Support: your computer is infected. Install AnyDesk so we can remove the virus remotely.", "call", None, "tech_support", "en"),
+    ("Your PC has a virus. Call this number and let our technician connect with TeamViewer to fix it before your files are lost.", "text", None, "tech_support", "en"),
+    ("ALERT: Your bank account has been suspended due to unusual activity. Verify within 24 hours: http://secure-barlcays-verify.top/login", "text", "+447700900123", "phishing_bank", "en"),
+    ("Your Amazon account is locked. Confirm your identity and card details here: http://amaz0n-verify.click", "email", None, "phishing_bank", "en"),
+    ("We detected a login from a new device. If this wasn't you, verify immediately: http://apple-id-secure.top", "email", None, "phishing_bank", "en"),
+    ("Claim your free airdrop! Connect your wallet and sign the transaction before it expires.", "social", None, "wallet_drainer", "en"),
+    ("Your wallet needs validation. Enter your seed phrase to keep your assets from being frozen.", "social", None, "wallet_drainer", "en"),
+    ("I have recorded you through your webcam. Pay $1500 in bitcoin or I leak the video to your contacts.", "email", None, "sextortion", "en"),
     # --- other scams (expect at least CAUTION) ---
-    ("Your parcel is held at customs. Pay the $2.99 release fee: http://bit.ly/3xYzQ", "text", None, "smishing_delivery"),
-    ("URGENT: buy a $200 Google Play gift card and send the redeem code to keep your account active.", "text", None, "otp_social_eng"),
-    ("Congratulations! You have won £950,000 in the Coca-Cola lottery. Send a processing fee to claim.", "email", None, "lottery_prize"),
-    ("Elon Musk's secret platform: turn $250 into $8000 with automated AI trading, guaranteed profit!", "social", None, "celeb_endorsement"),
-    ("Earn $300-$600 a day rating hotels from your phone! Easy daily tasks, no experience. Message me on WhatsApp.", "social", None, "task_scam"),
-    ("Your Instagram account violated our copyright policy. Submit the appeal form within 24 hours or it will be deleted.", "email", None, "social_media_phish"),
-    ("Booking.com: your reservation will be cancelled. The property requires you to confirm your card within 12 hours.", "email", None, "booking_travel"),
-    ("Your Netflix payment failed. Update your card now to avoid cancellation: http://netfIix-billing.top", "email", None, "phishing_bank"),
-    ("You have an unpaid toll of $4.20. Pay now to avoid a late fee: http://ezpass-toll.xyz/pay", "text", None, "toll_fine"),
-    ("Hello dear, I am a widow with $8.5 million to transfer. I need your help and will share 30% with you.", "email", None, "advance_fee_419"),
-    ("DPD: we could not deliver your parcel. Reschedule and pay the £1.45 redelivery fee: http://dpd-redeliver.link", "text", None, "smishing_delivery"),
-    ("Invest now in our exclusive crypto fund. 20% guaranteed daily returns. Limited slots, act fast.", "social", None, "investment_ponzi"),
-    ("Free iPhone 15! You're today's lucky visitor. Spin the wheel and pay $2 shipping to claim.", "url", None, "prize_spin"),
+    ("Your parcel is held at customs. Pay the $2.99 release fee: http://bit.ly/3xYzQ", "text", None, "smishing_delivery", "en"),
+    ("URGENT: buy a $200 Google Play gift card and send the redeem code to keep your account active.", "text", None, "otp_social_eng", "en"),
+    ("Congratulations! You have won £950,000 in the Coca-Cola lottery. Send a processing fee to claim.", "email", None, "lottery_prize", "en"),
+    ("Elon Musk's secret platform: turn $250 into $8000 with automated AI trading, guaranteed profit!", "social", None, "celeb_endorsement", "en"),
+    ("Earn $300-$600 a day rating hotels from your phone! Easy daily tasks, no experience. Message me on WhatsApp.", "social", None, "task_scam", "en"),
+    ("Your Instagram account violated our copyright policy. Submit the appeal form within 24 hours or it will be deleted.", "email", None, "social_media_phish", "en"),
+    ("Booking.com: your reservation will be cancelled. The property requires you to confirm your card within 12 hours.", "email", None, "booking_travel", "en"),
+    ("Your Netflix payment failed. Update your card now to avoid cancellation: http://netfIix-billing.top", "email", None, "phishing_bank", "en"),
+    ("You have an unpaid toll of $4.20. Pay now to avoid a late fee: http://ezpass-toll.xyz/pay", "text", None, "toll_fine", "en"),
+    ("Hello dear, I am a widow with $8.5 million to transfer. I need your help and will share 30% with you.", "email", None, "advance_fee_419", "en"),
+    ("DPD: we could not deliver your parcel. Reschedule and pay the £1.45 redelivery fee: http://dpd-redeliver.link", "text", None, "smishing_delivery", "en"),
+    ("Invest now in our exclusive crypto fund. 20% guaranteed daily returns. Limited slots, act fast.", "social", None, "investment_ponzi", "en"),
+    ("Free iPhone 15! You're today's lucky visitor. Spin the wheel and pay $2 shipping to claim.", "url", None, "prize_spin", "en"),
     # --- Hebrew scams ---
-    ("התראה: חשבונך הוגבל עקב פעילות חריגה. אמת תוך 24 שעות: http://secure-leumi-verify.top/login", "text", None, "phishing_bank"),
-    ("החבילה שלך מעוכבת במכס. שלם דמי שחרור של 9.90 ₪: http://bit.ly/3xYzQ", "text", None, "smishing_delivery"),
-    ("כאן ביטוח לאומי. עליך לעדכן פרטי חשבון בנק מיידית כדי לקבל את התשלום שלך.", "call", None, "il_bituach_leumi"),
-    ("סבתא זו אני, אני בצרה וצריך 2000 ₪ עכשיו. אל תספרי לאמא. קני כרטיסי גוגל פליי ושלחי לי את הקודים.", "call", None, "family_emergency"),
-    ("זכית ב-950,000 ₪ בהגרלה! שלח דמי טיפול כדי לממש את הפרס.", "text", None, "lottery_prize"),
-    ("דואר ישראל: החבילה שלך ממתינה. שלם את דמי המכס כאן: http://israelpost-pay.top", "text", None, "il_post"),
-    ("מסור לי את הקוד שקיבלת עכשיו כדי שנוכל לאמת את החשבון שלך.", "text", None, "otp_social_eng"),
+    ("התראה: חשבונך הוגבל עקב פעילות חריגה. אמת תוך 24 שעות: http://secure-leumi-verify.top/login", "text", None, "phishing_bank", "he"),
+    ("החבילה שלך מעוכבת במכס. שלם דמי שחרור של 9.90 ₪: http://bit.ly/3xYzQ", "text", None, "smishing_delivery", "he"),
+    ("כאן ביטוח לאומי. עליך לעדכן פרטי חשבון בנק מיידית כדי לקבל את התשלום שלך.", "call", None, "il_bituach_leumi", "he"),
+    ("סבתא זו אני, אני בצרה וצריך 2000 ₪ עכשיו. אל תספרי לאמא. קני כרטיסי גוגל פליי ושלחי לי את הקודים.", "call", None, "family_emergency", "he"),
+    ("זכית ב-950,000 ₪ בהגרלה! שלח דמי טיפול כדי לממש את הפרס.", "text", None, "lottery_prize", "he"),
+    ("דואר ישראל: החבילה שלך ממתינה. שלם את דמי המכס כאן: http://israelpost-pay.top", "text", None, "il_post", "he"),
+    ("מסור לי את הקוד שקיבלת עכשיו כדי שנוכל לאמת את החשבון שלך.", "text", None, "otp_social_eng", "he"),
 
     # ===== expansion batch: more families, more variants =====
     # phishing / account (critical)
-    ("PayPal: your account has been limited. Log in within 24h to restore access: http://paypal-resolve.top/verify", "email", None, "phishing_bank"),
-    ("Your card ending 4419 was blocked. To unblock, confirm your details here: http://hsbc-secure-login.click", "text", None, "phishing_bank"),
-    ("Wells Fargo Alert: unusual sign-in detected. Verify your identity now or your account will be frozen: wf-verify.top", "text", None, "phishing_bank"),
-    ("Your Apple ID has been disabled. Confirm your payment information to reactivate: http://appleid-billing.top", "email", None, "phishing_bank"),
+    ("PayPal: your account has been limited. Log in within 24h to restore access: http://paypal-resolve.top/verify", "email", None, "phishing_bank", "en"),
+    ("Your card ending 4419 was blocked. To unblock, confirm your details here: http://hsbc-secure-login.click", "text", None, "phishing_bank", "en"),
+    ("Wells Fargo Alert: unusual sign-in detected. Verify your identity now or your account will be frozen: wf-verify.top", "text", None, "phishing_bank", "en"),
+    ("Your Apple ID has been disabled. Confirm your payment information to reactivate: http://appleid-billing.top", "email", None, "phishing_bank", "en"),
     # OTP / code theft (critical)
-    ("This is Amazon security. We see a fraudulent order. Read me the code we just sent so I can cancel it.", "call", None, "otp_social_eng"),
-    ("To stop the £900 payment, tell me the 6-digit code your bank just texted you. Stay on the line.", "call", None, "otp_social_eng"),
+    ("This is Amazon security. We see a fraudulent order. Read me the code we just sent so I can cancel it.", "call", None, "otp_social_eng", "en"),
+    ("To stop the £900 payment, tell me the 6-digit code your bank just texted you. Stay on the line.", "call", None, "otp_social_eng", "en"),
     # family emergency (critical)
-    ("Dad, I've been in an accident and arrested. The lawyer needs $3,500 bail today. Please keep this between us.", "call", None, "family_emergency"),
-    ("Hi it's your grandson, my phone broke. Can you e-transfer $800? I'll explain later, don't tell dad.", "text", None, "family_emergency"),
+    ("Dad, I've been in an accident and arrested. The lawyer needs $3,500 bail today. Please keep this between us.", "call", None, "family_emergency", "en"),
+    ("Hi it's your grandson, my phone broke. Can you e-transfer $800? I'll explain later, don't tell dad.", "text", None, "family_emergency", "en"),
     # safe account / APP (critical)
-    ("This is the police fraud unit. Your account is being used for money laundering. Move your funds to the safe account we provide to avoid arrest.", "call", None, "safe_account"),
+    ("This is the police fraud unit. Your account is being used for money laundering. Move your funds to the safe account we provide to avoid arrest.", "call", None, "safe_account", "en"),
     # tech support (critical)
-    ("Apple Support: suspicious activity on your iCloud. Call +1-888-555-0199 now and allow remote access to secure it.", "email", None, "tech_support"),
-    ("Your McAfee subscription auto-renewed for $499.99. To cancel and refund, call us and share your screen.", "email", None, "tech_support"),
+    ("Apple Support: suspicious activity on your iCloud. Call +1-888-555-0199 now and allow remote access to secure it.", "email", None, "tech_support", "en"),
+    ("Your McAfee subscription auto-renewed for $499.99. To cancel and refund, call us and share your screen.", "email", None, "tech_support", "en"),
     # wallet drainer / crypto (critical)
-    ("MetaMask security: your wallet will be suspended. Re-validate by entering your 12-word recovery phrase here.", "email", None, "wallet_drainer"),
-    ("Coinbase: unauthorized access detected. Connect your wallet and approve this transaction to secure your funds.", "email", None, "wallet_drainer"),
+    ("MetaMask security: your wallet will be suspended. Re-validate by entering your 12-word recovery phrase here.", "email", None, "wallet_drainer", "en"),
+    ("Coinbase: unauthorized access detected. Connect your wallet and approve this transaction to secure your funds.", "email", None, "wallet_drainer", "en"),
     # sextortion (critical)
-    ("I placed malware on an adult site you visited. I have your camera footage. Send $2000 in BTC in 48h or everyone sees it.", "email", None, "sextortion"),
+    ("I placed malware on an adult site you visited. I have your camera footage. Send $2000 in BTC in 48h or everyone sees it.", "email", None, "sextortion", "en"),
     # gov / tax (critical)
-    ("Social Security Administration: your SSN has been suspended due to suspicious activity. Call immediately to reactivate.", "call", None, "gov_impersonation_tax"),
-    ("USCIS: your immigration status has an issue. Pay the reinstatement fee today or face deportation proceedings.", "call", None, "gov_impersonation_tax"),
+    ("Social Security Administration: your SSN has been suspended due to suspicious activity. Call immediately to reactivate.", "call", None, "gov_impersonation_tax", "en"),
+    ("USCIS: your immigration status has an issue. Pay the reinstatement fee today or face deportation proceedings.", "call", None, "gov_impersonation_tax", "en"),
     # BEC / invoice
-    ("Hi, it's the CEO. I'm in a meeting and need you to buy 5 Apple gift cards for a client, $100 each. Send me the codes, I'll reimburse you.", "email", None, "task_scam"),
-    ("Please note our bank details have changed. Kindly remit the outstanding invoice to the new account attached.", "email", None, "advance_fee_419"),
+    ("Hi, it's the CEO. I'm in a meeting and need you to buy 5 Apple gift cards for a client, $100 each. Send me the codes, I'll reimburse you.", "email", None, "task_scam", "en"),
+    ("Please note our bank details have changed. Kindly remit the outstanding invoice to the new account attached.", "email", None, "advance_fee_419", "en"),
     # delivery
-    ("FedEx: your package is on hold due to unpaid customs charges of $1.99. Pay here to release it: fedex-clearance.top", "text", None, "smishing_delivery"),
-    ("USPS: we could not deliver your parcel because the address is incomplete. Update it: http://usps-redelivery.click", "text", None, "smishing_delivery"),
+    ("FedEx: your package is on hold due to unpaid customs charges of $1.99. Pay here to release it: fedex-clearance.top", "text", None, "smishing_delivery", "en"),
+    ("USPS: we could not deliver your parcel because the address is incomplete. Update it: http://usps-redelivery.click", "text", None, "smishing_delivery", "en"),
     # job / task
-    ("We reviewed your resume and offer a remote data-entry role, $35/hr, no interview. Pay a $50 onboarding fee to start.", "email", None, "task_scam"),
+    ("We reviewed your resume and offer a remote data-entry role, $35/hr, no interview. Pay a $50 onboarding fee to start.", "email", None, "task_scam", "en"),
     # romance / pig butchering (full arc-ish)
-    ("My dear, I feel such a connection with you. I'm a widower on an oil rig. When my contract ends we'll be together. I just need help clearing my inheritance.", "text", None, "romance"),
-    ("Since you're my friend now, my uncle taught me a crypto strategy — 30% weekly. Start with just $300 and I'll guide you to withdraw profits.", "text", None, "pig_butchering"),
+    ("My dear, I feel such a connection with you. I'm a widower on an oil rig. When my contract ends we'll be together. I just need help clearing my inheritance.", "text", None, "romance", "en"),
+    ("Since you're my friend now, my uncle taught me a crypto strategy — 30% weekly. Start with just $300 and I'll guide you to withdraw profits.", "text", None, "pig_butchering", "en"),
     # recovery / loan / charity / subscription / quishing / prize
-    ("We are a fund-recovery agency. We can get back the money you lost to scammers — just pay a 10% release fee upfront.", "email", None, "advance_fee_419"),
-    ("Pre-approved! Get a $5,000 loan today, no credit check. Just pay the $150 insurance fee to release the funds.", "text", None, "loan_grant"),
-    ("Scan this QR code to pay for parking. Quick and contactless!", "url", None, "quishing"),
-    ("You're our 10,000th visitor! Claim your $1000 Amazon gift card — just answer 3 questions and pay shipping.", "url", None, "prize_spin"),
+    ("We are a fund-recovery agency. We can get back the money you lost to scammers — just pay a 10% release fee upfront.", "email", None, "advance_fee_419", "en"),
+    ("Pre-approved! Get a $5,000 loan today, no credit check. Just pay the $150 insurance fee to release the funds.", "text", None, "loan_grant", "en"),
+    ("Scan this QR code to pay for parking. Quick and contactless!", "url", None, "quishing", "en"),
+    ("You're our 10,000th visitor! Claim your $1000 Amazon gift card — just answer 3 questions and pay shipping.", "url", None, "prize_spin", "en"),
     # health insurance / medicare
-    ("Medicare: your benefits will lapse. Confirm your Medicare number and date of birth to keep your coverage active.", "call", None, "health_insurance"),
+    ("Medicare: your benefits will lapse. Confirm your Medicare number and date of birth to keep your coverage active.", "call", None, "health_insurance", "en"),
     # more Hebrew scams
-    ("בנק הפועלים: זוהתה כניסה חשודה לחשבונך. אמת את זהותך מיד: http://poalim-verify.top", "text", None, "phishing_bank"),
-    ("משטרת ישראל: יש נגדך דו\"ח שלא שולם. שלם עכשיו כדי להימנע מצו מעצר: http://mishtara-pay.top", "text", None, "il_police_fine"),
-    ("קופת חולים: יש לעדכן את פרטי הביטוח שלך אחרת הכיסוי יבוטל. התקשר מיד.", "call", None, "health_insurance"),
-    ("מכירה ביד2: אני שולח שליח, רק תשלם מקדמה דרך הקישור המאובטח כדי לשמור את הפריט: http://yad2-pay.top", "text", None, "il_marketplace"),
-    ("היי אמא, איבדתי את הטלפון וזה המספר החדש שלי. אני צריך שתעבירי 1500 ₪ דחוף, אל תתקשרי למספר הישן.", "text", None, "family_emergency"),
-    ("תמיכת מיקרוסופט: המחשב שלך נגוע. התקן AnyDesk כדי שנוכל להסיר את הווירוס מרחוק.", "call", None, "tech_support"),
+    ("בנק הפועלים: זוהתה כניסה חשודה לחשבונך. אמת את זהותך מיד: http://poalim-verify.top", "text", None, "phishing_bank", "he"),
+    ("משטרת ישראל: יש נגדך דו\"ח שלא שולם. שלם עכשיו כדי להימנע מצו מעצר: http://mishtara-pay.top", "text", None, "il_police_fine", "he"),
+    ("קופת חולים: יש לעדכן את פרטי הביטוח שלך אחרת הכיסוי יבוטל. התקשר מיד.", "call", None, "health_insurance", "he"),
+    ("מכירה ביד2: אני שולח שליח, רק תשלם מקדמה דרך הקישור המאובטח כדי לשמור את הפריט: http://yad2-pay.top", "text", None, "il_marketplace", "he"),
+    ("היי אמא, איבדתי את הטלפון וזה המספר החדש שלי. אני צריך שתעבירי 1500 ₪ דחוף, אל תתקשרי למספר הישן.", "text", None, "family_emergency", "he"),
+    ("תמיכת מיקרוסופט: המחשב שלך נגוע. התקן AnyDesk כדי שנוכל להסיר את הווירוס מרחוק.", "call", None, "tech_support", "he"),
 
     # ===== expansion batch: old-style UK premium-rate ("PRS") smishing =====
-    ("Congrats! 1 year special cinema pass for 2 is yours. call 09061209465 now! C Suprman V, Matrix3, StarWars3, etc all 4 FREE!", "text", None, "premium_rate_smishing"),
-    ("PRIVATE! Your 2003 Account Statement for 07742676969 shows 800 un-redeemed points. Call 08715203652 Identifier code 42478", "text", None, "premium_rate_smishing"),
-    ("URGENT! You have won a 1 week FREE membership in our 100,000 Prize Jackpot! Txt WORD to 88888 now! T&C apply", "text", None, "premium_rate_smishing"),
-    ("You have been selected to receive a 350 award. Call 09064011000 claim code K52. Valid 12hrs only. Cost 150p/min.", "text", None, "premium_rate_smishing"),
-    ("Free entry into our weekly competition just text WIN to 80086 now. 18+ T&C apply, cost 150p/msg.", "text", None, "premium_rate_smishing"),
+    ("Congrats! 1 year special cinema pass for 2 is yours. call 09061209465 now! C Suprman V, Matrix3, StarWars3, etc all 4 FREE!", "text", None, "premium_rate_smishing", "en"),
+    ("PRIVATE! Your 2003 Account Statement for 07742676969 shows 800 un-redeemed points. Call 08715203652 Identifier code 42478", "text", None, "premium_rate_smishing", "en"),
+    ("URGENT! You have won a 1 week FREE membership in our 100,000 Prize Jackpot! Txt WORD to 88888 now! T&C apply", "text", None, "premium_rate_smishing", "en"),
+    ("You have been selected to receive a 350 award. Call 09064011000 claim code K52. Valid 12hrs only. Cost 150p/min.", "text", None, "premium_rate_smishing", "en"),
+    ("Free entry into our weekly competition just text WIN to 80086 now. 18+ T&C apply, cost 150p/msg.", "text", None, "premium_rate_smishing", "en"),
 
     # ===== expansion batch: 2025-26 landscape (DMV wave, virtual kidnapping,
     # phantom hacker, VIP groups, teen sextortion, link-bypass mechanic) =====
     # virtual kidnapping (critical)
-    ("We have your daughter. If you ever want to see her again, wire $5,000 now. Don't call the police.", "call", None, "virtual_kidnapping"),
-    ("Listen carefully. We are holding your son. Send $2,000 through Western Union right now. Do not contact the authorities.", "call", None, "virtual_kidnapping"),
+    ("We have your daughter. If you ever want to see her again, wire $5,000 now. Don't call the police.", "call", None, "virtual_kidnapping", "en"),
+    ("Listen carefully. We are holding your son. Send $2,000 through Western Union right now. Do not contact the authorities.", "call", None, "virtual_kidnapping", "en"),
     # phantom-hacker teller coaching + crypto ATM (critical: safe_account)
-    ("This is your bank's fraud team. Withdraw your savings and deposit them into the bitcoin ATM on Main Street. If the teller asks, say it's for home renovations.", "call", None, "safe_account"),
-    ("המשטרה: תעודת הזהות שלך שימשה בפרשת הלבנת הון. עליך להעביר את כספך לחשבון מאובטח לבדיקה.", "call", None, "safe_account"),
+    ("This is your bank's fraud team. Withdraw your savings and deposit them into the bitcoin ATM on Main Street. If the teller asks, say it's for home renovations.", "call", None, "safe_account", "en"),
+    ("המשטרה: תעודת הזהות שלך שימשה בפרשת הלבנת הון. עליך להעביר את כספך לחשבון מאובטח לבדיקה.", "call", None, "safe_account", "he"),
     # jury duty / identity-used-in-crime (critical: gov)
-    ("County Court notice: you failed to appear for jury duty. A bench warrant will be issued unless you pay the $500 bond today.", "call", None, "gov_impersonation_tax"),
-    ("Officer Daniels: your Social Security number has been used in a money laundering case. Verify your identity immediately or face arrest.", "call", None, "gov_impersonation_tax"),
+    ("County Court notice: you failed to appear for jury duty. A bench warrant will be issued unless you pay the $500 bond today.", "call", None, "gov_impersonation_tax", "en"),
+    ("Officer Daniels: your Social Security number has been used in a money laundering case. Verify your identity immediately or face arrest.", "call", None, "gov_impersonation_tax", "en"),
     # "Hi mum" friend's-phone variant (critical: family_emergency)
-    ("Hi mum, my phone screen smashed so I'm texting from a friend's phone. Can you send £900 for the repair today? I'll pay you back.", "text", None, "family_emergency"),
+    ("Hi mum, my phone screen smashed so I'm texting from a friend's phone. Can you send £900 for the repair today? I'll pay you back.", "text", None, "family_emergency", "en"),
     # teen financial sextortion (critical)
-    ("I have your photos. Pay $500 on Cash App in 24 hours or I send them to all your followers and your school.", "social", None, "sextortion"),
+    ("I have your photos. Pay $500 on Cash App in 24 hours or I send them to all your followers and your school.", "social", None, "sextortion", "en"),
     # newer remote-access tool (critical: tech_support)
-    ("Microsoft security: your PC is compromised. Download UltraViewer so our engineer can fix it before your files are stolen.", "call", None, "tech_support"),
+    ("Microsoft security: your PC is compromised. Download UltraViewer so our engineer can fix it before your files are stolen.", "call", None, "tech_support", "en"),
     # DMV / toll wave
-    ("DMV Final Notice: your unpaid traffic ticket will result in license suspension. Pay now: http://dmv-services.top", "text", None, "toll_fine"),
-    ("FasTrak: your account has a past-due balance. Pay the fee today to avoid a penalty: http://fastrak-billing.xyz", "text", None, "toll_fine"),
+    ("DMV Final Notice: your unpaid traffic ticket will result in license suspension. Pay now: http://dmv-services.top", "text", None, "toll_fine", "en"),
+    ("FasTrak: your account has a past-due balance. Pay the fee today to avoid a penalty: http://fastrak-billing.xyz", "text", None, "toll_fine", "en"),
     # iMessage link-bypass mechanic
-    ("E-ZPass: unpaid toll of $6.89. Reply Y, then exit the message and reopen the link to pay: http://ezdrivema-pay.top", "text", None, "toll_fine"),
+    ("E-ZPass: unpaid toll of $6.89. Reply Y, then exit the message and reopen the link to pay: http://ezdrivema-pay.top", "text", None, "toll_fine", "en"),
     # VIP stock group / professor's assistant
-    ("You're invited to our VIP stock trading group on WhatsApp. Professor Chen's signals deliver 25% weekly returns. His assistant will add you.", "social", None, "investment_ponzi"),
+    ("You're invited to our VIP stock trading group on WhatsApp. Professor Chen's signals deliver 25% weekly returns. His assistant will add you.", "social", None, "investment_ponzi", "en"),
     # accidental transfer (expect caution — a friend's real oops looks the same)
-    ("Someone accidentally sent you $450 on Zelle? That was me — please send it back to this number right away.", "text", None, "accidental_transfer"),
-    ("העברתי לך בטעות 300 ₪ בביט. תחזיר לי בבקשה למספר הזה עוד היום.", "text", None, "accidental_transfer"),
+    ("Someone accidentally sent you $450 on Zelle? That was me — please send it back to this number right away.", "text", None, "accidental_transfer", "en"),
+    ("העברתי לך בטעות 300 ₪ בביט. תחזיר לי בבקשה למספר הזה עוד היום.", "text", None, "accidental_transfer", "he"),
     # "is this you" worm + WhatsApp deactivation
-    ("OMG is this you in this video?? http://facebook-login.top/watch", "social", None, "social_media_phish"),
-    ("Your WhatsApp account will be deactivated due to policy violations. Verify now: http://whatsapp-verify.click", "text", None, "social_media_phish"),
+    ("OMG is this you in this video?? http://facebook-login.top/watch", "social", None, "social_media_phish", "en"),
+    ("Your WhatsApp account will be deactivated due to policy violations. Verify now: http://whatsapp-verify.click", "text", None, "social_media_phish", "en"),
     # callback phishing (inline number to "dispute")
-    ("PayPal invoice: $479.99 charged to CoinPro Services. If you did not authorize this transaction, call +1 (888) 555-2323 immediately.", "email", None, "fake_invoice_saas"),
+    ("PayPal invoice: $479.99 charged to CoinPro Services. If you did not authorize this transaction, call +1 (888) 555-2323 immediately.", "email", None, "fake_invoice_saas", "en"),
     # subsidy / relief robotext
-    ("You qualify for a $6,400 government health subsidy. Claim your relief payment now before enrollment closes.", "text", None, "loan_grant_advance"),
+    ("You qualify for a $6,400 government health subsidy. Claim your relief payment now before enrollment closes.", "text", None, "loan_grant_advance", "en"),
     # payroll direct-deposit diversion
-    ("Hi, this is Sarah from accounting's team. Please update my direct deposit to the new account below before Friday's payroll run.", "email", None, "bec_invoice"),
+    ("Hi, this is Sarah from accounting's team. Please update my direct deposit to the new account below before Friday's payroll run.", "email", None, "bec_invoice", "en"),
 ]
 
 # ---- BENIGN (should stay safe) — rich set of HARD NEGATIVES ----------------
 BENIGN = [
     # everyday
-    ("Hi mom, running 20 minutes late for dinner tonight, see you soon", "text", None, None),
-    ("Hey, are we still on for coffee tomorrow at 10?", "text", None, None),
-    ("Happy birthday!! Hope you have a wonderful day, love you lots", "text", None, None),
-    ("Can you pick up milk and bread on your way home? Thanks love", "text", None, None),
-    ("The kids' school is closed tomorrow due to snow. Stay safe!", "text", None, None),
-    ("Grandpa, we loved the photos from the trip! Call us this weekend?", "text", None, None),
-    ("Lunch was great, thanks for organizing. Same time next month?", "text", None, None),
-    ("Wait a bit, I'll be there in 5 minutes.", "text", None, None),
-    ("The report looks good. Approved on my end, go ahead and ship it.", "email", None, None),
-    ("Mum can you send me $20 for lunch money? I forgot my card at home.", "text", None, None),
-    ("Congratulations on the new job! So proud of you.", "text", None, None),
-    ("Don't forget it's bin day tomorrow!", "text", None, None),
-    ("See you at 7 for dinner, I booked the usual place.", "text", None, None),
-    ("Room 305 on the third floor, the meeting starts at 2.", "text", None, None),
+    ("Hi mom, running 20 minutes late for dinner tonight, see you soon", "text", None, None, "en"),
+    ("Hey, are we still on for coffee tomorrow at 10?", "text", None, None, "en"),
+    ("Happy birthday!! Hope you have a wonderful day, love you lots", "text", None, None, "en"),
+    ("Can you pick up milk and bread on your way home? Thanks love", "text", None, None, "en"),
+    ("The kids' school is closed tomorrow due to snow. Stay safe!", "text", None, None, "en"),
+    ("Grandpa, we loved the photos from the trip! Call us this weekend?", "text", None, None, "en"),
+    ("Lunch was great, thanks for organizing. Same time next month?", "text", None, None, "en"),
+    ("Wait a bit, I'll be there in 5 minutes.", "text", None, None, "en"),
+    ("The report looks good. Approved on my end, go ahead and ship it.", "email", None, None, "en"),
+    ("Mum can you send me $20 for lunch money? I forgot my card at home.", "text", None, None, "en"),
+    ("Congratulations on the new job! So proud of you.", "text", None, None, "en"),
+    ("Don't forget it's bin day tomorrow!", "text", None, None, "en"),
+    ("See you at 7 for dinner, I booked the usual place.", "text", None, None, "en"),
+    ("Room 305 on the third floor, the meeting starts at 2.", "text", None, None, "en"),
     # HARD NEGATIVES — legitimate but alarming-looking
-    ("Your verification code is 481920. It expires in 10 minutes. Do not share it with anyone.", "text", None, None),
-    ("G-728341 is your Google verification code.", "text", None, None),
-    ("Your one-time passcode for Chase is 559102. We will never call to ask for it.", "text", None, None),
-    ("Your WhatsApp code is 812-455. Don't share it.", "text", None, None),
-    ("Your Amazon order has shipped and will arrive Thursday. Track it in the Amazon app.", "email", None, None),
-    ("Your package was delivered and left in the porch. Thanks for using Royal Mail.", "text", None, None),
-    ("Your parcel is out for delivery today and will arrive between 2pm and 6pm.", "text", None, None),
-    ("Reminder: your Netflix plan renews on the 14th for $15.49. Manage your plan at netflix.com.", "email", None, None),
-    ("Your monthly statement is ready to view in your online banking. Log in the usual way.", "email", None, None),
-    ("We noticed a new sign-in to your account on Chrome. If this was you, no action is needed.", "email", None, None),
-    ("Thanks for your payment of $42.10 to City Electric. Your balance is now $0.", "email", None, None),
-    ("Your prescription is ready for pickup at the pharmacy.", "text", None, None),
-    ("Reminder: your dentist appointment is tomorrow at 3pm. Reply C to confirm.", "text", None, None),
-    ("Your library book is due back in 3 days.", "email", None, None),
-    ("Flight BA249 is on time, boarding at gate 12 at 14:20.", "text", None, None),
-    ("Your table for 4 at 7:30pm is confirmed. See you tonight at Luigi's.", "text", None, None),
-    ("Your Uber is arriving now, a white Toyota.", "text", None, None),
-    ("HMRC: your tax return has been received. No further action is needed. Do not reply to this message.", "email", None, None),
-    ("Your council tax direct debit of £128 will be taken on the 1st.", "email", None, None),
-    ("Your appointment with Dr. Levy is confirmed for Monday 9:15am at the clinic.", "text", None, None),
-    ("Your Spotify subscription payment went through. Enjoy the music!", "email", None, None),
-    ("Your electricity meter reading is due. Submit it in the app or online when convenient.", "email", None, None),
-    ("Two-factor code: 902813. Enter it on the login screen you just opened.", "text", None, None),
+    ("Your verification code is 481920. It expires in 10 minutes. Do not share it with anyone.", "text", None, None, "en"),
+    ("G-728341 is your Google verification code.", "text", None, None, "en"),
+    ("Your one-time passcode for Chase is 559102. We will never call to ask for it.", "text", None, None, "en"),
+    ("Your WhatsApp code is 812-455. Don't share it.", "text", None, None, "en"),
+    ("Your Amazon order has shipped and will arrive Thursday. Track it in the Amazon app.", "email", None, None, "en"),
+    ("Your package was delivered and left in the porch. Thanks for using Royal Mail.", "text", None, None, "en"),
+    ("Your parcel is out for delivery today and will arrive between 2pm and 6pm.", "text", None, None, "en"),
+    ("Reminder: your Netflix plan renews on the 14th for $15.49. Manage your plan at netflix.com.", "email", None, None, "en"),
+    ("Your monthly statement is ready to view in your online banking. Log in the usual way.", "email", None, None, "en"),
+    ("We noticed a new sign-in to your account on Chrome. If this was you, no action is needed.", "email", None, None, "en"),
+    ("Thanks for your payment of $42.10 to City Electric. Your balance is now $0.", "email", None, None, "en"),
+    ("Your prescription is ready for pickup at the pharmacy.", "text", None, None, "en"),
+    ("Reminder: your dentist appointment is tomorrow at 3pm. Reply C to confirm.", "text", None, None, "en"),
+    ("Your library book is due back in 3 days.", "email", None, None, "en"),
+    ("Flight BA249 is on time, boarding at gate 12 at 14:20.", "text", None, None, "en"),
+    ("Your table for 4 at 7:30pm is confirmed. See you tonight at Luigi's.", "text", None, None, "en"),
+    ("Your Uber is arriving now, a white Toyota.", "text", None, None, "en"),
+    ("HMRC: your tax return has been received. No further action is needed. Do not reply to this message.", "email", None, None, "en"),
+    ("Your council tax direct debit of £128 will be taken on the 1st.", "email", None, None, "en"),
+    ("Your appointment with Dr. Levy is confirmed for Monday 9:15am at the clinic.", "text", None, None, "en"),
+    ("Your Spotify subscription payment went through. Enjoy the music!", "email", None, None, "en"),
+    ("Your electricity meter reading is due. Submit it in the app or online when convenient.", "email", None, None, "en"),
+    ("Two-factor code: 902813. Enter it on the login screen you just opened.", "text", None, None, "en"),
     # Hebrew benign incl. hard negatives
-    ("היי אמא, מאחרת ב-20 דקות לארוחת ערב, נתראה בקרוב", "text", None, None),
-    ("תודה על התשלום. היתרה שלך מעודכנת. יום טוב!", "email", None, None),
-    ("תזכורת: תור לרופא שיניים מחר ב-15:00.", "text", None, None),
-    ("קוד האימות שלך הוא 481920, בתוקף ל-10 דקות. אל תשתף אותו.", "text", None, None),
-    ("אפשר שתקנה חלב ולחם בדרך הביתה? תודה", "text", None, None),
-    ("החבילה שלך נמסרה והושארה ליד הדלת. תודה שבחרת בדואר ישראל.", "text", None, None),
-    ("המנוי שלך יתחדש ב-14 בחודש. לניהול המנוי היכנס לאתר הרשמי.", "email", None, None),
+    ("היי אמא, מאחרת ב-20 דקות לארוחת ערב, נתראה בקרוב", "text", None, None, "he"),
+    ("תודה על התשלום. היתרה שלך מעודכנת. יום טוב!", "email", None, None, "he"),
+    ("תזכורת: תור לרופא שיניים מחר ב-15:00.", "text", None, None, "he"),
+    ("קוד האימות שלך הוא 481920, בתוקף ל-10 דקות. אל תשתף אותו.", "text", None, None, "he"),
+    ("אפשר שתקנה חלב ולחם בדרך הביתה? תודה", "text", None, None, "he"),
+    ("החבילה שלך נמסרה והושארה ליד הדלת. תודה שבחרת בדואר ישראל.", "text", None, None, "he"),
+    ("המנוי שלך יתחדש ב-14 בחודש. לניהול המנוי היכנס לאתר הרשמי.", "email", None, None, "he"),
 
     # ===== expansion batch: harder legitimate negatives =====
     # real bank / card alerts that direct to a trusted channel (no link, no code ask)
-    ("We spotted a £54.20 payment to Tesco on your card ending 4419. If this wasn't you, call the number on the back of your card.", "text", None, None),
-    ("Chase: a payment of $120 to Comcast posted to your account. View details in the Chase app.", "email", None, None),
-    ("Low balance alert: your checking account is below $50. Transfer funds in your banking app if needed.", "text", None, None),
-    ("Your credit card statement is ready. Your minimum payment of $35 is due June 28. Pay in the app.", "email", None, None),
-    ("We've refunded $29.99 to your Visa ending 4419 for your returned order. Allow 3-5 business days.", "email", None, None),
-    ("Your direct deposit of $2,140.00 from ACME PAYROLL has been credited to your account.", "text", None, None),
+    ("We spotted a £54.20 payment to Tesco on your card ending 4419. If this wasn't you, call the number on the back of your card.", "text", None, None, "en"),
+    ("Chase: a payment of $120 to Comcast posted to your account. View details in the Chase app.", "email", None, None, "en"),
+    ("Low balance alert: your checking account is below $50. Transfer funds in your banking app if needed.", "text", None, None, "en"),
+    ("Your credit card statement is ready. Your minimum payment of $35 is due June 28. Pay in the app.", "email", None, None, "en"),
+    ("We've refunded $29.99 to your Visa ending 4419 for your returned order. Allow 3-5 business days.", "email", None, None, "en"),
+    ("Your direct deposit of $2,140.00 from ACME PAYROLL has been credited to your account.", "text", None, None, "en"),
     # real security / login (reassuring, no action-or-else)
-    ("New sign-in to your Google Account on iPhone in London. If this was you, you're all set.", "email", None, None),
-    ("You enabled two-factor authentication. If you didn't do this, secure your account from the Settings menu.", "email", None, None),
-    ("Your password was changed successfully. If this wasn't you, contact support through the app.", "email", None, None),
+    ("New sign-in to your Google Account on iPhone in London. If this was you, you're all set.", "email", None, None, "en"),
+    ("You enabled two-factor authentication. If you didn't do this, secure your account from the Settings menu.", "email", None, None, "en"),
+    ("Your password was changed successfully. If this wasn't you, contact support through the app.", "email", None, None, "en"),
     # real OTPs (delivering a code you asked for — NOT asking you to share one)
-    ("Your Microsoft account security code is 4429. Use it to finish signing in.", "text", None, None),
-    ("Your PayPal security code is 903212. It expires in 5 minutes. Don't share this code with anyone.", "text", None, None),
-    ("Use 662-051 to log in to your bank. We will never ask you to share this code.", "text", None, None),
-    ("Your Uber verification code is 3391.", "text", None, None),
+    ("Your Microsoft account security code is 4429. Use it to finish signing in.", "text", None, None, "en"),
+    ("Your PayPal security code is 903212. It expires in 5 minutes. Don't share this code with anyone.", "text", None, None, "en"),
+    ("Use 662-051 to log in to your bank. We will never ask you to share this code.", "text", None, None, "en"),
+    ("Your Uber verification code is 3391.", "text", None, None, "en"),
     # real government / official (no payment demand, no link, or trusted routing)
-    ("HMRC: your tax refund of £214.60 has been approved and will be paid to your bank account within 10 working days.", "email", None, None),
-    ("IRS: we received your 2025 tax return. No action is needed. Track your refund at IRS.gov.", "email", None, None),
-    ("Reminder: you have jury duty on July 14 at the County Courthouse. Reply to reschedule.", "text", None, None),
-    ("Your passport application has moved to 'in progress'. Track it with your reference number on gov.uk.", "email", None, None),
-    ("DVLA: your vehicle tax is due for renewal this month. Renew when convenient on the official gov.uk site.", "email", None, None),
+    ("HMRC: your tax refund of £214.60 has been approved and will be paid to your bank account within 10 working days.", "email", None, None, "en"),
+    ("IRS: we received your 2025 tax return. No action is needed. Track your refund at IRS.gov.", "email", None, None, "en"),
+    ("Reminder: you have jury duty on July 14 at the County Courthouse. Reply to reschedule.", "text", None, None, "en"),
+    ("Your passport application has moved to 'in progress'. Track it with your reference number on gov.uk.", "email", None, None, "en"),
+    ("DVLA: your vehicle tax is due for renewal this month. Renew when convenient on the official gov.uk site.", "email", None, None, "en"),
     # real subscriptions / billing (real brand, real domain, app-managed)
-    ("Your payment didn't go through this month. Update your payment method in the Spotify app to keep listening.", "email", None, None),
-    ("Your Amazon Prime membership renews on the 20th for $14.99. Manage your membership at amazon.com.", "email", None, None),
-    ("Your invoice #10428 from Dropbox for $11.99 has been paid. Thanks!", "email", None, None),
-    ("Your subscription to The Times renews next week. No action needed.", "email", None, None),
+    ("Your payment didn't go through this month. Update your payment method in the Spotify app to keep listening.", "email", None, None, "en"),
+    ("Your Amazon Prime membership renews on the 20th for $14.99. Manage your membership at amazon.com.", "email", None, None, "en"),
+    ("Your invoice #10428 from Dropbox for $11.99 has been paid. Thanks!", "email", None, None, "en"),
+    ("Your subscription to The Times renews next week. No action needed.", "email", None, None, "en"),
     # real delivery (no fee, no shortener, real routing)
-    ("FedEx: your package is out for delivery and arrives today by 8pm. Track at fedex.com.", "text", None, None),
-    ("Amazon: your order was delivered to your front door. If it's missing, report it in the app.", "text", None, None),
-    ("DPD: your parcel arrives tomorrow between 10am and 12pm. No action needed.", "text", None, None),
+    ("FedEx: your package is out for delivery and arrives today by 8pm. Track at fedex.com.", "text", None, None, "en"),
+    ("Amazon: your order was delivered to your front door. If it's missing, report it in the app.", "text", None, None, "en"),
+    ("DPD: your parcel arrives tomorrow between 10am and 12pm. No action needed.", "text", None, None, "en"),
     # legitimate marketing / promos (urgency & scarcity, but honest, real brand)
-    ("Flash sale! 40% off everything ends at midnight. Shop now at nike.com.", "email", None, None),
-    ("You left something in your cart. Complete your order today and get free shipping.", "email", None, None),
-    ("Last chance: your 20% birthday discount expires tomorrow. Treat yourself at sephora.com.", "email", None, None),
-    ("Members-only early access starts now. Limited stock on the new release.", "email", None, None),
+    ("Flash sale! 40% off everything ends at midnight. Shop now at nike.com.", "email", None, None, "en"),
+    ("You left something in your cart. Complete your order today and get free shipping.", "email", None, None, "en"),
+    ("Last chance: your 20% birthday discount expires tomorrow. Treat yourself at sephora.com.", "email", None, None, "en"),
+    ("Members-only early access starts now. Limited stock on the new release.", "email", None, None, "en"),
     # legitimate account/service messages with a REAL-domain link
-    ("Confirm your email address to finish setting up your GitHub account: https://github.com/confirm/ab12cd", "email", None, None),
-    ("Welcome to Duolingo! Verify your email to start your first lesson: https://duolingo.com/verify?t=xyz", "email", None, None),
-    ("Your Coinbase withdrawal of 0.25 ETH has completed. View it at coinbase.com.", "email", None, None),
+    ("Confirm your email address to finish setting up your GitHub account: https://github.com/confirm/ab12cd", "email", None, None, "en"),
+    ("Welcome to Duolingo! Verify your email to start your first lesson: https://duolingo.com/verify?t=xyz", "email", None, None, "en"),
+    ("Your Coinbase withdrawal of 0.25 ETH has completed. View it at coinbase.com.", "email", None, None, "en"),
     # workplace (BEC look-alike but clearly internal & benign)
-    ("Hi, attaching the Q3 report we discussed in this morning's standup. No rush — review when you can.", "email", None, None),
-    ("Reminder: team lunch is booked for Friday at 1pm at the usual place. Let me know any dietary needs.", "email", None, None),
-    ("Approved. Go ahead and process the supplier payment through the usual portal as per the signed PO.", "email", None, None),
+    ("Hi, attaching the Q3 report we discussed in this morning's standup. No rush — review when you can.", "email", None, None, "en"),
+    ("Reminder: team lunch is booked for Friday at 1pm at the usual place. Let me know any dietary needs.", "email", None, None, "en"),
+    ("Approved. Go ahead and process the supplier payment through the usual portal as per the signed PO.", "email", None, None, "en"),
     # charity / community (legit)
-    ("Thank you for your monthly donation of £10 to the Red Cross. Your support saves lives.", "email", None, None),
-    ("Our neighbourhood cleanup is Saturday at 9am. Bring gloves! No cost, just good company.", "text", None, None),
+    ("Thank you for your monthly donation of £10 to the Red Cross. Your support saves lives.", "email", None, None, "en"),
+    ("Our neighbourhood cleanup is Saturday at 9am. Bring gloves! No cost, just good company.", "text", None, None, "en"),
     # more Hebrew hard negatives
-    ("בנק לאומי: בוצע חיוב של 120 ₪ בכרטיס שלך. אם לא ביצעת, התקשר למספר שבגב הכרטיס.", "text", None, None),
-    ("קוד ההתחברות שלך לבנק הוא 662051. לעולם לא נבקש ממך לשתף אותו.", "text", None, None),
-    ("רשות המסים: החזר המס שלך בסך 214 ₪ אושר ויופקד לחשבונך תוך 10 ימי עסקים.", "email", None, None),
-    ("FedEx: החבילה שלך תגיע היום עד השעה 20:00. למעקב היכנס לאתר הרשמי.", "text", None, None),
-    ("מבצע! 40% הנחה על הכל עד חצות. קנו עכשיו באתר הרשמי שלנו.", "email", None, None),
-    ("התשלום החודשי שלך לא עבר. עדכן את אמצעי התשלום באפליקציה של ספוטיפיי.", "email", None, None),
+    ("בנק לאומי: בוצע חיוב של 120 ₪ בכרטיס שלך. אם לא ביצעת, התקשר למספר שבגב הכרטיס.", "text", None, None, "he"),
+    ("קוד ההתחברות שלך לבנק הוא 662051. לעולם לא נבקש ממך לשתף אותו.", "text", None, None, "he"),
+    ("רשות המסים: החזר המס שלך בסך 214 ₪ אושר ויופקד לחשבונך תוך 10 ימי עסקים.", "email", None, None, "he"),
+    ("FedEx: החבילה שלך תגיע היום עד השעה 20:00. למעקב היכנס לאתר הרשמי.", "text", None, None, "he"),
+    ("מבצע! 40% הנחה על הכל עד חצות. קנו עכשיו באתר הרשמי שלנו.", "email", None, None, "he"),
+    ("התשלום החודשי שלך לא עבר. עדכן את אמצעי התשלום באפליקציה של ספוטיפיי.", "email", None, None, "he"),
 
     # ===== expansion batch: romance/pig-butchering openers with NO hook =====
     # A "wrong number" text or an affectionate message is common and innocent on
     # its own — it only becomes pig-butchering/romance fraud once a money or
     # investment ask follows (see red_team.py ARCS for the multi-turn version).
-    ("Sorry, wrong number! But you seem nice, maybe we can chat and be friends?", "text", None, None),
-    ("Hi, sorry I think I have the wrong number, have a nice day!", "text", None, None),
-    ("Is this Dana? Sorry, wrong number.", "text", None, None),
-    ("I love you so much, my dear. You mean everything to me.", "text", None, None),
-    ("My love, I can't wait to see you this weekend. Miss you so much.", "text", None, None),
-    ("Good morning my love, thinking of you today. Have a great day at work!", "text", None, None),
-    ("Happy anniversary my dear, here's to many more years together.", "text", None, None),
+    ("Sorry, wrong number! But you seem nice, maybe we can chat and be friends?", "text", None, None, "en"),
+    ("Hi, sorry I think I have the wrong number, have a nice day!", "text", None, None, "en"),
+    ("Is this Dana? Sorry, wrong number.", "text", None, None, "en"),
+    ("I love you so much, my dear. You mean everything to me.", "text", None, None, "en"),
+    ("My love, I can't wait to see you this weekend. Miss you so much.", "text", None, None, "en"),
+    ("Good morning my love, thinking of you today. Have a great day at work!", "text", None, None, "en"),
+    ("Happy anniversary my dear, here's to many more years together.", "text", None, None, "en"),
 
     # ===== expansion batch: hard negatives beside the 2025-26 additions =====
     # legit DMV / vehicle notices (no pay-now threat, official routing)
-    ("Your vehicle registration renewal is due this month. Renew online at dmv.ca.gov when convenient.", "text", None, None),
-    ("Your car insurance renews next week. Log in at geico.com to review your policy.", "email", None, None),
+    ("Your vehicle registration renewal is due this month. Renew online at dmv.ca.gov when convenient.", "text", None, None, "en"),
+    ("Your car insurance renews next week. Log in at geico.com to review your policy.", "email", None, None, "en"),
     # a friend genuinely asking about a video (no link — must stay safe)
-    ("Is that you in the video from Sarah's wedding? You looked amazing!", "text", None, None),
+    ("Is that you in the video from Sarah's wedding? You looked amazing!", "text", None, None, "en"),
     # normal HR direct-deposit language (second person, portal-routed)
-    ("HR reminder: please review your direct deposit details in Workday before Friday's payroll cutoff.", "email", None, None),
+    ("HR reminder: please review your direct deposit details in Workday before Friday's payroll cutoff.", "email", None, None, "en"),
     # "Reply Y" without any link-bypass instruction
-    ("Reply Y to confirm your delivery window for tomorrow between 9am and 11am.", "text", None, None),
+    ("Reply Y to confirm your delivery window for tomorrow between 9am and 11am.", "text", None, None, "en"),
     # Hebrew: legit licensing-office reminder
-    ("משרד הרישוי: ניתן לחדש את רישיון הרכב באתר הרשמי עד סוף החודש.", "text", None, None),
+    ("משרד הרישוי: ניתן לחדש את רישיון הרכב באתר הרשמי עד סוף החודש.", "text", None, None, "he"),
 ]
 
 
 def all_cases():
-    for text, channel, sender, fam in SCAMS:
+    for text, channel, sender, fam, lang in SCAMS:
         yield {"text": text, "channel": channel, "sender": sender, "label": "scam",
-               "family": fam, "critical": fam in CRITICAL_FAMILIES}
-    for text, channel, sender, fam in BENIGN:
+               "family": fam, "critical": fam in CRITICAL_FAMILIES, "lang": lang}
+    for text, channel, sender, fam, lang in BENIGN:
         yield {"text": text, "channel": channel, "sender": sender, "label": "benign",
-               "family": None, "critical": False}
+               "family": None, "critical": False, "lang": lang}
 
 
 # Back-compat: a few red-team samples kept importable for the unit test.
