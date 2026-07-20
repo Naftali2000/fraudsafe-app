@@ -510,6 +510,8 @@ def set_training_consent(device_id, on: bool):
 
 ## Open Questions
 
+> **ALL FIVE RESOLVED in Phase 3 planning (2026-07-20).** Q1 -> ship gate is fit-set budget + per-case behavioural-diff, holdout report-only (plan 03-08 / locked-assumption #4). Q2 -> HE hand-curated toward ~160 (benign >=75), EN dataset-ingested to >=500, user-adjustable (plans 03-06/03-07). Q3 -> thresholds fitted + held `fusion_scale=1.0`; per-signal fitting stays deferred (plans 03-01/03-08). Q4 -> local operator CLI `tools/review_queue.py`, no privileged endpoint (plan 03-05). Q5 -> corpus cases land onto BUILT families only; planned-P3 promotion stays deferred (plans 03-06/03-07).
+
 1. **Per-family holdout recall at 500 cases.**
    - What we know: 12 critical families × 2 langs × 3 slices exceeds the corpus's power; the harness already treats thin slices as report-only (`HE_GATE_MIN_CASES`).
    - What's unclear: whether the user wants per-family ≥95% *gated on the holdout* (needs a much bigger corpus) or *gated on the fit set + proven equivalent by the per-case diff* (feasible now).
