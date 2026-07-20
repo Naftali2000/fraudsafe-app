@@ -123,6 +123,23 @@ def check_integrity_gate(fails: list[str]) -> None:
         fams.append(copy.deepcopy(fams[0]))
     _rejects(duplicate_id, "integrity/duplicate id", fails)
 
+    # `supersedes` is the one field that makes one lever DELETE another at scoring
+    # time (engine.py drops the coarser signal so noisy-OR cannot count the same
+    # manipulation twice). Three ways that goes wrong, all silent at runtime:
+    def dangling_supersedes(docs):
+        docs["tactics"]["tactics"][0]["supersedes"] = ["no_such_tactic"]
+    _rejects(dangling_supersedes, "integrity/supersedes dangling", fails)
+
+    def self_supersedes(docs):
+        t = docs["tactics"]["tactics"][0]
+        t["supersedes"] = [t["id"]]          # fires -> deletes itself -> scores 0
+    _rejects(self_supersedes, "integrity/supersedes self-reference", fails)
+
+    def cyclic_supersedes(docs):
+        a, b = docs["tactics"]["tactics"][0], docs["tactics"]["tactics"][1]
+        a["supersedes"], b["supersedes"] = [b["id"]], [a["id"]]   # both vanish
+    _rejects(cyclic_supersedes, "integrity/supersedes cycle", fails)
+
 
 def check_bilingual_gate(fails: list[str]) -> None:
     def blank_he(docs):
@@ -296,6 +313,18 @@ def check_python_artifact_parity(fails: list[str]) -> None:
         got = gen.TACTIC_SIGNALS.get(want["id"])
         if not got or got[0] != want["pattern_py"] or got[1] != want["weight"]:
             fails.append(f"parity: tactic {want['id']} differs from the manifest")
+        # arc_level / supersedes ride in a companion dict rather than the 4-tuple,
+        # so the tuple shape every caller was written against is untouched. They
+        # are checked here because supersedes CHANGES SCORING: a lost entry means
+        # a coarser lever silently starts double-counting again.
+        meta = gen.TACTIC_META.get(want["id"])
+        if meta is None:
+            fails.append(f"parity: tactic {want['id']} missing from TACTIC_META")
+        elif (meta["arc_level"] != want["arc_level"]
+              or meta["supersedes"] != want["supersedes"]):
+            fails.append(f"parity: tactic {want['id']} metadata differs from the manifest")
+    if set(gen.TACTIC_META) != set(gen.TACTIC_SIGNALS):
+        fails.append("parity: TACTIC_META and TACTIC_SIGNALS cover different levers")
     if {ord(c) for c in parity["normalize"]["invisible"]} != set(gen.INVISIBLE):
         fails.append("parity: invisible table differs from the manifest")
     if parity["normalize"]["homoglyph"] != gen.HOMOGLYPH:

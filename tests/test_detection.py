@@ -137,6 +137,85 @@ def test_tie_break_is_stable_under_data_reordering():
         f"ranking changed when the data was reordered:\n  {forward}\n  {reversed_}"
 
 
+# ---- Tactic supersedes: a finer lever absorbs its coarser parent -------------
+# Some manipulation levers are specializations of others — isolation is a sharper
+# form of secrecy, love_bombing a sharper form of trust_build. Scoring both is
+# double-counting the SAME sentence in the noisy-OR fusion, which inflates
+# confidence on a message that only did one thing. The SSOT declares the
+# relationship (tactics.yaml `supersedes:`) and the engine applies it.
+#
+# This test injects a synthetic relationship instead of using the shipping data,
+# on purpose: it pins the MECHANISM, so it keeps holding (and keeps failing under
+# a regression) no matter which levers the data currently relates. The data
+# wiring is pinned separately by test_isolation_supersedes_secrecy_in_the_data.
+
+_BOTH_LEVERS = "Limited time offer — act now, only 3 left!"
+
+
+def _tactics_with_meta(message: str, meta: dict):
+    """Analyze `message` with engine._TACTIC_META temporarily replaced."""
+    original = engine._TACTIC_META
+    try:
+        engine._TACTIC_META = meta
+        r = engine.analyze(message)
+        return r["tactics"], {s.detector for s in r["signals"]}
+    finally:
+        engine._TACTIC_META = original
+
+
+def test_without_supersedes_both_levers_fire():
+    """Control: the fixture message really does trip both levers."""
+    tactics, dets = _tactics_with_meta(_BOTH_LEVERS, {})
+    assert "urgency" in tactics and "scarcity" in tactics, \
+        f"fixture no longer fires both levers: {tactics}"
+    assert {"tactic:urgency", "tactic:scarcity"} <= dets
+
+
+def test_supersedes_drops_the_coarser_lever():
+    """When B supersedes A and both fire, only B survives — list AND signals."""
+    meta = {"urgency": {"arc_level": False, "supersedes": ["scarcity"]}}
+    tactics, dets = _tactics_with_meta(_BOTH_LEVERS, meta)
+    assert "urgency" in tactics, "the finer lever must survive"
+    assert "scarcity" not in tactics, \
+        f"superseded lever still in the tactics list: {tactics}"
+    assert "tactic:scarcity" not in dets, \
+        "superseded lever still emitted a signal — it would double-count in fusion"
+    assert "tactic:urgency" in dets
+
+
+def test_supersedes_only_applies_when_the_finer_lever_actually_fires():
+    """A supersedes declaration must not delete a lever that fired alone."""
+    meta = {"platform_switch": {"arc_level": False, "supersedes": ["scarcity"]}}
+    tactics, dets = _tactics_with_meta(_BOTH_LEVERS, meta)
+    assert "scarcity" in tactics, \
+        "scarcity was dropped even though its superseder never fired"
+    assert "tactic:scarcity" in dets
+
+
+def test_supersedes_does_not_disturb_other_signals():
+    """Only `tactic:` signals of superseded ids are removed; nothing else moves."""
+    meta = {"urgency": {"arc_level": False, "supersedes": ["scarcity"]}}
+    base = engine.analyze(_BOTH_LEVERS)
+    base_dets = {s.detector for s in base["signals"]}
+    _, dets = _tactics_with_meta(_BOTH_LEVERS, meta)
+    assert base_dets - dets == {"tactic:scarcity"}, \
+        f"supersedes removed more than the superseded lever: {base_dets - dets}"
+    assert dets - base_dets == set(), f"supersedes added signals: {dets - base_dets}"
+
+
+def test_tactic_meta_covers_every_shipping_lever():
+    """Every lever has metadata — a missing entry would silently disable its rules."""
+    from backend.detection._generated import taxonomy as gen
+    assert set(gen.TACTIC_META) == set(gen.TACTIC_SIGNALS), \
+        "TACTIC_META and TACTIC_SIGNALS describe different lever sets"
+    for tid, meta in gen.TACTIC_META.items():
+        assert isinstance(meta.get("arc_level"), bool), f"{tid}: arc_level must be a bool"
+        assert isinstance(meta.get("supersedes"), list), f"{tid}: supersedes must be a list"
+        for victim in meta["supersedes"]:
+            assert victim in gen.TACTIC_SIGNALS, f"{tid} supersedes unknown lever {victim!r}"
+            assert victim != tid, f"{tid} supersedes itself — it would delete itself when it fires"
+
+
 # ---- True positives that must keep firing ----------------------------------
 
 def test_homoglyph_domain_is_caught():
