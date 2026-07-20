@@ -5,16 +5,20 @@
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 1 — CI Eval-Gate Enforcement
+**Current focus:** Phase 2 — Single Source of Truth Detection Data (next)
 
 ## Current Position
 
-Phase: 1 of 10 (CI Eval-Gate Enforcement)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-07-19 — Roadmap created (10 phases, 39/39 requirements mapped)
+Phase: 2 of 10 (Single Source of Truth Detection Data) — next to plan
+Plan: Phase 1 complete (2/2 plans); Phase 2 not yet planned
+Status: Phase 1 verified passed; ready to plan Phase 2
+Last activity: 2026-07-20 — Phase 1 executed & verified (13/13 must-haves)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] 10% (1 of 10 phases complete)
+
+## Pending Human Step
+
+- **Enable GitHub branch protection** (Phase 1, GATE-01 tail): mark the four CI checks required on `master`/`main` per `docs/branch-protection.md`. Until done, the gates run and fail PRs but do not yet *block* merge. Maintainer-only (Claude cannot mutate repo settings — locked decision D-01).
 
 ## Performance Metrics
 
@@ -65,6 +69,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-19
-Stopped at: Roadmap and requirements traceability written; ready to plan Phase 1
+Last session: 2026-07-20
+Stopped at: Phase 1 (CI Eval-Gate Enforcement) executed and verified passed (13/13); ROADMAP/STATE/REQUIREMENTS updated. Next: plan Phase 2 (Single Source of Truth Detection Data).
 Resume file: None

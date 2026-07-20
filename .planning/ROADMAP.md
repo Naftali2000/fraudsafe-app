@@ -12,7 +12,7 @@ This milestone upgrades FraudSafe from a working single-household demo to a mass
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: CI Eval-Gate Enforcement** - Make the three harness gates hard, merge-blocking CI checks so no later change regresses FPR silently
+- [x] **Phase 1: CI Eval-Gate Enforcement** - Make the three harness gates hard, merge-blocking CI checks so no later change regresses FPR silently
 - [ ] **Phase 2: Single Source of Truth Detection Data** - One schema-validated dataset compiled to Python + JS at build time, killing drift
 - [ ] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights and a leakage-safe ≥500-case corpus
 - [ ] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine
@@ -35,8 +35,8 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. The harness fails any DANGER or CAUTION verdict that carries no human-readable evidence token
   4. `pip-audit` (or equivalent) runs in CI with a visible pass/fail status and no `|| true` swallow
 **Plans**: 2 plans
-  - [ ] 01-01-PLAN.md — CI enforcement structure (3 named gate jobs + HIGH/CRITICAL pip-audit) & branch-protection doc [GATE-01, GATE-04]
-  - [ ] 01-02-PLAN.md — Harness per-language EN/HE budgets + evidence-grounding gate [GATE-02, GATE-03]
+  - [x] 01-01-PLAN.md — CI enforcement structure (3 named gate jobs + HIGH/CRITICAL pip-audit) & branch-protection doc [GATE-01, GATE-04]
+  - [x] 01-02-PLAN.md — Harness per-language EN/HE budgets + evidence-grounding gate [GATE-02, GATE-03]
 
 ### Phase 2: Single Source of Truth Detection Data
 **Goal**: Detection knowledge lives in one schema-validated dataset compiled deterministically to Python and JS, so Python↔JS drift becomes structurally impossible and all downstream engine work consumes generated artifacts.
