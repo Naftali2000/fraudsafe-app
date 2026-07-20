@@ -103,13 +103,51 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (pending roadmap) | — | Pending |
+| GATE-01 | Phase 1 | Pending |
+| GATE-02 | Phase 1 | Pending |
+| GATE-03 | Phase 1 | Pending |
+| GATE-04 | Phase 1 | Pending |
+| DATA-01 | Phase 2 | Pending |
+| DATA-02 | Phase 2 | Pending |
+| DATA-03 | Phase 2 | Pending |
+| DATA-04 | Phase 2 | Pending |
+| DATA-05 | Phase 2 | Pending |
+| CALIB-01 | Phase 3 | Pending |
+| CALIB-02 | Phase 3 | Pending |
+| CALIB-05 | Phase 3 | Pending |
+| CALIB-03 | Phase 4 | Pending |
+| CALIB-04 | Phase 4 | Pending |
+| URL-01 | Phase 5 | Pending |
+| URL-02 | Phase 5 | Pending |
+| URL-03 | Phase 5 | Pending |
+| URL-04 | Phase 5 | Pending |
+| URL-05 | Phase 5 | Pending |
+| LLM-01 | Phase 6 | Pending |
+| LLM-02 | Phase 6 | Pending |
+| LLM-03 | Phase 6 | Pending |
+| LLM-04 | Phase 6 | Pending |
+| LEARN-01 | Phase 7 | Pending |
+| LEARN-02 | Phase 7 | Pending |
+| LEARN-03 | Phase 7 | Pending |
+| LEARN-04 | Phase 7 | Pending |
+| LEARN-05 | Phase 7 | Pending |
+| BACKEND-01 | Phase 8 | Pending |
+| BACKEND-02 | Phase 8 | Pending |
+| BACKEND-03 | Phase 8 | Pending |
+| BACKEND-06 | Phase 8 | Pending |
+| BACKEND-04 | Phase 9 | Pending |
+| BACKEND-05 | Phase 9 | Pending |
+| OFFLINE-01 | Phase 10 | Pending |
+| OFFLINE-02 | Phase 10 | Pending |
+| OFFLINE-03 | Phase 10 | Pending |
+| OFFLINE-04 | Phase 10 | Pending |
+| OFFLINE-05 | Phase 10 | Pending |
 
 **Coverage:**
 - v1 requirements: 39 total
-- Mapped to phases: 0 (pending roadmap)
-- Unmapped: 39 ⚠️
+- Mapped to phases: 39 (100%)
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-07-19*
-*Last updated: 2026-07-19 after initialization*
+*Last updated: 2026-07-19 after roadmap creation (10 phases, full coverage)*

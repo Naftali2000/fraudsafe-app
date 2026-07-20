@@ -1,0 +1,158 @@
+# Roadmap: FraudSafe
+
+## Overview
+
+This milestone upgrades FraudSafe from a working single-household demo to a mass-deployable product without ever regressing the one thing that cannot fail: the defended false-positive budget (FPR ≤ 4%, per language). The journey follows the research-validated dependency chain. First we make the eval-harness safety net machine-enforced so every risky change afterward is caught. Then we build **data before logic before packaging**: a single source of truth for detection data (killing Python↔JS drift), fitted calibration plus a bounded ML signal, real URL threat feeds, a governed LLM tier, a poisoning-resistant learning loop and honest community feed, a stateless multi-user Postgres backend, and finally offline-first signed distribution with a WCAG 2.2 AA accessibility audit. The `Verdict`/`Signal` contract and the `store.py` interface stay invariant throughout.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: CI Eval-Gate Enforcement** - Make the three harness gates hard, merge-blocking CI checks so no later change regresses FPR silently
+- [ ] **Phase 2: Single Source of Truth Detection Data** - One schema-validated dataset compiled to Python + JS at build time, killing drift
+- [ ] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights and a leakage-safe ≥500-case corpus
+- [ ] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine
+- [ ] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
+- [ ] **Phase 6: LLM Tier Hardening** - Cached, budgeted, timed, circuit-broken cloud adjudication that never blocks a verdict
+- [ ] **Phase 7: Learning Loop & Community Feed** - Human-gated, poisoning-resistant learning and honest k-anonymous aggregates
+- [ ] **Phase 8: Postgres Backend & Multi-User Isolation** - JSON store swapped for Postgres behind store.py, migrated safely, tenant-scoped
+- [ ] **Phase 9: Stateless API Tier & Ops** - Singletons moved to Redis, structured logging, health/ready probes for horizontal scale
+- [ ] **Phase 10: Offline-First Distribution & Accessibility** - Signed on-device parity engine, version-pinned sync, native integration, WCAG 2.2 AA
+
+## Phase Details
+
+### Phase 1: CI Eval-Gate Enforcement
+**Goal**: The false-positive safety net becomes machine-enforced — the three harness gates block every merge, so no later phase can regress the FPR budget silently. This is the scaffolding every downstream phase depends on.
+**Depends on**: Nothing (first phase)
+**Requirements**: GATE-01, GATE-02, GATE-03, GATE-04
+**Success Criteria** (what must be TRUE):
+  1. Opening a PR runs `test_detection.py`, `eval_harness.py`, and `test_verdict_quality.py` as required checks; a failing gate blocks merge (not run-when-remembered)
+  2. The harness fails CI if EN or HE FPR exceeds 4% or critical-family recall drops below 95%, evaluated per-language independently
+  3. The harness fails any DANGER or CAUTION verdict that carries no human-readable evidence token
+  4. `pip-audit` (or equivalent) runs in CI with a visible pass/fail status and no `|| true` swallow
+**Plans**: TBD
+
+### Phase 2: Single Source of Truth Detection Data
+**Goal**: Detection knowledge lives in one schema-validated dataset compiled deterministically to Python and JS, so Python↔JS drift becomes structurally impossible and all downstream engine work consumes generated artifacts.
+**Depends on**: Phase 1
+**Requirements**: DATA-01, DATA-02, DATA-03, DATA-04, DATA-05
+**Success Criteria** (what must be TRUE):
+  1. Taxonomy, payment rails, tactic patterns, brand lists, and homoglyph/normalization maps live in one schema-validated dataset under `detection-data/`, with generated Python and JS artifacts marked do-not-edit
+  2. A CI check fails the build when the compiled JS dataset and the Python source diverge (drift is a red build)
+  3. The eval harness passes unchanged against the generated Python data, proving behavioral equivalence to the pre-migration `fraud_taxonomy.py`
+  4. Text is normalized identically (NFKC, homoglyph folding, zero-width / RTL-override stripping) before both the Python and JS engines see it, from the single-source normalizer
+**Plans**: TBD
+
+### Phase 3: Calibration & Corpus
+**Goal**: Thresholds and fusion weights become fitted, versioned data (not hand-tuned constants), and the corpus grows to a leakage-safe ≥500 cases that both the calibration fit and the later ML signal depend on.
+**Depends on**: Phase 2
+**Requirements**: CALIB-01, CALIB-02, CALIB-05
+**Success Criteria** (what must be TRUE):
+  1. Fusion weights and DANGER_T / CAUTION_T thresholds are fitted against the eval corpus and stored as versioned `calibration.yaml`, not code constants
+  2. Every verdict is stamped with the `ruleset_version` and `model_version` that produced it
+  3. The corpus reaches ≥500 human-confirmed EN+HE labeled cases, split by campaign/template family, with time-based and novelty holdout slices
+  4. After re-fitting, the harness still passes FPR ≤ 4% and critical-family recall ≥ 95% independently for EN and HE
+**Plans**: TBD
+
+### Phase 4: Compact ML Signal
+**Goal**: A calibrated, on-device-capable classifier contributes one bounded, rule-corroborated signal that lifts recall without touching the FPR budget or eroding explainability.
+**Depends on**: Phase 3
+**Requirements**: CALIB-03, CALIB-04
+**Success Criteria** (what must be TRUE):
+  1. A compact multilingual (EN+HE) text classifier (embedding + calibrated logistic head, ONNX-exported) contributes one calibrated, probability-valid signal to fusion
+  2. The ML signal is additive and bounded — a benign-looking message cannot be pushed to DANGER by the model alone without a corroborating explainable rule
+  3. Post-fusion, the harness shows recall improvement while EN and HE FPR each stay ≤ 4%
+  4. Every DANGER/CAUTION reason still originates from a rule evidence token, never a model score (evidence-grounding gate stays green)
+**Plans**: TBD
+
+### Phase 5: URL Threat Intelligence
+**Goal**: Real URL threat feeds contribute weighted, freshness-decayed signals from a signed local cache that never blocks the live verdict path.
+**Depends on**: Phase 4
+**Requirements**: URL-01, URL-02, URL-03, URL-04, URL-05
+**Success Criteria** (what must be TRUE):
+  1. The engine integrates URLhaus + OpenPhish plus Google Safe Browsing v5, refreshed by a background job into a local hashed cache; the verdict path reads the cache and never blocks on a live fetch
+  2. Feeds ship as Ed25519-signed, versioned bundles that the client verifies before swap-in
+  3. A feed hit is one weighted signal with freshness decay and a high-trust allowlist; a feed hit alone on a shortener/CDN/shared host never yields DANGER
+  4. RDAP domain-age lookup (`whodap`) contributes a cached, timed signal off the live critical path with graceful fallback
+  5. Each integrated feed has a documented license summary in the repo confirming caching/redistribution/attribution terms
+**Plans**: TBD
+
+### Phase 6: LLM Tier Hardening
+**Goal**: The opt-in cloud adjudication tier becomes governed — cached, budgeted, timed, and circuit-broken — so it never blocks a verdict or runs away on cost. Introduces Redis for the request cache and budget.
+**Depends on**: Phase 5
+**Requirements**: LLM-01, LLM-02, LLM-03, LLM-04
+**Success Criteria** (what must be TRUE):
+  1. Identical/near-identical adjudications are served from a Redis request cache keyed on `(normalized_text, model, prompt_version)`
+  2. A per-device daily budget gates LLM invocation; over budget, the engine degrades gracefully to the rules/ML verdict
+  3. Every LLM call has a hard timeout and is wrapped in an async circuit breaker; an open circuit or timeout falls straight to the offline engine and never blocks the live verdict
+  4. Cost and escalation-rate (fraction of messages hitting the LLM) metrics are emitted
+**Plans**: TBD
+
+### Phase 7: Learning Loop & Community Feed
+**Goal**: The learning loop becomes a poisoning-resistant security boundary, and the fabricated community feed is replaced with honest, k-anonymous, privacy-preserving real aggregates.
+**Depends on**: Phase 6
+**Requirements**: LEARN-01, LEARN-02, LEARN-03, LEARN-04, LEARN-05
+**Success Criteria** (what must be TRUE):
+  1. User reports land in a review queue; no report auto-updates the shipping model
+  2. Confirmed reports update a candidate ruleset; promotion is an explicit, versioned, human-approved release with rollback that must pass the full eval harness before shipping
+  3. All indicator types (including specific URLs/phones/handles) require corroboration from multiple distinct reporters; coordinated bursts are rate-limited and deduplicated by device and indicator
+  4. The fabricated `/api/community` demo feed is deleted and replaced with real aggregates, each labeled with data freshness (or "not enough data yet" — never a fabricated number)
+  5. Community aggregation uses only server-secret-salted indicator hashes, never raw message text (enforced by a test), and a trend surfaces only after ≥k distinct reporters
+**Plans**: TBD
+
+### Phase 8: Postgres Backend & Multi-User Isolation
+**Goal**: The JSON-file store becomes Postgres behind the unchanged `store.py` interface, migrated without data loss and with proven per-tenant isolation and fail-closed crypto.
+**Depends on**: Phase 7
+**Requirements**: BACKEND-01, BACKEND-02, BACKEND-03, BACKEND-06
+**Success Criteria** (what must be TRUE):
+  1. The JSON-file store is replaced by Postgres (SQLAlchemy 2.0 async + Alembic) behind the unchanged `store.py` interface
+  2. The JSON→Postgres migration verifies row counts and field checksums, fails loudly on any mismatch, has a tested downgrade, and backs up the source immutably before cutover
+  3. Every `/api/*` route is scoped to the authenticated device/family at a single repository choke point; negative authz tests prove device B cannot read device A's data
+  4. Crypto fails closed — a missing `cryptography` package or secret aborts startup rather than storing plaintext; corrupt reads fail loudly rather than returning empty
+**Plans**: TBD
+
+### Phase 9: Stateless API Tier & Ops
+**Goal**: The API tier becomes stateless and observable — the in-process singletons move to Redis and structured logging plus health probes make it operable across a horizontally scaled fleet.
+**Depends on**: Phase 8
+**Requirements**: BACKEND-04, BACKEND-05
+**Success Criteria** (what must be TRUE):
+  1. Rate limiting and the LLM cache move to Redis so limits hold across a stateless, multi-instance API tier; the `MODEL`/`TRACKER`/`LIMITER` singletons are removed
+  2. The API tier has structured logging with request IDs and PII scrubbing
+  3. `/healthz` and `/readyz` probes report tier health and readiness
+  4. Rate limits demonstrably hold across a simulated multi-instance restart (no reset-on-deploy)
+**Plans**: TBD
+
+### Phase 10: Offline-First Distribution & Accessibility
+**Goal**: The device produces full offline verdicts at proven parity with the server, syncs signed version-pinned bundles, deepens native integration, and passes a WCAG 2.2 AA accessibility audit.
+**Depends on**: Phase 9
+**Requirements**: OFFLINE-01, OFFLINE-02, OFFLINE-03, OFFLINE-04, OFFLINE-05
+**Success Criteria** (what must be TRUE):
+  1. The on-device engine (single-source rules + compact ML + cached signed feed snapshot) produces a full explainable verdict with no network
+  2. The shared eval corpus runs against both the Python and JS engines in CI and proves identical risk-tier parity for a sampled case set
+  3. Feeds and rulesets sync to devices as signed, version-pinned bundles; unsigned or downgrade bundles are refused, and a bundle older than N days surfaces an honest staleness note
+  4. Android integrates CallScreeningService and in-place SMS handling; iOS adds a Share-sheet extension for messages/screenshots
+  5. Large-text and high-contrast modes, full RTL polish, and screen-reader labels on every verdict element are audited against WCAG 2.2 AA
+**Plans**: TBD
+**UI hint**: yes
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. CI Eval-Gate Enforcement | 0/TBD | Not started | - |
+| 2. Single Source of Truth Detection Data | 0/TBD | Not started | - |
+| 3. Calibration & Corpus | 0/TBD | Not started | - |
+| 4. Compact ML Signal | 0/TBD | Not started | - |
+| 5. URL Threat Intelligence | 0/TBD | Not started | - |
+| 6. LLM Tier Hardening | 0/TBD | Not started | - |
+| 7. Learning Loop & Community Feed | 0/TBD | Not started | - |
+| 8. Postgres Backend & Multi-User Isolation | 0/TBD | Not started | - |
+| 9. Stateless API Tier & Ops | 0/TBD | Not started | - |
+| 10. Offline-First Distribution & Accessibility | 0/TBD | Not started | - |
