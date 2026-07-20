@@ -14,7 +14,7 @@ This milestone upgrades FraudSafe from a working single-household demo to a mass
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: CI Eval-Gate Enforcement** - Make the three harness gates hard, merge-blocking CI checks so no later change regresses FPR silently
-- [ ] **Phase 2: Comprehensive Single-Source Fraud Knowledge Engine** - One schema-validated, exhaustively-researched fraud dataset (every known scam family, EN+HE) compiled to Python + JS at build time, killing drift
+- [x] **Phase 2: Comprehensive Single-Source Fraud Knowledge Engine** - One schema-validated, exhaustively-researched fraud dataset (every known scam family, EN+HE) compiled to Python + JS at build time, killing drift
 - [ ] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights and a leakage-safe ≥500-case corpus
 - [ ] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine
 - [ ] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
@@ -66,7 +66,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [x] 02-06-PLAN.md — il_official_domain + sms_sender_id_untrust + _BRANDS + Hebrew final-form normalize [DATA-05, DATA-06]
   - [x] 02-07-PLAN.md — il_toll_kvish6 (+ variants) + fraud_variant reporting [DATA-06]
   - [x] 02-08-PLAN.md — financial_sextortion_minor (crisis routing) + phantom_hacker (arc) [DATA-06]
-  - [ ] 02-09-PLAN.md — LANDSCAPE.md coverage map + final gates [DATA-06]
+  - [x] 02-09-PLAN.md — LANDSCAPE.md coverage map + final gates [DATA-06]
 
 ### Phase 3: Calibration & Corpus
 
@@ -191,8 +191,8 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. CI Eval-Gate Enforcement | 0/2 | Not started | - |
-| 2. Comprehensive Single-Source Fraud Knowledge Engine | 8/9 | In Progress|  |
+| 1. CI Eval-Gate Enforcement | 2/2 | Complete | 2026-07-20 |
+| 2. Comprehensive Single-Source Fraud Knowledge Engine | 9/9 | Complete | 2026-07-20 |
 | 3. Calibration & Corpus | 0/TBD | Not started | - |
 | 4. Compact ML Signal | 0/TBD | Not started | - |
 | 5. URL Threat Intelligence | 0/TBD | Not started | - |

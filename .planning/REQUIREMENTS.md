@@ -9,19 +9,19 @@ Requirements for this milestone: the upgrade from working single-household demo 
 
 ### Eval-Gate & Test Enforcement (GATE)
 
-- [ ] **GATE-01**: `tests/test_detection.py`, `tests/eval_harness.py`, and `tests/test_verdict_quality.py` run as hard, merge-blocking CI checks on every pull request (not manually)
-- [ ] **GATE-02**: The eval harness enforces FPR ≤ 4% and critical-family recall ≥ 95% independently for English and Hebrew, failing CI if either language regresses
-- [ ] **GATE-03**: The harness fails any DANGER or CAUTION verdict that carries no human-readable evidence token (evidence-grounding gate)
-- [ ] **GATE-04**: `pip-audit` (or equivalent dependency scan) runs in CI and its pass/fail status is visible (no silent `|| true`)
+- [x] **GATE-01**: `tests/test_detection.py`, `tests/eval_harness.py`, and `tests/test_verdict_quality.py` run as hard, merge-blocking CI checks on every pull request (not manually)
+- [x] **GATE-02**: The eval harness enforces FPR ≤ 4% and critical-family recall ≥ 95% independently for English and Hebrew, failing CI if either language regresses
+- [x] **GATE-03**: The harness fails any DANGER or CAUTION verdict that carries no human-readable evidence token (evidence-grounding gate)
+- [x] **GATE-04**: `pip-audit` (or equivalent dependency scan) runs in CI and its pass/fail status is visible (no silent `|| true`)
 
 ### Single Source of Truth Detection Data (DATA)
 
-- [ ] **DATA-01**: Taxonomy, payment rails, tactic patterns, brand lists, and homoglyph/normalization maps live in one schema-validated dataset under `detection-data/`
-- [ ] **DATA-02**: A deterministic build-time compiler emits the Python and JS detection artifacts from the single dataset; generated files are marked do-not-edit
-- [ ] **DATA-03**: A CI check fails the build when the compiled JS dataset and the Python source diverge (drift becomes a red build)
-- [ ] **DATA-04**: Generated Python detection data is behaviorally equivalent to the pre-migration `fraud_taxonomy.py`, proven by the eval harness passing unchanged
+- [x] **DATA-01**: Taxonomy, payment rails, tactic patterns, brand lists, and homoglyph/normalization maps live in one schema-validated dataset under `detection-data/`
+- [x] **DATA-02**: A deterministic build-time compiler emits the Python and JS detection artifacts from the single dataset; generated files are marked do-not-edit
+- [x] **DATA-03**: A CI check fails the build when the compiled JS dataset and the Python source diverge (drift becomes a red build)
+- [x] **DATA-04**: Generated Python detection data is behaviorally equivalent to the pre-migration `fraud_taxonomy.py`, proven by the eval harness passing unchanged
 - [x] **DATA-05**: Text is normalized identically (NFKC, homoglyph folding, zero-width / RTL-override stripping) before both the Python and JS engines see it, from the single-source normalizer
-- [ ] **DATA-06**: The taxonomy comprehensively covers the researched 2026 global scam landscape — a documented landscape catalog maps every researched fraud category to a taxonomy family or a deliberate, reasoned exclusion; every newly added family ships with corpus cases and holds the per-language FPR budget
+- [x] **DATA-06**: The taxonomy comprehensively covers the researched 2026 global scam landscape — a documented landscape catalog maps every researched fraud category to a taxonomy family or a deliberate, reasoned exclusion; every newly added family ships with corpus cases and holds the per-language FPR budget
 
 ### Calibration & Compact ML Signal (CALIB)
 
@@ -108,12 +108,12 @@ Which phases cover which requirements. Filled during roadmap creation.
 | GATE-02 | Phase 1 | Complete |
 | GATE-03 | Phase 1 | Complete |
 | GATE-04 | Phase 1 | Complete |
-| DATA-01 | Phase 2 | Pending |
-| DATA-02 | Phase 2 | Pending |
-| DATA-03 | Phase 2 | Pending |
-| DATA-04 | Phase 2 | Pending |
+| DATA-01 | Phase 2 | Complete |
+| DATA-02 | Phase 2 | Complete |
+| DATA-03 | Phase 2 | Complete |
+| DATA-04 | Phase 2 | Complete |
 | DATA-05 | Phase 2 | Complete |
-| DATA-06 | Phase 2 | Pending |
+| DATA-06 | Phase 2 | Complete |
 | CALIB-01 | Phase 3 | Pending |
 | CALIB-02 | Phase 3 | Pending |
 | CALIB-05 | Phase 3 | Pending |
@@ -153,4 +153,4 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 ---
 *Requirements defined: 2026-07-19*
-*Last updated: 2026-07-19 after roadmap creation (10 phases, full coverage)*
+*Last updated: 2026-07-20 — Phase 1 (GATE-01..04) and Phase 2 (DATA-01..06) complete*

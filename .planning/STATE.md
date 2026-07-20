@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Completed 02-08 (financial_sextortion_minor crisis routing + phantom_hacker cross-institution arc); all gates green, EN/HE FPR 0.0%, drift clean. Next: 02-09 (LANDSCAPE.md coverage map + final gates, closes DATA-06)."
-last_updated: "2026-07-20T15:00:08.413Z"
-last_activity: 2026-07-20 — plan 02-08 (financial_sextortion_minor + phantom_hacker) executed; both new critical families 100% EN+HE, budget intact
+stopped_at: "Completed 02-09 (LANDSCAPE.md DATA-06 coverage map + coverage-assertion test). PHASE 2 COMPLETE (9/9): all five gates green, EN/HE FPR 0.0%, drift clean, real CVE check clean, 50-family taxonomy demonstrably covers the researched 2026 landscape. Next: plan Phase 3 (Calibration & Corpus)."
+last_updated: "2026-07-20T15:24:57Z"
+last_activity: 2026-07-20 — plan 02-09 (LANDSCAPE.md coverage map) executed; DATA-06 closed, Phase 2 complete (9/9)
 progress:
   total_phases: 10
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 11
-  completed_plans: 10
-  percent: 91
+  completed_plans: 11
+  percent: 100
 ---
 
 # Project State
@@ -21,31 +21,30 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 2 — Comprehensive Single-Source Fraud Knowledge Engine (IN PROGRESS, 8/9 plans done)
+**Current focus:** Phase 2 COMPLETE (9/9). Next: plan Phase 3 — Calibration & Corpus.
 
 ## Current Position
 
-Phase: 2 of 10 (Comprehensive Single-Source Fraud Knowledge Engine) — IN PROGRESS
-Plan: 8 of 9 complete (02-01..02-08 done; next is 02-09)
-Status: Ready to execute 02-09
-Last activity: 2026-07-20 — plan 02-08 (financial_sextortion_minor + phantom_hacker) executed; all gates green
+Phase: 2 of 10 (Comprehensive Single-Source Fraud Knowledge Engine) — ✅ COMPLETE
+Plan: 9 of 9 complete (02-01..02-09 all done)
+Status: Phase 2 closed; ready to plan Phase 3 (Calibration & Corpus)
+Last activity: 2026-07-20 — plan 02-09 (LANDSCAPE.md DATA-06 coverage map) executed; DATA-06 closed, all five gates green
 
-Progress: [█████████░] 91% of the plans WRITTEN so far (10 of 11).
-Phases 3–10 are not yet planned, so this is not project completion — that is nearer ~18%.
+Progress: [██████████] 100% of the plans WRITTEN so far (11 of 11), and Phases 1–2 fully executed.
+Phases 3–10 are not yet planned, so this is NOT project completion — that is nearer ~18% (2 of 10 phases delivered).
 
 ## Resume Here
 
-Next action: execute plan 02-09 (`/gsd:execute-phase 2` continues from the first incomplete plan, or run 02-09 directly).
-Remaining Phase 2 plans: 02-09 (LANDSCAPE.md coverage map + final gates — the plan that closes DATA-06).
+Next action: plan Phase 3 (`/gsd:plan-phase 3`) — Calibration & Corpus.
+Phase 2 is complete; there is no remaining Phase 2 plan.
 Full context handoff: `.planning/HANDOFF.md`
 
-**Carried into 02-09 from 02-08:**
+**Phase 2 outcome (what Phase 3 inherits):**
 
-- **The two P0 families that route to non-money outcomes are live.** `financial_sextortion_minor` (0.55, action `crisis:sextortion_minor` → trusted adult + NCMEC CyberTipline / מוקד 105) and `phantom_hacker` (0.50, the tech→bank→gov hand-off) are both critical, both 100% EN+HE. When 02-09 writes `LANDSCAPE.md`, these two move from gap to **new-P2**; DATA-06 closes there.
-- **The Hebrew slice headroom widened: HE benign 27 → 35.** HE FPR 0.0% [0/35]; a single HE false alarm is now 2.9% (was 3.7%). Still merge-blocking — keep pairing any new HE scam case with a benign twin.
-- **A family weighing ≥ 0.40 needs conjunction patterns, and the harness cannot see a single high-consequence false alarm.** Both re-confirmed this plan: `financial_sextortion_minor` and `phantom_hacker` are three-part conjunctions, and 16 of 18 mutations were killed by unit tests while the harness stayed green under every one. New/changed families need unit tests naming their specific benign shape (school-photo request, "no action needed" notice, real Federal Credit Union receipt), and those tests must themselves be mutation-tested — two of this plan's tests were passing for the wrong reason until mutation caught them.
-- **A reclassification must be proven per-case, never by aggregate.** The adult→minor sextortion split moved exactly one verdict across 276 shared behavioural-profile rows; adult sextortion stayed byte-identical. Capture a `verdict + confidence + family + signals` profile keyed by message hash before and after any change that moves cases between families.
-- **Two new deferrals for Phase 3** (deferred-items.md): D-ITEM-8 (adult `sextortion` has no Hebrew patterns — a HE webcam bluff is missed) and D-ITEM-9 (the phantom_hacker arc corroborates but cannot yet rescue a miss; the escalation-lift + distinct-caller-per-stage model needs sender-threaded corpus).
+- **The SSOT engine is comprehensive and proven.** 50 compiled families (47 migrated + 3 P0 new: `il_toll_kvish6`, `financial_sextortion_minor`, `phantom_hacker`), the 9 cross-cutting additions, a deterministic compiler + drift gate, and now `detection-data/LANDSCAPE.md` (DATA-06) — which maps all 65 researched families (47 existing + 3 new-P2 + 15 planned-P3) with zero unmapped categories, machine-checked by `tests/test_landscape_coverage.py` against `FAMILY_BY_ID`.
+- **The 15 `planned-P3` families are Phase 3's build list.** They are documented-but-not-built (asserted absent from the taxonomy); each needs the ≥500-case corpus to hold the per-language FPR budget (D-01/D-02). When Phase 3 promotes one, it MUST edit BOTH `LANDSCAPE.md` and the two ground-truth constants in `tests/test_landscape_coverage.py` — the coverage gate is built to force that update.
+- **Honesty is enforced, not promised (D-12).** No research dollar/percentage figure is user-facing; `LANDSCAPE.md` states figures are AI-summarized/internal-only; reconstructed HE examples are never shown as captures.
+- **Nine deferrals wait for Phase 3** (deferred-items.md): D-ITEM-1 (audit_deps PATH note; the local pip-audit executable is not on PATH — verify via `py -m pip_audit -r requirements.txt`, which is clean; CI runs the gate for real), D-ITEM-2..7 (secrecy breadth, _ASK_HOOK gap, HE isolation label, mizrahi URL, critical-floor calibration, IL final-demand damp), D-ITEM-8 (adult `sextortion` has no Hebrew patterns), D-ITEM-9 (phantom_hacker arc corroborates but cannot yet rescue a miss). All reserve scoring/threshold work per D-02.
 - `url_intel.token_pattern(token)` remains the sanctioned way to match an SSOT token against Hebrew or English with cross-runtime-safe boundaries. Never write `\b` next to Hebrew — the compiler rejects it. For plain family regexes, a bare Hebrew substring is usually right: it matches the attached ה/ב/ל/מ/ו prefixes for free.
 
 ## Pending Human Step
@@ -96,6 +95,10 @@ Recent decisions affecting current work:
 - [Phase 2]: 02-08: no compiler change was needed for the new action key — _known_actions() already resolves 'action' against i18n.ACTIONS['en'] with an en-minus-he completeness gate, strictly stronger than the union the plan proposed (a union would accept a he-only key and silently fall an EN reader back to the generic line).
 - [Phase 2]: 02-08: phantom_hacker patterns require the MONEY stage BETWEEN the compromised device and the government body, and a PROTECTIVE framing word beside the government word (a real breach notice has stages 1+3 but no money; a real Federal Credit Union receipt has transfer+federal+account without a protective word). The conversation:phantom_hacker arc (0.30, below CRITICAL_WEIGHT) changes no verdict — every hand-off family already floors to DANGER — so it is an EXPLANATION signal that names the hand-off, not a conviction signal.
 - [Phase 2]: 02-08: financial_sextortion_minor and phantom_hacker patterns are THREE-part conjunctions because both base_weights (0.55, 0.50) exceed CRITICAL_WEIGHT (0.40), so any single pattern is an unaided DANGER verdict and the vocabulary (photos/school/computer/bank) overlaps ordinary speech. Mutation testing caught two of my own tests passing for the wrong reason (an arc negative early-returning before the tested condition; a pattern with no money gate under test).
+- [Phase 2]: 02-09: DATA-06 comprehensiveness is made machine-checkable, not asserted — LANDSCAPE.md carries HTML-comment COVERAGE:* block markers so test_landscape_coverage.py parses it by fixed column and cross-checks every id+status against the compiled FAMILY_BY_ID. The strongest honesty check is a set-equality: built(existing ∪ new-P2) == set(FAMILY_BY_ID) catches both a claimed-but-unbuilt family AND a built-but-unmapped one. Mutation-tested 6/6 so the gate cannot pass vacuously.
+- [Phase 2]: 02-09: the four-value status vocabulary (existing/new-P2/planned-P3/deliberate-exclusion) makes 'documented but deliberately not built' a first-class testable state, so comprehensiveness has zero gaps without over-building the phase. The 15 planned-P3 slots are reserved strictly for the families D-01 defers to Phase 3; N9 non_standard_hebrew is mapped 'planned' (LLM phase, Phase 6), not conflated with them.
+- [Phase 2]: 02-09: the coverage test hardcodes the 3 new-P2 and 15 planned-P3 ground-truth sets on purpose — a future phase that promotes a family must consciously edit BOTH LANDSCAPE.md and the constants. A coverage gate that must be updated when coverage changes IS the honesty mechanism, not brittleness.
+- [Phase 2]: 02-09: audit_deps.py FAILS LOCALLY only (the pip-audit executable is not on this machine's PATH → fail-closed UNKNOWN), NOT on a real CVE. The real check `py -m pip_audit -r requirements.txt` is clean; CI installs pip-audit and runs the gate for real. The gate was left unmodified (deliberately fail-closed, parked pending user OK).
 
 ### Pending Todos
 
@@ -118,6 +121,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-20T15:00:08.413Z
-Stopped at: Completed 02-08 (financial_sextortion_minor crisis routing + phantom_hacker cross-institution arc); all gates green, EN/HE FPR 0.0% [0/106, 0/35], both new critical families 100% EN+HE, adult sextortion byte-identical per-case, red-team 96.4%, drift clean. Next: 02-09 (LANDSCAPE.md + final gates, closes DATA-06).
+Last session: 2026-07-20T15:24:57Z
+Stopped at: Completed 02-09 (LANDSCAPE.md DATA-06 coverage map + coverage-assertion test). PHASE 2 COMPLETE (9/9). All five gates green: eval_harness PASS (EN/HE FPR 0.0% [0/106, 0/35], all critical families 100% EN+HE, red-team 96.4%, 0 evidence violations), test_detection 78/78, test_compiler 8 checks, test_schema_contracts OK, test_verdict_quality 66 strings, test_landscape_coverage OK (65 families mapped, built==FAMILY_BY_ID, 15 planned-P3 absent, 0 unmapped), compile deterministic + JS artifact OK + drift clean, real CVE check clean. Next: plan Phase 3 (Calibration & Corpus).
 Resume file: None
