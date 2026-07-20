@@ -49,6 +49,17 @@ not an oversight — capture-driven HE growth corrects it over time. Any HE case
 added here is at most a minimal fit-insurance buffer for the FPR knife-edge
 (HE benign kept <= ~50 total), tagged provenance="reconstructed" with a source
 comment, and never a resurrection of the dropped ~80/~80 curation.
+
+Fit-insurance buffer (03-06 Task 2): NONE added. The n=35 HE-benign slice was
+checked against the live score seam, not just the aggregate FPR: 34 of 35 HE
+benigns fuse to 0.000 and the single non-zero one (a love-bombing hard-negative)
+sits at 0.180 — a 0.120 margin below the caution line (0.30). The operating point
+is comfortably clear of the HE FPR knife-edge; EN (top benign ~0.28, just under
+caution) is the language that actually binds caution_t, not HE. So no reconstructed
+HE-benign buffer was needed and the budget holds at n=35 (HE FPR 0/35). If a future
+re-fit ever pushed HE to a zero-margin knife-edge, add a MINIMAL reconstructed
+buffer (HE benign <= ~50) — never loosen the gate (03-08 owns the fit; the
+per-language FPR budget is not a knob).
 """
 from __future__ import annotations
 
