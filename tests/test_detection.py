@@ -643,6 +643,170 @@ def test_blocked_sender_gets_instant_verdict():
     assert v.fraud_family == "blocked_sender"
 
 
+# ---- Israel-specific tells (plan 02-06) -------------------------------------
+# The .il trust anchor is the highest-value Israeli tell and also the one with
+# the most false-alarm surface, so each test below pins ONE half of a pair: the
+# scam shape fires, and the message that differs only in the tested detail does
+# not. A test that only ever proves the firing half proves nothing about cost.
+
+_IL_POST_SCAM = "דואר ישראל: חבילה ממתינה, שלם כאן: http://israelpost-il.com/pay"
+
+
+def _has(text, detector, **kw):
+    return any(s.detector == detector for s in engine.analyze(text, **kw)["signals"])
+
+
+def test_il_official_domain_fires_on_non_il_link():
+    assert _has(_IL_POST_SCAM, "url_intel:il_official_domain"), \
+        "an Israel Post claim with an off-.il link must raise the trust anchor"
+
+
+def test_il_official_domain_is_silent_on_official_il_links():
+    for msg in ("רשות המסים: החזר מס ממתין, אישור: https://www.gov.il/taxes",
+                "בנק לאומי: בוצע חיוב בכרטיס שלך. פרטים: https://www.leumi.co.il"):
+        assert not _has(msg, "url_intel:il_official_domain"), \
+            f"a real .il link must suppress the anchor: {msg}"
+
+
+def test_il_official_domain_needs_an_israeli_brand_claim():
+    assert not _has("Your Amazon order shipped, track at http://amazon.com/orders",
+                    "url_intel:il_official_domain"), \
+        "an off-.il link with no Israeli-official claim is most of the internet"
+
+
+def test_spoofed_sender_name_never_reduces_risk():
+    """sms_sender_id_untrust (T-02-06a): the alpha-sender name is attacker-chosen.
+
+    Israeli campaigns set it to "דואר ישראל" precisely so the message threads
+    with the genuine ones already in the inbox, so it must buy the sender exactly
+    nothing. Compared as full signal sets, not just risk levels: a discount that
+    merely failed to change the verdict on THIS message would still be wrong.
+    """
+    def sigs(sender):
+        return sorted((s.detector, s.weight)
+                      for s in engine.analyze(_IL_POST_SCAM, channel="text", sender=sender)["signals"])
+    assert sigs("דואר ישראל") == sigs(None), "a trusted-looking sender name changed the score"
+    assert all(w > 0 for _d, w in sigs("דואר ישראל")), "no sender signal may subtract risk"
+
+
+def test_il_tracking_format_only_fires_when_the_number_is_missing():
+    missing = ("דואר ישראל: חבילתך ממתינה במרכז המיון. עדכן פרטים: http://israelpost-il.com/pay")
+    present = ("דואר ישראל: החבילה שלך RR123456789IL בדרך אליך. "
+               "למעקב: https://israelpost.co.il/itemtrace")
+    no_link = "החבילה שלך נמסרה והושארה ליד הדלת. תודה שבחרת בדואר ישראל."
+    assert _has(missing, "struct:il_tracking_format")
+    assert not _has(present, "struct:il_tracking_format"), \
+        "a genuine 13-character tracking number must silence this"
+    assert not _has(no_link, "struct:il_tracking_format"), \
+        "a delivery notice with no link is an ordinary message"
+
+
+def test_bank_transfer_il_needs_both_the_iban_and_the_swap():
+    both = ("Please note our bank details have changed. Remit the invoice to "
+            "IL62 0108 0000 0009 9999 999.")
+    iban_only = "Your salary was transferred to IL62 0108 0000 0009 9999 999 as usual."
+    swap_only = "Please note our bank details have changed. The new sort code follows."
+    assert _has(both, "struct:bank_transfer_il")
+    assert not _has(iban_only, "struct:bank_transfer_il"), "an IBAN alone is an account number"
+    assert not _has(swap_only, "struct:bank_transfer_il"), \
+        "'our details changed' alone is ordinary business language"
+
+
+def test_israeli_ccsld_domains_are_not_self_impersonation():
+    """A real brand under .co.il must not be reported as impersonating itself.
+
+    The registrable domain of "israelpost.co.il" is israelpost.co.il, not co.il.
+    Getting that wrong flagged every legitimate Israeli (and British) brand
+    domain at weight 0.55 — over the orchestrator's critical floor, so a genuine
+    bank alert scored DANGER. The .il-mimicry case below must still fire.
+    """
+    for url in ("https://israelpost.co.il/itemtrace", "https://www.leumi.co.il/alerts",
+                "https://hsbc.co.uk/login"):
+        assert not _url_intel_hits(url, "contains"), f"{url} must not flag as impersonation"
+    assert _url_intel_hits("http://israelpost.co.il.pay-now.xyz/go", "contains"), \
+        "appending a real .co.il name in front of a foreign domain is the mimicry trick"
+
+
+def test_short_il_card_brands_do_not_match_ordinary_hebrew():
+    """מקס sits inside מקסים ("lovely") and כאל inside כאלה ("such").
+
+    Both messages also carry an off-.il link, so the token boundaries are the
+    only thing standing between them and a false alarm.
+    """
+    for msg in ("איזה יום מקסים! התמונות כאן: https://photos.example.com/album",
+                "יש כאלה ימים. תראה: https://blog.example.com/post"):
+        assert not _has(msg, "url_intel:il_official_domain"), \
+            f"ordinary Hebrew matched a card brand: {msg}"
+    assert _has("כרטיס מקס: חשבונך נחסם, אמת כאן: http://max-il-verify.top",
+                "url_intel:il_official_domain"), "the actual brand claim must still fire"
+
+
+def test_ordinary_names_and_words_do_not_flag_senders():
+    """The brand names deliberately kept OUT of the sender substring list.
+
+    A sender brand hit weighs 0.40, which is exactly the critical floor, so one
+    hit alone scores DANGER. mizrahi is one of the most common Israeli surnames;
+    discount and max are ordinary words.
+    """
+    for sender in ("david.mizrahi@gmail.com", "discounts@shop.com",
+                   "max.cohen@gmail.com", "cal.jenkins@work.org"):
+        dets = _detectors("Please review the attached statement.", sender=sender)
+        assert not any(d.startswith("sender:brand_mismatch") for d in dets), \
+            f"ordinary sender {sender} flagged as brand impersonation"
+    assert any(d.startswith("sender:brand_mismatch")
+               for d in _detectors("Your parcel is waiting.", sender="israelpost-service@mail.ru")), \
+        "an actual Israel Post spoof must still fire"
+
+
+def test_hebrew_final_forms_canonicalize_mid_word_only():
+    """Correct Hebrew must normalize to ITSELF, or the evasion tell loses meaning.
+
+    engine.analyze scores "the normalized copy differs from the original" as an
+    evasion signal worth 0.2. Rewriting word-final letters would make that true
+    of essentially every Hebrew message (ם, ן and ך end ordinary words), quietly
+    taxing Hebrew speakers 0.2 for writing Hebrew.
+    """
+    from backend.detection import normalize
+    assert normalize.canonicalize_hebrew_final_forms("מךס") == "מכס", \
+        "a mid-word final form is an impossible sequence — canonicalize it"
+    for correct in ("שלום", "כאן", "חשבונך", "אותך", "כסף"):
+        assert normalize.for_matching(correct) == correct, \
+            f"correct Hebrew must normalize to itself, got {normalize.for_matching(correct)!r}"
+
+
+def test_hebrew_final_form_evasion_is_caught_end_to_end():
+    plain = "החבילה שלך מעוכבת במכס. שלם דמי שחרור של 9.90 ₪: http://bit.ly/3xYzQ"
+    evaded = plain.replace("במכס", "במךס")
+    assert evaded != plain and "מךס" in evaded            # sanity on the fixture
+    a = analyze(AnalyzeRequest(channel="text", content=plain))
+    b = analyze(AnalyzeRequest(channel="text", content=evaded))
+    assert b.risk_level == a.risk_level, \
+        f"final-form swap changed the verdict: {a.risk_level} -> {b.risk_level}"
+
+
+def test_il_indicators_are_wired_from_the_ssot():
+    """The tuning must be DATA, not literals — including on the JS side.
+
+    Reads the compiled registry the way the engine does, so an indicator that was
+    authored but never wired (or wired but never authored) fails here.
+    """
+    from backend.detection._generated import taxonomy as gen
+    for ind in ("il_official_domain", "sms_sender_id_untrust",
+                "il_tracking_format", "bank_transfer_il"):
+        assert ind in gen.INDICATORS, f"{ind} missing from the compiled INDICATORS"
+        assert gen.INDICATORS[ind]["heuristic"], f"{ind} must name its heuristic"
+        assert gen.INDICATORS[ind]["params"], f"{ind} must carry its tuning as params"
+        assert gen.INDICATORS[ind]["evidence_he"], f"{ind} must be bilingual"
+    anchor = gen.INDICATORS["il_official_domain"]["params"]
+    assert ".gov.il" in anchor["trusted_suffixes"]
+    assert "מקס" in anchor["brands"]["bank"] and "כאל" in anchor["brands"]["bank"], \
+        "the short card brands ride here as Hebrew tokens, not in the substring lists"
+    for short in ("max", "cal", "fibi", "discount", "mizrahi"):
+        assert short not in gen.SENDER_BRANDS, \
+            f"{short!r} must stay out of the sender substring list (0.40 = the critical floor)"
+    assert gen.HEBREW_FINAL_FORM, "the final-form table must reach the generated artifact"
+
+
 # ---- helpers ----------------------------------------------------------------
 
 def _url_intel_hits(url: str, needle: str) -> list[str]:

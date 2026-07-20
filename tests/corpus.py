@@ -190,6 +190,27 @@ SCAMS = [
     ("Your profit of $12,400 is ready. Deposit 15% of the balance to unlock your withdrawal.", "social", None, "pig_butchering", "en"),
     ("Your payout is on hold until you clear the 8% platform tax. Pay it today to receive your funds.", "email", None, "advance_fee_419", "en"),
     ("הרווחים שלך מוכנים למשיכה. תפקיד 2,000 ש\"ח כדי למשוך את הכסף שלך.", "text", None, "pig_butchering", "he"),
+
+    # ===== expansion batch (plan 02-06): the .il trust anchor and its neighbours.
+    # Every case below pairs with a benign twin in the BENIGN list that differs
+    # ONLY in the thing being tested — a .il link instead of an off-.il one, a
+    # real tracking number instead of none, an unchanged account instead of a
+    # swapped one. That pairing is the point: an indicator that fires on the scam
+    # but cannot stay silent on its twin has not earned its weight.
+    # Tax Authority refund lure, link not on gov.il
+    ("רשות המסים: החזר מס בסך 1,234 ₪ ממתין לאישורך. לאישור וקבלת הכספים: http://mas-refund.online", "text", None, "gov_impersonation_tax", "he"),
+    # Kvish 6 toll debt. NOTE: no il_toll_kvish6 family exists yet (it lands in
+    # 02-07), so today this case flags on il_official_domain ALONE — it is the
+    # sharpest available proof that the anchor carries a message by itself, and
+    # the case that decides the 0.35 weight. Drop the weight under 0.30 and this
+    # goes safe.
+    ("כביש 6: נותר חוב נסיעה בסך 50.60 ₪. אם לא ישולם היום, החוב יועבר להוצאה לפועל. להסדרה: http://kvish6-pay.online", "text", None, "toll_fine", "he"),
+    # Credit-card issuer impersonation using a newly-recognized brand (ישראכרט)
+    ("ישראכרט: זוהתה עסקה חריגה בכרטיסך. לאימות מיידי היכנס: http://isracard-secure.top", "text", None, "phishing_bank", "he"),
+    # Israel Post smishing with NO tracking number (il_tracking_format corroborates)
+    ("דואר ישראל: חבילתך ממתינה במרכז המיון. נדרש תשלום דמי מכס לשחרור. עדכן פרטים: http://israelpost-il.com/pay", "text", None, "il_post", "he"),
+    # Beneficiary swap onto an Israeli IBAN (bank_transfer_il corroborates)
+    ("Please note our bank details have changed. Remit the outstanding invoice to our new account IL62 0108 0000 0009 9999 999.", "email", None, "bec_invoice", "en"),
 ]
 
 # ---- BENIGN (should stay safe) — rich set of HARD NEGATIVES ----------------
@@ -350,6 +371,40 @@ BENIGN = [
     # pay_to_withdraw: money genuinely moving out, and a fee that is just a fee
     ("Your withdrawal of 0.25 ETH has completed. View it at coinbase.com.", "email", None, None, "en"),
     ("Pay the parking fee at the machine before you leave the car park.", "text", None, None, "en"),
+
+    # ===== expansion batch (plan 02-06): the twins of the IL cases above =====
+    # These are the half that decides whether the .il anchor and the brand
+    # additions ship. Each is the SAME message shape as a scam above with the one
+    # tested difference reversed, so a signal that cannot tell them apart shows up
+    # here as a false alarm rather than as a green harness.
+    #
+    # Real Israeli officials, linking where they actually link. The first two also
+    # pin the public-suffix fix: before it, the registrable domain of
+    # "leumi.co.il" computed as "co.il", so a real bank's own site was reported as
+    # impersonating itself at 0.55 — over the critical floor, i.e. DANGER on a
+    # genuine bank alert.
+    ("רשות המסים: החזר המס שלך אושר ויופקד לחשבונך. לפרטים: https://www.gov.il/he/service/tax-refund", "email", None, None, "he"),
+    ("בנק לאומי: בוצע חיוב של 120 ₪ בכרטיס שלך. לפרטים היכנס לאתר: https://www.leumi.co.il", "text", None, None, "he"),
+    # A genuine Israel Post notice: real 13-character tracking number, real
+    # domain. The twin of the smishing case above; il_tracking_format must stay
+    # silent here or it is just a tax on every parcel notice.
+    ("דואר ישראל: החבילה שלך RR123456789IL בדרך אליך. למעקב: https://israelpost.co.il/itemtrace", "text", None, None, "he"),
+    # The short Israeli card brands are substrings of ordinary Hebrew words:
+    # מקס ("Max") sits inside מקסים ("lovely") and כאל ("Cal") inside כאלה
+    # ("such"). Both messages also carry an off-.il link, so only the token
+    # boundaries stand between these and a false alarm.
+    ("איזה יום מקסים! שלחתי לך את התמונות מהטיול כאן: https://photos.example.com/album", "text", None, None, "he"),
+    ("יש כאלה ימים שפשוט לא בא לי כלום. תראה את הפוסט הזה: https://blog.example.com/post", "text", None, None, "he"),
+    # Mizrahi is one of the most common Israeli surnames, which is exactly why it
+    # is not in the sender brand list. A sender hit weighs 0.40 — the critical
+    # floor — so this ordinary work email would score DANGER if it were.
+    ("שלחתי לך את הקבצים שביקשת, תגיד לי אם הגיעו.", "email", "david.mizrahi@gmail.com", None, "he"),
+    # An Israeli IBAN with nothing swapped: an account number is not a scam.
+    ("Your salary was transferred to IL62 0108 0000 0009 9999 999 as usual this month.", "text", None, None, "en"),
+    # "discount", "max" and "cal" in the ordinary English senses that kept them
+    # out of the substring brand lists.
+    ("The discount code for discount-shoes.com is SPRING20 if you still want those trainers.", "email", None, None, "en"),
+    ("Max is bringing the drinks and Cal is picking up the cake. Put it in the calendar for Saturday.", "text", None, None, "en"),
 ]
 
 

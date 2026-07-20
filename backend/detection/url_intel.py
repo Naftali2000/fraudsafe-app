@@ -225,6 +225,18 @@ def analyze_text_urls(text: str) -> list[Signal]:
 
 _HEBREW_LETTER = re.compile(r"[א-ת]")
 
+# Hebrew writes the definite article and several one-letter prepositions and
+# conjunctions ATTACHED to the following word: חבילה ("parcel") appears far more
+# often as החבילה ("the parcel"), and דואר ישראל as בדואר ישראל ("via Israel
+# Post"). A token matcher that does not allow for that misses the most natural
+# phrasing of the very messages it is written for.
+_HEBREW_PREFIXES = "הבלמושכ"
+# ...but only in front of a token long enough that a prefix plus the token is
+# still distinctive. At three letters the prefixed forms start colliding with
+# ordinary words, and the short card brands (מקס, כאל) are exactly three, so they
+# stay strict. This is the one number in the rule and it is deliberately blunt.
+_HEBREW_PREFIX_MIN_LEN = 4
+
 
 def token_pattern(token: str) -> re.Pattern[str]:
     """Compile one SSOT token with EXPLICIT, cross-runtime-safe boundaries.
@@ -242,6 +254,11 @@ def token_pattern(token: str) -> re.Pattern[str]:
     edges get the Hebrew-letter lookaround, alphanumeric edges the ASCII one, and
     a punctuation/space edge needs no guard at all. So "כביש 6" will not match
     inside "כביש 60", and "israel post" will not match inside "israelposta".
+
+    A Hebrew-initial token of four or more letters additionally admits one
+    attached prefix letter, because that is simply how Hebrew is written; the
+    closing guard still does the false-positive work, so מקסים stays unmatched
+    whether or not a prefix is allowed.
     """
     if not token:
         return re.compile(r"(?!)")                   # never matches
@@ -252,7 +269,10 @@ def token_pattern(token: str) -> re.Pattern[str]:
         if ch.isalnum():
             return "(?%s![a-z0-9])" % kind
         return ""
-    return re.compile(guard(token[0], True) + re.escape(token) + guard(token[-1], False),
+    prefix = ""
+    if _HEBREW_LETTER.match(token[0]) and len(token) >= _HEBREW_PREFIX_MIN_LEN:
+        prefix = "[%s]?" % _HEBREW_PREFIXES
+    return re.compile(guard(token[0], True) + prefix + re.escape(token) + guard(token[-1], False),
                       re.IGNORECASE)
 
 

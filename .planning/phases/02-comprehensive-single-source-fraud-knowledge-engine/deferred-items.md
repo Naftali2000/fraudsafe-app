@@ -92,3 +92,31 @@ dedicated follow-up task; **not** fixed inside the plan that found them.
 - **Why deferred:** the fix is Hebrew family-pattern work, best done with the `il_*` family
   additions and the Phase 3 corpus, where the Hebrew slice is finally large enough to gate
   (35 / 50 cases after this plan, still report-only).
+
+## D-ITEM-5 — `mizrahi` on the **URL** brand surface can flag a personal domain
+
+- **Found during:** Plan 02-06, Task 2 (deciding which Israeli brands may join the substring lists).
+- **What:** Mizrahi is one of the most common Israeli surnames, and it sits in `brands.url`. The
+  URL substring rule means `mizrahi-family-photos.com` matches, emitting a 0.55 impersonation
+  signal — over `CRITICAL_WEIGHT`, so **DANGER** on a family photo album.
+- **Not caused by this plan:** the `mizrahi` entry in `brands.url` predates 02-06 (it arrived with
+  the 02-03 brand migration). 02-06 only *declined to add it to the sender list*, where the same
+  name would have flagged every email from anyone called Mizrahi — measured at danger/0.62 on an
+  ordinary work email, which is why it was excluded and why a benign corpus case now pins that.
+- **Why deferred:** the honest fix is a per-brand "exact registrable label only" flag in the
+  indicators schema (the same mechanism `discount` would need), or a real registrable-name check.
+  That is a schema + compiler change, and the length-based `_FUZZY_MIN_BRAND_LEN` rule it replaces
+  is shared by every brand — so it needs the Phase 3 corpus to re-measure, not a spot edit here.
+- **Recommended follow-up:** Phase 3, alongside the `discount` exact-label question the plan raised.
+
+## D-ITEM-6 — `sender:brand_mismatch` at 0.40 is exactly the critical floor
+
+- **Found during:** Plan 02-06, Task 2.
+- **What:** `CRITICAL_WEIGHT` is 0.40 and `_critical_present` uses `>=`, so one brand-name-in-mailbox
+  hit floors the verdict to DANGER with **no corroboration at all** — no link, no rail, no family.
+- **Why deferred:** this is threshold/weight calibration, which D-02 reserves for Phase 3 and this
+  plan is forbidden from touching. Logged because it is what makes `brands.sender` the
+  highest-consequence data in the SSOT, and it is the whole reason four plausible Israeli brand
+  names (`mizrahi`, `discount`, `max`, `cal`) were kept out of it in 02-06.
+- **Recommended follow-up:** Phase 3 — decide whether an uncorroborated sender-name mismatch should
+  reach the danger floor, or whether it belongs just below it at ~0.35.
