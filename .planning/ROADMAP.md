@@ -88,7 +88,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [x] 03-02-PLAN.md — Capture substrate: consent + encrypted review queue + hooks [LEARN-01 ingress half; export is 03-05]
   - [x] 03-03-PLAN.md — Corpus provenance schema (6-tuple, behavior-preserving) + leakage-safe campaign split machinery (tools/campaign_split.py) + mechanism gates; >=500 gate honestly RED [CALIB-05 mechanism half]
   - [x] 03-04-PLAN.md — Orchestrator: score() seam + read calibration + stamp versions + honesty gate [CALIB-02 complete; CALIB-01 runtime-load half — fit is 03-08]
-  - [ ] 03-05-PLAN.md — Operator review + export CLI (queue -> human confirm -> corpus) [LEARN-01, CALIB-05]
+  - [x] 03-05-PLAN.md — Operator review + export CLI (tools/review_queue.py: queue -> human confirm -> corpus; PII re-scrub at export; local, no HTTP surface). LEARN-01 COMPLETE (ingress 03-02 + export 03-05); CALIB-05 export path [LEARN-01, CALIB-05]
   - [ ] 03-06-PLAN.md — Hebrew kept as-is (~64); HE growth deferred to beta-capture (LEARN-01); verify budget holds [CALIB-05]
   - [ ] 03-07-PLAN.md — EN corpus growth via licensed-dataset ingestion (-> >=500 total) [CALIB-05]
   - [ ] 03-08-PLAN.md — Fit + validate budget + behavioural-diff + CI drift gate [CALIB-01, CALIB-05]
@@ -220,7 +220,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 |-------|----------------|--------|-----------|
 | 1. CI Eval-Gate Enforcement | 2/2 | Complete | 2026-07-20 |
 | 2. Comprehensive Single-Source Fraud Knowledge Engine | 9/9 | Complete | 2026-07-20 |
-| 3. Calibration & Corpus | 4/8 | In progress | - |
+| 3. Calibration & Corpus | 5/8 | In progress | - |
 | 4. Compact ML Signal | 0/TBD | Not started | - |
 | 5. URL Threat Intelligence | 0/TBD | Not started | - |
 | 6. LLM Tier Hardening | 0/TBD | Not started | - |

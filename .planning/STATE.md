@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 3 plan 03-04 executed (orchestrator reads compiled CALIBRATION — 3 literals deleted, no shadow constant; threshold-free score() seam for the 03-08 fitter; ruleset/model versions stamped on all 3 Verdict sites; eval-harness byte-identical; honesty gate green; CALIB-02 complete, CALIB-01 runtime half done — fit is 03-08)
-last_updated: "2026-07-20T20:10:00.000Z"
-last_activity: 2026-07-20 — plan 03-04 executed; orchestrator swapped to the compiled calibration source (behavior-preserving, eval_harness diff empty), score() fusion seam exposed (fit/serve-skew defense), ruleset_version/model_version stamped on analyze/blocked_verdict/analyze_image and gated out of user copy (D-09/D-12); test_detection 78/78, verdict-quality green, drift clean
+stopped_at: Phase 3 plan 03-05 executed (operator review + export CLI tools/review_queue.py — LOCAL, no HTTP surface; engine-suggests/human-confirms; export re-scrubs recipient PII + writes beta-confirmed 6-tuples; adaptive.py clean; eval-harness byte-identical; LEARN-01 COMPLETE, CALIB-05 pending growth/fit)
+last_updated: "2026-07-20T20:40:00.000Z"
+last_activity: 2026-07-20 — plan 03-05 executed; operator review+export CLI (list/confirm/export) + export-gate test (no-auto-export, suggestion-only, export-boundary PII scrub, beta-confirmed provenance); LEARN-01 COMPLETE (ingress 03-02 + export 03-05); adaptive.py clean, test_detection 78/78, capture-queue 7/7, drift clean
 progress:
   total_phases: 11
   completed_phases: 2
   total_plans: 19
-  completed_plans: 15
+  completed_plans: 16
   percent: 18
 ---
 
@@ -21,21 +21,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 3 EXECUTING (4/8). 03-04 wired the orchestrator to the compiled calibration source, exposed the threshold-free score() seam, and stamped ruleset/model versions on every verdict (behavior-preserving); next is 03-05 (operator review + export CLI).
+**Current focus:** Phase 3 EXECUTING (5/8). 03-05 shipped the operator review + export CLI (`tools/review_queue.py`) — the human gate OUT of the encrypted queue into the corpus (engine suggests, human confirms, export re-scrubs PII); LEARN-01 is now COMPLETE; next is 03-06 (Hebrew kept as-is; verify budget holds).
 
 ## Current Position
 
 Phase: 3 of 11 (Calibration & Corpus) — 🔨 IN PROGRESS
-Plan: 4 of 8 complete (03-01, 03-02, 03-03, 03-04 done; 03-05..03-08 pending)
-Status: Phase 3 executing; orchestrator now reads the compiled calibration (no shadow constant), shares the threshold-free score() seam with the 03-08 fitter, and stamps ruleset/model versions on every verdict (CALIB-01 runtime half + CALIB-02 complete); the swap is behavior-preserving (eval-harness byte-identical)
-Last activity: 2026-07-20 — plan 03-04 executed; calibration runtime swap + score() fusion seam + version stamping on analyze/blocked_verdict/analyze_image, honesty gate green (versions never in user copy), test_detection 78/78, drift clean
+Plan: 5 of 8 complete (03-01..03-05 done; 03-06..03-08 pending)
+Status: Phase 3 executing; 03-05 shipped `tools/review_queue.py` — a LOCAL operator CLI (no /api route) that lists pending captures with the engine verdict as a SUGGESTION, records a human-confirmed label (a distinct `label` key, validated against the taxonomy), and on a deliberate `export` re-scrubs recipient PII and appends `beta-confirmed` 6-tuples to the corpus; adaptive.py untouched, eval-harness byte-identical
+Last activity: 2026-07-20 — plan 03-05 executed; operator review+export CLI + export-gate test (no-auto-export, suggestion-only, export-boundary PII scrub, beta-confirmed provenance); LEARN-01 COMPLETE (ingress 03-02 + export 03-05); test_detection 78/78, capture-queue 7/7, drift clean
 
-Progress: [████░░░░] 4 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
+Progress: [█████░░░] 5 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
 
 ## Resume Here
 
-Next action: execute plan 03-05 (`/gsd:execute-phase 3`) — operator review + export CLI (queue -> human confirm -> corpus) [LEARN-01, CALIB-05].
-Phase 3 plans 03-01..03-04 are complete; 03-04 wired the orchestrator to the compiled calibration source (three literals deleted, no shadow constant), exposed the threshold-free score() seam the 03-08 fitter imports, and stamped ruleset_version/model_version on all three Verdict sites (CALIB-02 complete). The swap is behavior-preserving (eval_harness byte-identical). The >=500 growth gate is present and honestly RED until 03-06/03-07; the calibration FIT (CALIB-01) is 03-08.
+Next action: execute plan 03-06 (`/gsd:execute-phase 3`) — Hebrew kept as-is (~64); HE growth deferred to beta-capture (LEARN-01); verify budget holds [CALIB-05].
+Phase 3 plans 03-01..03-05 are complete; 03-05 shipped the operator review + export CLI (`tools/review_queue.py`): the ONLY sanctioned path from the encrypted review queue into `tests/corpus.py` — the engine suggests, a human confirms per case, and `export` is a deliberate append-only step that re-scrubs recipient PII (defense-in-depth over the 03-02 capture-time scrub) and writes `beta-confirmed` 6-tuples. LEARN-01 is now COMPLETE (ingress + export halves). CALIB-05 stays PENDING: the >=500 growth is 03-06/03-07 and the FIT (CALIB-01) is 03-08 — honesty gate.
 Full context handoff: `.planning/HANDOFF.md`
 
 **Phase 2 outcome (what Phase 3 inherits):**
@@ -55,7 +55,7 @@ Full context handoff: `.planning/HANDOFF.md`
 
 **Velocity:**
 
-- Total plans completed: 15 (Phase 1: 2, Phase 2: 9, Phase 3: 4)
+- Total plans completed: 16 (Phase 1: 2, Phase 2: 9, Phase 3: 5)
 - Average duration: ~1.7h per plan (measured over the plans that recorded one)
 - Total execution time: not tracked for 02-01..02-05; 02-06 1h, 02-07 2h, 02-08 2.5h, 02-09 ~1.4h
 
@@ -78,6 +78,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 3 P02 | ~30min | 3 tasks | 6 files |
 | Phase 3 P03 | ~40min | 3 tasks | 3 files |
 | Phase 3 P04 | ~25min | 2 tasks | 3 files |
+| Phase 3 P05 | ~30min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -117,6 +118,9 @@ Recent decisions affecting current work:
 - [Phase 3]: 03-04: the runtime calibration swap is behavior-preserving PROVEN not asserted — eval_harness output is BYTE-IDENTICAL before/after (empty diff), because 03-01 seeded calibration byte-equal to the deleted 0.62/0.30/0.40 constants. orchestrator now reads CALIBRATION["danger_t"/"caution_t"/"critical_weight"] with no shadow constant (test asserts DANGER_T/CAUTION_T/CRITICAL_WEIGHT attributes are gone from the module).
 - [Phase 3]: 03-04: a SINGLE threshold-free score(signals)->(conf,critical) seam is the structural fit/serve-skew defense (T-03-04b) — analyze AND analyze_image route their fusion through it (not just the 03-08 fitter), so runtime and fitter share ONE noisy-OR implementation; _fuse_confidence stays private, score() is the public contract the fitter imports. Routing the runtime through it too is behavior-identical (score wraps the same two functions already called) and is the strongest form of the mitigation.
 - [Phase 3]: 03-04: CALIB-02 marked COMPLETE — every verdict is now stamped with ruleset_version+model_version at ALL THREE sites (analyze, blocked_verdict via main.py:143, analyze_image), deterministic, riding into audit_log via LogEntry.model_dump(), and gated out of user copy by the check_versions_absent honesty test (D-09/D-12). CALIB-01 stays PENDING: the constants are gone and read from the versioned source, but the values are still the 03-01 bootstrap — the "fitted against the corpus" clause is 03-08. Marking CALIB-01 complete now would be a false status (honesty gate). The two scalar version fields are ADDITIVE and DISTINCT from the existing model_versions dict.
+- [Phase 3]: 03-05: review + export is a LOCAL operator CLI (`tools/review_queue.py`), NOT an HTTP endpoint — review/export WRITE ground truth (privileged), so a CLI avoids adding an admin-authz surface to a consumer app and the export is a git-committed change reviewed in CI anyway (RESEARCH Open-Q 4 / V4). No `/api` route added; `backend/main.py` untouched.
+- [Phase 3]: 03-05: engine SUGGESTS, human CONFIRMS — `confirm` writes a distinct `label` key (validated against taxonomy∪corpus families; a critical family is in CRITICAL_FAMILIES), NEVER auto-accepting `engine_suggestion` (CALIB-05, proven by confirming a family DIFFERENT from the suggestion). `export` is deliberate + append-only, refuses non-confirmed records, re-runs the SAME `review_capture.scrub_recipient_pii` at the git boundary (defense-in-depth over 03-02's capture-time scrub — scam URL/phone kept, recipient greeting-name stripped), writes `provenance=beta-confirmed` 6-tuples, and flips confirmed→exported so a re-run never double-appends. No live beta traffic yet, so `tests/corpus.py` is NOT edited this plan (substrate only).
+- [Phase 3]: 03-05: LEARN-01 marked COMPLETE — ingress (03-02 encrypted consent-gated queue) + export CLI (03-05 human-gated PII-scrubbed export) together satisfy "reports land in a review queue; no report auto-updates the shipping model" (proven: `test_capture_queue` adaptive-untouched + `test_review_export` no-auto-export). CALIB-05 stays PENDING (>=500 growth is 03-06/03-07, fit is 03-08) — marking it complete now would be a false status (honesty gate).
 
 ### Pending Todos
 
@@ -139,6 +143,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-20T20:10:00.000Z
-Stopped at: Phase 3 plan 03-04 executed (orchestrator reads compiled CALIBRATION + threshold-free score() seam + ruleset/model version stamping on all 3 Verdict sites; eval-harness byte-identical; CALIB-02 complete, CALIB-01 runtime half done — fit is 03-08)
-Resume file: .planning/phases/03-calibration-corpus/03-05-PLAN.md
+Last session: 2026-07-20T20:40:00.000Z
+Stopped at: Phase 3 plan 03-05 executed (operator review + export CLI tools/review_queue.py — local, no HTTP; engine-suggests/human-confirms; export re-scrubs PII + writes beta-confirmed 6-tuples; adaptive.py clean; eval-harness byte-identical; LEARN-01 COMPLETE, CALIB-05 pending growth/fit)
+Resume file: .planning/phases/03-calibration-corpus/03-06-PLAN.md
