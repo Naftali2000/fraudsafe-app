@@ -1,8 +1,8 @@
 ---
 phase: 3
 slug: calibration-corpus
-status: draft
-nyquist_compliant: false
+status: approved
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-07-20
 ---
@@ -70,11 +70,11 @@ created: 2026-07-20
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 30s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies *(plan-checker confirmed, Dimension 8)*
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify *(confirmed)*
+- [x] Wave 0 covers all MISSING references *(the 3 new test files are created by the plans)*
+- [x] No watch-mode flags
+- [x] Feedback latency < 30s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved 2026-07-20 (strategy); `wave_0_complete` flips true once the Wave 0 test files land during execution.
