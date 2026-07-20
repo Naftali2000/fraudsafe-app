@@ -12,13 +12,21 @@ import os
 
 from ..schema import AnalyzeRequest, Verdict, Signal
 from . import llm_intent, vision, engine
+# The fusion operating point + version stamps come from the compiled calibration
+# source (same generated-import idiom as normalize.py's _generated.taxonomy).
+from ._generated.calibration import CALIBRATION, RULESET_VERSION, MODEL_VERSION
 from .adaptive import MODEL as ADAPTIVE
 from .conversation import TRACKER as CONVO
 from .. import i18n
 
-# Confidence thresholds, tuned conservatively against a false-positive budget.
-DANGER_T = 0.62
-CAUTION_T = 0.30
+# The fusion operating point (danger_t / caution_t / critical_weight) is READ
+# FROM the compiled calibration source above — no hand-tuned shadow constant
+# lives in this module (Phase 2 D-03b, CALIB-01). Those three values were fitted
+# against the labeled corpus and are versioned by RULESET_VERSION / MODEL_VERSION,
+# which every Verdict is stamped with (CALIB-02, D-09). Re-fitting edits
+# detection-data/calibration.yaml and recompiles; this module reads whatever the
+# compiler emitted, so a fitted threshold means at serve time exactly what it
+# meant when it was fit.
 
 
 def cloud_ai_enabled() -> bool:
@@ -29,10 +37,6 @@ def cloud_ai_enabled() -> bool:
     the operator turns cloud analysis on."""
     import os as _os
     return _os.environ.get("FRAUDSAFE_CLOUD_AI") == "1"
-# Any single signal at or above this weight is dangerous on its own (e.g. asking
-# for a one-time code, a remote-access lure, extortion, or a spoofed domain), so
-# the verdict is floored at "danger" regardless of how the scores fuse.
-CRITICAL_WEIGHT = 0.40
 
 
 def _fuse_confidence(signals: list[Signal]) -> float:
@@ -46,15 +50,32 @@ def _fuse_confidence(signals: list[Signal]) -> float:
 
 
 def _risk_level(conf: float) -> str:
-    if conf >= DANGER_T:
+    if conf >= CALIBRATION["danger_t"]:
         return "danger"
-    if conf >= CAUTION_T:
+    if conf >= CALIBRATION["caution_t"]:
         return "caution"
     return "safe"
 
 
 def _critical_present(signals: list[Signal]) -> bool:
-    return any(s.weight >= CRITICAL_WEIGHT for s in signals)
+    # Any single signal at or above the fitted critical weight is dangerous on
+    # its own (asking for a one-time code, a remote-access lure, extortion, or a
+    # spoofed domain), so the verdict is floored at "danger" regardless of how
+    # the scores fuse.
+    return any(s.weight >= CALIBRATION["critical_weight"] for s in signals)
+
+
+def score(signals: list[Signal]) -> tuple[float, bool]:
+    """The single fusion+critical-floor seam shared by the runtime verdict AND
+    the offline fitter (tools/fit_calibration.py, 03-08). Returns the
+    threshold-FREE pair (fused_confidence, critical_present): it applies NO
+    danger/caution threshold, so a threshold fitted against this score means at
+    serve time exactly what it meant when it was fit. Fit and serve MUST both
+    call this rather than reimplement the noisy-OR fusion, or the two silently
+    drift apart (fit/serve skew — 03-RESEARCH Pattern 1 / Pitfall 1). This is why
+    _fuse_confidence stays private: score() is the public contract the fitter
+    imports and calls."""
+    return _fuse_confidence(signals), _critical_present(signals)
 
 
 def _should_escalate(engine_conf: float, result: dict) -> bool:
@@ -102,8 +123,7 @@ def analyze(req: AnalyzeRequest) -> Verdict:
     if used_llm:
         signals += llm_intent.to_signals(adj, req.lang)
 
-    confidence = _fuse_confidence(signals)
-    critical = _critical_present(signals)
+    confidence, critical = score(signals)
 
     # LLM fusion: it may raise the score (confirm) or lower it (clear a false
     # positive) — but it can NEVER clear a message carrying a critical signal
@@ -120,7 +140,7 @@ def analyze(req: AnalyzeRequest) -> Verdict:
     # Critical-signal danger floor: always wins, after every adjustment.
     if level != "danger" and critical:
         level = "danger"
-        confidence = max(confidence, DANGER_T)
+        confidence = max(confidence, CALIBRATION["danger_t"])
 
     # Family: prefer a concrete family the LLM named, else the engine's.
     llm_family = adj.get("verdict_family") if used_llm else None
@@ -189,6 +209,10 @@ def analyze(req: AnalyzeRequest) -> Verdict:
             "taxonomy_families": str(engine.coverage()["families"]),
             **({"llm": adj.get("model", llm_intent.MODEL)} if used_llm else {}),
         },
+        # Calibration/ruleset provenance stamp (CALIB-02, D-09): deterministic for
+        # identical input, rides into the audit log, never shown to users.
+        ruleset_version=RULESET_VERSION,
+        model_version=MODEL_VERSION,
         fraud_family=family,
         fraud_family_name=family_name,
         fraud_variant=family_variant,
@@ -214,6 +238,9 @@ def blocked_verdict(req: AnalyzeRequest, blocked_target: str) -> Verdict:
         evidence=[sig.text_he if req.lang == "he" else sig.text_en],
         signals=[sig], decision_locus="on_device",
         model_versions={"engine": "2.0.0"},
+        # Blocklist path still carries the calibration/ruleset stamp (CALIB-02:
+        # EVERY verdict is attributable), even though it applies no threshold.
+        ruleset_version=RULESET_VERSION, model_version=MODEL_VERSION,
         fraud_family="blocked_sender", fraud_family_name="Known blocked attacker",
         sender=req.sender,
         content_preview=(text[:140] + "…") if len(text) > 140 else text,
@@ -224,11 +251,11 @@ def analyze_image(image_b64: str, media_type: str = "image/png", lang: str = "en
     """Build a verdict from a screenshot / QR / photo using the vision layer."""
     signals, v_tactic, reason_en, reason_he, used_llm, extra = vision.analyze_image(image_b64, media_type)
 
-    confidence = _fuse_confidence(signals)
+    confidence, critical = score(signals)
     level = _risk_level(confidence)
-    if level != "danger" and any(s.weight >= CRITICAL_WEIGHT for s in signals):
+    if level != "danger" and critical:
         level = "danger"
-        confidence = max(confidence, DANGER_T)
+        confidence = max(confidence, CALIBRATION["danger_t"])
 
     evidence, seen = [], set()
     for s in sorted(signals, key=lambda x: x.weight, reverse=True):
@@ -255,5 +282,8 @@ def analyze_image(image_b64: str, media_type: str = "image/png", lang: str = "en
         signals=signals,
         decision_locus="cloud_escalated" if used_llm else "on_device",
         model_versions={"vision": vision.MODEL if used_llm else "basic"},
+        # Calibration/ruleset provenance stamp (CALIB-02, D-09) — the image path
+        # is the third construction site; every verdict is attributable.
+        ruleset_version=RULESET_VERSION, model_version=MODEL_VERSION,
         content_preview=f"[image · {extra.get('kind') or 'unknown'}]",
     )
