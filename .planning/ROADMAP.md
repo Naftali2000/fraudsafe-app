@@ -16,6 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: CI Eval-Gate Enforcement** - Make the three harness gates hard, merge-blocking CI checks so no later change regresses FPR silently
 - [x] **Phase 2: Comprehensive Single-Source Fraud Knowledge Engine** - One schema-validated, exhaustively-researched fraud dataset (every known scam family, EN+HE) compiled to Python + JS at build time, killing drift
 - [ ] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights, a leakage-safe ≥500-case corpus, and a human-gated beta-capture pipeline (LEARN-01 foundation)
+- [ ] **Phase 3.1: App UX & Detection-Context Makeover** (INSERTED 2026-07-20) - Alert-threshold notification policy, notification-listener bug fixes (stuck/repeat alert, deep-link), and first-cut sender/channel/intent "big-picture" detection — from real beta issues
 - [ ] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine
 - [ ] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
 - [ ] **Phase 6: LLM Tier Hardening** - Cached, budgeted, timed, circuit-broken cloud adjudication that never blocks a verdict
@@ -91,6 +92,22 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [ ] 03-06-PLAN.md — Hebrew kept as-is (~64); HE growth deferred to beta-capture (LEARN-01); verify budget holds [CALIB-05]
   - [ ] 03-07-PLAN.md — EN corpus growth via licensed-dataset ingestion (-> >=500 total) [CALIB-05]
   - [ ] 03-08-PLAN.md — Fit + validate budget + behavioural-diff + CI drift gate [CALIB-01, CALIB-05]
+
+### Phase 3.1: App UX & Detection-Context Makeover (INSERTED)
+
+**Goal**: Fix the trust-eroding issues surfaced in real beta use — the app should alert only for high-confidence fraud (not spam), never re-alert stale/duplicate notifications, deep-link a tapped alert to the right verdict, and weigh the *big picture* (sender, channel, intent) so legitimate messages with scam-adjacent words aren't flagged. Governed by the same FPR budget.
+**Depends on**: Phase 3 (needs the calibrated confidence + version stamp + the corpus/regression guards)
+**Requirements**: TBD (new notification-policy + sender-reputation IDs defined at plan time)
+**Intake**: `.planning/phases/03.1-app-ux-detection-makeover/INTAKE.md` (root-cause analysis of all 5 issues)
+**Success Criteria** (what must be TRUE):
+
+  1. A distinct alert threshold: the app pushes a user-facing notification only for high-confidence fraud; spam/caution is logged, not alerted (cutoff — danger-only vs danger+confidence-floor — to be confirmed with the user)
+  2. An updating/summary messaging notification (e.g. Telegram) never re-alerts on unchanged content; only genuinely new message text is analyzed; alert state clears when the message is read/dismissed
+  3. Tapping an alert opens that specific verdict, not the app's front page
+  4. Legitimate messages carrying scam-adjacent keywords (recruiter/job emails, genuine finance) are not flagged — a payment rail alone does not alert without corroboration (sender/channel/intent weighed), holding the per-language FPR budget
+  5. The real false-alarms captured in beta (the LinkedIn "payments analyst" case, reproduced from the actual message) are added as corpus regression guards
+
+**Plans**: TBD (run `/gsd:discuss-phase 3.1` after Phase 3 executes)
 
 ### Phase 4: Compact ML Signal
 
