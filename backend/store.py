@@ -34,6 +34,7 @@ DATA_DIR = Path(os.environ.get("FRAUDSAFE_DATA_DIR", Path(__file__).parent / "da
 LOG_FILE = DATA_DIR / "audit_log.json"
 BLOCK_FILE = DATA_DIR / "blocklist.json"
 REPORT_FILE = DATA_DIR / "reports.json"
+REVIEW_QUEUE_FILE = DATA_DIR / "review_queue.json"   # LEARN-01 capture substrate — encrypted, human-gated
 DEVICE_FILE = DATA_DIR / "devices.json"
 FAMILY_FILE = DATA_DIR / "families.json"
 
@@ -414,3 +415,73 @@ def add_report(target: str, verdict_id: str | None, to_authority: bool,
 
 def get_reports() -> list:
     return _read(REPORT_FILE)
+
+
+# ---- training-capture review queue (LEARN-01) -------------------------------
+# The review queue is the ingress half of the consent-gated corpus-growth
+# pipeline (LEARN-01 / D-05). A consented, rate-limited capture lands here as a
+# PENDING record — it is NEVER the eval corpus and NEVER an adaptive weight. The
+# only sanctioned path out is a human's per-case confirmation (the offline
+# operator tool, 03-05); that human gate is the corpus-poisoning defense (a
+# malicious tester can flood the queue but cannot reach the corpus). This file
+# holds raw (PII-scrubbed) message text, so unlike the other stores it FAILS
+# CLOSED on encryption: if Fernet is unavailable we refuse to write rather than
+# fall through to the plaintext-degrade path reports.json tolerates.
+REVIEW_QUEUE_MAX = 5000   # a full queue is a flood signal — refuse, don't evict (D-05.3)
+
+
+def enqueue_review(record: dict) -> bool:
+    """Append a capture to the encrypted review queue. Returns False (refuses)
+    when encryption is unavailable or the queue is at its cap — it never drops
+    the oldest record to make room, because a full queue is something a human
+    should see (a possible flood), not something to silently trim."""
+    if security.encryption_status() != "encrypted_at_rest":
+        return False                      # fail closed — the queue holds message content
+    with _lock:
+        queue = _read(REVIEW_QUEUE_FILE)
+        if len(queue) >= REVIEW_QUEUE_MAX:
+            return False
+        queue.append(record)
+        _write(REVIEW_QUEUE_FILE, queue)
+    return True
+
+
+def read_review_queue() -> list:
+    """Every capture on the queue (decrypted). For the offline human-review
+    operator tool only — this is deliberately not exposed through any API route."""
+    return _read(REVIEW_QUEUE_FILE)
+
+
+def purge_pending_for(device_id: str) -> int:
+    """Drop a device's un-reviewed (pending) captures; returns the count removed.
+    Called on consent revocation so opting out retroactively erases anything a
+    human has not yet confirmed (D-05.1). Confirmed/exported records are left
+    alone — once a human has acted, revocation cannot rewrite that history."""
+    with _lock:
+        queue = _read(REVIEW_QUEUE_FILE)
+        keep = [r for r in queue
+                if not (r.get("review_status") == "pending" and r.get("device_id") == device_id)]
+        removed = len(queue) - len(keep)
+        if removed:
+            _write(REVIEW_QUEUE_FILE, keep)
+    return removed
+
+
+# ---- training-capture consent (opt-in, revocable) ---------------------------
+def set_training_consent(device_id: str, on: bool) -> None:
+    """Set the per-device training-capture consent flag. This is a SEPARATE,
+    affirmative opt-in from core-protection consent — a tester consented to
+    protect their device, not to donate data (D-05.1). Revoking (on=False) also
+    purges that device's pending captures so opt-out is retroactive."""
+    with _lock:
+        _update_device(device_id, training_capture_consent=on, consent_ts=time.time())
+        if not on:
+            purge_pending_for(device_id)
+
+
+def has_training_consent(device_id: str) -> bool:
+    """True only when the device has explicitly opted in. Default False — capture
+    is opt-in, so the absence of the flag means no capture (checked before every
+    enqueue)."""
+    dev = _device(device_id)
+    return bool(dev and dev.get("training_capture_consent", False))

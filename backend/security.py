@@ -172,6 +172,13 @@ REGISTER_LIMITER = RateLimiter(limit=10, window=300)  # registration is rarer
 # Family join codes are 6 chars (~2^28); a strict limiter makes brute force
 # infeasible — a handful of tries per device per hour, well below any attack rate.
 JOIN_LIMITER = RateLimiter(limit=8, window=3600)
+# Training-capture is a deliberate "add to training" action, not hot-path traffic,
+# so it gets a far tighter per-device cap than the general limiter (120/min): a
+# handful of captures a minute is ample for a genuine beta tester, while a client
+# flooding the human-review queue is throttled long before it can swamp it. The
+# review-gate is the corpus-poisoning defense; THIS is the separate DoS defense
+# (LEARN-01 / D-05.3 — two different controls, both required).
+CAPTURE_LIMITER = RateLimiter(limit=6, window=60)
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
