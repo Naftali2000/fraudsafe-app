@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 3 plan 03-02 executed (LEARN-01 capture substrate: consent + encrypted review queue + CAPTURE_LIMITER + capture-time PII scrub; adaptive.py untouched)
-last_updated: "2026-07-20T18:52:00.000Z"
-last_activity: 2026-07-20 — plan 03-02 executed; encrypted review_queue + consent gate + CAPTURE_LIMITER + capture-time scrub, harness PASS, adaptive.py byte-unchanged (D-06), a captured report reaches neither the corpus nor a weight
+stopped_at: Phase 3 plan 03-03 executed (corpus 6-tuple provenance behavior-preserving + stdlib campaign clusterer + leakage-safe group split; CALIB-05 mechanism gates green, >=500 gate honestly RED)
+last_updated: "2026-07-20T19:40:00.000Z"
+last_activity: 2026-07-20 — plan 03-03 executed; corpus tagged 6-tuple provenance (harness byte-identical), tools/campaign_split.py (union-find clustering + time/novelty holdout + grouped K-fold, fit/holdout campaigns disjoint), tests/test_corpus.py mechanism gates green; fixed adaptive u:http: URL-host quirk in the reuser (adaptive.py untouched)
 progress:
   total_phases: 11
   completed_phases: 2
   total_plans: 19
-  completed_plans: 13
+  completed_plans: 14
   percent: 18
 ---
 
@@ -21,21 +21,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 3 EXECUTING (2/8). 03-02 landed the LEARN-01 capture substrate; next is 03-03 (corpus provenance schema + leakage-safe campaign split).
+**Current focus:** Phase 3 EXECUTING (3/8). 03-03 landed the 6-tuple provenance corpus + leakage-safe campaign-split machinery; next is 03-04 (orchestrator score() seam + read calibration + stamp versions).
 
 ## Current Position
 
 Phase: 3 of 11 (Calibration & Corpus) — 🔨 IN PROGRESS
-Plan: 2 of 8 complete (03-01, 03-02 done; 03-03..03-08 pending)
-Status: Phase 3 executing; consent-gated encrypted capture substrate landed (LEARN-01 ingress half — reports land in a review queue, never the corpus/weights)
-Last activity: 2026-07-20 — plan 03-02 executed; review_capture.enqueue + /api/consent + /api/contribute + consent-gated hooks beside the untouched adaptive path, capture-time PII scrub, harness PASS
+Plan: 3 of 8 complete (03-01, 03-02, 03-03 done; 03-04..03-08 pending)
+Status: Phase 3 executing; corpus provenance schema + leakage-safe campaign-split machinery landed (CALIB-05 mechanism half — provenance allowlist, no-engine-derived, disjoint fit/holdout split)
+Last activity: 2026-07-20 — plan 03-03 executed; 6-tuple provenance (harness byte-identical), tools/campaign_split.py (clustering + time/novelty holdout + grouped K-fold), tests/test_corpus.py mechanism gates green, >=500 gate honestly RED
 
-Progress: [██░░░░░░] 2 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
+Progress: [███░░░░░] 3 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
 
 ## Resume Here
 
-Next action: execute plan 03-03 (`/gsd:execute-phase 3`) — corpus provenance schema (6-tuple) + leakage-safe campaign-split machinery [CALIB-05].
-Phase 3 plans 03-01 (calibration SSOT scaffold) and 03-02 (LEARN-01 capture substrate) are complete; the encrypted review queue + consent gate + CAPTURE_LIMITER feed 03-05's human review/export and Phase 7's automation.
+Next action: execute plan 03-04 (`/gsd:execute-phase 3`) — orchestrator score() seam + read compiled calibration + stamp ruleset/model versions + honesty gate [CALIB-01, CALIB-02].
+Phase 3 plans 03-01, 03-02, 03-03 are complete; 03-03 shipped the 6-tuple provenance corpus + tools/campaign_split.py (the leakage-safe split that both the fit 03-08 and the leakage test import) + tests/test_corpus.py mechanism gates. The >=500 growth gate is present and honestly RED until 03-06/03-07.
 Full context handoff: `.planning/HANDOFF.md`
 
 **Phase 2 outcome (what Phase 3 inherits):**
@@ -55,7 +55,7 @@ Full context handoff: `.planning/HANDOFF.md`
 
 **Velocity:**
 
-- Total plans completed: 11 (Phase 1: 2, Phase 2: 9)
+- Total plans completed: 14 (Phase 1: 2, Phase 2: 9, Phase 3: 3)
 - Average duration: ~1.7h per plan (measured over the plans that recorded one)
 - Total execution time: not tracked for 02-01..02-05; 02-06 1h, 02-07 2h, 02-08 2.5h, 02-09 ~1.4h
 
@@ -76,6 +76,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 2 P8 | 2.5h | 3 tasks | 10 files |
 | Phase 3 P01 | 25min | 2 tasks | 6 files |
 | Phase 3 P02 | ~30min | 3 tasks | 6 files |
+| Phase 3 P03 | ~40min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -108,6 +109,10 @@ Recent decisions affecting current work:
 - [Phase 3]: 03-02: the review-queue record retains the raw `device_id` INSIDE the encrypted, human-review-only queue solely so consent revocation can purge that device's pending captures (Rule 2 add over the RESEARCH shape); the salted `reporter_pseudonym` — not device_id — is the Phase-7 aggregate identity. `set_training_consent` had to UPSERT (not the plan's literal `_update_device`) or consent on a bare device id was silently lost and the consented capture could never fire.
 - [Phase 3]: 03-02: LEARN-01 left PENDING — this plan is the ingress half; the human review + export CLI (03-05, also tagged LEARN-01) is the sanctioned path OUT of the queue into the corpus. Marking it complete now would be a false status (honesty gate).
 - [Phase 3]: 03-01: adding calibration.yaml as a 5th REQUIRED SSOT doc broke test_compiler.py's temp-SSOT harness (build_model now loads+validates it), forcing lockstep updates to test_compiler.py (stage calibration.yaml in `_compile_with`) and test_schema_contracts.py (add it to EXPECTED so the 5th schema is covered by the Draft-2020-12 legality gate). SSOT-doc-set consumers must update together.
+- [Phase 3]: 03-03: the 6-tuple provenance refactor is a PURE re-serialization — all 265 founding cases tagged "curated" and eval_harness output is BYTE-IDENTICAL before/after (proven by diff, not inferred from the aggregate; two errors can cancel in aggregate). ALLOWED_PROVENANCE + test_no_engine_derived_labels are the machine-checkable form of CALIB-05 (no "engine*" provenance ever).
+- [Phase 3]: 03-03: adaptive._indicators collapses every scheme-prefixed URL to the useless token u:http: (its url.split("/")[0] grabs the scheme before the host is stripped), which falsely merged 29 unrelated cases into one campaign. adaptive.py is read-only (D-06/constraint), so campaign_split re-derives the host from adaptive's OWN _URL_RE — a Rule 1 fix in the reuser, not the engine. Result: 261 campaigns; the one genuine 2-case campaign is the EN+HE parcel pair sharing the exact bit.ly scam URL.
+- [Phase 3]: 03-03: campaign_id = smallest member index of the union-find component, so cluster labels are independent of union order (the determinism the drift gate needs). split() reserves time (recency proxy = append order, no date field added) + novelty (unseen-family scam singletons) holdouts, campaign-grouped K-fold (k=5) on the rest, and asserts no campaign_id straddles fit/holdout — that assertion IS the CALIB-05 leakage test (fit/time/novelty = 212/39/10 campaigns, disjoint).
+- [Phase 3]: 03-03: CALIB-05 left PENDING (mechanism half only). test_corpus_size (>=500) is honestly RED and deliberately NOT wired into CI by this plan; it is EN-carried (NO HE-benign floor — HE stays ~thin and grows via LEARN-01 capture), turns green in 03-06/03-07, and the fit is 03-08. Marking CALIB-05 complete now would be a false status (honesty gate, same as 03-01 CALIB-01/02 and 03-02 LEARN-01).
 
 ### Pending Todos
 
@@ -130,6 +135,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-20T18:52:00.000Z
-Stopped at: Phase 3 plan 03-02 executed (LEARN-01 capture substrate: consent + encrypted review queue + CAPTURE_LIMITER + capture-time PII scrub; adaptive.py untouched)
-Resume file: .planning/phases/03-calibration-corpus/03-03-PLAN.md
+Last session: 2026-07-20T19:40:00.000Z
+Stopped at: Phase 3 plan 03-03 executed (6-tuple provenance corpus + leakage-safe campaign split; mechanism gates green, >=500 gate honestly RED)
+Resume file: .planning/phases/03-calibration-corpus/03-04-PLAN.md
