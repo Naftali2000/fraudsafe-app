@@ -13,6 +13,7 @@ savings. Run:  py tests/eval_harness.py   (offline, deterministic, CI-safe)
 """
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 import tempfile
@@ -29,6 +30,7 @@ from backend.detection.conversation import ConversationTracker  # noqa: E402
 from backend.detection import orchestrator                   # noqa: E402
 from tests.corpus import all_cases                           # noqa: E402
 from tests import red_team                                   # noqa: E402
+from tools.campaign_split import campaigns, split            # noqa: E402
 
 # ---- budgets (the product bar) --------------------------------------------
 MAX_FPR = 0.04              # a false alarm costs trust — keep it near-zero
@@ -220,5 +222,60 @@ def run() -> int:
     return 0 if ok else 1
 
 
+def run_holdout_report() -> int:
+    """REPORT-ONLY (D-05 / CALIB-05, `--split holdout`): measure the per-language budget
+    on the reserved time+novelty HOLDOUT slice — the leakage-safe generalisation check.
+
+    This is NEVER a merge gate. A 560-case corpus split three ways (campaign-grouped fit
+    / time holdout / novelty holdout) leaves per-critical-family recall measured on a
+    handful of cases, so "95%" there is a coin toss (RESEARCH Pitfall 3) — exactly why
+    the HE slice stays report-only below HE_GATE_MIN_CASES. So the holdout is measured
+    and PRINTED for evidence, the fit-set budget + behavioural diff are the ship gate
+    (locked assumption #4). The default full-corpus gate (run()) is left untouched, and
+    this function always returns 0: it reports, it does not fail CI.
+    """
+    cases = list(all_cases())
+    holdout_idx = (lambda sp: sp["time_holdout"] + sp["novelty_holdout"])(
+        split(cases, campaigns(cases)))
+    LANGS = ("en", "he")
+    benign = {l: 0 for l in LANGS}
+    fp = {l: 0 for l in LANGS}
+    crit_total = {l: 0 for l in LANGS}
+    crit_danger = {l: 0 for l in LANGS}
+    for i in holdout_idx:
+        c = cases[i]
+        lang = c["lang"] if c["lang"] in LANGS else "en"
+        r = analyze(AnalyzeRequest(channel=c["channel"], content=c["text"], sender=c["sender"])).risk_level
+        if c["label"] == "benign":
+            benign[lang] += 1
+            if r != "safe":
+                fp[lang] += 1
+        elif c["critical"]:
+            crit_total[lang] += 1
+            if r == "danger":
+                crit_danger[lang] += 1
+
+    print("=" * 60)
+    print("  FraudSafe evaluation — HELD-OUT slice (report-only)")
+    print("=" * 60)
+    print(f"  holdout cases: {len(holdout_idx)}  (leakage-safe: whole campaigns reserved)")
+    for l, name in (("en", "EN"), ("he", "HE")):
+        fpr = fp[l] / benign[l] if benign[l] else 0.0
+        crec = crit_danger[l] / crit_total[l] if crit_total[l] else 1.0
+        print(f"  {name} holdout FPR:             {fpr:6.1%}   [{fp[l]}/{benign[l]}]  (report-only)")
+        print(f"  {name} holdout critical-recall: {crec:6.1%}   [{crit_danger[l]}/{crit_total[l]}]  (report-only)")
+    print("-" * 60)
+    print("  NOTE: report-only (D-05) — the fit-set budget + behavioural diff are the")
+    print("  ship gate; this slice is too coarse per family to fail CI on (Pitfall 3).")
+    print("=" * 60)
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(run())
+    parser = argparse.ArgumentParser(description="FraudSafe evaluation harness.")
+    parser.add_argument("--split", choices=["holdout"], default=None,
+                        help="'holdout': REPORT the per-language budget on the reserved "
+                             "time+novelty holdout slice (report-only, never a gate). "
+                             "Omit for the default full-corpus merge-blocking budget gate.")
+    ns = parser.parse_args()
+    sys.exit(run_holdout_report() if ns.split == "holdout" else run())
