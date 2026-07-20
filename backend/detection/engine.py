@@ -59,6 +59,39 @@ def _apply_supersedes(fired: list[str]) -> set[str]:
             for victim in _TACTIC_META.get(name, {}).get("supersedes", ())} & set(fired)
 
 
+def _lever_closure(ids: set[str]) -> set[str]:
+    """`ids` plus every lever that supersedes one of them.
+
+    The benign dampers below suppress specific levers by name — `tactic:secrecy`
+    on a real one-time-code delivery, `tactic:trust_build` on a hookless
+    affectionate opener. A specialization added later (isolation ⊃ secrecy,
+    love_bombing ⊃ trust_build) fires on the SAME messages, so naming only the
+    parent would leave the sharper, heavier signal in place and quietly undo the
+    damper it was meant to extend.
+
+    This is not hypothetical, and it is not what keeps the shipping corpus green
+    either — both worth stating precisely. "I love you, you're my soulmate, I
+    want to marry you" (romance family, no hook, no rail) trips love_bombing at
+    0.18 on top of a capped 0.22 taxonomy signal, which fuses to 0.36 and would
+    read CAUTION to a real couple; a genuine code delivery that adds "do not
+    discuss this with your family" trips isolation at 0.30 all by itself. The
+    closure drops both. The corpus does not happen to contain those two shapes
+    today, so removing this would NOT turn the harness red — which is exactly why
+    it is written as a derived set rather than left to be rediscovered later.
+    tests/corpus.py carries both shapes as hard negatives so the guard is
+    exercised rather than merely believed.
+    """
+    return ids | {name for name, meta in _TACTIC_META.items()
+                  if set(meta.get("supersedes", ())) & ids}
+
+
+# Resolved once at import, like the compiled regexes above.
+#   secrecy     -> + isolation      (a real OTP delivery says "don't share this")
+#   trust_build -> + love_bombing   (an affectionate message from a real partner)
+_DAMPED_SECRECY = frozenset("tactic:" + t for t in _lever_closure({"secrecy"}))
+_DAMPED_AFFECTION = frozenset("tactic:" + t for t in _lever_closure({"trust_build"}))
+
+
 def _match_families(text: str):
     out = []
     for f, regs in _FAMILIES:
@@ -202,8 +235,8 @@ def _damp_false_positives(signals, text, rails, top_family, has_url):
     #     "read me the code" theft ask. Drop the OTP-theft signals it falsely trips.
     if (_OTP_DELIVERY.search(low) or _NEG_CODE.search(low)) and not _OTP_THEFT_ASK.search(low):
         signals = [s for s in signals if s.detector not in
-                   ("payment:otp", "payment:credential_harvest", "tactic:secrecy",
-                    "tactic:urgency", "adaptive:emerging")
+                   ({"payment:otp", "payment:credential_harvest",
+                     "tactic:urgency", "adaptive:emerging"} | _DAMPED_SECRECY)
                    and not s.detector.startswith("taxonomy:account_verify_2fa")
                    and not s.detector.startswith("taxonomy:otp")
                    and not s.detector.startswith("taxonomy:credential")]
@@ -225,7 +258,7 @@ def _damp_false_positives(signals, text, rails, top_family, has_url):
         for s in signals:
             if s.detector == "taxonomy:" + top_family and s.weight >= 0.40:
                 capped.append(Signal(detector=s.detector, weight=0.22, text_en=s.text_en, text_he=s.text_he))
-            elif s.detector == "tactic:trust_build":
+            elif s.detector in _DAMPED_AFFECTION:
                 continue
             else:
                 capped.append(s)

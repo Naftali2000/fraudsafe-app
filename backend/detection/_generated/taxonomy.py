@@ -1978,10 +1978,16 @@ RAIL_TEXT = {
 TACTIC_SIGNALS = {
     'authority': (r"\b(official|government|federal|irs|hmrc|police|court|legal action|law enforcement|tax office|social security|immigration|customs|the bank'?s? (security|fraud) team)\b", 0.22, "It leans on an authority's name to make you comply.", 'זה נשען על שם של רשות כדי לגרום לך לציית.'),
     'fear': (r"\b(arrest(ed)?|warrant|lawsuit|penalt|fine|deport|account (closed|frozen|blocked)|legal (action|consequences)|criminal|owe|debt)\b", 0.24, 'It uses fear of loss or punishment to override your judgement.', 'זה משתמש בפחד מהפסד או עונש כדי לעקוף את שיקול הדעת שלך.'),
+    'isolation': (r"\b((don'?t|dont|do not)[^.]{0,20}(tell|discuss|talk to|talk about|mention|involve|consult|ask)[^.]{0,30}(with )?(your |the )?(family|families|relatives|friends|husband|wife|spouse|partner|children|kids|son|daughter|parents|mother|father|mom|mum|dad|bank|adviser|advisor)|(they|your family|your kids|your children|no one|nobody|others)[^.]{0,15}(just )?(won'?t|wouldn'?t|will not|would not|don'?t|do not)[^.]{0,15}understand|(this|it) (is|stays) (just )?between (you and me|us)|(no one|nobody) else (needs|has) to know)|אל ת(ספר|ספרי|דבר|דברי|שאל|שאלי|ערב|ערבי)[^.]{0,30}(למשפחה|לאף אחד|לילדים|לבעל|לאישה|להורים|לאמא|לאבא|לבנק|ליועץ)|(הם|המשפחה שלך|אף אחד) לא (יבינו|יבין|מבינים)|(אף אחד|איש) לא צריך לדעת", 0.3, 'It tells you to keep the people who would warn you — your family, your bank — out of it.', 'זה אומר לך להשאיר מחוץ לעניין את מי שהיה מזהיר אותך — המשפחה שלך, הבנק שלך.'),
+    'love_bombing': (r"\b((i (love|adore) you|my (love|darling|queen|king|angel)|(you are|you'?re) my (soulmate|destiny|everything|future)|soul ?mate).{0,90}(marry|marrying|our future together|spend (my|the rest of my) life|be together forever|move in together|come live with)|(i'?ve )?never felt this way (about anyone|before)|(you are|you'?re) the (love of my life|only one who (truly )?understands me)|(i (love|adore) you|my (love|dear|darling)|soul ?mate).{0,80}(we'?ve only (been )?(talking|known|chatting)|we (just )?(met|started talking)|(since|after) we (met|started)|(a |two |three |few )(days?|weeks?) (ago|of talking)))|(אני אוהב אותך|אני אוהבת אותך|נשמה תאומה|אהובתי|אהובי).{0,90}(נתחתן|להתחתן|העתיד שלנו|לחיות יחד|להיות יחד לנצח|לבלות את שארית חיי)", 0.18, 'It floods you with love and promises about the future far faster than a real relationship moves.', 'זה מציף אותך באהבה ובהבטחות על העתיד הרבה יותר מהר ממה שקורה בקשר אמיתי.'),
+    'pay_to_withdraw': (r"\b((deposit|pay|paying|add|transfer|top ?up|recharge|fund|invest)[^.]{0,45}(to|before you can|in order to|so you can|and (then )?you can)[^.]{0,20}(withdraw|unlock|release|receive|claim|access|cash out)[^.]{0,25}(your |the |it|them)?(funds?|money|profits?|balance|winnings|earnings|withdrawal|payout|prize|reward|commission|bonus)|(withdraw(al|ing)?|payout|cash ?out)[^.]{0,35}(requires?|is (locked|blocked|frozen|on hold|unavailable)( until)?|needs?|only after|will be released (once|after))[^.]{0,35}(deposit|payment|fee|tax|commission|top ?up|recharge)|(pay|clear|settle|cover)[^.]{0,25}(the |a |an )?(release|processing|clearance|activation|insurance|platform|verification|handling)? ?(tax|fee|commission|charge|levy|deposit)[^.]{0,30}(to|before|in order to)[^.]{0,25}(release|receive|withdraw|claim|unlock|get)[^.]{0,25}(your |the |it|them)?(funds?|money|profits?|balance|winnings|earnings|withdrawal|payout|prize|reward|inheritance))|(תפקיד|להפקיד|תשלם|לשלם|תעביר|להעביר|תוסיף)[^.]{0,45}(כדי|לפני ש|על מנת)[^.]{0,25}(למשוך|לשחרר|לקבל|לפתוח)[^.]{0,25}(את )?(הכסף|הרווחים|הכספים|היתרה|הזכייה|המשיכה)|(המשיכה|המשיכות|הרווחים|הכספים)[^.]{0,35}(דורשת|דורשים|חסומה|חסומים|מוקפאת|מוקפאים)[^.]{0,35}(הפקדה|תשלום|עמלה|מס)|(עמלה|מס|דמי טיפול)[^.]{0,30}(לשחרור|למשיכת|כדי למשוך|כדי לשחרר)", 0.3, 'It wants you to pay before you can take out money it says is already yours — real money never works that way.', 'זה רוצה שתשלם לפני שתוכל למשוך כסף שלטענתו כבר שלך — כסף אמיתי אף פעם לא עובד ככה.'),
     'platform_switch': (r"\b((message|contact|chat with|add) me on (whatsapp|telegram|signal|viber)|(move|continue|let'?s talk) (this |our )?(chat |conversation )?(to|on) (whatsapp|telegram|signal)|my (whatsapp|telegram) (number|id) is)\b|(עבור|נמשיך|תכתוב לי) ב?(וואטסאפ|טלגרם)", 0.3, 'It pushes the conversation onto WhatsApp/Telegram — off the platform that could protect or ban them.', 'זה דוחף את השיחה לוואטסאפ/טלגרם — הרחק מהפלטפורמה שיכולה להגן עליך או לחסום אותם.'),
+    'reciprocity': (r"\b((i|we) (already )?(sent|gave|transferred|credited) you [^.]{0,25}(bonus|gift|free|reward|credit|profit)[^.]{0,40}(now|so|then)[^.]{0,25}(you |please )?(send|pay|deposit|transfer|help|return)|(i|we) helped you[^.]{0,25}(now|so)[^.]{0,20}(you |please )?(help|send|pay|return)|as a (thank ?you|gift)[^.]{0,25}(just |only )?(send|pay|deposit|transfer)|(your|the) (first|initial) withdrawal (was |is )?(approved|successful|completed)[^.]{0,40}(now|next)[^.]{0,30}(deposit|send|pay|invest|top ?up))|(שלחתי|נתתי|העברתי) לך[^.]{0,25}(בונוס|מתנה|רווח|קרדיט)[^.]{0,40}(עכשיו|אז)[^.]{0,25}(תשלח|תעביר|תפקיד|תחזיר)|עזרתי לך[^.]{0,25}(עכשיו|אז)[^.]{0,20}(תעזור|תשלח|תעביר)", 0.16, 'It hands you a small gift first so you feel you owe them the bigger favour.', 'זה נותן לך מתנה קטנה קודם כדי שתרגיש שאתה חייב להם טובה גדולה יותר.'),
     'reward': (r"\b(you('?ve| have) (won|been selected)|congratulations|prize|reward|refund|compensation|inheritance|grant|free (gift|money|iphone|vacation))\b", 0.2, 'It dangles a reward you never earned to draw you in.', 'זה מנופף בפרס שמעולם לא הרווחת כדי למשוך אותך.'),
     'scarcity': (r"\b(limited (time|offer|slots)|only \d+ left|exclusive|selected|lucky (winner|few)|while stocks last)\b", 0.18, 'It manufactures scarcity to rush your decision.', 'זה ממציא מחסור כדי לזרז את ההחלטה שלך.'),
     'secrecy': (r"\b(don'?t tell|keep (this|it) (secret|confidential|between us)|do not (share|discuss|mention)|stay on the (phone|line)|don'?t hang up|don'?t contact)\b", 0.3, 'It tells you to keep it secret and stay isolated — so no one warns you.', 'זה אומר לך לשמור בסוד ולהישאר מבודד — כדי שאף אחד לא יזהיר אותך.'),
+    'social_proof': (r"\b((join|joining) (our|the|my)[^.]{0,20}(vip|exclusive|private|signals?)[^.]{0,12}(group|channel|club)|invited to (our|the|my)[^.]{0,20}(vip|exclusive|private)[^.]{0,20}(group|channel|club)|(everyone|all (of )?(our|the) (members|clients|students)|other members|hundreds|thousands)[^.]{0,30}(are |is |have |has )?(already )?(earning|profiting|making (money|profits?)|getting paid|cashed out)|members (are )?(earn|earning|making|profiting)|(screenshots?|proof) of (my|our|their|his|her) (profits?|earnings?|withdrawals?|gains))|קבוצת ?vip|קבוצת ?וי ?איי ?פי|(כולם|כל החברים|כל המשתתפים|כל התלמידים)[^.]{0,30}(כבר )?(מרוויחים|מרוויחות|עושים כסף|מושכים רווחים)", 0.16, "It claims everyone else is already making money, so you won't want to be left out.", 'זה טוען שכולם כבר מרוויחים, כדי שלא תרצה להישאר בחוץ.'),
+    'sunk_cost': (r"\b((add|deposit|invest|put in|top ?up|send)[^.]{0,30}(a (little|bit) |some |just )?more[^.]{0,35}(to|and|so you can|before you can)[^.]{0,20}(unlock|withdraw|release|complete|access|get (it|your|the))|(you|you'?ve|you have) already (invested|deposited|put in|paid)[^.]{0,45}(don'?t|do not|dont)[^.]{0,25}(lose|give up|walk away|waste)|(one|just one|only one) more (payment|deposit|fee|step|level)[^.]{0,35}(and|to|before)[^.]{0,25}(you|get|withdraw|release|unlock|receive))|(תוסיף|להוסיף|תפקיד|להפקיד|תשקיע)[^.]{0,30}(עוד|קצת)[^.]{0,35}(כדי )?(למשוך|לשחרר|לפתוח|להשלים)|כבר (השקעת|הפקדת|שילמת)[^.]{0,45}(אל תוותר|אל תפסיד|חבל)", 0.14, "It pushes you to pay more so the money you already put in won't feel wasted.", 'זה דוחף אותך לשלם עוד כדי שהכסף שכבר הכנסת לא ירגיש מבוזבז.'),
     'trust_build': (r"\b(i love you|my dear|soulmate|god ?bless|dear (beloved|friend)|trust me|we have a connection)\b", 0.18, 'It builds false intimacy or trust before the ask.', 'זה בונה אינטימיות או אמון מזויפים לפני הבקשה.'),
     'urgency': (r"\b(urgent|immediately|right away|within \d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\b", 0.28, "It pressures you to act fast so you won't stop to think.", 'זה לוחץ עליך לפעול מהר כדי שלא תעצור לחשוב.')
 }
@@ -2001,7 +2007,23 @@ TACTIC_META = {
         'arc_level': False,
         'supersedes': []
     },
+    'isolation': {
+        'arc_level': True,
+        'supersedes': ['secrecy']
+    },
+    'love_bombing': {
+        'arc_level': False,
+        'supersedes': ['trust_build']
+    },
+    'pay_to_withdraw': {
+        'arc_level': False,
+        'supersedes': ['sunk_cost']
+    },
     'platform_switch': {
+        'arc_level': False,
+        'supersedes': []
+    },
+    'reciprocity': {
         'arc_level': False,
         'supersedes': []
     },
@@ -2015,6 +2037,14 @@ TACTIC_META = {
     },
     'secrecy': {
         'arc_level': False,
+        'supersedes': []
+    },
+    'social_proof': {
+        'arc_level': False,
+        'supersedes': []
+    },
+    'sunk_cost': {
+        'arc_level': True,
         'supersedes': []
     },
     'trust_build': {

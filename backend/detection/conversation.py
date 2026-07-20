@@ -26,12 +26,26 @@ _MAX_PER_SENDER = 25
 _MAX_SENDERS = 5000
 
 # Signals that indicate relationship/trust building (the "fattening" phase).
-_TRUST = {"trust_build", "romance", "platform_switch"}
+_TRUST = {"trust_build", "love_bombing", "romance", "platform_switch"}
 _TRUST_FAMILIES = {"pig_butchering", "wrong_number_lure", "romance"}
 # Signals that indicate the "ask" (the slaughter).
 _MONEY_RAILS = {"crypto", "wire", "gift_card", "p2p_app", "prepaid"}
 _MONEY_FAMILIES = {"pig_butchering", "investment_ponzi", "task_scam",
                    "wallet_drainer", "celeb_endorsement", "advance_fee_419"}
+
+# The two levers whose real evidence is the ARC, not any one message (catalog
+# §2-C N2). A single text saying "add a bit more to unlock your withdrawal" is
+# suspicious; the same text from a sender who ALREADY took money is the documented
+# core of pig-butchering, and that difference is only visible from here.
+_REVERSE_FLOW = {"sunk_cost", "pay_to_withdraw"}
+# Evidence that this sender has ALREADY steered the conversation to money.
+# Deliberately NOT _MONEY_FAMILIES: that set contains pig_butchering, which is
+# what the innocent "wrong number, you seem nice" opener classifies as. Counting
+# the opener as a prior money ask would make this signal tell the user their
+# money already moved when all that happened was a friendly hello — a claim the
+# evidence text cannot honestly make. Only families that ARE the ask qualify.
+_PRIOR_ASK_FAMILIES = {"investment_ponzi", "task_scam", "wallet_drainer",
+                       "celeb_endorsement", "advance_fee_419", "lottery_prize"}
 
 
 def _key(sender: str) -> str:
@@ -64,6 +78,27 @@ class ConversationTracker:
             for m in history)
         now_ask = bool(set(rails) & _MONEY_RAILS) or (family in _MONEY_FAMILIES) \
             or ("payment_redirection" in (tactics or []))
+
+        # Reverse-flow escalation, checked FIRST because it is the most specific
+        # thing this tracker can say: this sender ALREADY steered the conversation
+        # to money, and is now saying more has to go in before anything comes out.
+        # That is the sunk-cost trap at the centre of pig-butchering, and it is
+        # the shape a single message cannot prove — which is why sunk_cost carries
+        # only a weak 0.14 single-message fallback in the SSOT and earns its real
+        # weight here.
+        #
+        # The evidence sentence says "earlier messages were already about moving
+        # money" and nothing more, because that is all this tracker actually
+        # observes. It stores detected signals, never text, so it cannot know
+        # whether the user paid — and telling a frightened person their money is
+        # already gone, on a guess, is its own harm.
+        prior_money = any(
+            (set(m.get("rails", [])) & _MONEY_RAILS) or (m.get("family") in _PRIOR_ASK_FAMILIES)
+            for m in history)
+        if prior_money and (set(tactics or []) & _REVERSE_FLOW):
+            return Signal(detector="conversation:sunk_cost", weight=0.4,
+                text_en="Earlier messages from this sender were already about moving money, and now they want more put in before anything can come out — that is how these scams keep taking.",
+                text_he="הודעות קודמות מהשולח הזה כבר עסקו בהעברת כסף, וכעת הוא רוצה שתכניס עוד לפני שיצא משהו — כך ההונאות האלה ממשיכות לקחת.")
 
         if earlier_trust and now_ask:
             return Signal(detector="conversation:long_con", weight=0.35,

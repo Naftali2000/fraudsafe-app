@@ -524,6 +524,17 @@ def build_model() -> dict:
         _gate_bilingual(t.get("evidence"), where + ".evidence")
         for dangling in sorted(set(t.get("supersedes") or []) - tactic_ids):
             raise CompileError(f"{where}.supersedes: unknown tactic id {dangling!r}")
+        # Only match[0] is compiled into TACTIC_SIGNALS (a lever is one regex in
+        # both runtimes), so a second entry would be authored detection data that
+        # silently never runs. Reject it instead of dropping it: the whole point
+        # of this directory is that what is written is what executes.
+        if len(t["match"]) > 1:
+            raise CompileError(
+                f"{where}.match: {len(t['match'])} entries, but a tactic compiles to a "
+                "single regex — everything after match[0] would be silently dropped. "
+                "Combine them into one pattern with `|` (keep EN and HE as separate "
+                "top-level alternatives so an ASCII \\b never touches a Hebrew letter)."
+            )
         pats = []
         for n, m in enumerate(t["match"]):
             flags = list(m.get("flags") or ["i"])

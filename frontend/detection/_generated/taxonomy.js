@@ -1235,10 +1235,16 @@ const FRAUDSAFE_TAXONOMY = (function () {
   const TACTIC_SIGNALS = {
     "authority": { re: new RegExp("\\b(official|government|federal|irs|hmrc|police|court|legal action|law enforcement|tax office|social security|immigration|customs|the bank'?s? (security|fraud) team)\\b", "i"), weight: 0.22, en: "It leans on an authority's name to make you comply.", he: "זה נשען על שם של רשות כדי לגרום לך לציית." },
     "fear": { re: new RegExp("\\b(arrest(ed)?|warrant|lawsuit|penalt|fine|deport|account (closed|frozen|blocked)|legal (action|consequences)|criminal|owe|debt)\\b", "i"), weight: 0.24, en: "It uses fear of loss or punishment to override your judgement.", he: "זה משתמש בפחד מהפסד או עונש כדי לעקוף את שיקול הדעת שלך." },
+    "isolation": { re: new RegExp("\\b((don'?t|dont|do not)[^.]{0,20}(tell|discuss|talk to|talk about|mention|involve|consult|ask)[^.]{0,30}(with )?(your |the )?(family|families|relatives|friends|husband|wife|spouse|partner|children|kids|son|daughter|parents|mother|father|mom|mum|dad|bank|adviser|advisor)|(they|your family|your kids|your children|no one|nobody|others)[^.]{0,15}(just )?(won'?t|wouldn'?t|will not|would not|don'?t|do not)[^.]{0,15}understand|(this|it) (is|stays) (just )?between (you and me|us)|(no one|nobody) else (needs|has) to know)|אל ת(ספר|ספרי|דבר|דברי|שאל|שאלי|ערב|ערבי)[^.]{0,30}(למשפחה|לאף אחד|לילדים|לבעל|לאישה|להורים|לאמא|לאבא|לבנק|ליועץ)|(הם|המשפחה שלך|אף אחד) לא (יבינו|יבין|מבינים)|(אף אחד|איש) לא צריך לדעת", "i"), weight: 0.3, en: "It tells you to keep the people who would warn you — your family, your bank — out of it.", he: "זה אומר לך להשאיר מחוץ לעניין את מי שהיה מזהיר אותך — המשפחה שלך, הבנק שלך." },
+    "love_bombing": { re: new RegExp("\\b((i (love|adore) you|my (love|darling|queen|king|angel)|(you are|you'?re) my (soulmate|destiny|everything|future)|soul ?mate).{0,90}(marry|marrying|our future together|spend (my|the rest of my) life|be together forever|move in together|come live with)|(i'?ve )?never felt this way (about anyone|before)|(you are|you'?re) the (love of my life|only one who (truly )?understands me)|(i (love|adore) you|my (love|dear|darling)|soul ?mate).{0,80}(we'?ve only (been )?(talking|known|chatting)|we (just )?(met|started talking)|(since|after) we (met|started)|(a |two |three |few )(days?|weeks?) (ago|of talking)))|(אני אוהב אותך|אני אוהבת אותך|נשמה תאומה|אהובתי|אהובי).{0,90}(נתחתן|להתחתן|העתיד שלנו|לחיות יחד|להיות יחד לנצח|לבלות את שארית חיי)", "i"), weight: 0.18, en: "It floods you with love and promises about the future far faster than a real relationship moves.", he: "זה מציף אותך באהבה ובהבטחות על העתיד הרבה יותר מהר ממה שקורה בקשר אמיתי." },
+    "pay_to_withdraw": { re: new RegExp("\\b((deposit|pay|paying|add|transfer|top ?up|recharge|fund|invest)[^.]{0,45}(to|before you can|in order to|so you can|and (then )?you can)[^.]{0,20}(withdraw|unlock|release|receive|claim|access|cash out)[^.]{0,25}(your |the |it|them)?(funds?|money|profits?|balance|winnings|earnings|withdrawal|payout|prize|reward|commission|bonus)|(withdraw(al|ing)?|payout|cash ?out)[^.]{0,35}(requires?|is (locked|blocked|frozen|on hold|unavailable)( until)?|needs?|only after|will be released (once|after))[^.]{0,35}(deposit|payment|fee|tax|commission|top ?up|recharge)|(pay|clear|settle|cover)[^.]{0,25}(the |a |an )?(release|processing|clearance|activation|insurance|platform|verification|handling)? ?(tax|fee|commission|charge|levy|deposit)[^.]{0,30}(to|before|in order to)[^.]{0,25}(release|receive|withdraw|claim|unlock|get)[^.]{0,25}(your |the |it|them)?(funds?|money|profits?|balance|winnings|earnings|withdrawal|payout|prize|reward|inheritance))|(תפקיד|להפקיד|תשלם|לשלם|תעביר|להעביר|תוסיף)[^.]{0,45}(כדי|לפני ש|על מנת)[^.]{0,25}(למשוך|לשחרר|לקבל|לפתוח)[^.]{0,25}(את )?(הכסף|הרווחים|הכספים|היתרה|הזכייה|המשיכה)|(המשיכה|המשיכות|הרווחים|הכספים)[^.]{0,35}(דורשת|דורשים|חסומה|חסומים|מוקפאת|מוקפאים)[^.]{0,35}(הפקדה|תשלום|עמלה|מס)|(עמלה|מס|דמי טיפול)[^.]{0,30}(לשחרור|למשיכת|כדי למשוך|כדי לשחרר)", "i"), weight: 0.3, en: "It wants you to pay before you can take out money it says is already yours — real money never works that way.", he: "זה רוצה שתשלם לפני שתוכל למשוך כסף שלטענתו כבר שלך — כסף אמיתי אף פעם לא עובד ככה." },
     "platform_switch": { re: new RegExp("\\b((message|contact|chat with|add) me on (whatsapp|telegram|signal|viber)|(move|continue|let'?s talk) (this |our )?(chat |conversation )?(to|on) (whatsapp|telegram|signal)|my (whatsapp|telegram) (number|id) is)\\b|(עבור|נמשיך|תכתוב לי) ב?(וואטסאפ|טלגרם)", "i"), weight: 0.3, en: "It pushes the conversation onto WhatsApp/Telegram — off the platform that could protect or ban them.", he: "זה דוחף את השיחה לוואטסאפ/טלגרם — הרחק מהפלטפורמה שיכולה להגן עליך או לחסום אותם." },
+    "reciprocity": { re: new RegExp("\\b((i|we) (already )?(sent|gave|transferred|credited) you [^.]{0,25}(bonus|gift|free|reward|credit|profit)[^.]{0,40}(now|so|then)[^.]{0,25}(you |please )?(send|pay|deposit|transfer|help|return)|(i|we) helped you[^.]{0,25}(now|so)[^.]{0,20}(you |please )?(help|send|pay|return)|as a (thank ?you|gift)[^.]{0,25}(just |only )?(send|pay|deposit|transfer)|(your|the) (first|initial) withdrawal (was |is )?(approved|successful|completed)[^.]{0,40}(now|next)[^.]{0,30}(deposit|send|pay|invest|top ?up))|(שלחתי|נתתי|העברתי) לך[^.]{0,25}(בונוס|מתנה|רווח|קרדיט)[^.]{0,40}(עכשיו|אז)[^.]{0,25}(תשלח|תעביר|תפקיד|תחזיר)|עזרתי לך[^.]{0,25}(עכשיו|אז)[^.]{0,20}(תעזור|תשלח|תעביר)", "i"), weight: 0.16, en: "It hands you a small gift first so you feel you owe them the bigger favour.", he: "זה נותן לך מתנה קטנה קודם כדי שתרגיש שאתה חייב להם טובה גדולה יותר." },
     "reward": { re: new RegExp("\\b(you('?ve| have) (won|been selected)|congratulations|prize|reward|refund|compensation|inheritance|grant|free (gift|money|iphone|vacation))\\b", "i"), weight: 0.2, en: "It dangles a reward you never earned to draw you in.", he: "זה מנופף בפרס שמעולם לא הרווחת כדי למשוך אותך." },
     "scarcity": { re: new RegExp("\\b(limited (time|offer|slots)|only \\d+ left|exclusive|selected|lucky (winner|few)|while stocks last)\\b", "i"), weight: 0.18, en: "It manufactures scarcity to rush your decision.", he: "זה ממציא מחסור כדי לזרז את ההחלטה שלך." },
     "secrecy": { re: new RegExp("\\b(don'?t tell|keep (this|it) (secret|confidential|between us)|do not (share|discuss|mention)|stay on the (phone|line)|don'?t hang up|don'?t contact)\\b", "i"), weight: 0.3, en: "It tells you to keep it secret and stay isolated — so no one warns you.", he: "זה אומר לך לשמור בסוד ולהישאר מבודד — כדי שאף אחד לא יזהיר אותך." },
+    "social_proof": { re: new RegExp("\\b((join|joining) (our|the|my)[^.]{0,20}(vip|exclusive|private|signals?)[^.]{0,12}(group|channel|club)|invited to (our|the|my)[^.]{0,20}(vip|exclusive|private)[^.]{0,20}(group|channel|club)|(everyone|all (of )?(our|the) (members|clients|students)|other members|hundreds|thousands)[^.]{0,30}(are |is |have |has )?(already )?(earning|profiting|making (money|profits?)|getting paid|cashed out)|members (are )?(earn|earning|making|profiting)|(screenshots?|proof) of (my|our|their|his|her) (profits?|earnings?|withdrawals?|gains))|קבוצת ?vip|קבוצת ?וי ?איי ?פי|(כולם|כל החברים|כל המשתתפים|כל התלמידים)[^.]{0,30}(כבר )?(מרוויחים|מרוויחות|עושים כסף|מושכים רווחים)", "i"), weight: 0.16, en: "It claims everyone else is already making money, so you won't want to be left out.", he: "זה טוען שכולם כבר מרוויחים, כדי שלא תרצה להישאר בחוץ." },
+    "sunk_cost": { re: new RegExp("\\b((add|deposit|invest|put in|top ?up|send)[^.]{0,30}(a (little|bit) |some |just )?more[^.]{0,35}(to|and|so you can|before you can)[^.]{0,20}(unlock|withdraw|release|complete|access|get (it|your|the))|(you|you'?ve|you have) already (invested|deposited|put in|paid)[^.]{0,45}(don'?t|do not|dont)[^.]{0,25}(lose|give up|walk away|waste)|(one|just one|only one) more (payment|deposit|fee|step|level)[^.]{0,35}(and|to|before)[^.]{0,25}(you|get|withdraw|release|unlock|receive))|(תוסיף|להוסיף|תפקיד|להפקיד|תשקיע)[^.]{0,30}(עוד|קצת)[^.]{0,35}(כדי )?(למשוך|לשחרר|לפתוח|להשלים)|כבר (השקעת|הפקדת|שילמת)[^.]{0,45}(אל תוותר|אל תפסיד|חבל)", "i"), weight: 0.14, en: "It pushes you to pay more so the money you already put in won't feel wasted.", he: "זה דוחף אותך לשלם עוד כדי שהכסף שכבר הכנסת לא ירגיש מבוזבז." },
     "trust_build": { re: new RegExp("\\b(i love you|my dear|soulmate|god ?bless|dear (beloved|friend)|trust me|we have a connection)\\b", "i"), weight: 0.18, en: "It builds false intimacy or trust before the ask.", he: "זה בונה אינטימיות או אמון מזויפים לפני הבקשה." },
     "urgency": { re: new RegExp("\\b(urgent|immediately|right away|within \\d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\\b", "i"), weight: 0.28, en: "It pressures you to act fast so you won't stop to think.", he: "זה לוחץ עליך לפעול מהר כדי שלא תעצור לחשוב." },
   };
@@ -1255,7 +1261,23 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "arcLevel": false,
       "supersedes": []
     },
+    "isolation": {
+      "arcLevel": true,
+      "supersedes": ["secrecy"]
+    },
+    "love_bombing": {
+      "arcLevel": false,
+      "supersedes": ["trust_build"]
+    },
+    "pay_to_withdraw": {
+      "arcLevel": false,
+      "supersedes": ["sunk_cost"]
+    },
     "platform_switch": {
+      "arcLevel": false,
+      "supersedes": []
+    },
+    "reciprocity": {
       "arcLevel": false,
       "supersedes": []
     },
@@ -1269,6 +1291,14 @@ const FRAUDSAFE_TAXONOMY = (function () {
     },
     "secrecy": {
       "arcLevel": false,
+      "supersedes": []
+    },
+    "social_proof": {
+      "arcLevel": false,
+      "supersedes": []
+    },
+    "sunk_cost": {
+      "arcLevel": true,
       "supersedes": []
     },
     "trust_build": {
