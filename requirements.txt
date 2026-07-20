@@ -3,7 +3,12 @@ fastapi==0.138.1
 uvicorn[standard]==0.49.0
 pydantic==2.13.4
 anthropic==0.112.0
-cryptography==45.0.7
+# Fernet at-rest encryption (backend/security.py). 48.0.1 is the *earliest*
+# release clearing both advisories that blocked the pip-audit gate (D-ITEM-1)
+# against the previous 45.0.7 pin: PYSEC-2026-36 (CRITICAL, fixed 46.0.7) and
+# GHSA-537c-gmf6-5ccf (HIGH, fixed 48.0.1) — the HIGH sets the floor. It also
+# clears the two MODERATE notes (PYSEC-2026-35 / -2141, fixed 46.0.6 / 46.0.5).
+cryptography==48.0.1
 
 # ---- build / CI-time only — NOT imported by the runtime request path --------
 # The detection-data SSOT compiler (tools/compile_detection.py, Phase 2) parses

@@ -38,7 +38,7 @@ FraudSafe is a consumer-grade, AI-powered fraud-protection guardian for phones. 
 | `uvicorn[standard]` | 0.49.0 | ASGI server |
 | `pydantic` | 2.13.4 | Request/response schemas (`backend/schema.py`) |
 | `anthropic` | 0.112.0 | Optional cloud AI tier (text + vision) |
-| `cryptography` | 45.0.7 | Fernet encryption of data at rest (`backend/security.py`) |
+| `cryptography` | 48.0.1 | Fernet encryption of data at rest (`backend/security.py`) |
 
 ## Backend Structure
 

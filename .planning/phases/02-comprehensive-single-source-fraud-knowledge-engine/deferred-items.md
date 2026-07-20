@@ -8,6 +8,20 @@ dedicated follow-up task; **not** fixed inside the plan that found them.
 
 ## D-ITEM-1 — Pre-existing `cryptography==45.0.7` CVEs block the pip-audit gate
 
+> **STATUS: RESOLVED (2026-07-20)** — bumped `cryptography` 45.0.7 → **48.0.1** in
+> `requirements.txt`. 48.0.1 is the earliest release clearing both blocking advisories:
+> `PYSEC-2026-36` (CRITICAL) is fixed in 46.0.7, but `GHSA-537c-gmf6-5ccf` (HIGH) is not
+> fixed until 48.0.1, which sets the floor. The two MODERATE notes (`PYSEC-2026-35`,
+> `PYSEC-2026-2141`) clear at the same time. `py tests/audit_deps.py` now reports
+> **0 known vulnerabilities** and exits 0. No API changes were needed — `backend/security.py`
+> uses only `Fernet` / `InvalidToken` / `generate_key` / `encrypt` / `decrypt`, all stable
+> across 45.x→48.x. Gates re-run green: `test_detection.py` 35/35 (including
+> `test_store_files_are_encrypted_on_disk`, `test_token_hashing`,
+> `test_token_expiry_and_refresh`, `test_encryption_roundtrip`), `eval_harness.py` PASS,
+> `test_verdict_quality.py` PASS. See the CLAUDE.md dependency table (now 48.0.1).
+>
+> The original report follows, unchanged, for the record.
+
 - **Found during:** Plan 02-01, Task 2 (declaring PyYAML + jsonschema; running `py tests/audit_deps.py`).
 - **What:** With `pip-audit` installed so the gate can actually run, `py tests/audit_deps.py`
   reports blocking advisories against **`cryptography==45.0.7`** (a pre-existing runtime
