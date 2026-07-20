@@ -1986,6 +1986,47 @@ TACTIC_SIGNALS = {
     'urgency': (r"\b(urgent|immediately|right away|within \d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\b", 0.28, "It pressures you to act fast so you won't stop to think.", 'זה לוחץ עליך לפעול מהר כדי שלא תעצור לחשוב.')
 }
 
+# Lever metadata, kept OUT of the TACTIC_SIGNALS 4-tuple so the shape every
+# caller was written against is unchanged. `supersedes` is load-bearing at
+# scoring time: engine.py drops a fired lever that a finer fired lever
+# supersedes, so noisy-OR fusion cannot count one sentence twice.
+# `arc_level` marks the levers whose real evidence is the sender's history
+# (conversation.py), not any single message.
+TACTIC_META = {
+    'authority': {
+        'arc_level': False,
+        'supersedes': []
+    },
+    'fear': {
+        'arc_level': False,
+        'supersedes': []
+    },
+    'platform_switch': {
+        'arc_level': False,
+        'supersedes': []
+    },
+    'reward': {
+        'arc_level': False,
+        'supersedes': []
+    },
+    'scarcity': {
+        'arc_level': False,
+        'supersedes': []
+    },
+    'secrecy': {
+        'arc_level': False,
+        'supersedes': []
+    },
+    'trust_build': {
+        'arc_level': False,
+        'supersedes': []
+    },
+    'urgency': {
+        'arc_level': False,
+        'supersedes': []
+    }
+}
+
 INDICATORS = {
     'bank_details': {
         'kind': 'rail',

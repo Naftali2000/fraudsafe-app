@@ -29,12 +29,34 @@ from ._generated.taxonomy import (
     RAIL_WEIGHT as _RAIL_WEIGHT,
     RAIL_TEXT as _RAIL_TEXT,
     SENDER_BRANDS as _BRANDS,
+    TACTIC_META as _TACTIC_META,
 )
 
 # ---- Compile once ---------------------------------------------------------
 _FAMILIES = [(f, [re.compile(p, re.I) for p in f["patterns"]]) for f in FAMILIES]
 _RAILS = {k: re.compile(v, re.I) for k, v in PAYMENT_RAILS.items()}
 _TACTICS = {k: (re.compile(v[0], re.I), v[1], v[2], v[3]) for k, v in TACTIC_SIGNALS.items()}
+
+
+def _apply_supersedes(fired: list[str]) -> set[str]:
+    """Which of the fired levers are absorbed by a finer lever that also fired?
+
+    Some manipulation levers are specializations of others: `isolation` ("don't
+    discuss this with your family") is a sharper `secrecy`, `love_bombing` a
+    sharper `trust_build`. One sentence trips both, and because the orchestrator
+    fuses signals with a noisy-OR, scoring both counts that single sentence twice
+    — inflating confidence on a message that only did one thing. The SSOT states
+    the relationship (detection-data/tactics.yaml `supersedes:`) and this drops
+    the coarser lever whenever its specialization is present.
+
+    Only levers that ACTUALLY FIRED are dropped: a supersedes declaration is not
+    a suppression list, so `secrecy` alone still scores exactly as it always did.
+    The compiler rejects a self-reference or a cycle, so this cannot empty the
+    set — the superseding lever always survives.
+    """
+    return {victim
+            for name in fired
+            for victim in _TACTIC_META.get(name, {}).get("supersedes", ())} & set(fired)
 
 
 def _match_families(text: str):
@@ -244,12 +266,22 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
         signals.append(Signal(detector="payment:" + name, weight=_RAIL_WEIGHT[name],
                               text_en=en, text_he=he))
 
-    # 3. Tactic signals
+    # 3. Tactic signals. Collected first, then filtered: a finer lever absorbs the
+    # coarser one it specializes (isolation ⊃ secrecy, love_bombing ⊃ trust_build)
+    # so the same sentence is not counted twice by the noisy-OR fusion.
     tactics = []
+    tactic_sigs: list[Signal] = []
     for name, (reg, w, en, he) in _TACTICS.items():
         if reg.search(hay):
             tactics.append(name)
-            signals.append(Signal(detector="tactic:" + name, weight=w, text_en=en, text_he=he))
+            tactic_sigs.append(Signal(detector="tactic:" + name, weight=w,
+                                      text_en=en, text_he=he))
+    superseded = _apply_supersedes(tactics)
+    if superseded:
+        tactics = [t for t in tactics if t not in superseded]
+        tactic_sigs = [s for s in tactic_sigs
+                       if s.detector.split(":", 1)[1] not in superseded]
+    signals += tactic_sigs
 
     # Evasion is itself a scam tell — obfuscated wording is not how real senders write.
     if evaded and (top_family or rails or tactics):

@@ -126,7 +126,30 @@ for (const want of parity.tactics) {
   const where = `tactic ${want.id}`;
   sameRegex(checkRegex(got.re, where), want.pattern_js, want.flags_js, where);
   eq(got.weight, want.weight, `tactic ${want.id}: weight`);
+
+  /* Lever metadata. `supersedes` decides whether a lever contributes to the score
+   * at all — a finer lever drops the coarser one it absorbs — so the two runtimes
+   * disagreeing here is a scoring divergence, exactly what parity.json exists to
+   * catch. Compared element-by-element because the compiler emits it sorted. */
+  const meta = (T.TACTIC_META || {})[want.id];
+  if (!meta) {
+    fail(`tactic ${want.id}: missing from TACTIC_META in taxonomy.js`);
+    continue;
+  }
+  eq(meta.arcLevel, want.arc_level, `tactic ${want.id}: arcLevel`);
+  eq(meta.supersedes.length, want.supersedes.length, `tactic ${want.id}: supersedes count`);
+  want.supersedes.forEach((victim, i) =>
+    eq(meta.supersedes[i], victim, `tactic ${want.id}: supersedes[${i}]`));
+  if (meta.supersedes.includes(want.id)) {
+    fail(`tactic ${want.id}: supersedes itself — it would delete itself when it fires`);
+  }
+  for (const victim of meta.supersedes) {
+    if (!(victim in T.TACTIC_SIGNALS)) {
+      fail(`tactic ${want.id}: supersedes unknown lever ${victim}`);
+    }
+  }
 }
+eq(Object.keys(T.TACTIC_META || {}).length, parity.tactics.length, "TACTIC_META count");
 
 /* ---- 4b. brand lists, IN ORDER (D-03b) ------------------------------------
  * Compared element-by-element rather than as sets, on purpose: engine.py and

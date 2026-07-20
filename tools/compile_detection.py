@@ -405,6 +405,50 @@ def _known_actions() -> set[str]:
     return en
 
 
+def _gate_supersedes(tactics: list[dict]) -> None:
+    """Reject a supersedes graph that DELETES a lever instead of absorbing one.
+
+    `supersedes` is the only field that lets one lever remove another at scoring
+    time: when `isolation` fires it drops `secrecy`, so the noisy-OR fusion cannot
+    count the same sentence twice. That power has two catastrophic shapes, and
+    neither is visible at runtime — nothing throws, the lever simply stops
+    contributing and every message carrying it quietly scores lower:
+
+        self-reference   x supersedes x     x fires -> x deletes x -> x scores 0
+        cycle            a -> b -> a        both fire -> both delete -> both 0
+
+    A dangling id is rejected earlier, where the full tactic id set is in scope.
+    """
+    edges = {t["id"]: list(t.get("supersedes") or []) for t in tactics}
+    for tid, victims in edges.items():
+        if tid in victims:
+            raise CompileError(
+                f"tactic {tid}.supersedes: lists itself. A lever that supersedes "
+                "itself is dropped the instant it fires, so it could never score."
+            )
+
+    WHITE, GREY, BLACK = 0, 1, 2
+    colour = {tid: WHITE for tid in edges}
+
+    def walk(tid: str, path: list[str]) -> None:
+        colour[tid] = GREY
+        for victim in edges.get(tid, ()):
+            if colour.get(victim) == GREY:
+                loop = (path[path.index(victim):] + [victim]) if victim in path else [tid, victim]
+                raise CompileError(
+                    "tactics.yaml supersedes: cycle %s. Each lever in a cycle deletes "
+                    "the next, so when they fire together they ALL vanish and the "
+                    "message scores as if none of them had matched." % " -> ".join(loop)
+                )
+            if colour.get(victim) == WHITE:
+                walk(victim, path + [victim])
+        colour[tid] = BLACK
+
+    for tid in sorted(edges):
+        if colour[tid] == WHITE:
+            walk(tid, [tid])
+
+
 def _unique_ids(items: list[dict], label: str) -> None:
     seen: set[str] = set()
     for item in items:
@@ -493,6 +537,7 @@ def build_model() -> dict:
             "evidence_en": t["evidence"]["en"], "evidence_he": t["evidence"]["he"],
             "supersedes": sorted(t.get("supersedes") or []), "match": pats,
         })
+    _gate_supersedes(out_tactics)
 
     # ---- indicators
     out_indicators = []
@@ -704,6 +749,8 @@ def emit_python(model: dict) -> str:
     tactic_signals = {t["id"]: (t["match"][0]["pattern"], t["weight"],
                                 t["evidence_en"], t["evidence_he"])
                       for t in model["tactics"]}
+    tactic_meta = {t["id"]: {"arc_level": t["arc_level"], "supersedes": t["supersedes"]}
+                   for t in model["tactics"]}
     indicators = {i["id"]: {k: i[k] for k in
                             ("kind", "weight", "regex", "flags", "target", "heuristic",
                              "params", "evidence_en", "evidence_he")}
@@ -731,6 +778,13 @@ def emit_python(model: dict) -> str:
     out.append("RAIL_WEIGHT = %s\n" % _pyval(dict(sorted(rail_weight.items()))))
     out.append("RAIL_TEXT = %s\n" % _pyval(dict(sorted(rail_text.items()))))
     out.append("TACTIC_SIGNALS = %s\n" % _pyval(dict(sorted(tactic_signals.items()))))
+    out.append("# Lever metadata, kept OUT of the TACTIC_SIGNALS 4-tuple so the shape every")
+    out.append("# caller was written against is unchanged. `supersedes` is load-bearing at")
+    out.append("# scoring time: engine.py drops a fired lever that a finer fired lever")
+    out.append("# supersedes, so noisy-OR fusion cannot count one sentence twice.")
+    out.append("# `arc_level` marks the levers whose real evidence is the sender's history")
+    out.append("# (conversation.py), not any single message.")
+    out.append("TACTIC_META = %s\n" % _pyval(dict(sorted(tactic_meta.items()))))
     out.append("INDICATORS = %s\n" % _pyval(dict(sorted(indicators.items()))))
     out.append("# ---- brand-impersonation lists (D-03b) -----------------------------------")
     out.append("# Emitted in AUTHORED order, not sorted: engine.py and url_intel.py iterate")
@@ -893,6 +947,13 @@ def emit_js(model: dict) -> str:
             repr(t["weight"]), _jsstr(t["evidence_en"]), _jsstr(t["evidence_he"])))
     lines.append("  };")
     lines.append("")
+    lines.append("  // Lever metadata (same source as the Python TACTIC_META). `supersedes` is")
+    lines.append("  // load-bearing: a fired lever listed here by another fired lever must be")
+    lines.append("  // dropped before fusion, or one sentence is counted twice.")
+    lines.append("  const TACTIC_META = %s;" % _jsval(
+        {t["id"]: {"arcLevel": t["arc_level"], "supersedes": t["supersedes"]}
+         for t in model["tactics"]}, 1))
+    lines.append("")
     lines.append("  // Brand-impersonation lists (D-03b), in AUTHORED order — both consumers")
     lines.append("  // iterate and break on the first hit, so position is behavior.")
     lines.append("  const SENDER_BRANDS = %s;" % _jsval(model["brands"]["sender"], 1))
@@ -927,8 +988,8 @@ def emit_js(model: dict) -> str:
     lines.append("  };")
     lines.append("")
     lines.append("  return deepFreeze({ SOURCE_VERSIONS, FAMILIES, FAMILY_BY_ID, PAYMENT_RAILS,")
-    lines.append("    RAIL_WEIGHT, RAIL_TEXT, TACTIC_SIGNALS, SENDER_BRANDS, URL_BRANDS,")
-    lines.append("    NORMALIZE, CATEGORIES });")
+    lines.append("    RAIL_WEIGHT, RAIL_TEXT, TACTIC_SIGNALS, TACTIC_META, SENDER_BRANDS,")
+    lines.append("    URL_BRANDS, NORMALIZE, CATEGORIES });")
     lines.append("})();")
     lines.append("")
     lines.append("if (typeof module !== \"undefined\" && module.exports) {")
@@ -963,8 +1024,12 @@ def emit_parity(model: dict) -> str:
             {"id": i["id"], "weight": i["weight"], "pattern_py": i["regex"],
              "pattern_js": to_js_regex(i["regex"]), "flags_js": js_flags(i["flags"])}
             for i in model["indicators"] if i["kind"] == "rail" and i["regex"]],
+        # arc_level/supersedes ride in the manifest for the same reason the weights
+        # do: supersedes decides whether a lever contributes AT ALL, so the two
+        # runtimes disagreeing about it is a scoring divergence, not a metadata one.
         "tactics": [
             {"id": t["id"], "weight": t["weight"],
+             "arc_level": t["arc_level"], "supersedes": t["supersedes"],
              "pattern_py": t["match"][0]["pattern"],
              "pattern_js": to_js_regex(t["match"][0]["pattern"]),
              "flags_js": js_flags(t["match"][0]["flags"])}

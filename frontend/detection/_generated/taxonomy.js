@@ -1243,6 +1243,44 @@ const FRAUDSAFE_TAXONOMY = (function () {
     "urgency": { re: new RegExp("\\b(urgent|immediately|right away|within \\d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\\b", "i"), weight: 0.28, en: "It pressures you to act fast so you won't stop to think.", he: "זה לוחץ עליך לפעול מהר כדי שלא תעצור לחשוב." },
   };
 
+  // Lever metadata (same source as the Python TACTIC_META). `supersedes` is
+  // load-bearing: a fired lever listed here by another fired lever must be
+  // dropped before fusion, or one sentence is counted twice.
+  const TACTIC_META = {
+    "authority": {
+      "arcLevel": false,
+      "supersedes": []
+    },
+    "fear": {
+      "arcLevel": false,
+      "supersedes": []
+    },
+    "platform_switch": {
+      "arcLevel": false,
+      "supersedes": []
+    },
+    "reward": {
+      "arcLevel": false,
+      "supersedes": []
+    },
+    "scarcity": {
+      "arcLevel": false,
+      "supersedes": []
+    },
+    "secrecy": {
+      "arcLevel": false,
+      "supersedes": []
+    },
+    "trust_build": {
+      "arcLevel": false,
+      "supersedes": []
+    },
+    "urgency": {
+      "arcLevel": false,
+      "supersedes": []
+    }
+  };
+
   // Brand-impersonation lists (D-03b), in AUTHORED order — both consumers
   // iterate and break on the first hit, so position is behavior.
   const SENDER_BRANDS = [
@@ -1335,8 +1373,8 @@ const FRAUDSAFE_TAXONOMY = (function () {
   };
 
   return deepFreeze({ SOURCE_VERSIONS, FAMILIES, FAMILY_BY_ID, PAYMENT_RAILS,
-    RAIL_WEIGHT, RAIL_TEXT, TACTIC_SIGNALS, SENDER_BRANDS, URL_BRANDS,
-    NORMALIZE, CATEGORIES });
+    RAIL_WEIGHT, RAIL_TEXT, TACTIC_SIGNALS, TACTIC_META, SENDER_BRANDS,
+    URL_BRANDS, NORMALIZE, CATEGORIES });
 })();
 
 if (typeof module !== "undefined" && module.exports) {

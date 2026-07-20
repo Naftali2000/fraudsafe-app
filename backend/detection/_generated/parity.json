@@ -925,6 +925,8 @@
     {
       "id": "authority",
       "weight": 0.22,
+      "arc_level": false,
+      "supersedes": [],
       "pattern_py": "\\b(official|government|federal|irs|hmrc|police|court|legal action|law enforcement|tax office|social security|immigration|customs|the bank'?s? (security|fraud) team)\\b",
       "pattern_js": "\\b(official|government|federal|irs|hmrc|police|court|legal action|law enforcement|tax office|social security|immigration|customs|the bank'?s? (security|fraud) team)\\b",
       "flags_js": "i"
@@ -932,6 +934,8 @@
     {
       "id": "fear",
       "weight": 0.24,
+      "arc_level": false,
+      "supersedes": [],
       "pattern_py": "\\b(arrest(ed)?|warrant|lawsuit|penalt|fine|deport|account (closed|frozen|blocked)|legal (action|consequences)|criminal|owe|debt)\\b",
       "pattern_js": "\\b(arrest(ed)?|warrant|lawsuit|penalt|fine|deport|account (closed|frozen|blocked)|legal (action|consequences)|criminal|owe|debt)\\b",
       "flags_js": "i"
@@ -939,6 +943,8 @@
     {
       "id": "platform_switch",
       "weight": 0.3,
+      "arc_level": false,
+      "supersedes": [],
       "pattern_py": "\\b((message|contact|chat with|add) me on (whatsapp|telegram|signal|viber)|(move|continue|let'?s talk) (this |our )?(chat |conversation )?(to|on) (whatsapp|telegram|signal)|my (whatsapp|telegram) (number|id) is)\\b|(עבור|נמשיך|תכתוב לי) ב?(וואטסאפ|טלגרם)",
       "pattern_js": "\\b((message|contact|chat with|add) me on (whatsapp|telegram|signal|viber)|(move|continue|let'?s talk) (this |our )?(chat |conversation )?(to|on) (whatsapp|telegram|signal)|my (whatsapp|telegram) (number|id) is)\\b|(עבור|נמשיך|תכתוב לי) ב?(וואטסאפ|טלגרם)",
       "flags_js": "i"
@@ -946,6 +952,8 @@
     {
       "id": "reward",
       "weight": 0.2,
+      "arc_level": false,
+      "supersedes": [],
       "pattern_py": "\\b(you('?ve| have) (won|been selected)|congratulations|prize|reward|refund|compensation|inheritance|grant|free (gift|money|iphone|vacation))\\b",
       "pattern_js": "\\b(you('?ve| have) (won|been selected)|congratulations|prize|reward|refund|compensation|inheritance|grant|free (gift|money|iphone|vacation))\\b",
       "flags_js": "i"
@@ -953,6 +961,8 @@
     {
       "id": "scarcity",
       "weight": 0.18,
+      "arc_level": false,
+      "supersedes": [],
       "pattern_py": "\\b(limited (time|offer|slots)|only \\d+ left|exclusive|selected|lucky (winner|few)|while stocks last)\\b",
       "pattern_js": "\\b(limited (time|offer|slots)|only \\d+ left|exclusive|selected|lucky (winner|few)|while stocks last)\\b",
       "flags_js": "i"
@@ -960,6 +970,8 @@
     {
       "id": "secrecy",
       "weight": 0.3,
+      "arc_level": false,
+      "supersedes": [],
       "pattern_py": "\\b(don'?t tell|keep (this|it) (secret|confidential|between us)|do not (share|discuss|mention)|stay on the (phone|line)|don'?t hang up|don'?t contact)\\b",
       "pattern_js": "\\b(don'?t tell|keep (this|it) (secret|confidential|between us)|do not (share|discuss|mention)|stay on the (phone|line)|don'?t hang up|don'?t contact)\\b",
       "flags_js": "i"
@@ -967,6 +979,8 @@
     {
       "id": "trust_build",
       "weight": 0.18,
+      "arc_level": false,
+      "supersedes": [],
       "pattern_py": "\\b(i love you|my dear|soulmate|god ?bless|dear (beloved|friend)|trust me|we have a connection)\\b",
       "pattern_js": "\\b(i love you|my dear|soulmate|god ?bless|dear (beloved|friend)|trust me|we have a connection)\\b",
       "flags_js": "i"
@@ -974,6 +988,8 @@
     {
       "id": "urgency",
       "weight": 0.28,
+      "arc_level": false,
+      "supersedes": [],
       "pattern_py": "\\b(urgent|immediately|right away|within \\d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\\b",
       "pattern_js": "\\b(urgent|immediately|right away|within \\d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\\b",
       "flags_js": "i"
