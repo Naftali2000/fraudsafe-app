@@ -35,7 +35,13 @@ def _new_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
-Channel = Literal["text", "email", "url", "call", "social", "image"]
+# dm/web/physical were added (D-04) so families migrated into the detection-data
+# SSOT keep their native channel names instead of being remapped. Additive only —
+# no existing value is removed or renamed. Any exhaustive match/switch on Channel
+# must tolerate the three new values; frontend app.html already degrades unknown
+# channels to the text chip (CH[ch]||CH.text) and Android passes channel through
+# as an opaque string, so no client edit is required.
+Channel = Literal["text", "email", "url", "call", "social", "image", "dm", "web", "physical"]
 RiskLevel = Literal["safe", "caution", "danger"]
 Lang = Literal["en", "he"]
 
@@ -85,6 +91,10 @@ class Verdict(BaseModel):
     # Classification from the fraud-family engine:
     fraud_family: Optional[str] = None          # e.g. "pig_butchering"
     fraud_family_name: Optional[str] = None      # e.g. "Pig-butchering / crypto romance-investment"
+    # Mirrors fraud_family for a matched sub-campaign / variant (D-05), e.g.
+    # "kvish6_enforcement_pressure". Optional/nullable — no breaking change; it
+    # simply rides along when the top-matching variant differs from the family.
+    fraud_variant: Optional[str] = None
     family_since: Optional[int] = None           # year this scam family first appeared
     novelty: float = 0.0                         # 0..1 how unfamiliar vs. known scams
     # Echoed context so the log is self-describing:

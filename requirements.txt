@@ -4,3 +4,15 @@ uvicorn[standard]==0.49.0
 pydantic==2.13.4
 anthropic==0.112.0
 cryptography==45.0.7
+
+# ---- build / CI-time only — NOT imported by the runtime request path --------
+# The detection-data SSOT compiler (tools/compile_detection.py, Phase 2) parses
+# the hand-authored detection-data/*.yaml with PyYAML (D-03) and validates it
+# against the JSON-Schema Draft 2020-12 contracts with jsonschema (D-08). Both
+# run only in tools/ build scripts and CI; the generated
+# backend/detection/_generated/*.py stays a pure-Python, dependency-free import,
+# so neither package ever touches the live /api/analyze request path. Human-
+# verified as the canonical PyPI projects (pyaml.org, python-jsonschema) and
+# covered by the pip-audit gate (tests/audit_deps.py).
+PyYAML==6.0.3
+jsonschema==4.26.0
