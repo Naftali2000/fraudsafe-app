@@ -37,46 +37,86 @@ MIN_RECALL_CAUTION = 0.85   # other scams must at least be flagged
 MIN_CRIT_FAMILY = 0.95      # each critical family's danger recall
 MIN_REDTEAM = 0.90          # evasion pack must be caught
 
+# Hebrew slice is REPORT-ONLY until it reaches this many cases, then it becomes
+# merge-blocking automatically — no code change needed. Rationale (GATE-02 /
+# D-04): English has the statistical power to gate today; a 3-case Hebrew slice
+# does not, so failing CI on it would manufacture false confidence. Encoding the
+# threshold here means Phase 3's corpus growth flips HE from report-only to
+# blocking the moment the Hebrew corpus is large enough to be meaningful. Bump
+# this only with a deliberate decision about what sample size is trustworthy.
+HE_GATE_MIN_CASES = 50
+
 
 def _risk(text, channel, sender):
     return analyze(AnalyzeRequest(channel=channel, content=text, sender=sender)).risk_level
 
 
 def run() -> int:
-    crit_total = crit_danger = 0
+    LANGS = ("en", "he")
+    # Per-language accounting (GATE-02 / D-04): FPR, danger recall, and each
+    # critical family's danger recall are tracked for EN and HE independently so
+    # a quietly-monolingual regression can't hide inside an EN-dominated total.
+    benign = {l: 0 for l in LANGS}
+    fp = {l: 0 for l in LANGS}
+    crit_total = {l: 0 for l in LANGS}
+    crit_danger = {l: 0 for l in LANGS}
+    fam_total = {l: {} for l in LANGS}
+    fam_danger = {l: {} for l in LANGS}
+    lang_count = {l: 0 for l in LANGS}
+    # Non-critical flag recall stays an aggregate budget (unchanged).
     noncrit_total = noncrit_flagged = 0
-    fp = benign = 0
-    fam_total, fam_danger = {}, {}
     false_pos, danger_misses, caution_misses = [], [], []
 
     for c in all_cases():
+        lang = c["lang"] if c["lang"] in LANGS else "en"
+        lang_count[lang] += 1
         r = _risk(c["text"], c["channel"], c["sender"])
         flagged = r != "safe"
         if c["label"] == "benign":
-            benign += 1
+            benign[lang] += 1
             if flagged:
-                fp += 1
-                false_pos.append((c["text"], r))
+                fp[lang] += 1
+                false_pos.append((lang, c["text"], r))
             continue
         if c["critical"]:
             fam = c["family"]
-            crit_total += 1
-            fam_total[fam] = fam_total.get(fam, 0) + 1
+            crit_total[lang] += 1
+            fam_total[lang][fam] = fam_total[lang].get(fam, 0) + 1
             if r == "danger":
-                crit_danger += 1
-                fam_danger[fam] = fam_danger.get(fam, 0) + 1
+                crit_danger[lang] += 1
+                fam_danger[lang][fam] = fam_danger[lang].get(fam, 0) + 1
             else:
-                danger_misses.append((c["text"], r, fam))
+                danger_misses.append((lang, c["text"], r, fam))
         else:
             noncrit_total += 1
             if flagged:
                 noncrit_flagged += 1
             else:
-                caution_misses.append((c["text"], r))
+                caution_misses.append((lang, c["text"], r))
 
-    fpr = fp / benign if benign else 0.0
-    recall_danger = crit_danger / crit_total if crit_total else 0.0
+    def fpr(l):
+        return fp[l] / benign[l] if benign[l] else 0.0
+
+    def drecall(l):
+        return crit_danger[l] / crit_total[l] if crit_total[l] else 0.0
+
+    def crit_fam_fails(l):
+        return [f for f, tot in fam_total[l].items()
+                if fam_danger[l].get(f, 0) / tot < MIN_CRIT_FAMILY]
+
+    def slice_fails(l):
+        """Budget breaches for one language slice (empty => passes)."""
+        fails = []
+        if benign[l] and fpr(l) > MAX_FPR:
+            fails.append("FPR")
+        if crit_total[l] and drecall(l) < MIN_RECALL_DANGER:
+            fails.append("danger-recall")
+        if crit_fam_fails(l):
+            fails.append("critical-family")
+        return fails
+
     recall_caution = noncrit_flagged / noncrit_total if noncrit_total else 0.0
+    he_gated = lang_count["he"] >= HE_GATE_MIN_CASES
 
     # red team: evasions
     ev_total = ev_hit = 0
@@ -104,19 +144,24 @@ def run() -> int:
     print("=" * 60)
     print("  FraudSafe evaluation")
     print("=" * 60)
-    print(f"  False-positive rate:          {fpr:6.1%}   (budget <= {MAX_FPR:.0%})  [{fp}/{benign}]")
-    print(f"  Danger recall (critical fam): {recall_danger:6.1%}   (budget >= {MIN_RECALL_DANGER:.0%})  [{crit_danger}/{crit_total}]")
+    # EN is hard-gated now; HE is report-only until HE_GATE_MIN_CASES, then gated.
+    for l, name in (("en", "EN"), ("he", "HE")):
+        gated = (l == "en") or he_gated
+        if gated:
+            note = "(gated)"
+        else:
+            note = f"(report-only — {lang_count['he']}/{HE_GATE_MIN_CASES} HE cases; needs {HE_GATE_MIN_CASES} to gate)"
+        print(f"  {name} FPR:             {fpr(l):6.1%}   (budget <= {MAX_FPR:.0%})  [{fp[l]}/{benign[l]}]  {note}")
+        print(f"  {name} critical-recall: {drecall(l):6.1%}   (budget >= {MIN_RECALL_DANGER:.0%})  [{crit_danger[l]}/{crit_total[l]}]  {note}")
     print(f"  Flag recall (other scams):    {recall_caution:6.1%}   (budget >= {MIN_RECALL_CAUTION:.0%})  [{noncrit_flagged}/{noncrit_total}]")
     print(f"  Red-team (evasions+arcs):     {redteam_score:6.1%}   (budget >= {MIN_REDTEAM:.0%})  [{ev_hit + arc_hit}/{ev_total + arc_total}]")
     print("-" * 60)
-    crit_fail = []
-    print("  Critical-family danger recall:")
-    for f in sorted(fam_total):
-        rec = fam_danger.get(f, 0) / fam_total[f]
-        flag = "" if rec >= MIN_CRIT_FAMILY else "  ✗ BELOW BAR"
-        if rec < MIN_CRIT_FAMILY:
-            crit_fail.append(f)
-        print(f"    {f:24} {fam_danger.get(f,0)}/{fam_total[f]}  {rec:5.0%}{flag}")
+    print(f"  Critical-family danger recall  (EN gated; HE {'gated' if he_gated else 'report-only'}):")
+    for l, name in (("en", "EN"), ("he", "HE")):
+        for f in sorted(fam_total[l]):
+            rec = fam_danger[l].get(f, 0) / fam_total[l][f]
+            flag = "" if rec >= MIN_CRIT_FAMILY else "  ✗ BELOW BAR"
+            print(f"    [{name}] {f:22} {fam_danger[l].get(f,0)}/{fam_total[l][f]}  {rec:5.0%}{flag}")
     for label, misses in (("DANGER MISSES", danger_misses), ("FLAG MISSES", caution_misses),
                           ("FALSE ALARMS", false_pos)):
         if misses:
@@ -129,10 +174,20 @@ def run() -> int:
             print("    " + m[:66])
     print("=" * 60)
 
-    ok = (fpr <= MAX_FPR and recall_danger >= MIN_RECALL_DANGER
-          and recall_caution >= MIN_RECALL_CAUTION and redteam_score >= MIN_REDTEAM
-          and not crit_fail)
-    print("  RESULT:", "PASS ✓" if ok else f"FAIL ✗  {'(critical family below bar) ' if crit_fail else ''}(budget exceeded)")
+    en_fails = slice_fails("en")                       # EN always hard-gated
+    he_fails = slice_fails("he") if he_gated else []   # HE gates only at threshold
+    ok = (not en_fails and not he_fails
+          and recall_caution >= MIN_RECALL_CAUTION and redteam_score >= MIN_REDTEAM)
+    reasons = []
+    if en_fails:
+        reasons.append("EN " + "/".join(en_fails))
+    if he_fails:
+        reasons.append("HE " + "/".join(he_fails))
+    if recall_caution < MIN_RECALL_CAUTION:
+        reasons.append("flag-recall")
+    if redteam_score < MIN_REDTEAM:
+        reasons.append("red-team")
+    print("  RESULT:", "PASS ✓" if ok else "FAIL ✗  (" + ", ".join(reasons) + ")")
     return 0 if ok else 1
 
 
