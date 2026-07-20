@@ -86,6 +86,20 @@
       "flags_js": "i"
     },
     {
+      "id": "credential_harvest",
+      "weight": 0.46,
+      "pattern_py": "\\b(send|share|give|tell|forward|provide|read)(\\s+me|\\s+us)?(\\s+your|\\s+the)?(\\s+[\\w-]+){0,2}?\\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\\b|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)",
+      "pattern_js": "\\b(send|share|give|tell|forward|provide|read)(\\s+me|\\s+us)?(\\s+your|\\s+the)?(\\s+[\\w-]+){0,2}?\\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\\b|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)",
+      "flags_js": "i"
+    },
+    {
+      "id": "crypto",
+      "weight": 0.38,
+      "pattern_py": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b",
+      "pattern_js": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b",
+      "flags_js": "i"
+    },
+    {
       "id": "gift_card",
       "weight": 0.42,
       "pattern_py": "\\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\\b|כרטיס(י|ים)?\\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\\s?פליי|קוד\\s?מימוש",
@@ -104,6 +118,27 @@
       "weight": 0.3,
       "pattern_py": "\\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
       "pattern_js": "\\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
+      "flags_js": "i"
+    },
+    {
+      "id": "premium_rate_call",
+      "weight": 0.34,
+      "pattern_py": "\\bcall\\s?0?9(0|6)\\d{7,8}\\b|\\b0?871\\d{7}\\b|\\bcost\\s?\\d+p\\s?(/|per)\\s?min(ute)?s?\\b",
+      "pattern_js": "\\bcall\\s?0?9(0|6)\\d{7,8}\\b|\\b0?871\\d{7}\\b|\\bcost\\s?\\d+p\\s?(/|per)\\s?min(ute)?s?\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "prepaid",
+      "weight": 0.36,
+      "pattern_py": "\\b(prepaid|reload|greendot|paysafe|steam wallet)\\b",
+      "pattern_js": "\\b(prepaid|reload|greendot|paysafe|steam wallet)\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "remote_access",
+      "weight": 0.5,
+      "pattern_py": "\\b(anydesk|teamviewer|ultraviewer|rustdesk|supremo|splashtop|zoho assist|screen ?connect|connectwise|logmein|goto ?assist|remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\\b",
+      "pattern_js": "\\b(anydesk|teamviewer|ultraviewer|rustdesk|supremo|splashtop|zoho assist|screen ?connect|connectwise|logmein|goto ?assist|remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\\b",
       "flags_js": "i"
     },
     {
@@ -130,10 +165,24 @@
       "flags_js": "i"
     },
     {
+      "id": "platform_switch",
+      "weight": 0.3,
+      "pattern_py": "\\b((message|contact|chat with|add) me on (whatsapp|telegram|signal|viber)|(move|continue|let'?s talk) (this |our )?(chat |conversation )?(to|on) (whatsapp|telegram|signal)|my (whatsapp|telegram) (number|id) is)\\b|(עבור|נמשיך|תכתוב לי) ב?(וואטסאפ|טלגרם)",
+      "pattern_js": "\\b((message|contact|chat with|add) me on (whatsapp|telegram|signal|viber)|(move|continue|let'?s talk) (this |our )?(chat |conversation )?(to|on) (whatsapp|telegram|signal)|my (whatsapp|telegram) (number|id) is)\\b|(עבור|נמשיך|תכתוב לי) ב?(וואטסאפ|טלגרם)",
+      "flags_js": "i"
+    },
+    {
       "id": "reward",
       "weight": 0.2,
       "pattern_py": "\\b(you('?ve| have) (won|been selected)|congratulations|prize|reward|refund|compensation|inheritance|grant|free (gift|money|iphone|vacation))\\b",
       "pattern_js": "\\b(you('?ve| have) (won|been selected)|congratulations|prize|reward|refund|compensation|inheritance|grant|free (gift|money|iphone|vacation))\\b",
+      "flags_js": "i"
+    },
+    {
+      "id": "scarcity",
+      "weight": 0.18,
+      "pattern_py": "\\b(limited (time|offer|slots)|only \\d+ left|exclusive|selected|lucky (winner|few)|while stocks last)\\b",
+      "pattern_js": "\\b(limited (time|offer|slots)|only \\d+ left|exclusive|selected|lucky (winner|few)|while stocks last)\\b",
       "flags_js": "i"
     },
     {
@@ -144,6 +193,13 @@
       "flags_js": "i"
     },
     {
+      "id": "trust_build",
+      "weight": 0.18,
+      "pattern_py": "\\b(i love you|my dear|soulmate|god ?bless|dear (beloved|friend)|trust me|we have a connection)\\b",
+      "pattern_js": "\\b(i love you|my dear|soulmate|god ?bless|dear (beloved|friend)|trust me|we have a connection)\\b",
+      "flags_js": "i"
+    },
+    {
       "id": "urgency",
       "weight": 0.28,
       "pattern_py": "\\b(urgent|immediately|right away|within \\d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\\b",
@@ -151,6 +207,58 @@
       "flags_js": "i"
     }
   ],
+  "brands": {
+    "sender": [
+      "paypal",
+      "apple",
+      "microsoft",
+      "amazon",
+      "google",
+      "netflix",
+      "facebook",
+      "whatsapp",
+      "fedex",
+      "barclays",
+      "chase",
+      "wellsfargo",
+      "leumi",
+      "hapoalim",
+      "binance",
+      "coinbase"
+    ],
+    "url": [
+      "paypal",
+      "apple",
+      "microsoft",
+      "amazon",
+      "google",
+      "netflix",
+      "facebook",
+      "instagram",
+      "whatsapp",
+      "fedex",
+      "ups",
+      "dhl",
+      "usps",
+      "royalmail",
+      "chase",
+      "wellsfargo",
+      "bankofamerica",
+      "hsbc",
+      "barclays",
+      "citibank",
+      "leumi",
+      "hapoalim",
+      "mizrahi",
+      "israelpost",
+      "bituachleumi",
+      "irs",
+      "binance",
+      "coinbase",
+      "metamask",
+      "ezpass"
+    ]
+  },
   "normalize": {
     "hebrew_final_form": {},
     "homoglyph": {

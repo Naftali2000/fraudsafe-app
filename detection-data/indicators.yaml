@@ -1,4 +1,5 @@
-# detection-data/indicators.yaml - payment rails + url/linguistic/struct tells (SSOT).
+# detection-data/indicators.yaml - payment rails, brand lists and url/linguistic/
+# struct tells (SSOT).
 #
 # HAND-EDITED SOURCE. Families reference these by id under indicators.{rails,url,
 # linguistic}; a dangling reference is a failed build. Rails compile into
@@ -6,7 +7,10 @@
 # indicator so the rail table stops being split across taxonomy.py + engine.py
 # (D-03b: nothing about detection data stays a hand-maintained Python literal).
 #
-# SEED: only the rails the seed families reference. Plan 02-03 migrates the rest.
+# The 10 rails below are the full shipping registry, transcribed verbatim from
+# fraud_taxonomy.py PAYMENT_RAILS, with each weight from engine._RAIL_WEIGHT and
+# each EN/HE sentence from engine._RAIL_TEXT (plan 02-03).
+#
 # Contract: detection-data/schema/indicators.schema.json
 version: 1
 
@@ -20,7 +24,29 @@ indicators:
       en: 'Asks for full card or online-banking details — never share these.'
       he: 'מבקש פרטי כרטיס מלאים או בנקאות מקוונת — לעולם אל תשתף אותם.'
 
+  - id: credential_harvest
+    # Credential harvest = asking you to REVEAL a password/login, not "enter it on
+    # your login screen", which is legitimate UI language - reveal verbs only.
+    kind: rail
+    weight: 0.46
+    regex: '\b(send|share|give|tell|forward|provide|read)(\s+me|\s+us)?(\s+your|\s+the)?(\s+[\w-]+){0,2}?\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\b|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)'
+    flags: [i]
+    evidence:
+      en: 'Asks you to reveal your password or login — never share these; real staff never ask.'
+      he: 'מבקש שתחשוף את הסיסמה או ההתחברות שלך — לעולם אל תשתף; גורם אמיתי לעולם לא מבקש.'
+
+  - id: crypto
+    kind: rail
+    weight: 0.38
+    regex: '\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\b'
+    flags: [i]
+    evidence:
+      en: 'Wants payment in cryptocurrency, which is fast and irreversible — a scammer favourite.'
+      he: 'רוצה תשלום בקריפטו, שהוא מהיר ובלתי הפיך — מועדף על רמאים.'
+
   - id: gift_card
+    # "card"/"code" need the optional trailing "s" INSIDE the boundary:
+    # \bgift ?card\b does not match "gift cards" (the plural s blocks \b).
     kind: rail
     weight: 0.42
     regex: '\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\b|כרטיס(י|ים)?\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\s?פליי|קוד\s?מימוש'
@@ -30,6 +56,9 @@ indicators:
       he: 'מבקש תשלום בכרטיסי מתנה — סימן מובהק להונאה; אף עסק אמיתי לא מקבל תשלום כך.'
 
   - id: otp
+    # OTP THEFT = a request to REVEAL/enter a one-time code, not the informational
+    # delivery of one. "Your verification code is 481920" (a legit inbound OTP) must
+    # NOT match; "read/send/reply me the code" (scam) must. Solicitation verb required.
     kind: rail
     weight: 0.5
     regex: '\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\s+with)?)(\s+me|\s+us)?(\s+the|\s+your|\s+a)?(\s+[\w-]+){0,3}?\s+(codes?|otp|passcodes?|pins?)\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד'
@@ -39,6 +68,10 @@ indicators:
       he: 'מבקש קוד חד-פעמי / אימות — המפתח לחשבון שלך. לעולם אל תשתף.'
 
   - id: p2p_app
+    # "bit" (the Israeli payment app) matches only as Hebrew ביט with an optional
+    # ב/ל/מ prefix, or with explicit app context - the bare English "bit" is far too
+    # common. The Hebrew boundary is the explicit (?<![א-ת])...(?![א-ת]) form D-07
+    # requires: an ASCII \b here would fire mid-word under JS RegExp.
     kind: rail
     weight: 0.3
     regex: '\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])'
@@ -46,6 +79,38 @@ indicators:
     evidence:
       en: 'Requests payment via an instant app (Zelle, Venmo, Cash App) where money can''t be recovered.'
       he: 'מבקש תשלום דרך אפליקציה מיידית (זל, וונמו) שבה לא ניתן לשחזר כסף.'
+
+  - id: premium_rate_call
+    # Old-style UK premium-rate (PRS) smishing: a call to a 09xx/0871 number or an
+    # explicit per-minute cost IS the money-movement tell - the payment is billed
+    # straight to the victim's phone bill, no card or link needed.
+    kind: rail
+    weight: 0.34
+    regex: '\bcall\s?0?9(0|6)\d{7,8}\b|\b0?871\d{7}\b|\bcost\s?\d+p\s?(/|per)\s?min(ute)?s?\b'
+    flags: [i]
+    evidence:
+      en: 'Pushes you to call or text a premium-rate number, which charges you just for responding.'
+      he: 'דוחף אותך להתקשר או לשלוח הודעה למספר יקר במיוחד, שגובה תשלום רק על התגובה.'
+
+  - id: prepaid
+    kind: rail
+    weight: 0.36
+    regex: '\b(prepaid|reload|greendot|paysafe|steam wallet)\b'
+    flags: [i]
+    evidence:
+      en: 'Asks for prepaid or reload cards — untraceable, a classic scam payment method.'
+      he: 'מבקש כרטיסים נטענים מראש — בלתי ניתנים למעקב, שיטת תשלום קלאסית בהונאות.'
+
+  - id: remote_access
+    # "screen share" AND the more natural "share your screen" (reversed order).
+    # The tool list covers the current scammer favourites, not just the classics.
+    kind: rail
+    weight: 0.5
+    regex: '\b(anydesk|teamviewer|ultraviewer|rustdesk|supremo|splashtop|zoho assist|screen ?connect|connectwise|logmein|goto ?assist|remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\b'
+    flags: [i]
+    evidence:
+      en: 'Wants you to install remote-access software or share your screen — this hands over your device.'
+      he: 'רוצה שתתקין תוכנת גישה מרחוק או תשתף מסך — זה מוסר את המכשיר שלך.'
 
   - id: wire
     kind: rail
@@ -55,3 +120,73 @@ indicators:
     evidence:
       en: 'Pushes a wire transfer (Western Union / bank wire) that can''t be recalled once sent.'
       he: 'דוחף העברה בנקאית (ווסטרן יוניון / העברה) שלא ניתן לבטל לאחר השליחה.'
+
+
+# ---- brand-impersonation lists (D-03b) --------------------------------------
+# The two brand lists that used to live as Python literals in engine.py and
+# url_intel.py. They compile to SENDER_BRANDS / URL_BRANDS in the generated
+# module, which those two modules read at runtime from 02-04 onward - so there is
+# one authoritative copy, not a write-only shadow that can drift.
+#
+# ORDER IS BEHAVIOR, NOT STYLE. Both consumers iterate the list and `break` on
+# the first hit, so position decides which brand a message is reported against -
+# and in url_intel's typosquat loop it also decides whether the signal weighs
+# 0.6 (look-alike) or 0.5 (misspelling). The two lists are therefore kept in
+# their original, DIFFERENT orders rather than merged into one sorted list.
+brands:
+  # engine._BRANDS - matched as a SUBSTRING of an email sender's local part.
+  # Only names of 5+ characters are listed: short ones (ups, irs, dhl) appear
+  # inside too many ordinary words ("groups", "first") and would flag innocent
+  # senders, so URL intelligence handles those instead.
+  sender:
+    - paypal
+    - apple
+    - microsoft
+    - amazon
+    - google
+    - netflix
+    - facebook
+    - whatsapp
+    - fedex
+    - barclays
+    - chase
+    - wellsfargo
+    - leumi
+    - hapoalim
+    - binance
+    - coinbase
+  # url_intel.KNOWN_BRANDS - URL brand-impersonation + homoglyph/typosquat.
+  # Short names (< 5 chars: ups, dhl, irs, usps) are matched only as an exact
+  # domain label, never fuzzily, so "apps.com" does not flag as a typo of "ups".
+  # Generic dictionary words ("discount", "gov") are deliberately excluded.
+  url:
+    - paypal
+    - apple
+    - microsoft
+    - amazon
+    - google
+    - netflix
+    - facebook
+    - instagram
+    - whatsapp
+    - fedex
+    - ups
+    - dhl
+    - usps
+    - royalmail
+    - chase
+    - wellsfargo
+    - bankofamerica
+    - hsbc
+    - barclays
+    - citibank
+    - leumi
+    - hapoalim
+    - mizrahi
+    - israelpost
+    - bituachleumi
+    - irs
+    - binance
+    - coinbase
+    - metamask
+    - ezpass

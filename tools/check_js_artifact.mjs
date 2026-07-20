@@ -128,6 +128,19 @@ for (const want of parity.tactics) {
   eq(got.weight, want.weight, `tactic ${want.id}: weight`);
 }
 
+/* ---- 4b. brand lists, IN ORDER (D-03b) ------------------------------------
+ * Compared element-by-element rather than as sets, on purpose: engine.py and
+ * url_intel.py iterate these and `break` on the first hit, so a re-ordering is a
+ * behavior change (in the typosquat loop it flips a signal from 0.6 to 0.5)
+ * that a set comparison would wave through. */
+for (const surface of ["sender", "url"]) {
+  const key = surface === "sender" ? "SENDER_BRANDS" : "URL_BRANDS";
+  const want = (parity.brands && parity.brands[surface]) || [];
+  const got = T[key] || [];
+  eq(got.length, want.length, `${key}: length`);
+  want.forEach((brand, i) => eq(got[i], brand, `${key}[${i}] (order is behavior)`));
+}
+
 /* ---- 5. normalization tables are the SAME tables (DATA-05) ----------------
  * Not "the same size" — the same entries. Both runtimes de-obfuscate from one
  * detection-data/normalize.yaml, and this is where that claim is checked. */

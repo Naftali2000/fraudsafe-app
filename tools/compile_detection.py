@@ -407,6 +407,34 @@ def _unique_ids(items: list[dict], label: str) -> None:
         seen.add(i)
 
 
+def _build_brands(doc: dict) -> dict[str, list[str]]:
+    """The two brand-impersonation lists, order preserved (D-03b).
+
+    Order is behavior, not style: `engine._sender_signals` and both of
+    `url_intel.analyze_url`'s brand loops iterate the list and `break` on the
+    first hit, so a brand's position decides which brand a message is reported
+    against — and in the typosquat loop it decides whether the emitted signal
+    weighs 0.6 (look-alike) or 0.5 (misspelling). The lists are therefore emitted
+    as authored, NOT sorted, which is why this is the one place the compiler does
+    not impose its own ordering. Determinism is unaffected: YAML sequence order
+    is itself stable input.
+    """
+    brands = doc.get("brands") or {}
+    out: dict[str, list[str]] = {}
+    for surface in ("sender", "url"):
+        names = list(brands.get(surface) or [])
+        seen: set[str] = set()
+        for name in names:
+            if name in seen:
+                raise CompileError(
+                    f"indicators.yaml brands.{surface}: duplicate brand {name!r} — a "
+                    "duplicate is dead weight in a first-match-wins loop and hides a typo"
+                )
+            seen.add(name)
+        out[surface] = names
+    return out
+
+
 # ---- model -----------------------------------------------------------------
 
 def build_model() -> dict:
@@ -541,6 +569,7 @@ def build_model() -> dict:
         "families": out_families,
         "tactics": out_tactics,
         "indicators": out_indicators,
+        "brands": _build_brands(indicators),
         "normalize": _build_normalize(normalize),
     }
 
@@ -696,6 +725,13 @@ def emit_python(model: dict) -> str:
     out.append("RAIL_TEXT = %s\n" % _pyval(dict(sorted(rail_text.items()))))
     out.append("TACTIC_SIGNALS = %s\n" % _pyval(dict(sorted(tactic_signals.items()))))
     out.append("INDICATORS = %s\n" % _pyval(dict(sorted(indicators.items()))))
+    out.append("# ---- brand-impersonation lists (D-03b) -----------------------------------")
+    out.append("# Emitted in AUTHORED order, not sorted: engine.py and url_intel.py iterate")
+    out.append("# these and break on the first hit, so position is behavior. Re-ordering them")
+    out.append("# changes which brand a message is reported against, and can change a URL")
+    out.append("# signal's weight from 0.6 to 0.5. Edit detection-data/indicators.yaml.")
+    out.append("SENDER_BRANDS = %s\n" % _pyval(model["brands"]["sender"]))
+    out.append("URL_BRANDS = %s\n" % _pyval(model["brands"]["url"]))
     out.append("# ---- anti-evasion normalization (detection-data/normalize.yaml) ----------")
     out.append("# Keys are escaped codepoints on purpose — a table of look-alike characters")
     out.append("# written with literal look-alikes cannot be reviewed.")
@@ -850,6 +886,11 @@ def emit_js(model: dict) -> str:
             repr(t["weight"]), _jsstr(t["evidence_en"]), _jsstr(t["evidence_he"])))
     lines.append("  };")
     lines.append("")
+    lines.append("  // Brand-impersonation lists (D-03b), in AUTHORED order — both consumers")
+    lines.append("  // iterate and break on the first hit, so position is behavior.")
+    lines.append("  const SENDER_BRANDS = %s;" % _jsval(model["brands"]["sender"], 1))
+    lines.append("  const URL_BRANDS = %s;" % _jsval(model["brands"]["url"], 1))
+    lines.append("")
     norm = model["normalize"]
     lines.append("  // Anti-evasion tables, compiled from the SAME detection-data/normalize.yaml")
     lines.append("  // the Python normalizer uses (DATA-05). Keys are escaped codepoints so an")
@@ -879,7 +920,8 @@ def emit_js(model: dict) -> str:
     lines.append("  };")
     lines.append("")
     lines.append("  return deepFreeze({ SOURCE_VERSIONS, FAMILIES, FAMILY_BY_ID, PAYMENT_RAILS,")
-    lines.append("    RAIL_WEIGHT, RAIL_TEXT, TACTIC_SIGNALS, NORMALIZE, CATEGORIES });")
+    lines.append("    RAIL_WEIGHT, RAIL_TEXT, TACTIC_SIGNALS, SENDER_BRANDS, URL_BRANDS,")
+    lines.append("    NORMALIZE, CATEGORIES });")
     lines.append("})();")
     lines.append("")
     lines.append("if (typeof module !== \"undefined\" && module.exports) {")
@@ -920,6 +962,11 @@ def emit_parity(model: dict) -> str:
              "pattern_js": to_js_regex(t["match"][0]["pattern"]),
              "flags_js": js_flags(t["match"][0]["flags"])}
             for t in model["tactics"]],
+        # Ordered, because order is behavior in both consumers (see _build_brands).
+        # Carried here so the Node check proves the JS artifact has the same list
+        # in the same order the Python artifact does — a set comparison would miss
+        # exactly the re-ordering that changes a signal's weight.
+        "brands": model["brands"],
         # Full tables, not just sizes: this is what makes DATA-05 provable rather
         # than assumed. The Node check asserts taxonomy.js matches these, the
         # Python test asserts taxonomy.py does, so "both engines de-obfuscate

@@ -111,22 +111,40 @@ const FRAUDSAFE_TAXONOMY = (function () {
 
   const PAYMENT_RAILS = {
     "bank_details": new RegExp("\\b(account number|card number|cvv|full card details|card details|expiry date|online banking (password|login|credentials|details)|banking (password|credentials))\\b", "i"),
+    "credential_harvest": new RegExp("\\b(send|share|give|tell|forward|provide|read)(\\s+me|\\s+us)?(\\s+your|\\s+the)?(\\s+[\\w-]+){0,2}?\\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\\b|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)", "i"),
+    "crypto": new RegExp("\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b", "i"),
     "gift_card": new RegExp("\\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\\b|כרטיס(י|ים)?\\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\\s?פליי|קוד\\s?מימוש", "i"),
     "otp": new RegExp("\\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\\s+with)?)(\\s+me|\\s+us)?(\\s+the|\\s+your|\\s+a)?(\\s+[\\w-]+){0,3}?\\s+(codes?|otp|passcodes?|pins?)\\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד", "i"),
     "p2p_app": new RegExp("\\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])", "i"),
+    "premium_rate_call": new RegExp("\\bcall\\s?0?9(0|6)\\d{7,8}\\b|\\b0?871\\d{7}\\b|\\bcost\\s?\\d+p\\s?(/|per)\\s?min(ute)?s?\\b", "i"),
+    "prepaid": new RegExp("\\b(prepaid|reload|greendot|paysafe|steam wallet)\\b", "i"),
+    "remote_access": new RegExp("\\b(anydesk|teamviewer|ultraviewer|rustdesk|supremo|splashtop|zoho assist|screen ?connect|connectwise|logmein|goto ?assist|remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\\b", "i"),
     "wire": new RegExp("\\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\\b|\\bwire\\s+(the\\s+|your\\s+)?(balance|funds|money|payment)\\b|\\b(transfer|move|send)\\s+(the\\s+|your\\s+)?(balance|funds|money|savings|payment)\\s+(to|via|now|today)\\b", "i"),
   };
   const RAIL_WEIGHT = {
     "bank_details": 0.35,
+    "credential_harvest": 0.46,
+    "crypto": 0.38,
     "gift_card": 0.42,
     "otp": 0.5,
     "p2p_app": 0.3,
+    "premium_rate_call": 0.34,
+    "prepaid": 0.36,
+    "remote_access": 0.5,
     "wire": 0.32
   };
   const RAIL_TEXT = {
     "bank_details": {
       "en": "Asks for full card or online-banking details — never share these.",
       "he": "מבקש פרטי כרטיס מלאים או בנקאות מקוונת — לעולם אל תשתף אותם."
+    },
+    "credential_harvest": {
+      "en": "Asks you to reveal your password or login — never share these; real staff never ask.",
+      "he": "מבקש שתחשוף את הסיסמה או ההתחברות שלך — לעולם אל תשתף; גורם אמיתי לעולם לא מבקש."
+    },
+    "crypto": {
+      "en": "Wants payment in cryptocurrency, which is fast and irreversible — a scammer favourite.",
+      "he": "רוצה תשלום בקריפטו, שהוא מהיר ובלתי הפיך — מועדף על רמאים."
     },
     "gift_card": {
       "en": "Asks for payment in gift cards — a hallmark of scams; no real business is paid this way.",
@@ -140,6 +158,18 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "en": "Requests payment via an instant app (Zelle, Venmo, Cash App) where money can't be recovered.",
       "he": "מבקש תשלום דרך אפליקציה מיידית (זל, וונמו) שבה לא ניתן לשחזר כסף."
     },
+    "premium_rate_call": {
+      "en": "Pushes you to call or text a premium-rate number, which charges you just for responding.",
+      "he": "דוחף אותך להתקשר או לשלוח הודעה למספר יקר במיוחד, שגובה תשלום רק על התגובה."
+    },
+    "prepaid": {
+      "en": "Asks for prepaid or reload cards — untraceable, a classic scam payment method.",
+      "he": "מבקש כרטיסים נטענים מראש — בלתי ניתנים למעקב, שיטת תשלום קלאסית בהונאות."
+    },
+    "remote_access": {
+      "en": "Wants you to install remote-access software or share your screen — this hands over your device.",
+      "he": "רוצה שתתקין תוכנת גישה מרחוק או תשתף מסך — זה מוסר את המכשיר שלך."
+    },
     "wire": {
       "en": "Pushes a wire transfer (Western Union / bank wire) that can't be recalled once sent.",
       "he": "דוחף העברה בנקאית (ווסטרן יוניון / העברה) שלא ניתן לבטל לאחר השליחה."
@@ -149,10 +179,66 @@ const FRAUDSAFE_TAXONOMY = (function () {
   const TACTIC_SIGNALS = {
     "authority": { re: new RegExp("\\b(official|government|federal|irs|hmrc|police|court|legal action|law enforcement|tax office|social security|immigration|customs|the bank'?s? (security|fraud) team)\\b", "i"), weight: 0.22, en: "It leans on an authority's name to make you comply.", he: "זה נשען על שם של רשות כדי לגרום לך לציית." },
     "fear": { re: new RegExp("\\b(arrest(ed)?|warrant|lawsuit|penalt|fine|deport|account (closed|frozen|blocked)|legal (action|consequences)|criminal|owe|debt)\\b", "i"), weight: 0.24, en: "It uses fear of loss or punishment to override your judgement.", he: "זה משתמש בפחד מהפסד או עונש כדי לעקוף את שיקול הדעת שלך." },
+    "platform_switch": { re: new RegExp("\\b((message|contact|chat with|add) me on (whatsapp|telegram|signal|viber)|(move|continue|let'?s talk) (this |our )?(chat |conversation )?(to|on) (whatsapp|telegram|signal)|my (whatsapp|telegram) (number|id) is)\\b|(עבור|נמשיך|תכתוב לי) ב?(וואטסאפ|טלגרם)", "i"), weight: 0.3, en: "It pushes the conversation onto WhatsApp/Telegram — off the platform that could protect or ban them.", he: "זה דוחף את השיחה לוואטסאפ/טלגרם — הרחק מהפלטפורמה שיכולה להגן עליך או לחסום אותם." },
     "reward": { re: new RegExp("\\b(you('?ve| have) (won|been selected)|congratulations|prize|reward|refund|compensation|inheritance|grant|free (gift|money|iphone|vacation))\\b", "i"), weight: 0.2, en: "It dangles a reward you never earned to draw you in.", he: "זה מנופף בפרס שמעולם לא הרווחת כדי למשוך אותך." },
+    "scarcity": { re: new RegExp("\\b(limited (time|offer|slots)|only \\d+ left|exclusive|selected|lucky (winner|few)|while stocks last)\\b", "i"), weight: 0.18, en: "It manufactures scarcity to rush your decision.", he: "זה ממציא מחסור כדי לזרז את ההחלטה שלך." },
     "secrecy": { re: new RegExp("\\b(don'?t tell|keep (this|it) (secret|confidential|between us)|do not (share|discuss|mention)|stay on the (phone|line)|don'?t hang up|don'?t contact)\\b", "i"), weight: 0.3, en: "It tells you to keep it secret and stay isolated — so no one warns you.", he: "זה אומר לך לשמור בסוד ולהישאר מבודד — כדי שאף אחד לא יזהיר אותך." },
+    "trust_build": { re: new RegExp("\\b(i love you|my dear|soulmate|god ?bless|dear (beloved|friend)|trust me|we have a connection)\\b", "i"), weight: 0.18, en: "It builds false intimacy or trust before the ask.", he: "זה בונה אינטימיות או אמון מזויפים לפני הבקשה." },
     "urgency": { re: new RegExp("\\b(urgent|immediately|right away|within \\d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\\b", "i"), weight: 0.28, en: "It pressures you to act fast so you won't stop to think.", he: "זה לוחץ עליך לפעול מהר כדי שלא תעצור לחשוב." },
   };
+
+  // Brand-impersonation lists (D-03b), in AUTHORED order — both consumers
+  // iterate and break on the first hit, so position is behavior.
+  const SENDER_BRANDS = [
+    "paypal",
+    "apple",
+    "microsoft",
+    "amazon",
+    "google",
+    "netflix",
+    "facebook",
+    "whatsapp",
+    "fedex",
+    "barclays",
+    "chase",
+    "wellsfargo",
+    "leumi",
+    "hapoalim",
+    "binance",
+    "coinbase"
+  ];
+  const URL_BRANDS = [
+    "paypal",
+    "apple",
+    "microsoft",
+    "amazon",
+    "google",
+    "netflix",
+    "facebook",
+    "instagram",
+    "whatsapp",
+    "fedex",
+    "ups",
+    "dhl",
+    "usps",
+    "royalmail",
+    "chase",
+    "wellsfargo",
+    "bankofamerica",
+    "hsbc",
+    "barclays",
+    "citibank",
+    "leumi",
+    "hapoalim",
+    "mizrahi",
+    "israelpost",
+    "bituachleumi",
+    "irs",
+    "binance",
+    "coinbase",
+    "metamask",
+    "ezpass"
+  ];
 
   // Anti-evasion tables, compiled from the SAME detection-data/normalize.yaml
   // the Python normalizer uses (DATA-05). Keys are escaped codepoints so an
@@ -181,7 +267,8 @@ const FRAUDSAFE_TAXONOMY = (function () {
   };
 
   return deepFreeze({ SOURCE_VERSIONS, FAMILIES, FAMILY_BY_ID, PAYMENT_RAILS,
-    RAIL_WEIGHT, RAIL_TEXT, TACTIC_SIGNALS, NORMALIZE, CATEGORIES });
+    RAIL_WEIGHT, RAIL_TEXT, TACTIC_SIGNALS, SENDER_BRANDS, URL_BRANDS,
+    NORMALIZE, CATEGORIES });
 })();
 
 if (typeof module !== "undefined" && module.exports) {

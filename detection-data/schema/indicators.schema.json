@@ -12,9 +12,26 @@
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/$defs/indicator" }
-    }
+    },
+    "brands": { "$ref": "#/$defs/brands" }
   },
   "$defs": {
+    "brands": {
+      "type": "object",
+      "description": "The brand-impersonation lists (D-03b), formerly Python literals in engine.py (_BRANDS) and url_intel.py (KNOWN_BRANDS). ORDER IS SIGNIFICANT: both consumers iterate and break on the first hit, so a brand's position decides which brand is reported and, in url_intel's typosquat loop, whether the signal weighs 0.6 or 0.5. The two lists differ in membership AND order, so they are kept separate rather than derived from one sorted list.",
+      "required": ["sender", "url"],
+      "additionalProperties": false,
+      "properties": {
+        "sender": { "$ref": "#/$defs/brandList" },
+        "url": { "$ref": "#/$defs/brandList" }
+      }
+    },
+    "brandList": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Ordered, lowercase, alphanumeric brand tokens. Uniqueness within a list is enforced at compile time.",
+      "items": { "type": "string", "pattern": "^[a-z0-9]+$" }
+    },
     "bilingual": {
       "type": "object",
       "description": "en required; he required and non-empty (bilingual-completeness gate, D-08).",

@@ -218,33 +218,51 @@ FAMILIES = [
 # ---- registries ----------------------------------------------------------
 PAYMENT_RAILS = {
     'bank_details': r"\b(account number|card number|cvv|full card details|card details|expiry date|online banking (password|login|credentials|details)|banking (password|credentials))\b",
+    'credential_harvest': r"\b(send|share|give|tell|forward|provide|read)(\s+me|\s+us)?(\s+your|\s+the)?(\s+[\w-]+){0,2}?\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\b|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)",
+    'crypto': r"\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\b",
     'gift_card': r"\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\b|כרטיס(י|ים)?\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\s?פליי|קוד\s?מימוש",
     'otp': r"\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\s+with)?)(\s+me|\s+us)?(\s+the|\s+your|\s+a)?(\s+[\w-]+){0,3}?\s+(codes?|otp|passcodes?|pins?)\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד",
     'p2p_app': r"\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
+    'premium_rate_call': r"\bcall\s?0?9(0|6)\d{7,8}\b|\b0?871\d{7}\b|\bcost\s?\d+p\s?(/|per)\s?min(ute)?s?\b",
+    'prepaid': r"\b(prepaid|reload|greendot|paysafe|steam wallet)\b",
+    'remote_access': r"\b(anydesk|teamviewer|ultraviewer|rustdesk|supremo|splashtop|zoho assist|screen ?connect|connectwise|logmein|goto ?assist|remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\b",
     'wire': r"\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\b|\bwire\s+(the\s+|your\s+)?(balance|funds|money|payment)\b|\b(transfer|move|send)\s+(the\s+|your\s+)?(balance|funds|money|savings|payment)\s+(to|via|now|today)\b"
 }
 
 RAIL_WEIGHT = {
     'bank_details': 0.35,
+    'credential_harvest': 0.46,
+    'crypto': 0.38,
     'gift_card': 0.42,
     'otp': 0.5,
     'p2p_app': 0.3,
+    'premium_rate_call': 0.34,
+    'prepaid': 0.36,
+    'remote_access': 0.5,
     'wire': 0.32
 }
 
 RAIL_TEXT = {
     'bank_details': ('Asks for full card or online-banking details — never share these.', 'מבקש פרטי כרטיס מלאים או בנקאות מקוונת — לעולם אל תשתף אותם.'),
+    'credential_harvest': ('Asks you to reveal your password or login — never share these; real staff never ask.', 'מבקש שתחשוף את הסיסמה או ההתחברות שלך — לעולם אל תשתף; גורם אמיתי לעולם לא מבקש.'),
+    'crypto': ('Wants payment in cryptocurrency, which is fast and irreversible — a scammer favourite.', 'רוצה תשלום בקריפטו, שהוא מהיר ובלתי הפיך — מועדף על רמאים.'),
     'gift_card': ('Asks for payment in gift cards — a hallmark of scams; no real business is paid this way.', 'מבקש תשלום בכרטיסי מתנה — סימן מובהק להונאה; אף עסק אמיתי לא מקבל תשלום כך.'),
     'otp': ('Asks for a one-time / verification code — the key to your account. Never share it.', 'מבקש קוד חד-פעמי / אימות — המפתח לחשבון שלך. לעולם אל תשתף.'),
     'p2p_app': ("Requests payment via an instant app (Zelle, Venmo, Cash App) where money can't be recovered.", 'מבקש תשלום דרך אפליקציה מיידית (זל, וונמו) שבה לא ניתן לשחזר כסף.'),
+    'premium_rate_call': ('Pushes you to call or text a premium-rate number, which charges you just for responding.', 'דוחף אותך להתקשר או לשלוח הודעה למספר יקר במיוחד, שגובה תשלום רק על התגובה.'),
+    'prepaid': ('Asks for prepaid or reload cards — untraceable, a classic scam payment method.', 'מבקש כרטיסים נטענים מראש — בלתי ניתנים למעקב, שיטת תשלום קלאסית בהונאות.'),
+    'remote_access': ('Wants you to install remote-access software or share your screen — this hands over your device.', 'רוצה שתתקין תוכנת גישה מרחוק או תשתף מסך — זה מוסר את המכשיר שלך.'),
     'wire': ("Pushes a wire transfer (Western Union / bank wire) that can't be recalled once sent.", 'דוחף העברה בנקאית (ווסטרן יוניון / העברה) שלא ניתן לבטל לאחר השליחה.')
 }
 
 TACTIC_SIGNALS = {
     'authority': (r"\b(official|government|federal|irs|hmrc|police|court|legal action|law enforcement|tax office|social security|immigration|customs|the bank'?s? (security|fraud) team)\b", 0.22, "It leans on an authority's name to make you comply.", 'זה נשען על שם של רשות כדי לגרום לך לציית.'),
     'fear': (r"\b(arrest(ed)?|warrant|lawsuit|penalt|fine|deport|account (closed|frozen|blocked)|legal (action|consequences)|criminal|owe|debt)\b", 0.24, 'It uses fear of loss or punishment to override your judgement.', 'זה משתמש בפחד מהפסד או עונש כדי לעקוף את שיקול הדעת שלך.'),
+    'platform_switch': (r"\b((message|contact|chat with|add) me on (whatsapp|telegram|signal|viber)|(move|continue|let'?s talk) (this |our )?(chat |conversation )?(to|on) (whatsapp|telegram|signal)|my (whatsapp|telegram) (number|id) is)\b|(עבור|נמשיך|תכתוב לי) ב?(וואטסאפ|טלגרם)", 0.3, 'It pushes the conversation onto WhatsApp/Telegram — off the platform that could protect or ban them.', 'זה דוחף את השיחה לוואטסאפ/טלגרם — הרחק מהפלטפורמה שיכולה להגן עליך או לחסום אותם.'),
     'reward': (r"\b(you('?ve| have) (won|been selected)|congratulations|prize|reward|refund|compensation|inheritance|grant|free (gift|money|iphone|vacation))\b", 0.2, 'It dangles a reward you never earned to draw you in.', 'זה מנופף בפרס שמעולם לא הרווחת כדי למשוך אותך.'),
+    'scarcity': (r"\b(limited (time|offer|slots)|only \d+ left|exclusive|selected|lucky (winner|few)|while stocks last)\b", 0.18, 'It manufactures scarcity to rush your decision.', 'זה ממציא מחסור כדי לזרז את ההחלטה שלך.'),
     'secrecy': (r"\b(don'?t tell|keep (this|it) (secret|confidential|between us)|do not (share|discuss|mention)|stay on the (phone|line)|don'?t hang up|don'?t contact)\b", 0.3, 'It tells you to keep it secret and stay isolated — so no one warns you.', 'זה אומר לך לשמור בסוד ולהישאר מבודד — כדי שאף אחד לא יזהיר אותך.'),
+    'trust_build': (r"\b(i love you|my dear|soulmate|god ?bless|dear (beloved|friend)|trust me|we have a connection)\b", 0.18, 'It builds false intimacy or trust before the ask.', 'זה בונה אינטימיות או אמון מזויפים לפני הבקשה.'),
     'urgency': (r"\b(urgent|immediately|right away|within \d+ (min|hour|day)|act now|expires?|expiring|last (chance|warning)|final notice|deadline|today only|24 hours|48 hours|suspend(ed|ing)?)\b", 0.28, "It pressures you to act fast so you won't stop to think.", 'זה לוחץ עליך לפעול מהר כדי שלא תעצור לחשוב.')
 }
 
@@ -259,6 +277,28 @@ INDICATORS = {
         'params': None,
         'evidence_en': 'Asks for full card or online-banking details — never share these.',
         'evidence_he': 'מבקש פרטי כרטיס מלאים או בנקאות מקוונת — לעולם אל תשתף אותם.'
+    },
+    'credential_harvest': {
+        'kind': 'rail',
+        'weight': 0.46,
+        'regex': r"\b(send|share|give|tell|forward|provide|read)(\s+me|\s+us)?(\s+your|\s+the)?(\s+[\w-]+){0,2}?\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\b|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Asks you to reveal your password or login — never share these; real staff never ask.',
+        'evidence_he': 'מבקש שתחשוף את הסיסמה או ההתחברות שלך — לעולם אל תשתף; גורם אמיתי לעולם לא מבקש.'
+    },
+    'crypto': {
+        'kind': 'rail',
+        'weight': 0.38,
+        'regex': r"\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\b",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Wants payment in cryptocurrency, which is fast and irreversible — a scammer favourite.',
+        'evidence_he': 'רוצה תשלום בקריפטו, שהוא מהיר ובלתי הפיך — מועדף על רמאים.'
     },
     'gift_card': {
         'kind': 'rail',
@@ -293,6 +333,39 @@ INDICATORS = {
         'evidence_en': "Requests payment via an instant app (Zelle, Venmo, Cash App) where money can't be recovered.",
         'evidence_he': 'מבקש תשלום דרך אפליקציה מיידית (זל, וונמו) שבה לא ניתן לשחזר כסף.'
     },
+    'premium_rate_call': {
+        'kind': 'rail',
+        'weight': 0.34,
+        'regex': r"\bcall\s?0?9(0|6)\d{7,8}\b|\b0?871\d{7}\b|\bcost\s?\d+p\s?(/|per)\s?min(ute)?s?\b",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Pushes you to call or text a premium-rate number, which charges you just for responding.',
+        'evidence_he': 'דוחף אותך להתקשר או לשלוח הודעה למספר יקר במיוחד, שגובה תשלום רק על התגובה.'
+    },
+    'prepaid': {
+        'kind': 'rail',
+        'weight': 0.36,
+        'regex': r"\b(prepaid|reload|greendot|paysafe|steam wallet)\b",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Asks for prepaid or reload cards — untraceable, a classic scam payment method.',
+        'evidence_he': 'מבקש כרטיסים נטענים מראש — בלתי ניתנים למעקב, שיטת תשלום קלאסית בהונאות.'
+    },
+    'remote_access': {
+        'kind': 'rail',
+        'weight': 0.5,
+        'regex': r"\b(anydesk|teamviewer|ultraviewer|rustdesk|supremo|splashtop|zoho assist|screen ?connect|connectwise|logmein|goto ?assist|remote (access|desktop|support)|quick assist|screen ?share|share (your |the )?screen)\b",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Wants you to install remote-access software or share your screen — this hands over your device.',
+        'evidence_he': 'רוצה שתתקין תוכנת גישה מרחוק או תשתף מסך — זה מוסר את המכשיר שלך.'
+    },
     'wire': {
         'kind': 'rail',
         'weight': 0.32,
@@ -305,6 +378,63 @@ INDICATORS = {
         'evidence_he': 'דוחף העברה בנקאית (ווסטרן יוניון / העברה) שלא ניתן לבטל לאחר השליחה.'
     }
 }
+
+# ---- brand-impersonation lists (D-03b) -----------------------------------
+# Emitted in AUTHORED order, not sorted: engine.py and url_intel.py iterate
+# these and break on the first hit, so position is behavior. Re-ordering them
+# changes which brand a message is reported against, and can change a URL
+# signal's weight from 0.6 to 0.5. Edit detection-data/indicators.yaml.
+SENDER_BRANDS = [
+    'paypal',
+    'apple',
+    'microsoft',
+    'amazon',
+    'google',
+    'netflix',
+    'facebook',
+    'whatsapp',
+    'fedex',
+    'barclays',
+    'chase',
+    'wellsfargo',
+    'leumi',
+    'hapoalim',
+    'binance',
+    'coinbase'
+]
+
+URL_BRANDS = [
+    'paypal',
+    'apple',
+    'microsoft',
+    'amazon',
+    'google',
+    'netflix',
+    'facebook',
+    'instagram',
+    'whatsapp',
+    'fedex',
+    'ups',
+    'dhl',
+    'usps',
+    'royalmail',
+    'chase',
+    'wellsfargo',
+    'bankofamerica',
+    'hsbc',
+    'barclays',
+    'citibank',
+    'leumi',
+    'hapoalim',
+    'mizrahi',
+    'israelpost',
+    'bituachleumi',
+    'irs',
+    'binance',
+    'coinbase',
+    'metamask',
+    'ezpass'
+]
 
 # ---- anti-evasion normalization (detection-data/normalize.yaml) ----------
 # Keys are escaped codepoints on purpose — a table of look-alike characters

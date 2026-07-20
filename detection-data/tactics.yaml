@@ -5,8 +5,13 @@
 # Compiled into TACTIC_SIGNALS in backend/detection/_generated/taxonomy.py and
 # into frontend/detection/_generated/taxonomy.js - never edit those.
 #
-# SEED: this file currently holds only the levers the seed families reference.
-# Plan 02-03 migrates the full registry. Contract: schema/tactics.schema.json
+# The 8 levers below are the full shipping registry, transcribed verbatim from
+# fraud_taxonomy.py TACTIC_SIGNALS (plan 02-03). Weight and the EN/HE evidence
+# sentence travel WITH the lever, so nothing about a tactic stays a Python
+# literal. The 5 new levers (social_proof, reciprocity, sunk_cost, isolation,
+# love_bombing) land in plan 02-05.
+#
+# Contract: detection-data/schema/tactics.schema.json
 version: 1
 
 tactics:
@@ -30,6 +35,16 @@ tactics:
       en: 'It uses fear of loss or punishment to override your judgement.'
       he: 'זה משתמש בפחד מהפסד או עונש כדי לעקוף את שיקול הדעת שלך.'
 
+  - id: platform_switch
+    names: { en: 'move the chat off-platform', he: 'העברת השיחה לפלטפורמה אחרת' }
+    weight: 0.3
+    match:
+      - pattern: '\b((message|contact|chat with|add) me on (whatsapp|telegram|signal|viber)|(move|continue|let''?s talk) (this |our )?(chat |conversation )?(to|on) (whatsapp|telegram|signal)|my (whatsapp|telegram) (number|id) is)\b|(עבור|נמשיך|תכתוב לי) ב?(וואטסאפ|טלגרם)'
+        flags: [i]
+    evidence:
+      en: 'It pushes the conversation onto WhatsApp/Telegram — off the platform that could protect or ban them.'
+      he: 'זה דוחף את השיחה לוואטסאפ/טלגרם — הרחק מהפלטפורמה שיכולה להגן עליך או לחסום אותם.'
+
   - id: reward
     names: { en: 'unearned reward', he: 'פיתוי בפרס' }
     weight: 0.2
@@ -40,6 +55,16 @@ tactics:
       en: 'It dangles a reward you never earned to draw you in.'
       he: 'זה מנופף בפרס שמעולם לא הרווחת כדי למשוך אותך.'
 
+  - id: scarcity
+    names: { en: 'manufactured scarcity', he: 'מחסור מלאכותי' }
+    weight: 0.18
+    match:
+      - pattern: '\b(limited (time|offer|slots)|only \d+ left|exclusive|selected|lucky (winner|few)|while stocks last)\b'
+        flags: [i]
+    evidence:
+      en: 'It manufactures scarcity to rush your decision.'
+      he: 'זה ממציא מחסור כדי לזרז את ההחלטה שלך.'
+
   - id: secrecy
     names: { en: 'enforced secrecy', he: 'סודיות' }
     weight: 0.3
@@ -49,6 +74,16 @@ tactics:
     evidence:
       en: 'It tells you to keep it secret and stay isolated — so no one warns you.'
       he: 'זה אומר לך לשמור בסוד ולהישאר מבודד — כדי שאף אחד לא יזהיר אותך.'
+
+  - id: trust_build
+    names: { en: 'false intimacy / trust building', he: 'בניית אמון מזויף' }
+    weight: 0.18
+    match:
+      - pattern: '\b(i love you|my dear|soulmate|god ?bless|dear (beloved|friend)|trust me|we have a connection)\b'
+        flags: [i]
+    evidence:
+      en: 'It builds false intimacy or trust before the ask.'
+      he: 'זה בונה אינטימיות או אמון מזויפים לפני הבקשה.'
 
   - id: urgency
     names: { en: 'urgency pressure', he: 'דחיפות' }
