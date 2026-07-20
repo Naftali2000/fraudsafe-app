@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fraudsafe.app/detection-data/schema/tactics.schema.json",
+  "title": "FraudSafe SSOT — tactic-levers registry",
+  "description": "Draft 2020-12 contract for detection-data/tactics.yaml (the social-engineering levers families reference by id). Mirrors backend/detection/fraud_taxonomy.py TACTIC_SIGNALS as a bilingual superset. 'supersedes' dangling-ref resolution and regex portability are enforced at compile time (tools/compile_detection.py). See detection-data/README.md.",
+  "type": "object",
+  "required": ["tactics"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "tactics": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/tactic" }
+    }
+  },
+  "$defs": {
+    "bilingual": {
+      "type": "object",
+      "description": "en required; he required and non-empty (bilingual-completeness gate, D-08).",
+      "required": ["en", "he"],
+      "additionalProperties": false,
+      "properties": {
+        "en": { "type": "string", "minLength": 1 },
+        "he": { "type": "string", "minLength": 1 }
+      }
+    },
+    "idref": {
+      "type": "string",
+      "pattern": "^[a-z0-9_:]+$"
+    },
+    "match": {
+      "type": "object",
+      "required": ["pattern"],
+      "additionalProperties": false,
+      "properties": {
+        "pattern": { "type": "string", "minLength": 1 },
+        "flags": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["i", "m", "s", "x", "u"] }
+        },
+        "target": { "type": "string", "enum": ["raw", "normalized"] }
+      }
+    },
+    "tactic": {
+      "type": "object",
+      "required": ["id", "names", "weight", "match", "evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "names": { "$ref": "#/$defs/bilingual" },
+        "weight": { "type": "number", "minimum": 0, "maximum": 1 },
+        "arc_level": {
+          "type": "boolean",
+          "description": "True = primary in conversation.py (multi-message arc); weak single-message fallback."
+        },
+        "match": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/match" }
+        },
+        "supersedes": {
+          "type": "array",
+          "description": "Tactic ids this one absorbs to avoid double-counting in noisy-OR fusion (e.g. isolation supersedes secrecy).",
+          "items": { "$ref": "#/$defs/idref" }
+        },
+        "evidence": { "$ref": "#/$defs/bilingual" }
+      }
+    }
+  }
+}

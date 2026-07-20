@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fraudsafe.app/detection-data/schema/normalize.schema.json",
+  "title": "FraudSafe SSOT — normalization tables",
+  "description": "Draft 2020-12 contract for detection-data/normalize.yaml (the anti-evasion de-obfuscation tables shared by both runtimes, so backend/detection/normalize.py and the compiled JS engine build identical maps). Each table maps a source string to its canonical replacement (a string — possibly empty, e.g. invisible/zero-width chars map to '') or to a list of source strings that all fold to a canonical form. See detection-data/README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "homoglyph": { "$ref": "#/$defs/table" },
+    "invisible": { "$ref": "#/$defs/table" },
+    "leet": { "$ref": "#/$defs/table" },
+    "hebrew_final_form": { "$ref": "#/$defs/table" },
+    "translit": { "$ref": "#/$defs/table" }
+  },
+  "$defs": {
+    "table": {
+      "type": "object",
+      "description": "Mapping of source string -> canonical replacement string (may be empty), or -> a list of variant strings that all canonicalize to the key.",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string" },
+          { "type": "array", "items": { "type": "string" } }
+        ]
+      }
+    }
+  }
+}

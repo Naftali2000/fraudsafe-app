@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fraudsafe.app/detection-data/schema/taxonomy.schema.json",
+  "title": "FraudSafe SSOT — fraud-family taxonomy",
+  "description": "Draft 2020-12 contract for detection-data/taxonomy.yaml (the unified fraud families). Enums are derived from the shipping engine, not invented: 'category' mirrors backend/detection/fraud_taxonomy.py CATEGORIES and 'channels' mirrors the extended backend.schema.Channel Literal. Referential integrity (tactics/indicators/action refs resolve), full bilingual completeness, examples provenance, and Python-re vs JS-RegExp regex portability are additionally enforced at compile time by tools/compile_detection.py — they cannot all be expressed in pure JSON-Schema. See detection-data/README.md.",
+  "type": "object",
+  "required": ["version", "families"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "families": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/family" }
+    }
+  },
+  "$defs": {
+    "bilingual": {
+      "type": "object",
+      "description": "en is required; he is required and non-empty to structurally enforce the bilingual-completeness gate (D-08).",
+      "required": ["en", "he"],
+      "additionalProperties": false,
+      "properties": {
+        "en": { "type": "string", "minLength": 1 },
+        "he": { "type": "string", "minLength": 1 }
+      }
+    },
+    "idref": {
+      "type": "string",
+      "description": "Reference to a tactic/indicator id. Bare snake_case or colon-namespaced (e.g. sunk_cost, tactic:platform_switch, payment:p2p_app).",
+      "pattern": "^[a-z0-9_:]+$"
+    },
+    "match": {
+      "type": "object",
+      "required": ["pattern"],
+      "additionalProperties": false,
+      "properties": {
+        "pattern": { "type": "string", "minLength": 1 },
+        "flags": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["i", "m", "s", "x", "u"] }
+        },
+        "target": { "type": "string", "enum": ["raw", "normalized"] }
+      }
+    },
+    "example": {
+      "type": "object",
+      "required": ["lang", "text", "provenance"],
+      "additionalProperties": false,
+      "properties": {
+        "lang": { "type": "string", "enum": ["en", "he"] },
+        "text": { "type": "string", "minLength": 1 },
+        "provenance": { "type": "string", "enum": ["verbatim", "reconstructed"] },
+        "source": { "type": "string" }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "note": { "type": "string" },
+        "add_match": { "type": "array", "items": { "$ref": "#/$defs/match" } },
+        "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } }
+      }
+    },
+    "family": {
+      "type": "object",
+      "required": [
+        "id",
+        "names",
+        "category",
+        "channels",
+        "base_weight",
+        "action",
+        "evidence",
+        "match"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable snake_case slug used in verdicts, telemetry and learned weights.",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "names": { "$ref": "#/$defs/bilingual" },
+        "category": {
+          "type": "string",
+          "description": "Must equal one of fraud_taxonomy.py CATEGORIES (asserted by tests/test_schema_contracts.py).",
+          "enum": [
+            "account_takeover",
+            "advance_fee",
+            "crypto",
+            "deception",
+            "employment",
+            "extortion",
+            "impersonation",
+            "investment",
+            "malware",
+            "marketplace",
+            "romance"
+          ]
+        },
+        "subcategory": { "type": "string" },
+        "regions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["global", "IL", "US", "UK", "EU"] }
+        },
+        "era": {
+          "type": "object",
+          "required": ["first_seen", "active"],
+          "additionalProperties": false,
+          "properties": {
+            "first_seen": { "type": "integer", "minimum": 1980 },
+            "active": { "type": "boolean" }
+          }
+        },
+        "channels": {
+          "type": "array",
+          "description": "Superset must cover the extended backend.schema.Channel (asserted by the contract test).",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "text",
+              "email",
+              "url",
+              "call",
+              "social",
+              "image",
+              "dm",
+              "web",
+              "physical"
+            ]
+          }
+        },
+        "risk_tier": {
+          "type": "string",
+          "description": "Advisory authoring/eval label only — the runtime decision stays in the orchestrator via calibration.yaml, never baked into a family.",
+          "enum": ["safe", "caution", "danger"]
+        },
+        "base_weight": { "type": "number", "minimum": 0, "maximum": 1 },
+        "tactics": { "type": "array", "items": { "$ref": "#/$defs/idref" } },
+        "indicators": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "rails": { "type": "array", "items": { "$ref": "#/$defs/idref" } },
+            "url": { "type": "array", "items": { "$ref": "#/$defs/idref" } },
+            "linguistic": { "type": "array", "items": { "$ref": "#/$defs/idref" } }
+          }
+        },
+        "match": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/match" }
+        },
+        "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } },
+        "variants": { "type": "array", "items": { "$ref": "#/$defs/variant" } },
+        "aliases": { "type": "array", "items": { "type": "string" } },
+        "action": {
+          "type": "string",
+          "description": "Recommended-action key; referential integrity (resolves to a known action) is checked at compile time.",
+          "minLength": 1
+        },
+        "evidence": { "$ref": "#/$defs/bilingual" }
+      }
+    }
+  }
+}
