@@ -90,7 +90,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [x] 03-04-PLAN.md — Orchestrator: score() seam + read calibration + stamp versions + honesty gate [CALIB-02 complete; CALIB-01 runtime-load half — fit is 03-08]
   - [x] 03-05-PLAN.md — Operator review + export CLI (tools/review_queue.py: queue -> human confirm -> corpus; PII re-scrub at export; local, no HTTP surface). LEARN-01 COMPLETE (ingress 03-02 + export 03-05); CALIB-05 export path [LEARN-01, CALIB-05]
   - [x] 03-06-PLAN.md — Hebrew kept as-is (~64: 35 benign / 29 scam); "train as we go" capture-driven growth documented in corpus.py; HE FPR budget verified holding at n=35 (measured 0.12 margin below caution — no fit-insurance buffer needed) [CALIB-05 HE half; fit is 03-08]
-  - [ ] 03-07-PLAN.md — EN corpus growth via licensed-dataset ingestion (-> >=500 total) [CALIB-05]
+  - [x] 03-07-PLAN.md — EN corpus growth: stdlib ingest CLI (suggest→human-confirm→export) + 249 human-confirmed Mendeley cases + 46 curated EN hard-negatives (recruiter/finance FP class) → corpus 265→560 (>=500 GREEN); CC BY 4.0 attribution (NOTICE + LANDSCAPE.md §7); budget held (EN FPR 0/238, HE 0/35, crit 67/67 & 15/15) [CALIB-05 corpus half — fit is 03-08]
   - [ ] 03-08-PLAN.md — Fit + validate budget + behavioural-diff + CI drift gate [CALIB-01, CALIB-05]
 
 ### Phase 3.1: App UX & Detection-Context Makeover (INSERTED)
