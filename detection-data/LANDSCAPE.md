@@ -234,6 +234,15 @@ Honesty rules that govern the ingest (see `NOTICE` and `tools/ingest_dataset.py`
   licensing — FraudSafe is a for-profit product, so only directly-verified CC BY
   4.0 sources are committed.
 
+**Committed in 03-07:** 249 human-confirmed **Mendeley** cases (86 benign
+hard-negatives + 163 real scam messages, `provenance="dataset:mendeley"`), taking
+the corpus to 560 total (EN 496 / HE 64). The operator confirmed the labels from
+Mendeley's own human annotations; 91 real smishing rows the engine currently
+misses were deliberately NOT added (adding undetected scams would breach the recall
+budget — they become detection-gap work, not ground truth). UCI SMS Spam remains
+available via `py tools/ingest_dataset.py fetch-uci`, but no UCI cases were exported
+this round.
+
 ---
 
 *DATA-06 coverage map for the FraudSafe Comprehensive Single-Source Fraud Knowledge Engine (Phase 2).*
