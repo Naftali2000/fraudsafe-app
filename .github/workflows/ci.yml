@@ -1,12 +1,20 @@
 name: FraudSafe CI
 
+# Four independently-named jobs so each surfaces as its own GitHub status check
+# the maintainer can mark "required" (see docs/branch-protection.md). Because a
+# *missing* required check also blocks a merge, deleting a gate here can no
+# longer silently drop enforcement (Pitfall 14). No failure-swallowing construct
+# is used on any job: a failing gate fails its check, and the audit job's verdict
+# is the exit code of tests/audit_deps.py (D-06).
+
 on:
   push:
     branches: [ master, main ]
   pull_request:
 
 jobs:
-  test:
+  detection-tests:
+    name: "Detection & security tests"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,13 +30,56 @@ jobs:
       - name: Run detection + security tests (blocks merge on failure)
         run: python tests/test_detection.py
 
+  eval-harness:
+    name: "Eval harness — FPR & per-language recall budgets"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
       - name: Evaluation harness — enforce precision/recall/false-positive budget
         run: python tests/eval_harness.py
+
+  verdict-quality:
+    name: "Verdict quality gate"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
 
       - name: Verdict text quality gate — reading level, no jargon, imperative
         run: python tests/test_verdict_quality.py
 
-      - name: Audit dependencies for known CVEs
-        run: |
-          pip install pip-audit
-          pip-audit -r requirements.txt || true   # report; don't hard-fail the build yet
+  dependency-audit:
+    name: "Dependency audit (HIGH/CRITICAL CVEs)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install pip-audit
+        run: pip install pip-audit
+
+      - name: Audit dependencies — fail on HIGH/CRITICAL CVEs (fail closed on unknowns)
+        run: python tests/audit_deps.py
