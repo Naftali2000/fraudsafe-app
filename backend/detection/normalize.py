@@ -9,33 +9,30 @@ Scammers dodge keyword/regex detection by obfuscating text:
 `for_matching()` returns a de-obfuscated copy of the text. The engine searches
 BOTH the original and this copy, so de-obfuscation can only ADD detections
 (catch evasion) and never removes a legitimate one.
+
+SINGLE SOURCE (Phase 2, DATA-05): the three lookup tables below are no longer
+written here. They are authored once in `detection-data/normalize.yaml` and
+compiled by `tools/compile_detection.py` into BOTH this Python module's import
+and `frontend/detection/_generated/taxonomy.js`. That matters because an evasion
+the server de-obfuscates but the on-device engine does not is a scam that gets
+through on the phone — and hand-maintained twin tables always drift eventually.
+Adding a homoglyph now means editing the YAML and re-running the compiler; CI
+fails the build if the generated artifacts are stale.
 """
 from __future__ import annotations
 
 import re
 import unicodedata
 
-# Invisible / formatting characters used to break up words or reverse display
-# order (bidi RTL-override tricks that hide a real domain/extension).
-_INVISIBLE = dict.fromkeys(
-    [0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD, 0x180E, 0x200E, 0x200F,
-     0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069], None)
-
-# Look-alike letters -> Latin (extends the URL homoglyph set to full text).
-_HOMOGLYPH = {
-    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x",
-    "к": "k", "і": "i", "ј": "j", "ѕ": "s", "ԁ": "d", "һ": "h", "ӏ": "l", "ь": "b",
-    "α": "a", "ο": "o", "ρ": "p", "ν": "v", "ι": "i", "τ": "t", "μ": "u",
-    "ⅼ": "l", "ⅰ": "i", "ѵ": "v", "ԛ": "q", "ԝ": "w",
-    # uppercase look-alikes
-    "А": "A", "Е": "E", "О": "O", "Р": "P", "С": "C", "У": "Y", "Х": "X",
-    "К": "K", "І": "I", "Ј": "J", "Ѕ": "S", "Н": "H", "В": "B", "М": "M", "Т": "T",
-    "Α": "A", "Ο": "O", "Ρ": "P", "Ν": "N", "Τ": "T", "Ε": "E", "Κ": "K",
-}
-
-# Conservative leet map (letters commonly substituted by scammers).
-_LEET = {"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b",
-         "@": "a", "$": "s"}
+# Compiled from detection-data/normalize.yaml — see the module docstring.
+#   HOMOGLYPH  look-alike letters -> Latin (extends the URL homoglyph set to full text)
+#   INVISIBLE  str.translate() map: zero-width and bidi-override codepoints -> None
+#   LEET       conservative leetspeak map (letters commonly substituted by scammers)
+from ._generated.taxonomy import (  # noqa: E402  (data import, not a cycle)
+    HOMOGLYPH as _HOMOGLYPH,
+    INVISIBLE as _INVISIBLE,
+    LEET as _LEET,
+)
 
 
 def strip_invisibles(text: str) -> str:

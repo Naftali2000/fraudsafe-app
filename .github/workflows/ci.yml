@@ -1,6 +1,6 @@
 name: FraudSafe CI
 
-# Four independently-named jobs so each surfaces as its own GitHub status check
+# Five independently-named jobs so each surfaces as its own GitHub status check
 # the maintainer can mark "required" (see docs/branch-protection.md). Because a
 # *missing* required check also blocks a merge, deleting a gate here can no
 # longer silently drop enforcement (Pitfall 14). No failure-swallowing construct
@@ -83,3 +83,46 @@ jobs:
 
       - name: Audit dependencies — fail on HIGH/CRITICAL CVEs (fail closed on unknowns)
         run: python tests/audit_deps.py
+
+  detection-data-drift:
+    name: "Detection-data drift gate (SSOT ↔ generated)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Recompile the detection-data SSOT
+        run: python tools/compile_detection.py
+
+      # The gate itself (DATA-03). The compiler is deterministic, so a difference
+      # here means exactly one of two things: someone hand-edited a generated
+      # file, or someone changed detection-data/*.yaml without recompiling. Both
+      # are the Python-vs-JS drift this whole directory exists to prevent, and
+      # both are a red build. `--intent-to-add` first so a NEWLY emitted artifact
+      # that was never committed is visible to `git diff` (untracked files are
+      # invisible to it otherwise, which would silently pass the gate).
+      - name: Fail if the generated artifacts differ from a fresh compile
+        run: |
+          git add --intent-to-add backend/detection/_generated frontend/detection/_generated
+          git diff --exit-code --stat backend/detection/_generated frontend/detection/_generated
+
+      # Structural + numeric parity in a real JS engine: every emitted pattern
+      # constructs as a RegExp, and ids/weights match the manifest the Python
+      # side was emitted from.
+      - name: Verify the generated JS artifact
+        run: node tools/check_js_artifact.mjs
+
+      - name: Compiler gate tests (integrity, bilingual, provenance, portability)
+        run: python tests/test_compiler.py
