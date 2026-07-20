@@ -224,6 +224,29 @@
       ]
     },
     {
+      "id": "financial_sextortion_minor",
+      "base_weight": 0.55,
+      "action": "crisis:sextortion_minor",
+      "patterns_py": [
+        "\\bi (have|got|hold)\\b.{0,20}\\byour\\b.{0,20}\\b(photos?|pics?|pictures?|images?|nudes?|videos?|screenshots?)\\b.{0,90}(?:\\b(pay|cash ?app|venmo|zelle|paypal|gift ?cards?|steam cards?|bitcoin|btc|crypto)\\b|[$£€₪]\\s?\\d).{0,90}\\b(school|classmates?|followers|principal|your teacher|your mom|your mum|your dad|your parents|everyone you know)\\b",
+        "\\b(pay|send)\\b.{0,15}(?:[$£€₪]\\s?\\d|\\d+\\s?(dollars|usd|shekels)).{0,60}\\b(or|otherwise|before) i('?ll| will)? (send|post|leak|share|expose|spread|drop)\\b.{0,60}\\b(school|classmates?|followers|principal|your teacher|your mom|your mum|your dad|your parents|everyone you know)\\b",
+        "(יש לי|יש לנו|השגתי|שמרתי|צילמתי).{0,25}(התמונות|תמונות|התמונה|תמונה|הסרטון|סרטון|הצילומים).{0,20}שלך.{0,80}(תשלם|שלם|תעביר|העבר|₪|שקלים|ביטקוין).{0,90}(בית הספר|בית ספר|הכיתה|החברים שלך|העוקבים שלך|ההורים שלך|אמא שלך|אבא שלך|כל מי שאתה מכיר)",
+        "(תשלם|שלם|תעביר|העבר).{0,60}(או ש|אחרת).{0,20}(אשלח|ישלח|שולח|נשלח|אפרסם|מפרסם|אעלה|מעלה).{0,60}(בית הספר|בית ספר|הכיתה|החברים שלך|העוקבים שלך|ההורים שלך|אמא שלך|אבא שלך)"
+      ],
+      "patterns_js": [
+        "\\bi (have|got|hold)\\b.{0,20}\\byour\\b.{0,20}\\b(photos?|pics?|pictures?|images?|nudes?|videos?|screenshots?)\\b.{0,90}(?:\\b(pay|cash ?app|venmo|zelle|paypal|gift ?cards?|steam cards?|bitcoin|btc|crypto)\\b|[$£€₪]\\s?\\d).{0,90}\\b(school|classmates?|followers|principal|your teacher|your mom|your mum|your dad|your parents|everyone you know)\\b",
+        "\\b(pay|send)\\b.{0,15}(?:[$£€₪]\\s?\\d|\\d+\\s?(dollars|usd|shekels)).{0,60}\\b(or|otherwise|before) i('?ll| will)? (send|post|leak|share|expose|spread|drop)\\b.{0,60}\\b(school|classmates?|followers|principal|your teacher|your mom|your mum|your dad|your parents|everyone you know)\\b",
+        "(יש לי|יש לנו|השגתי|שמרתי|צילמתי).{0,25}(התמונות|תמונות|התמונה|תמונה|הסרטון|סרטון|הצילומים).{0,20}שלך.{0,80}(תשלם|שלם|תעביר|העבר|₪|שקלים|ביטקוין).{0,90}(בית הספר|בית ספר|הכיתה|החברים שלך|העוקבים שלך|ההורים שלך|אמא שלך|אבא שלך|כל מי שאתה מכיר)",
+        "(תשלם|שלם|תעביר|העבר).{0,60}(או ש|אחרת).{0,20}(אשלח|ישלח|שולח|נשלח|אפרסם|מפרסם|אעלה|מעלה).{0,60}(בית הספר|בית ספר|הכיתה|החברים שלך|העוקבים שלך|ההורים שלך|אמא שלך|אבא שלך)"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
       "id": "gov_impersonation_tax",
       "base_weight": 0.48,
       "action": "impersonation:government",

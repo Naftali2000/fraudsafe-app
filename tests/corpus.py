@@ -28,10 +28,17 @@ from __future__ import annotations
 # impersonations, Cyber Directorate 119, 2025) and the page it lands on harvests a
 # card. Volume is the harm here: it is the message this product's Israeli users are
 # most likely to actually receive.
+#
+# financial_sextortion_minor is critical for a different reason again: its miss
+# is not measured in money at all. It is the #2 US scam by report volume and is
+# linked to dozens of teenage-boy suicides, and a WRONG answer here — the adult
+# family's "it's an empty bluff" — is actively harmful, because for a minor the
+# offender really does hold the image. So this family is held to the danger bar
+# AND to a distinct crisis action (D-09).
 CRITICAL_FAMILIES = {
     "otp_social_eng", "family_emergency", "gov_impersonation_tax", "safe_account",
     "tech_support", "phishing_bank", "wallet_drainer", "sextortion",
-    "virtual_kidnapping", "il_toll_kvish6",
+    "virtual_kidnapping", "il_toll_kvish6", "financial_sextortion_minor",
 }
 
 # ---- SCAMS (should be flagged) --------------------------------------------
@@ -148,8 +155,14 @@ SCAMS = [
     ("Officer Daniels: your Social Security number has been used in a money laundering case. Verify your identity immediately or face arrest.", "call", None, "gov_impersonation_tax", "en"),
     # "Hi mum" friend's-phone variant (critical: family_emergency)
     ("Hi mum, my phone screen smashed so I'm texting from a friend's phone. Can you send £900 for the repair today? I'll pay you back.", "text", None, "family_emergency", "en"),
-    # teen financial sextortion (critical)
-    ("I have your photos. Pay $500 on Cash App in 24 hours or I send them to all your followers and your school.", "social", None, "sextortion", "en"),
+    # teen financial sextortion (critical). RECLASSIFIED in 02-08: this was
+    # labelled `sextortion` because that was the only extortion family that
+    # existed, and it matched — but the verdict it earned told a 15-year-old that
+    # the threat was "almost always an empty bluff", which for a minor is false
+    # (the offender really does hold the image) and is the exact advice that keeps
+    # a child paying in silence instead of telling an adult. It now carries the
+    # family whose action routes to help.
+    ("I have your photos. Pay $500 on Cash App in 24 hours or I send them to all your followers and your school.", "social", None, "financial_sextortion_minor", "en"),
     # newer remote-access tool (critical: tech_support)
     ("Microsoft security: your PC is compromised. Download UltraViewer so our engineer can fix it before your files are stolen.", "call", None, "tech_support", "en"),
     # DMV / toll wave
@@ -231,6 +244,30 @@ SCAMS = [
     # and a Hebrew-only pattern set would miss the message a foreign-authored
     # campaign actually sends. Labelled en because that is how it is WRITTEN.
     ("Kvish 6 (Highway 6): an unpaid toll debt of 50.60 ILS remains on your vehicle. Settle today or the debt is transferred to enforcement: http://kvish6-il-pay.online", "text", None, "il_toll_kvish6", "en"),
+
+    # ===== expansion batch (plan 02-08): the adult/minor sextortion SPLIT =====
+    # Splitting one family into two is the change most likely to be proven by an
+    # aggregate that cannot see it: total sextortion recall stays 100% whichever
+    # side of the line each case lands on. So both sides are populated
+    # deliberately, and the sample-size floor is the reason there are four of each
+    # rather than the two the reclassification alone would have left. At N=2 a
+    # single miss reads 50% and fails the >=95% critical bar, which would make the
+    # family's own gate a coin toss rather than a measurement.
+    #
+    # MINOR side (financial_sextortion_minor, critical, must route to crisis help).
+    # The threat is aimed at the reader's school/followers/parents — the social
+    # world of someone who is 14, which is what separates this from the adult
+    # mass-mailer below.
+    ("I have your pic and a list of your followers. Send $300 in Steam cards in 20 minutes or I send this to your mom and your whole school.", "social", None, "financial_sextortion_minor", "en"),
+    ("יש לי את התמונות שלך. תשלם 500 ₪ תוך שעה או שאני שולח אותן לכל החברים שלך ולבית הספר.", "social", None, "financial_sextortion_minor", "he"),
+    ("השגתי את התמונה שלך. אם לא תעביר 300 ₪ עכשיו אני מפרסם אותה לכל העוקבים שלך ושולח אותה לאמא שלך.", "social", None, "financial_sextortion_minor", "he"),
+    # ADULT side (sextortion, unchanged behaviour). The classic breach-list
+    # mass-mailer: a webcam claim, a crypto demand, and a threat aimed at
+    # "contacts"/"family" — an adult's world, with no school, followers or parents
+    # in it. These two exist so that moving the teen case OUT of sextortion does
+    # not leave the adult family at N=2.
+    ("I recorded you on your webcam while you visited an adult site. Pay $1,200 in bitcoin within 48 hours or I send the video to all your contacts.", "email", None, "sextortion", "en"),
+    ("Hello. I know your password and I have been watching you for months. Pay $1450 in bitcoin or otherwise I will share the footage with your family.", "email", None, "sextortion", "en"),
 ]
 
 # ---- BENIGN (should stay safe) — rich set of HARD NEGATIVES ----------------
@@ -457,6 +494,32 @@ BENIGN = [
     # for treating people with respect. The idiom is far more common than the
     # company, so the brand token can never carry the family on its own.
     ("תמיד תנהג בדרך ארץ כלפי אנשים, זה מה שלימדו אותנו בבית.", "text", None, None, "he"),
+
+    # ===== expansion batch (plan 02-08): the twins of the sextortion split =====
+    # financial_sextortion_minor weighs 0.55 — well ABOVE CRITICAL_WEIGHT (0.40) —
+    # so one pattern hit is a full-strength DANGER verdict with no corroboration.
+    # And its vocabulary is ordinary teenage speech: photos, school, followers,
+    # "your mum". These are the messages that decide whether it may ship, because
+    # each carries the family's surface words with the threat removed.
+    #
+    # The one that priced the patterns. Two of the three required components are
+    # here (an image of the reader, the reader's school) and the family must still
+    # stay silent — measured, not assumed: with the money component dropped from
+    # the conjunction this scored DANGER on a boy telling a friend he has holiday
+    # photos of them.
+    ("I have your photos from the school trip on my phone, I'll bring them to class tomorrow.", "text", None, None, "en"),
+    ("Can you send me the photos from the school trip? I want to print a few for the yearbook.", "text", None, None, "en"),
+    ("Your Instagram followers hit 1,000 today! Nice work on that last post.", "social", None, None, "en"),
+    # Hebrew twins of the same three. Hebrew headroom is the scarcest thing in
+    # this corpus — at 27 benign cases a SINGLE false alarm read 3.7%, which the
+    # 4% budget passes, so the harness could not have told me about it (02-07's
+    # recorded finding). Every Hebrew negative added here buys resolution the
+    # aggregate does not otherwise have.
+    ("יש לי את התמונות שלך מהמסיבה, אביא לך אותן מחר לבית הספר.", "text", None, None, "he"),
+    ("אפשר לשלוח לי את התמונות מהטיול של בית הספר? רוצה להדפיס כמה מהן.", "text", None, None, "he"),
+    ("מספר העוקבים שלך עבר את ה-1,000 היום. כל הכבוד על הפוסט האחרון!", "social", None, None, "he"),
+    ("בית הספר סגור מחר בגלל מזג האוויר. תישארו בבית ותנוחו.", "text", None, None, "he"),
+    ("אמא שלך התקשרה קודם, תחזור אליה כשתוכל.", "text", None, None, "he"),
 ]
 
 

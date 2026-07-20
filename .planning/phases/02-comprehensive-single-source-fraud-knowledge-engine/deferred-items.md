@@ -141,3 +141,32 @@ dedicated follow-up task; **not** fixed inside the plan that found them.
 - **Recommended follow-up:** Phase 3 — a general "an all-links-trusted `.il` message damps IL
   impersonation families by N" rule, priced against the larger corpus, with this case added as a
   benign hard negative at the same time.
+
+## D-ITEM-8 — adult `sextortion` has NO Hebrew patterns, so a Hebrew webcam bluff is missed
+
+- **Found during:** Plan 02-08, Task 1 — while mutation-testing the adult/minor split. A mutation
+  that widened the Hebrew youth-audience list to include `אנשי הקשר` ("contacts") SURVIVED,
+  because there was no Hebrew adult-extortion case anywhere in the repo to notice.
+- **What:** `sextortion`'s single `match` pattern is English-only
+  (`i (have|recorded|filmed) …`, `pay … bitcoin …`). A textbook Hebrew mass-mailer —
+  `"יש לי את הסרטון שלך מהמצלמה. תשלם 5,000 ₪ בביטקוין או שאני שולח אותו לכל אנשי הקשר שלך."` —
+  scores **SAFE, 0.000, zero signals**. A second phrasing
+  (`"צילמתי אותך דרך המצלמה…"`) reaches DANGER but only by classifying as `family_emergency`,
+  which is D-ITEM-4's wrong-label shape again.
+- **Not caused by this plan:** `sextortion` shipped English-only long before 02-08; this plan added
+  the *minor* family and left the adult family's patterns untouched (proven byte-identical
+  per-case). The mutation surfaced the gap, it did not create it.
+- **Why deferred:** adding Hebrew patterns to a 0.50-weight critical family is a new detection
+  surface, not a corpus edit — it needs its own benign twins priced against the Hebrew slice, and
+  Hebrew headroom is the scarcest resource in this corpus (32 benign cases after this plan). D-02
+  reserves that work for the wave that can measure it. Adding it here would also mean shipping a
+  Hebrew critical-family pattern with no Hebrew negative to hold it, which is exactly the trade
+  the false-positive budget exists to refuse.
+- **Deliberately NOT added to `tests/corpus.py`:** a Hebrew adult-sextortion SCAM case would be a
+  guaranteed `sextortion` HE recall miss (0/1 = 0%), turning this plan's harness red for a gap it
+  did not cause. It is asserted instead inside
+  `test_adult_webcam_sextortion_is_not_swallowed_by_the_minor_family`, which pins only the
+  attribution question this plan is responsible for.
+- **Recommended follow-up:** Phase 3 — give `sextortion` Hebrew patterns (webcam/recording claim +
+  crypto demand + exposure threat, as a conjunction), add the two messages above as HE scam cases
+  and a benign twin, and re-measure the Hebrew slice.

@@ -505,6 +505,69 @@ FAMILIES = [
         'explain_he': "מישהו טוען שהוא קרוב משפחה בצרה מ'מספר חדש' שזקוק לכסף מהר ובסתר. התקשר לבן המשפחה במספר האמיתי שלו כדי לבדוק."
     },
     {
+        'id': 'financial_sextortion_minor',
+        'name': 'Sextortion of a child or teenager',
+        'name_he': 'סחיטה מינית של ילד או נער',
+        'category': 'extortion',
+        'subcategory': 'child_safety',
+        'regions': ['global'],
+        'era': (2022, True),
+        'channels': ['social', 'dm'],
+        'risk_tier': 'danger',
+        'base_weight': 0.55,
+        'patterns': [
+            r"\bi (have|got|hold)\b.{0,20}\byour\b.{0,20}\b(photos?|pics?|pictures?|images?|nudes?|videos?|screenshots?)\b.{0,90}(?:\b(pay|cash ?app|venmo|zelle|paypal|gift ?cards?|steam cards?|bitcoin|btc|crypto)\b|[$£€₪]\s?\d).{0,90}\b(school|classmates?|followers|principal|your teacher|your mom|your mum|your dad|your parents|everyone you know)\b",
+            r"\b(pay|send)\b.{0,15}(?:[$£€₪]\s?\d|\d+\s?(dollars|usd|shekels)).{0,60}\b(or|otherwise|before) i('?ll| will)? (send|post|leak|share|expose|spread|drop)\b.{0,60}\b(school|classmates?|followers|principal|your teacher|your mom|your mum|your dad|your parents|everyone you know)\b",
+            '(יש לי|יש לנו|השגתי|שמרתי|צילמתי).{0,25}(התמונות|תמונות|התמונה|תמונה|הסרטון|סרטון|הצילומים).{0,20}שלך.{0,80}(תשלם|שלם|תעביר|העבר|₪|שקלים|ביטקוין).{0,90}(בית הספר|בית ספר|הכיתה|החברים שלך|העוקבים שלך|ההורים שלך|אמא שלך|אבא שלך|כל מי שאתה מכיר)',
+            '(תשלם|שלם|תעביר|העבר).{0,60}(או ש|אחרת).{0,20}(אשלח|ישלח|שולח|נשלח|אפרסם|מפרסם|אעלה|מעלה).{0,60}(בית הספר|בית ספר|הכיתה|החברים שלך|העוקבים שלך|ההורים שלך|אמא שלך|אבא שלך)'
+        ],
+        'match': [
+            {
+                'pattern': r"\bi (have|got|hold)\b.{0,20}\byour\b.{0,20}\b(photos?|pics?|pictures?|images?|nudes?|videos?|screenshots?)\b.{0,90}(?:\b(pay|cash ?app|venmo|zelle|paypal|gift ?cards?|steam cards?|bitcoin|btc|crypto)\b|[$£€₪]\s?\d).{0,90}\b(school|classmates?|followers|principal|your teacher|your mom|your mum|your dad|your parents|everyone you know)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(pay|send)\b.{0,15}(?:[$£€₪]\s?\d|\d+\s?(dollars|usd|shekels)).{0,60}\b(or|otherwise|before) i('?ll| will)? (send|post|leak|share|expose|spread|drop)\b.{0,60}\b(school|classmates?|followers|principal|your teacher|your mom|your mum|your dad|your parents|everyone you know)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': '(יש לי|יש לנו|השגתי|שמרתי|צילמתי).{0,25}(התמונות|תמונות|התמונה|תמונה|הסרטון|סרטון|הצילומים).{0,20}שלך.{0,80}(תשלם|שלם|תעביר|העבר|₪|שקלים|ביטקוין).{0,90}(בית הספר|בית ספר|הכיתה|החברים שלך|העוקבים שלך|ההורים שלך|אמא שלך|אבא שלך|כל מי שאתה מכיר)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': '(תשלם|שלם|תעביר|העבר).{0,60}(או ש|אחרת).{0,20}(אשלח|ישלח|שולח|נשלח|אפרסם|מפרסם|אעלה|מעלה).{0,60}(בית הספר|בית ספר|הכיתה|החברים שלך|העוקבים שלך|ההורים שלך|אמא שלך|אבא שלך)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['p2p_app', 'gift_card', 'crypto'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['fear', 'urgency', 'secrecy'],
+        'aliases': [],
+        'examples': [
+            {
+                'lang': 'en',
+                'text': 'I have your pic and a list of your followers. Send $300 in Steam cards in 20 minutes or I send this to your mom and your whole school.',
+                'provenance': 'reconstructed',
+                'source': 'representative of documented campaigns (catalog §C2); not a capture'
+            },
+            {
+                'lang': 'he',
+                'text': 'יש לי את התמונות שלך. תשלם 500 ₪ תוך שעה או שאני שולח אותן לכל החברים שלך ולבית הספר.',
+                'provenance': 'reconstructed',
+                'source': 'representative of documented campaigns (catalog §C2); not a capture'
+            }
+        ],
+        'variants': [],
+        'action': 'crisis:sextortion_minor',
+        'explain_en': 'Someone is threatening to send a private photo of a young person to their school or friends unless money is paid. This is a crime against the child. Paying does not stop it.',
+        'explain_he': 'מישהו מאיים לשלוח תמונה פרטית של ילד או נער לבית הספר או לחברים אם לא ישולם כסף. זו עבירה נגד הילד. תשלום לא עוצר את זה.'
+    },
+    {
         'id': 'gov_impersonation_tax',
         'name': 'Tax / government impersonation',
         'name_he': 'התחזות לרשות מס או לגוף ממשלתי',

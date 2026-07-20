@@ -438,6 +438,78 @@ families:
       en: 'It threatens to expose embarrassing material unless you pay. These threats are almost always an empty bluff — don''t pay, don''t reply.'
       he: 'זה מאיים לחשוף חומר מביך אם לא תשלם. האיומים האלה כמעט תמיד בלוף ריק — אל תשלם, אל תגיב.'
 
+  # D-09 — a CHILD-SAFETY EMERGENCY, not a money scam, and the one family in this
+  # file whose whole reason to exist is that the generic `extortion` answer above
+  # is WRONG for it.
+  #
+  # The adult mass-mailer (sextortion, above) is a bluff worked off a breach dump:
+  # there is no video, so "these threats are almost always an empty bluff" is true
+  # and useful. Financial sextortion of a minor is the opposite on both counts —
+  # the offender genuinely holds an image the child was groomed into sending, and
+  # the harm is not the money. It is linked to dozens of teenage-boy suicides
+  # (NCMEC/Thorn; catalog §C2). So this family gets its own action key that routes
+  # to a trusted adult and a real child-safety report channel, and it must
+  # OUT-SCORE the adult family on a youth-context message. That is what the
+  # base_weight 0.55 (vs sextortion's 0.50) buys: on a tie the engine ranks by id
+  # ascending, where `financial_sextortion_minor` < `sextortion` would win anyway,
+  # but the weight makes the precedence a stated fact rather than an alphabetical
+  # accident.
+  #
+  # PATTERN DISCIPLINE (the 02-07 lesson, and it bites harder here): 0.55 is above
+  # CRITICAL_WEIGHT (0.40), so ONE pattern hit floors the verdict to DANGER with no
+  # corroboration at all. Every pattern below is therefore a THREE-part conjunction
+  # — an image of the reader, a money demand, and a threat to the reader's YOUTH
+  # social world — because the two-part form (image + school) matches
+  # "I have your photos from the school trip, I'll bring them tomorrow", which is a
+  # sentence teenagers actually send each other. Measured, not assumed; the benign
+  # twins are in tests/corpus.py and pinned by
+  # test_a_school_photo_request_is_never_the_minor_family.
+  - id: financial_sextortion_minor
+    names: { en: 'Sextortion of a child or teenager', he: 'סחיטה מינית של ילד או נער' }
+    category: extortion
+    subcategory: child_safety
+    regions: [global]
+    era: { first_seen: 2022, active: true }
+    channels: [social, dm]
+    risk_tier: danger
+    base_weight: 0.55
+    tactics: [fear, urgency, secrecy]
+    indicators:
+      rails: [p2p_app, gift_card, crypto]
+    match:
+      # Possession of an image OF THE READER + a money demand + a threat aimed at
+      # school/followers/parents. All three, or it does not fire.
+      - pattern: '\bi (have|got|hold)\b.{0,20}\byour\b.{0,20}\b(photos?|pics?|pictures?|images?|nudes?|videos?|screenshots?)\b.{0,90}(?:\b(pay|cash ?app|venmo|zelle|paypal|gift ?cards?|steam cards?|bitcoin|btc|crypto)\b|[$£€₪]\s?\d).{0,90}\b(school|classmates?|followers|principal|your teacher|your mom|your mum|your dad|your parents|everyone you know)\b'
+        flags: [i]
+        target: [raw, normalized]
+      # The flip, where the image is not restated: pay a sum, or it goes to the
+      # people whose opinion is a 15-year-old''s entire world.
+      - pattern: '\b(pay|send)\b.{0,15}(?:[$£€₪]\s?\d|\d+\s?(dollars|usd|shekels)).{0,60}\b(or|otherwise|before) i(''?ll| will)? (send|post|leak|share|expose|spread|drop)\b.{0,60}\b(school|classmates?|followers|principal|your teacher|your mom|your mum|your dad|your parents|everyone you know)\b'
+        flags: [i]
+        target: [raw, normalized]
+      # Hebrew. No ASCII \b anywhere near a Hebrew letter (D-07) — these are bare
+      # substrings inside a three-part conjunction, which is what carries the
+      # precision here rather than a token boundary.
+      - pattern: '(יש לי|יש לנו|השגתי|שמרתי|צילמתי).{0,25}(התמונות|תמונות|התמונה|תמונה|הסרטון|סרטון|הצילומים).{0,20}שלך.{0,80}(תשלם|שלם|תעביר|העבר|₪|שקלים|ביטקוין).{0,90}(בית הספר|בית ספר|הכיתה|החברים שלך|העוקבים שלך|ההורים שלך|אמא שלך|אבא שלך|כל מי שאתה מכיר)'
+        flags: [i]
+        target: [raw, normalized]
+      - pattern: '(תשלם|שלם|תעביר|העבר).{0,60}(או ש|אחרת).{0,20}(אשלח|ישלח|שולח|נשלח|אפרסם|מפרסם|אעלה|מעלה).{0,60}(בית הספר|בית ספר|הכיתה|החברים שלך|העוקבים שלך|ההורים שלך|אמא שלך|אבא שלך)'
+        flags: [i]
+        target: [raw, normalized]
+    examples:
+      - lang: en
+        text: 'I have your pic and a list of your followers. Send $300 in Steam cards in 20 minutes or I send this to your mom and your whole school.'
+        provenance: reconstructed
+        source: 'representative of documented campaigns (catalog §C2); not a capture'
+      - lang: he
+        text: 'יש לי את התמונות שלך. תשלם 500 ₪ תוך שעה או שאני שולח אותן לכל החברים שלך ולבית הספר.'
+        provenance: reconstructed
+        source: 'representative of documented campaigns (catalog §C2); not a capture'
+    action: 'crisis:sextortion_minor'
+    evidence:
+      en: 'Someone is threatening to send a private photo of a young person to their school or friends unless money is paid. This is a crime against the child. Paying does not stop it.'
+      he: 'מישהו מאיים לשלוח תמונה פרטית של ילד או נער לבית הספר או לחברים אם לא ישולם כסף. זו עבירה נגד הילד. תשלום לא עוצר את זה.'
+
   - id: ransomware_lure
     names: { en: 'Ransomware / malware lure', he: 'פיתיון כופרה או תוכנה זדונית' }
     category: malware

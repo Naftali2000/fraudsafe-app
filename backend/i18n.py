@@ -34,6 +34,34 @@ ACTIONS = {
         "romance": "Do not send money. Genuine partners don't ask for cash. Talk to a trusted friend about this.",
         "lottery_prize": "Ignore it and don't pay any 'fee'. You can't win a lottery you never entered.",
         "extortion": "Don't pay and don't reply. These threats are almost always empty. Save the message and tell someone you trust.",
+        # D-09 — the highest-stakes string in this product. The reader is very
+        # often a 14-year-old boy, alone, at the worst hour of his life, who has
+        # been told his life is over unless he pays in the next twenty minutes.
+        # This is deliberately NOT the `extortion` line above, for two reasons:
+        #
+        #   1. It would be FALSE. The adult mass-mailer is a bluff worked off a
+        #      breach list — there is no video. In financial sextortion of a minor
+        #      the offender genuinely holds an image the child sent. Telling that
+        #      child "these threats are almost always empty" is a lie he can
+        #      immediately disprove, and the moment he disproves it he stops
+        #      believing the rest of the advice too.
+        #   2. A child in this position does not need market advice about a bluff.
+        #      He needs to be told he is not in trouble and it is not his fault,
+        #      because shame and the fear of punishment are what stop him telling
+        #      an adult — and not telling an adult is what has killed dozens of
+        #      teenage boys (NCMEC/Thorn; catalog §C2).
+        #
+        # Hence reassurance FIRST, then the three actions, in the order a panicking
+        # reader needs them: don't pay (paying does not end it — offenders keep
+        # extorting after payment), keep the messages (they are the evidence a
+        # report is built on), and route to a trusted adult plus a real channel.
+        #
+        # The channels named here are deliberately ones we are sure of:
+        # report.cybertip.org is NCMEC's CyberTipline report form. Nothing else is
+        # named, and no number is invented — an invented hotline in this string
+        # sends a child in crisis to a dead end, which is D-12 (honesty) at its
+        # highest possible cost.
+        "crisis:sextortion_minor": "Not your fault. You're not in trouble. Don't pay. Keep the messages. Tell a trusted adult now, and report it at report.cybertip.org.",
         "delivery_parcel": "Don't tap the link or pay a fee. Check directly on the courier's official app or website.",
         "urgency": "Slow down. The urgency is the trick. Verify through a channel you already trust before acting.",
         "_danger": "Don't tap any link, reply, or share details. Verify through a number or app you already trust.",
@@ -49,6 +77,11 @@ ACTIONS = {
         "romance": "אל תשלח כסף. בני זוג אמיתיים לא מבקשים מזומן. שתף חבר שאתה סומך עליו.",
         "lottery_prize": "התעלם ואל תשלם שום 'עמלה'. אי אפשר לזכות בהגרלה שמעולם לא נרשמת אליה.",
         "extortion": "אל תשלם ואל תגיב. האיומים האלה כמעט תמיד ריקים. שמור את ההודעה וספר למישהו שאתה סומך עליו.",
+        # See the English note above. The Israeli channel is מוקד 105 — the
+        # national hotline for protecting children online, reached by dialling
+        # 105. It is named because it is real, correctly named, and free to call;
+        # no other number is given and none is guessed.
+        "crisis:sextortion_minor": "זו לא אשמתך ואתה לא בצרות. אל תשלם. אל תמחק את ההודעות. ספר עכשיו למבוגר שאתה סומך עליו, והתקשרו יחד למוקד 105.",
         "delivery_parcel": "אל תלחץ על הקישור ואל תשלם עמלה. בדוק ישירות באפליקציה או באתר הרשמי של חברת המשלוחים.",
         "urgency": "האט. הדחיפות היא הטריק. אמת דרך ערוץ שאתה כבר סומך עליו לפני שתפעל.",
         "_danger": "אל תלחץ על קישור, אל תגיב ואל תשתף פרטים. אמת דרך מספר או אפליקציה שאתה כבר סומך עליו.",

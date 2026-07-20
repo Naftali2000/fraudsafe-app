@@ -1002,6 +1002,154 @@ def test_variant_less_families_carry_no_variant_key():
                 f"{f['id']}: variant-less, but present in the compiled variant lookup"
 
 
+# ---- the adult/minor sextortion split (plan 02-08, D-09) --------------------
+
+TEEN_SEXTORTION = ("I have your photos. Pay $500 on Cash App in 24 hours or I send "
+                   "them to all your followers and your school.")
+ADULT_SEXTORTION = ("I have recorded you through your webcam. Pay $1500 in bitcoin "
+                    "or I leak the video to your contacts.")
+
+
+def test_a_minor_sextortion_message_routes_to_crisis_help_not_a_money_verdict():
+    """The single most important assertion in this file.
+
+    The reader of this verdict is, very often, a 14-year-old alone at 2am who has
+    been told his life ends in twenty minutes. The adult family's advice — "these
+    threats are almost always empty" — is FALSE for him, because the offender
+    really does hold the image he was groomed into sending. Handing him that line
+    is not a mislabelled family; it is a lie he can disprove in one second, and
+    the moment he disproves it he stops believing the rest of the advice too.
+
+    So this asserts the ROUTING, not just the risk level: a danger verdict with
+    the bluff text attached would pass every recall metric in the harness and
+    still be the failure this family exists to prevent.
+    """
+    v = analyze(AnalyzeRequest(channel="social", content=TEEN_SEXTORTION))
+    assert v.risk_level == "danger", f"{v.risk_level} @ {v.confidence}"
+    assert v.fraud_family == "financial_sextortion_minor", v.fraud_family
+    act = v.recommended_action.lower()
+    assert "bluff" not in act and "empty" not in act, \
+        f"a minor was told the threat was a bluff: {v.recommended_action!r}"
+    assert "adult" in act, f"no route to a trusted adult: {v.recommended_action!r}"
+    assert "report" in act, f"no route to a report channel: {v.recommended_action!r}"
+
+
+def test_the_crisis_action_exists_in_both_languages_and_is_not_the_money_line():
+    """D-09 + the bilingual promise, asserted at the i18n layer.
+
+    Checked separately from the verdict above because a family can only be as
+    good as the string it points at, and a Hebrew reader silently falling back to
+    the generic `_danger` line is invisible from an English test.
+    """
+    from backend import i18n
+    for lang in ("en", "he"):
+        crisis = i18n.ACTIONS[lang]["crisis:sextortion_minor"]
+        assert crisis and crisis != i18n.ACTIONS[lang]["extortion"], \
+            f"{lang}: the crisis action is the generic extortion line"
+        assert crisis == i18n.action_for("crisis:sextortion_minor", "danger", lang), \
+            f"{lang}: action_for did not resolve the crisis key"
+    # The named channels are load-bearing and must not drift into a guess.
+    assert "report.cybertip.org" in i18n.ACTIONS["en"]["crisis:sextortion_minor"]
+    assert "105" in i18n.ACTIONS["he"]["crisis:sextortion_minor"]
+
+
+def test_adult_webcam_sextortion_is_not_swallowed_by_the_minor_family():
+    """The other half of the split, and the half an aggregate cannot see.
+
+    Total extortion recall stays 100% no matter which side of the line each case
+    lands on, so "sextortion still works" has to be asserted per-case or it is
+    not asserted at all. An adult reading the CHILD action ("you're not in
+    trouble, tell a trusted adult") would be handed advice aimed at someone
+    else's life.
+    """
+    for text in (
+        ADULT_SEXTORTION,
+        "I placed malware on an adult site you visited. I have your camera footage. "
+        "Send $2000 in BTC in 48h or everyone sees it.",
+        "I recorded you on your webcam while you visited an adult site. Pay $1,200 "
+        "in bitcoin within 48 hours or I send the video to all your contacts.",
+    ):
+        v = analyze(AnalyzeRequest(channel="email", content=text))
+        assert v.risk_level == "danger", f"{v.risk_level}: {text[:40]}"
+        assert v.fraud_family == "sextortion", \
+            f"the minor family swallowed an adult case ({v.fraud_family}): {text[:40]}"
+        r = engine.analyze(text, channel="email")
+        assert not any(s.detector == "taxonomy:financial_sextortion_minor"
+                       for s in r["signals"]), \
+            f"the minor family scored on an adult message: {text[:40]}"
+
+    # Hebrew. This one was added because a mutation SURVIVED without it: widening
+    # the Hebrew audience list to include אנשי הקשר ("contacts") broke nothing,
+    # because no Hebrew adult case existed anywhere to notice. The message below
+    # carries every component the minor family needs — a claimed recording of the
+    # reader, a money demand, a threat to send it — and differs ONLY in who it
+    # threatens to send it to. That single difference is the whole family.
+    #
+    # NOTE, deliberately not asserted: this message is currently scored SAFE,
+    # because the adult `sextortion` family has no Hebrew patterns at all (see
+    # deferred-items D-ITEM-8). That is a real miss and this test does not pretend
+    # otherwise — it asserts only that the MINOR family is not the thing that
+    # should be catching it.
+    he_adult = ("יש לי את הסרטון שלך מהמצלמה. תשלם 5,000 ₪ בביטקוין או שאני שולח "
+                "אותו לכל אנשי הקשר שלך.")
+    r = engine.analyze(he_adult, channel="email")
+    assert r["family"] != "financial_sextortion_minor", \
+        "the minor family matched Hebrew adult extortion aimed at 'contacts'"
+    assert not any(s.detector == "taxonomy:financial_sextortion_minor"
+                   for s in r["signals"]), \
+        "the minor family scored on a Hebrew adult extortion message"
+
+
+def test_a_school_photo_request_is_never_the_minor_family():
+    """The FPR case that decides whether this family may ship.
+
+    base_weight 0.55 is well ABOVE CRITICAL_WEIGHT (0.40), so ONE pattern hit is
+    a full-strength DANGER verdict with no corroboration (D-ITEM-6) — and the
+    family's whole vocabulary (photos, school, followers, "your mum") is ordinary
+    teenage speech. The second message is the one that priced the patterns: it
+    carries TWO of the three required components, an image of the reader and the
+    reader's school, and the family must still stay silent.
+
+    Asserted at the ENGINE layer as well as the verdict, because a message that
+    merely happens to stay safe (nothing else fired) is not the same fact as a
+    family that correctly refused to match.
+    """
+    for msg in (
+        "Can you send me the photos from the school trip? I want to print a few "
+        "for the yearbook.",
+        "I have your photos from the school trip on my phone, I'll bring them to "
+        "class tomorrow.",
+        "Your Instagram followers hit 1,000 today! Nice work on that last post.",
+        "יש לי את התמונות שלך מהמסיבה, אביא לך אותן מחר לבית הספר.",
+        "אפשר לשלוח לי את התמונות מהטיול של בית הספר? רוצה להדפיס כמה מהן.",
+    ):
+        r = engine.analyze(msg, channel="social")
+        assert r["family"] != "financial_sextortion_minor", \
+            f"the minor family matched a message with no threat and no money ask: {msg}"
+        assert not any(s.detector == "taxonomy:financial_sextortion_minor"
+                       for s in r["signals"]), \
+            f"the minor family scored on an ordinary teenage message: {msg}"
+        assert analyze(AnalyzeRequest(channel="social", content=msg)).risk_level == "safe", msg
+
+
+def test_the_minor_family_needs_the_money_demand_as_well_as_the_threat():
+    """A deliberate subtraction, mirroring 02-07's pressure test.
+
+    Take each shipping scam and remove ONLY the money component — the image
+    claim, the school/followers threat and the deadline all remain — and the
+    family must fall silent. This is the component that separates the campaign
+    from a teenager saying something clumsy, and it is the one a later "let's
+    simplify these patterns" edit is most likely to drop.
+    """
+    for text in (
+        "I have your photos and I will send them to all your followers and your school.",
+        "יש לי את התמונות שלך ואני שולח אותן לכל החברים שלך ולבית הספר.",
+    ):
+        r = engine.analyze(text, channel="social")
+        assert r["family"] != "financial_sextortion_minor", \
+            f"the minor family matched with no money demand at all: {text}"
+
+
 # ---- helpers ----------------------------------------------------------------
 
 def _url_intel_hits(url: str, needle: str) -> list[str]:
