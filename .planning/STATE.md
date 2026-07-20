@@ -37,12 +37,12 @@ Progress: [████████] 8 of 8 Phase-3 plans complete. Phases 1–3
 **Full session handoff: `.planning/HANDOFF.md` (rewritten 2026-07-21 — read it first).**
 
 **⚠ Immediate open items before new phase work (HANDOFF §6, priority order):**
-1. ✅ **`cryptography` bump 48.0.1 → 49.0.0** — DONE 2026-07-21 (quick task `260721-1m0`). `requirements.txt` + `CLAUDE.md` + `.planning/codebase/STACK.md` bumped; full suite green under 49.0.0 (eval_harness PASS, test_capture_queue Fernet-at-rest ✓, audit_deps 0 vulns, raw `pip-audit -r requirements.txt` clean; abi3 wheel installs on local 3.14). **Committed locally, NOT yet pushed** — pushing runs CI validation on Python 3.12 (confirm before push).
+1. ✅ **`cryptography` bump 48.0.1 → 49.0.0** — DONE 2026-07-21 (quick task `260721-1m0`). `requirements.txt` + `CLAUDE.md` + `.planning/codebase/STACK.md` bumped; full suite green under 49.0.0 (eval_harness PASS, test_capture_queue Fernet-at-rest ✓, audit_deps 0 vulns, raw `pip-audit -r requirements.txt` clean; abi3 wheel installs on local 3.14). **Pushed (14e4dc4); CI GREEN on Python 3.12 (run 29783414944, 39s).** Fully closed.
 2. ✅ **Push** — the 42 commits (Phase 3 + 3.1 intake + gsd-sdk/pip-audit) were ALREADY pushed before this session (HANDOFF's "unpushed" note was stale); verified `HEAD == origin/master == d968752`. The cryptography commit is the only new local commit awaiting push.
 3. ⚠ **Branch-protection: add the `Detection-data drift gate (SSOT ↔ generated)` required check** — STILL OPEN, human-only (Claude can't; D-01). Confirmed 4/4 required, not 5/5.
 
-Next action (phase work): Phase 3 is COMPLETE. Choose the next phase:
-- **Phase 3.1 (INSERTED)** — App UX & Detection-Context Makeover. Run `/gsd:discuss-phase 3.1` then plan/execute. It depends on Phase 3 (now done): it needs the calibrated confidence + version stamp + the corpus/regression guards. Addresses real beta issues (alert-threshold notification policy, stuck/repeat alert + deep-link bugs, and a first-cut sender/channel/intent "big-picture" detection so recruiter/finance messages with scam-adjacent words are not flagged).
+Next action (phase work): **Phase 3.1 DISCUSSED (2026-07-21)** — context captured in `.planning/phases/03.1-app-ux-detection-makeover/03.1-CONTEXT.md`. **Next: `/gsd:plan-phase 3.1`** (optionally `/gsd:ui-phase 3.1` first — significant frontend UX: verdict-detail view, feedback form, in-app alert log).
+- **Phase 3.1 (INSERTED)** — App UX & Detection-Context Makeover. Decisions locked: (A) alert-threshold policy = push only on danger + fitted `alert_floor` + non-spam family (spam categories never push; caution/spam logged quietly in-app; decision server-side); (B) notification fixes = warn-once-per-message dedup + stable per-conversation id + verdict-detail deep-link (content in intent); (C) first-cut big-picture = trusted-sender prior + intent(demand-vs-mention) + corroboration gate + a budget-gated "call-to-claim" recall pattern; (NEW) per-alert feedback capture → human-gated LEARN-01 queue (no auto-learn; Phase 7 automates). **C1 root-caused live:** the LinkedIn/Fireblocks email is SAFE on the full path, but the token `"crypto"` alone → DANGER 0.62 because `payment:crypto` (0.38) crosses the fitted `critical_weight` (0.37) critical floor (`orchestrator.py:65`) — a likely Phase-3 regression (0.40→0.37) the corpus couldn't catch. Corroboration gate + a crypto-mention hard-negative are the fix. **It is live in production** — sequence that plan early.
 - **Phase 4** — Compact ML Signal (CALIB-03/04): a calibrated, bounded, rule-corroborated ML head. This is where the noisy-OR score would become a probability (Platt/isotonic) — explicitly OUT of scope for Phase 3.
 
 Phase-4 handoff signal from 03-08 (record it): at 560 cases the critical-weight floor (`_critical_present`, `>=`) catches EVERY critical-family case (min critical signal 0.45), so it carries 100% of critical recall on its own and **danger_t is non-identifiable from the corpus** — a plateau of danger_t values scores identically. The ML head (Phase 4) is what would make danger-tier separation for non-critical scams data-driven. The fit RETAINED danger_t at 0.62 rather than let an arbitrary tie-break push it to a degenerate extreme (1.0 would collapse the danger tier).
@@ -65,7 +65,7 @@ Full context handoff: `.planning/HANDOFF.md`
 
 | ID | Task | Date | Status |
 |----|------|------|--------|
-| 260721-1m0 | Bump `cryptography` 48.0.1 → 49.0.0 (defense-in-depth; Fernet at-rest) | 2026-07-21 | ✅ complete — local suite green; committed, push/CI pending |
+| 260721-1m0 | Bump `cryptography` 48.0.1 → 49.0.0 (defense-in-depth; Fernet at-rest) | 2026-07-21 | ✅ complete — pushed (14e4dc4); CI green on Python 3.12 (run 29783414944) |
 
 ## Performance Metrics
 
