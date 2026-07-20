@@ -51,6 +51,7 @@ input produces byte-identical files, so `git diff --exit-code` means precisely
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -63,6 +64,7 @@ SCHEMA_DIR = DATA / "schema"
 PY_OUT = ROOT / "backend" / "detection" / "_generated" / "taxonomy.py"
 JS_OUT = ROOT / "frontend" / "detection" / "_generated" / "taxonomy.js"
 PARITY_OUT = ROOT / "backend" / "detection" / "_generated" / "parity.json"
+CAL_OUT = ROOT / "backend" / "detection" / "_generated" / "calibration.py"
 
 sys.path.insert(0, str(ROOT))
 
@@ -499,11 +501,16 @@ def build_model() -> dict:
     tactics = _load_yaml("tactics.yaml")
     indicators = _load_yaml("indicators.yaml")
     normalize = _load_yaml("normalize.yaml")
+    calibration = _load_yaml("calibration.yaml")
 
     _validate(taxonomy, "taxonomy.schema.json", "detection-data/taxonomy.yaml")
     _validate(tactics, "tactics.schema.json", "detection-data/tactics.yaml")
     _validate(indicators, "indicators.schema.json", "detection-data/indicators.yaml")
     _validate(normalize, "normalize.schema.json", "detection-data/normalize.yaml")
+    # A malformed calibration.yaml (bad key / out-of-range threshold) fails the
+    # build here exactly like the four detection schemas — CompileError, non-zero
+    # exit, nothing written (T-03-01c).
+    _validate(calibration, "calibration.schema.json", "detection-data/calibration.yaml")
 
     fams = sorted(taxonomy["families"], key=lambda f: f["id"])
     tacs = sorted(tactics["tactics"], key=lambda t: t["id"])
@@ -634,6 +641,7 @@ def build_model() -> dict:
         "indicators": out_indicators,
         "brands": _build_brands(indicators),
         "normalize": _build_normalize(normalize),
+        "calibration": calibration,
     }
 
 
@@ -1164,6 +1172,67 @@ def emit_parity(model: dict) -> str:
     return json.dumps(doc, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
 
 
+# ---- calibration emit (CALIB-01 / CALIB-02) --------------------------------
+
+_BANNER_CAL = '''"""GENERATED FILE — DO NOT EDIT.
+
+Compiled from detection-data/calibration.yaml (the fitted fusion operating point)
+by tools/compile_detection.py. Hand-edit the source and re-run the compiler:
+
+    py tools/compile_detection.py
+
+Any change made here directly is destroyed by the next compile, and the CI
+drift gate fails the build the moment this file stops matching the source it was
+generated from.
+
+Pure Python with no third-party imports: orchestrator.py imports CALIBRATION,
+RULESET_VERSION and MODEL_VERSION from here, so the live request path never loads
+PyYAML or hashes anything (CALIB-01 / CALIB-02).
+"""
+'''
+
+
+def emit_calibration(cal: dict, parity_bytes: bytes) -> str:
+    """Emit the dependency-free calibration artifact: the fusion operating point
+    plus the two content-hash version stamps (CALIB-02 / D-09).
+
+    RULESET_VERSION hashes the ALREADY-emitted parity.json bytes, so it changes
+    iff detection-data changes and can never be forgotten. MODEL_VERSION hashes a
+    canonical serialization of the fitted+held VALUES plus the version integer —
+    NOT this file's own bytes, which would be circular (the file contains
+    MODEL_VERSION). Determinism: keys sorted, floats via round-trip repr, LF
+    endings — the drift gate depends on byte-stability.
+    """
+    fitted, held = cal["fitted"], cal["held"]
+    calibration = {
+        "caution_t": float(fitted["caution_t"]),
+        "critical_weight": float(fitted["critical_weight"]),
+        "danger_t": float(fitted["danger_t"]),
+        "fusion_scale": float(held["fusion_scale"]),
+    }
+    ruleset_version = "rs_" + hashlib.sha256(parity_bytes).hexdigest()[:12]
+    canonical = json.dumps(
+        {
+            "version": cal["version"],
+            "fitted": {k: float(v) for k, v in sorted(fitted.items())},
+            "held": {k: float(v) for k, v in sorted(held.items())},
+        },
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode("utf-8")
+    model_version = "cal_v%d_%s" % (cal["version"], hashlib.sha256(canonical).hexdigest()[:8])
+
+    out = [_BANNER_CAL]
+    out.append("from __future__ import annotations\n")
+    out.append("# Fitted fusion operating point (keys sorted for determinism). Imported by")
+    out.append("# orchestrator.py at runtime — no hand-maintained shadow constant (Phase 2 D-03b).")
+    out.append("CALIBRATION = %s\n" % _pyval(dict(sorted(calibration.items()))))
+    out.append("# Content-hash version stamps (D-09). RULESET_VERSION tracks detection-data via")
+    out.append("# parity.json's bytes; MODEL_VERSION tracks the fitted values + the version int.")
+    out.append("RULESET_VERSION = %s" % _pystr(ruleset_version))
+    out.append("MODEL_VERSION = %s\n" % _pystr(model_version))
+    return "\n".join(out)
+
+
 # ---- driver ----------------------------------------------------------------
 
 def _write(path: Path, text: str) -> bool:
@@ -1190,10 +1259,15 @@ def main(argv: list[str]) -> int:
         print(str(exc), file=sys.stderr)
         return 1
 
+    # Emit parity FIRST: calibration's RULESET_VERSION hashes the exact parity.json
+    # bytes, so the same text object is both written and hashed (they cannot drift).
+    parity_text = emit_parity(model)
     changed = [
         ("backend/detection/_generated/taxonomy.py", _write(PY_OUT, emit_python(model))),
         ("frontend/detection/_generated/taxonomy.js", _write(JS_OUT, emit_js(model))),
-        ("backend/detection/_generated/parity.json", _write(PARITY_OUT, emit_parity(model))),
+        ("backend/detection/_generated/parity.json", _write(PARITY_OUT, parity_text)),
+        ("backend/detection/_generated/calibration.py",
+         _write(CAL_OUT, emit_calibration(model["calibration"], parity_text.encode("utf-8")))),
     ]
     init = PY_OUT.parent / "__init__.py"
     if not init.exists():

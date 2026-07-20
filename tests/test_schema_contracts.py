@@ -5,7 +5,7 @@ every downstream plan (the compiler, the 47-family migration, the new families)
 authors against. A weak or dishonest schema lets bad data through later, so this
 test proves three things — offline and deterministically:
 
-  1. All four schemas load as JSON and are themselves legal JSON-Schema
+  1. All five schemas load as JSON and are themselves legal JSON-Schema
      Draft 2020-12 documents (jsonschema.Draft202012Validator.check_schema).
   2. The taxonomy `channels` enum is a superset of backend.schema.Channel, so no
      family can declare a channel the verdict contract cannot carry.
@@ -38,7 +38,7 @@ from backend.detection.fraud_taxonomy import CATEGORIES      # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = ROOT / "detection-data" / "schema"
-EXPECTED = ["taxonomy", "tactics", "indicators", "normalize"]
+EXPECTED = ["taxonomy", "tactics", "indicators", "normalize", "calibration"]
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 
 

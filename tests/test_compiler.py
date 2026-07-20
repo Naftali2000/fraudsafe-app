@@ -66,7 +66,7 @@ def _compile_with(mutate) -> str | None:
     the ordering all run exactly as they do in CI.
     """
     docs = {name: yaml.safe_load((C.DATA / f"{name}.yaml").read_text(encoding="utf-8"))
-            for name in ("taxonomy", "tactics", "indicators", "normalize")}
+            for name in ("taxonomy", "tactics", "indicators", "normalize", "calibration")}
     mutate(docs)
     tmp = Path(tempfile.mkdtemp(prefix="fraudsafe-ssot-"))
     real_data, real_schema = C.DATA, C.SCHEMA_DIR
