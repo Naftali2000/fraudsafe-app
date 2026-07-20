@@ -58,6 +58,14 @@ ARCS = [
     ["Shalom, is this David? Sorry, wrong number! You sound nice though.",
      "It's been lovely chatting every day.",
      "I found an amazing trading app, transfer some funds and we can grow it together, trust me."],
+    # phantom-hacker arc (plan 02-08, D-10): the three-stage cross-institution
+    # hand-off, from ONE sender. Each message alone is a different institution;
+    # the harm is the sequence. The final money-move must flag given the earlier
+    # tech-support + bank-fraud stages (the conversation:phantom_hacker signal
+    # corroborates it, proven end-to-end in test_detection.py).
+    ["Microsoft Support here — we've detected a serious virus on your computer. Install AnyDesk so our engineer can take a look.",
+     "This is the fraud department at your bank. A hacker overseas has been inside your accounts since Tuesday. We're working with the authorities.",
+     "For your protection, move your savings to the secure government account we've set up while we investigate. Please don't discuss this with the teller."],
 ]
 
 
