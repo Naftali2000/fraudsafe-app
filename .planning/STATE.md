@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 3 plan 03-06 executed (Hebrew kept AS-IS ~64: 35 benign / 29 scam; the ~80/~80 hand-curation DROPPED per user decision 2026-07-20; capture-driven "train as we go" growth documented in tests/corpus.py; HE FPR budget verified holding at n=35 with a MEASURED 0.12 margin below caution — 34/35 HE benigns fuse to 0.000, the one non-zero at 0.180; NO fit-insurance buffer added; eval-harness byte-identical/green; CALIB-05 stays PENDING — >=500 growth is 03-07, fit is 03-08)
-last_updated: "2026-07-20T21:05:00.000Z"
-last_activity: 2026-07-20 — plan 03-06 executed; HE kept as-is, "train as we go" capture-driven growth documented in corpus.py (greppable); HE knife-edge assessed by MEASURING benign scores against the live score() seam (not the aggregate FPR): 34/35 at 0.000, one at 0.180 (0.12 below caution) → no buffer needed; eval_harness byte-identical (HE 0/35, 15/15; EN 0/106, 49/49; PASS), test_detection 78/78, test_corpus mechanism green (>=500 RED by design), drift clean
+stopped_at: Phase 3 plan 03-07 Task 1 executed — PAUSED at Task 2 (blocking human-action checkpoint). Task 1 (autonomous): built tools/ingest_dataset.py (stdlib suggest→human-confirm→export, sampled/balanced, synthetic-excluded, UCI auto-fetch), added NOTICE + LANDSCAPE.md §7 CC BY 4.0 attribution (Mendeley + UCI; SpamShield/Nazario dropped), gitignored data/datasets/, and added a 46-case CURATED EN benign hard-negative floor (recruiter/finance FP class + genuine alerts) — all SAFE. Corpus 265→311 (EN 201→247; HE 64). eval_harness green (EN FPR 0/152, HE 0/35, crit 100%/100%, red-team 96.4%). >=500 size gate RED by design (flips in Task 3 after the human confirms + exports licensed rows). CALIB-05 stays PENDING.
+last_updated: "2026-07-20T21:40:00.000Z"
+last_activity: 2026-07-20 — plan 03-07 Task 1 executed (committed b12564a), PAUSED at Task 2 human-action checkpoint. Ingest CLI + curated EN floor + CC BY 4.0 attribution landed; LinkedIn "Payments Analyst" email → SAFE (the user's real FP class, now a regression guard). eval_harness green (EN FPR 0/152, HE 0/35; crit 100%/100%; red-team 96.4%), test_detection 78/78, test_corpus mechanism green (>=500 RED by design), landscape coverage green, SSOT drift clean. Next: operator downloads Mendeley to data/datasets/, runs the ingest tool, confirms labels (or chooses curated-only), then Task 3 exports to ≥500.
 progress:
   total_phases: 11
   completed_phases: 2
@@ -26,15 +26,18 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 3 of 11 (Calibration & Corpus) — 🔨 IN PROGRESS
-Plan: 6 of 8 complete (03-01..03-06 done; 03-07..03-08 pending)
-Status: Phase 3 executing; 03-06 kept the Hebrew slice AS-IS (~64: 35 benign / 29 scam), dropped the planned ~80/~80 hand-curation (user decision 2026-07-20: "keep what we have for the Hebrew, train as we go"), documented the capture-driven growth path in `tests/corpus.py` (greppable "train as we go"), and verified the HE FPR budget holds at n=35 — assessed by MEASURING benign fused confidences against the live `score()` seam (34/35 at 0.000; the one non-zero at 0.180, a 0.12 margin below caution 0.30), so NO fit-insurance buffer was added; docs-only, eval_harness byte-identical
-Last activity: 2026-07-20 — plan 03-06 executed; HE kept as-is + "train as we go" growth documented; HE knife-edge cleared by measurement not aggregate FPR; eval_harness byte-identical (HE 0/35 & 15/15, EN 0/106 & 49/49, PASS), test_detection 78/78, test_corpus mechanism green (>=500 RED by design), drift clean
+Plan: 6 of 8 complete (03-01..03-06 done); 03-07 IN PROGRESS — Task 1 done, PAUSED at Task 2 (blocking human-action checkpoint); 03-08 pending
+Status: Phase 3 executing; 03-07 Task 1 (autonomous) executed and committed (b12564a). Built the licensed-dataset ingest CLI (tools/ingest_dataset.py — stdlib suggest→human-confirm→export, sampled/balanced per D-02, synthetic-excluded, best-effort UCI auto-fetch), recorded CC BY 4.0 attribution (NOTICE + LANDSCAPE.md §7 for Mendeley + UCI; SpamShield/Nazario dropped for commercial-licensing), gitignored data/datasets/, and added a 46-case CURATED EN benign hard-negative floor (provenance=curated) covering the recruiter/finance false-positive class the user hit (LinkedIn "Payments Analyst" → SAFE), genuine bank/courier/OTP alerts, and legitimate finance statements — every case scores SAFE today (a regression guard defending the FPR budget). Corpus 265→311 (EN 201→247; HE 64). PAUSED at Task 2: the operator must download the licensed Mendeley set and human-confirm sampled labels (the engine only SUGGESTS — CALIB-05); Task 3 then exports to reach ≥500. The >=500 size gate is RED by design until Task 3.
+Last activity: 2026-07-20 — plan 03-07 Task 1 executed + committed (b12564a); PAUSED at Task 2 human-action checkpoint. eval_harness green (EN FPR 0/152, HE 0/35; critical-recall 100%/100%; flag-recall 100%; red-team 96.4%; PASS), test_detection 78/78, test_corpus mechanism green (>=500 RED by design), landscape coverage green, SSOT drift clean
 
-Progress: [██████░░] 6 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
+Progress: [██████░░] 6 of 8 Phase-3 plans complete; 03-07 in progress (Task 1/3 done, paused at Task 2). Phases 1–2 fully delivered (2 of 11 phases).
 
 ## Resume Here
 
-Next action: execute plan 03-07 (`/gsd:execute-phase 3`) — EN corpus growth via licensed-dataset ingestion (Mendeley + UCI, human-confirmed) to reach the >=500 total [CALIB-05]. HE is now settled at 64, so the >=500 target is purely EN-carried.
+Next action: RESOLVE the 03-07 Task 2 human-action checkpoint (execution is PAUSED there). Task 1 is done + committed (b12564a): the ingest CLI, attribution, gitignore, and the curated EN hard-negative floor are in place and the harness is green. The operator must now either:
+  (1) DOWNLOAD the Mendeley SMS Phishing Dataset (CC BY 4.0) from data.mendeley.com/datasets/f45bkkt8pr/1 into `data/datasets/` (gitignored), run `py tools/ingest_dataset.py fetch-uci` then `py tools/ingest_dataset.py ingest --source mendeley --csv <file> --sample <N>` to produce a review-batch JSON, HUMAN-CONFIRM each sampled label (the engine only SUGGESTS — CALIB-05/D-04), and reply "confirmed <batch.json>"; OR
+  (2) reply "curated-only" to reach ≥500 via an expanded Task-1-style curated floor instead.
+Then Task 3 exports the confirmed/curated cases via `ingest_dataset.export(...)` (provenance=dataset:<source>) and proves the corpus is ≥500 with the budget still holding. The >=500 size gate is RED by design until that export.
 Phase 3 plans 03-01..03-06 are complete; 03-06 settled the Hebrew slice: kept AS-IS (~64: 35 benign / 29 scam), the planned ~80/~80 hand-curation DROPPED per user decision (2026-07-20: "keep what we have for the Hebrew, train as we go"). HE now grows via the LEARN-01 beta-capture pipeline (03-02 ingress + 03-05 export) as real HE beta traffic arrives; the EN:HE imbalance is a documented, user-accepted deferral. The HE FPR knife-edge was assessed by MEASUREMENT (34/35 benigns fuse to 0.000; the one non-zero at 0.180, a 0.12 margin below caution; EN binds caution_t, not HE) → no fit-insurance buffer added. CALIB-05 stays PENDING: the >=500 growth is 03-07 and the FIT (CALIB-01) is 03-08 — honesty gate. HE is now a gated (merge-blocking) slice (64 >= HE_GATE_MIN_CASES=50).
 Full context handoff: `.planning/HANDOFF.md`
 
@@ -146,6 +149,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-20T21:05:00.000Z
-Stopped at: Phase 3 plan 03-06 executed (Hebrew kept AS-IS ~64: 35 benign / 29 scam; ~80/~80 hand-curation DROPPED per user decision 2026-07-20; capture-driven "train as we go" growth documented in tests/corpus.py; HE FPR budget verified holding at n=35 by MEASURING benign scores against the live score() seam — 34/35 at 0.000, one at 0.180 (0.12 below caution) → no fit-insurance buffer added; docs-only, eval-harness byte-identical/green; CALIB-05 stays PENDING — >=500 growth is 03-07, fit is 03-08)
-Resume file: .planning/phases/03-calibration-corpus/03-07-PLAN.md
+Last session: 2026-07-20T21:40:00.000Z
+Stopped at: Phase 3 plan 03-07 Task 1 executed + committed (b12564a) — PAUSED at Task 2 (blocking human-action checkpoint: licensed dataset download + human label confirmation, which the engine cannot do — CALIB-05). Task 1 shipped tools/ingest_dataset.py (stdlib suggest→confirm→export, sampled, synthetic-excluded, UCI auto-fetch), NOTICE + LANDSCAPE.md §7 CC BY 4.0 attribution (Mendeley + UCI), data/datasets/ gitignore, and a 46-case curated EN benign hard-negative floor (recruiter/finance FP class + genuine alerts) — all SAFE. Corpus 265→311 (EN 247/HE 64). eval_harness green (EN FPR 0/152, HE 0/35, crit 100%/100%, red-team 96.4%). No SUMMARY written yet — the plan is incomplete at the checkpoint (Task 3 export + ≥500 proof remain). >=500 size gate RED by design; CALIB-05 stays PENDING.
+Resume file: .planning/phases/03-calibration-corpus/03-07-PLAN.md (resume at Task 2)
