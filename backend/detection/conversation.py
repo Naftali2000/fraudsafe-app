@@ -47,6 +47,33 @@ _REVERSE_FLOW = {"sunk_cost", "pay_to_withdraw"}
 _PRIOR_ASK_FAMILIES = {"investment_ponzi", "task_scam", "wallet_drainer",
                        "celeb_endorsement", "advance_fee_419", "lottery_prize"}
 
+# ---- phantom hacker: the cross-institution hand-off (D-10) ------------------
+# The three-phase scam whose harm is ENTIRELY in the arc (catalog §B1): a fake
+# tech-support opener, then a fake officer of YOUR BANK, then a fake federal
+# agent who vouches for both. Each stage is individually plausible — that is the
+# design. What no single message can show is that the same contact ran all three,
+# and that is precisely what this tracker sees.
+#
+# Stage-1 evidence: the sender has already been in "your device is compromised /
+# let me connect to it" territory.
+_TECH_STAGE_FAMILIES = {"tech_support", "phantom_hacker"}
+_TECH_STAGE_RAILS = {"remote_access"}
+# Stage-2/3 evidence: the message in hand is now an institution telling the user
+# to move money.
+_HANDOFF_FAMILIES = {"safe_account", "phantom_hacker", "gov_impersonation_tax"}
+_HANDOFF_RAILS = {"wire", "bank_details", "crypto"}
+
+# DEFERRED (D-10, and stated so the shortcut is not mistaken for the design):
+# this is a first cut that looks only at "was there tech-support contact, is there
+# a money-move ask now". The real article tracks DISTINCT CALLERS per stage — the
+# "support desk", then a different number claiming to be the bank, then a third
+# claiming to be the government — and the sequence of those identities is a far
+# stronger signal than their union. Doing that needs the tracker to key on
+# something other than a single sender, which is a change to its storage shape
+# and its privacy story, so it belongs with the arc work rather than here.
+# Consequence to be honest about: an arc split across three different phone
+# numbers, which is the textbook presentation, is NOT joined up by this code.
+
 
 def _key(sender: str) -> str:
     s = (sender or "").strip().lower()
@@ -79,8 +106,51 @@ class ConversationTracker:
         now_ask = bool(set(rails) & _MONEY_RAILS) or (family in _MONEY_FAMILIES) \
             or ("payment_redirection" in (tactics or []))
 
-        # Reverse-flow escalation, checked FIRST because it is the most specific
-        # thing this tracker can say: this sender ALREADY steered the conversation
+        # Phantom-hacker escalation, checked before everything else because it is
+        # the highest-consequence arc this tracker can recognise — the documented
+        # loss is an older adult's entire life savings — and because its
+        # precondition (earlier tech-support/remote-access contact, now an
+        # institution asking for a money move) is disjoint from the reverse-flow
+        # one below, so the ordering costs the other signals nothing.
+        #
+        # The weight is deliberately 0.30, BELOW CRITICAL_WEIGHT (0.40), so this
+        # corroborates and cannot floor a verdict to DANGER on its own. That is a
+        # correctness choice, not timidity: the arc is inferred from stored
+        # signals, and a user who genuinely called their bank after a genuine IT
+        # incident would trip the same shape. It must never convict alone.
+        #
+        # WHAT THIS SIGNAL ACTUALLY BUYS, measured rather than assumed: it does
+        # NOT change any verdict, and cannot. Every family in _HANDOFF_FAMILIES
+        # (safe_account 0.55, phantom_hacker 0.50, gov_impersonation_tax 0.48)
+        # already sits above CRITICAL_WEIGHT, so any message that classifies into
+        # one is floored to DANGER by the single-message layer before this is ever
+        # consulted. Probed across five phrasings: the arc raised confidence
+        # (0.694 -> 0.786, 0.750 -> 0.825, 0.819 -> 0.874) and flipped nothing.
+        #
+        # It earns its place on EXPLANATION, which is the harm D-10 names — "the
+        # harm is the arc". Without it the user is told "someone is posing as your
+        # bank"; with it they are told that THIS sender walked them from a virus
+        # warning to a money transfer, which is the sentence that actually breaks
+        # the spell for the person being defrauded. The escalation-lift version of
+        # this signal — firing on a money-move ask that classified into NO family,
+        # which is where an arc would genuinely rescue a miss — is deferred with
+        # the rest of the arc work (deferred-items D-ITEM-9); it widens a
+        # false-alarm path the current corpus has almost no sender-threaded cases
+        # to price.
+        earlier_tech = any(
+            (m.get("family") in _TECH_STAGE_FAMILIES)
+            or (set(m.get("rails", [])) & _TECH_STAGE_RAILS)
+            for m in history)
+        handoff_now = (family in _HANDOFF_FAMILIES) and (
+            bool(set(rails or []) & _HANDOFF_RAILS)
+            or ("payment_redirection" in (tactics or [])))
+        if earlier_tech and handoff_now:
+            return Signal(detector="conversation:phantom_hacker", weight=0.3,
+                text_en="This sender first told you your device or account was compromised, and is now telling you to move your money — that hand-off is how the phantom-hacker scam empties a savings account.",
+                text_he="השולח הזה אמר קודם שהמכשיר או החשבון שלך נפרץ, וכעת מורה לך להעביר את הכסף — המעבר הזה בין ה'תמיכה' ל'בנק' הוא הדרך שבה הונאת ההאקר המדומה מרוקנת חשבון חיסכון.")
+
+        # Reverse-flow escalation, checked FIRST among the money arcs because it
+        # is the most specific thing this tracker can say: this sender ALREADY steered the conversation
         # to money, and is now saying more has to go in before anything comes out.
         # That is the sunk-cost trap at the centre of pig-butchering, and it is
         # the shape a single message cannot prove — which is why sunk_cost carries

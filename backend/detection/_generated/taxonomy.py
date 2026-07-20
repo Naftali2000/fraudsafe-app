@@ -1121,6 +1121,75 @@ FAMILIES = [
         'explain_he': 'זה מבקש שתקריא קוד חד-פעמי — המפתח לחשבון שלך. אף גורם אמיתי לא יבקש זאת; שיתוף מוסר את החשבון שלך.'
     },
     {
+        'id': 'phantom_hacker',
+        'name': "Phantom hacker / three-stage 'safe account' hand-off",
+        'name_he': 'הונאת ההאקר המדומה (העברה לחשבון "ממשלתי")',
+        'category': 'impersonation',
+        'subcategory': 'bank_impersonation',
+        'regions': ['global'],
+        'era': (2022, True),
+        'channels': ['call', 'web', 'text'],
+        'risk_tier': 'danger',
+        'base_weight': 0.5,
+        'patterns': [
+            r"\b(your|the) (computer|pc|laptop|device|system|network)\b.{0,40}\b(compromis\w*|hack\w*|infect\w*|breach\w*|at risk)\b.{0,90}\b(bank|savings|accounts?|funds|money|assets)\b.{0,90}\b(federal|fbi|treasury|government|homeland security|law enforcement)\b",
+            r"\b(move|transfer|wire|send|deposit|convert)\b.{0,60}(?:\b(safe|secure|protected|protective)\w*\b.{0,20}\b(government|federal|treasury|fbi)\b|\b(government|federal|treasury|fbi)\b.{0,20}\b(safe|secure|protected|protective)\w*\b).{0,25}\baccount\b",
+            r"\b(federal|fbi|treasury|government)\b.{0,20}\b(agent|officer|official|investigator)\b.{0,60}\b(will|is going to)\b.{0,25}\b(call|contact|phone|reach out to|verify|confirm)\b.{0,90}\b(bank|accounts?|funds|savings|money|transfer)\b",
+            '(המחשב שלך|המחשב שלכם|הרשת שלך|המכשיר שלך).{0,30}(נפרץ|נפרצה|נגוע|נחשף|בסכנה).{0,110}(הבנק|חשבון|כספ|החסכונות).{0,110}(משטרה|ממשלת|ממשלתי|רשות|חוקר|סוכן פדרלי)',
+            '(העבר|תעביר|להעביר|תפקיד|להפקיד).{0,40}(לחשבון|חשבון).{0,25}(הממשלתי|ממשלתי|של המדינה|של הרשות|המשטרתי)'
+        ],
+        'match': [
+            {
+                'pattern': r"\b(your|the) (computer|pc|laptop|device|system|network)\b.{0,40}\b(compromis\w*|hack\w*|infect\w*|breach\w*|at risk)\b.{0,90}\b(bank|savings|accounts?|funds|money|assets)\b.{0,90}\b(federal|fbi|treasury|government|homeland security|law enforcement)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(move|transfer|wire|send|deposit|convert)\b.{0,60}(?:\b(safe|secure|protected|protective)\w*\b.{0,20}\b(government|federal|treasury|fbi)\b|\b(government|federal|treasury|fbi)\b.{0,20}\b(safe|secure|protected|protective)\w*\b).{0,25}\baccount\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(federal|fbi|treasury|government)\b.{0,20}\b(agent|officer|official|investigator)\b.{0,60}\b(will|is going to)\b.{0,25}\b(call|contact|phone|reach out to|verify|confirm)\b.{0,90}\b(bank|accounts?|funds|savings|money|transfer)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': '(המחשב שלך|המחשב שלכם|הרשת שלך|המכשיר שלך).{0,30}(נפרץ|נפרצה|נגוע|נחשף|בסכנה).{0,110}(הבנק|חשבון|כספ|החסכונות).{0,110}(משטרה|ממשלת|ממשלתי|רשות|חוקר|סוכן פדרלי)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': '(העבר|תעביר|להעביר|תפקיד|להפקיד).{0,40}(לחשבון|חשבון).{0,25}(הממשלתי|ממשלתי|של המדינה|של הרשות|המשטרתי)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            }
+        ],
+        'payment_rails': ['bank_details', 'wire', 'crypto'],
+        'url_indicators': [],
+        'linguistic_indicators': [],
+        'tactics': ['authority', 'fear', 'secrecy', 'urgency'],
+        'aliases': [],
+        'examples': [
+            {
+                'lang': 'en',
+                'text': "Your account has been accessed from overseas. For your protection we need to move your balance to a secure Federal Reserve holding account while we investigate. Please don't discuss this with the teller.",
+                'provenance': 'reconstructed',
+                'source': 'representative of documented FBI-reported campaigns (catalog §B1); not a capture'
+            },
+            {
+                'lang': 'he',
+                'text': 'כאן התמיכה הטכנית. המחשב שלך נפרץ והכסף בחשבון הבנק שלך בסכנה. נציג מהמשטרה ייצור איתך קשר.',
+                'provenance': 'reconstructed',
+                'source': 'representative of documented campaigns (catalog §B1); not a capture'
+            }
+        ],
+        'variants': [],
+        'action': 'impersonation:bank',
+        'explain_en': 'A fake support agent, a fake bank officer and a fake government agent take turns telling you your savings are at risk, so that you move the money yourself. No real agency ever asks for this.',
+        'explain_he': 'מתחזה לתמיכה טכנית, אחריו מתחזה לנציג הבנק ואחריו מתחזה לגורם ממשלתי, כולם אומרים שהחסכונות שלך בסכנה כדי שתעביר את הכסף בעצמך. אף גוף אמיתי לא מבקש זאת.'
+    },
+    {
         'id': 'phishing_bank',
         'name': 'Bank / account phishing',
         'name_he': 'פישינג בנקאי / התחזות לחשבון',

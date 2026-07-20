@@ -1150,6 +1150,176 @@ def test_the_minor_family_needs_the_money_demand_as_well_as_the_threat():
             f"the minor family matched with no money demand at all: {text}"
 
 
+# ---- phantom_hacker: the cross-institution hand-off (plan 02-08, D-10) ------
+
+PHANTOM_HACKER = ("This is tech support — your computer is compromised and your bank "
+                  "accounts are at risk. A federal agent will call you. To protect your "
+                  "savings, move them to the secure government account we set up.")
+
+
+def test_the_phantom_hacker_handoff_is_caught_as_its_own_family():
+    """tech_support and safe_account each see one stage; only this sees the arc.
+
+    Asserted on the FAMILY and not just the risk level, because this message
+    reaches DANGER through tech_support anyway ("your computer is compromised").
+    A test that only checked the level would have passed before this family
+    existed, which would make it a test of nothing.
+    """
+    v = analyze(AnalyzeRequest(channel="call", content=PHANTOM_HACKER))
+    assert v.risk_level == "danger", f"{v.risk_level} @ {v.confidence}"
+    assert v.fraud_family == "phantom_hacker", v.fraud_family
+    assert v.recommended_action, "a danger verdict with no action"
+
+
+def test_phantom_hacker_needs_the_money_stage_between_device_and_agency():
+    """The benign breach notice, and the reason pattern 1 has three parts.
+
+    A genuine "your data was in a breach, we've told law enforcement" notice
+    carries stage 1 (a compromised machine) and stage 3 (a government body) from
+    a completely legitimate sender. It is only the MONEY in between that makes it
+    the con. Written as a deliberate subtraction, mirroring 02-07's pressure test:
+    at 0.50 base_weight this family is above CRITICAL_WEIGHT, so a two-part
+    version of this pattern would have put a full-strength scam warning on a
+    routine corporate notification.
+    """
+    for msg in (
+        "Your computer was affected by a data breach at our vendor. We have "
+        "notified law enforcement and are offering free credit monitoring.",
+        "Our IT team detected malware on your laptop. Please bring it to the help "
+        "desk on Monday, no other action is needed.",
+        "We noticed a new sign-in to your account on Chrome. If this was you, no "
+        "action is needed.",
+        "צוות המחשוב זיהה תוכנה זדונית במחשב שלך. הבא אותו לתמיכה ביום ראשון, "
+        "אין צורך בפעולה נוספת.",
+        # Stage 3 with no money anywhere: an ordinary official follow-up. Without
+        # pattern 3's money gate this reads as a life-savings scam. (Mutation M10
+        # survived until this case existed.)
+        "Your FOIA request has been received. A government official will contact "
+        "you within 10 business days.",
+        # The Hebrew equivalent: stages 1 and 3 (hacked machine, reported to the
+        # police) with no money in between — a real breach notice. (Mutation M11.)
+        "המחשב שלך נפרץ במתקפת סייבר. דיווחנו על כך למשטרה ואין צורך בפעולה מצדך.",
+    ):
+        r = engine.analyze(msg, channel="email")
+        assert r["family"] != "phantom_hacker", \
+            f"phantom_hacker matched a legitimate security notice: {msg[:50]}"
+        assert not any(s.detector == "taxonomy:phantom_hacker" for s in r["signals"]), \
+            f"phantom_hacker scored on a legitimate security notice: {msg[:50]}"
+        assert analyze(AnalyzeRequest(channel="email", content=msg)).risk_level == "safe", msg
+
+
+def test_a_real_federal_credit_union_receipt_is_not_a_government_safe_account():
+    """The measured near-miss that shaped pattern 2.
+
+    "Federal Credit Union" is one of the commonest bank names in the United
+    States, so "transfer ... Federal ... account" is an ordinary receipt. The
+    pattern additionally requires a PROTECTIVE framing word (safe / secure /
+    protected) beside the government word, and this is the case that requires it.
+    Delete that requirement and a real bank's payment confirmation becomes a
+    life-savings scam warning.
+    """
+    msg = ("Your transfer to your Federal Credit Union account has completed. "
+           "View the details in the app.")
+    r = engine.analyze(msg, channel="text")
+    assert r["family"] != "phantom_hacker", "a real bank receipt matched phantom_hacker"
+    assert not any(s.detector == "taxonomy:phantom_hacker" for s in r["signals"])
+    assert analyze(AnalyzeRequest(channel="text", content=msg)).risk_level == "safe"
+
+
+def test_the_phantom_hacker_arc_signal_needs_the_earlier_tech_support_stage():
+    """D-10's arc, asserted on the mechanism rather than the outcome.
+
+    The signal fires only when the SAME sender was earlier in "your device is
+    compromised / install this" territory and is now an institution asking for a
+    money move. Both directions are checked, because a signal that fires on the
+    final message regardless of history is not an arc signal at all — it is a
+    single-message rule wearing the name.
+
+    Honest about what it buys: it does NOT change the verdict here, and cannot,
+    because every hand-off family already sits above CRITICAL_WEIGHT and floors
+    to DANGER unaided (see the note in conversation.py). What it adds is the
+    user-visible sentence naming the hand-off, which is the harm D-10 describes.
+    """
+    from backend.detection import orchestrator
+    from backend.detection.conversation import ConversationTracker
+
+    arc = ["Microsoft Support: we detected a virus on your PC. Install AnyDesk so "
+           "our engineer can remove it.",
+           "This is the fraud team at your bank. A hacker from overseas has been "
+           "inside your accounts since Tuesday.",
+           "Please move your balance to the account we gave you. Do not tell the "
+           "teller what it is for."]
+    # The negative case is deliberately a conversation that HAS history but no
+    # tech-support stage in it. The obvious negative — the final message with an
+    # empty tracker — proves nothing, because assess() early-returns on empty
+    # history long before it ever reads `earlier_tech`. That version of this test
+    # passed while the earlier_tech condition was deleted outright; it was
+    # measuring the early return, not the arc. (Found by mutation M13.)
+    chit_chat = ["Hi, is this the right number for Dana? Sorry to bother you."]
+
+    original = orchestrator.CONVO
+    try:
+        def run(messages, sender):
+            orchestrator.CONVO = ConversationTracker()
+            v = None
+            for m in messages:
+                v = analyze(AnalyzeRequest(channel="call", content=m, sender=sender))
+            return v
+
+        with_history = run(arc, "+15551230000")
+        no_tech_stage = run(chit_chat + arc[-1:], "+15551230001")
+        alone = run(arc[-1:], "+15551230002")
+    finally:
+        orchestrator.CONVO = original
+
+    assert any(s.detector == "conversation:phantom_hacker" for s in with_history.signals), \
+        "the arc signal did not fire on a full tech -> bank -> move-money hand-off"
+    assert not any(s.detector == "conversation:phantom_hacker"
+                   for s in no_tech_stage.signals), \
+        "the arc signal fired on a sender with history but NO tech-support stage"
+    assert not any(s.detector == "conversation:phantom_hacker" for s in alone.signals), \
+        "the arc signal fired on a single message with no history — it is not an arc"
+    # Corroboration is measured against the SAME final message with an empty
+    # tracker (`alone`), not against `no_tech_stage`: those two runs push a
+    # different number of messages through the adaptive learner, so their novelty
+    # scores differ for reasons that have nothing to do with the arc. `alone` vs
+    # `with_history` isolates the arc signal as the only difference that carries.
+    assert with_history.confidence > alone.confidence, \
+        f"the arc did not corroborate ({with_history.confidence} vs {alone.confidence})"
+    sig = next(s for s in with_history.signals
+               if s.detector == "conversation:phantom_hacker")
+    assert sig.weight < 0.40, \
+        f"the arc signal at {sig.weight} is at/above CRITICAL_WEIGHT and can convict alone"
+    # Bilingual, and genuinely so — not the English string wearing a he label.
+    # The realistic drift here is "forgot to translate", which a truthiness check
+    # would wave through; assert the he text is DISTINCT from the en and actually
+    # carries Hebrew script. (A mid-sentence truncation that leaves valid distinct
+    # Hebrew is a near-equivalent mutant this does not chase — see the plan report.)
+    assert sig.text_en and sig.text_he, "the arc signal must be bilingual"
+    assert sig.text_he != sig.text_en, "the Hebrew evidence is the English string"
+    assert any("֐" <= ch <= "׿" for ch in sig.text_he), \
+        "the Hebrew evidence carries no Hebrew characters"
+
+
+def test_the_arc_tracker_still_stores_no_message_text():
+    """The privacy promise the tracker is built on, re-checked after touching it.
+
+    conversation.py's docstring says it records detected signals and never the
+    message. Adding a new arc path is exactly the kind of change that could
+    quietly start stashing text for context, so this asserts the stored shape
+    directly rather than trusting the comment.
+    """
+    from backend.detection.conversation import ConversationTracker
+    t = ConversationTracker()
+    secret = "Install AnyDesk so our engineer can remove the virus, account 12345678"
+    t.record("+15557654321", ["authority"], "tech_support", ["remote_access"], "danger")
+    stored = repr(t._threads)
+    for leaked in ("AnyDesk", "12345678", secret):
+        assert leaked not in stored, f"the tracker stored message text: {leaked!r}"
+    assert set(next(iter(t._threads.values()))[0]) == {"ts", "tactics", "family",
+                                                       "rails", "risk"}
+
+
 # ---- helpers ----------------------------------------------------------------
 
 def _url_intel_hits(url: str, needle: str) -> list[str]:

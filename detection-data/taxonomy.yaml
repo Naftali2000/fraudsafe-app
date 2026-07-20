@@ -948,6 +948,82 @@ families:
       en: 'Someone posing as your bank or police says your account is compromised and tells you to move your money to a ''safe account''. That account is theirs. Banks never do this.'
       he: 'מישהו שמתחזה לבנק או למשטרה אומר שהחשבון שלך נפרץ ומורה להעביר כסף ל''חשבון בטוח''. החשבון הזה שלהם. בנקים לעולם לא עושים זאת.'
 
+  # D-10 — the three-phase hand-off that has drained >$1B since 2023, almost
+  # entirely from older adults with substantial savings. Phase 1 is a fake tech
+  # support telling you your machine is compromised; phase 2 is a fake officer of
+  # YOUR BANK saying a foreign hacker is inside your accounts; phase 3 is a fake
+  # FEDERAL AGENT who confirms the story and swears you to secrecy. Then you move
+  # your own money, so no bank fraud control ever trips.
+  #
+  # WHAT MAKES THIS ITS OWN FAMILY RATHER THAN tech_support OR safe_account: the
+  # tell is the CROSS-INSTITUTION escalation. tech_support catches "your computer
+  # is infected"; safe_account catches "move your money to a safe account"; neither
+  # can see that the SAME contact did both and then produced a government agent to
+  # vouch for it. That stacking is the whole con, and it is what these patterns
+  # key on — every one of them spans at least two of the three stages.
+  #
+  # The hard rule underneath (FBI, catalog §B1): no government agency asks you to
+  # move funds to "protect" them, and the government does not hold your money in a
+  # safe account. That is what pattern 2 encodes.
+  #
+  # base_weight 0.5 is above CRITICAL_WEIGHT (0.40), so — as with the toll family
+  # in 02-07 — every pattern is an unaided DANGER verdict and must therefore be a
+  # conjunction. The measured near-miss that shaped pattern 2: "transfer to your
+  # Federal Credit Union account has completed" contains transfer + federal +
+  # account, so a two-part form would have flagged a routine receipt from a real
+  # US bank. It requires a PROTECTIVE framing word beside the government word.
+  - id: phantom_hacker
+    names: { en: 'Phantom hacker / three-stage ''safe account'' hand-off', he: 'הונאת ההאקר המדומה (העברה לחשבון "ממשלתי")' }
+    category: impersonation
+    subcategory: bank_impersonation
+    regions: [global]
+    era: { first_seen: 2022, active: true }
+    channels: [call, web, text]
+    risk_tier: danger
+    base_weight: 0.5
+    tactics: [authority, fear, secrecy, urgency]
+    indicators:
+      rails: [bank_details, wire, crypto]
+    match:
+      # Stage 1 -> 2 -> 3: device compromised, THEN your money, THEN a government
+      # body. A genuine breach notice that says "we have notified law enforcement"
+      # carries stages 1 and 3 but never the money in between, so it stays silent.
+      - pattern: '\b(your|the) (computer|pc|laptop|device|system|network)\b.{0,40}\b(compromis\w*|hack\w*|infect\w*|breach\w*|at risk)\b.{0,90}\b(bank|savings|accounts?|funds|money|assets)\b.{0,90}\b(federal|fbi|treasury|government|homeland security|law enforcement)\b'
+        flags: [i]
+        target: [raw, normalized]
+      # The hard rule: money moved into a government-branded "protected" account.
+      # Both word orders, because the script says "secure government account" and
+      # "government safe account" about equally often.
+      - pattern: '\b(move|transfer|wire|send|deposit|convert)\b.{0,60}(?:\b(safe|secure|protected|protective)\w*\b.{0,20}\b(government|federal|treasury|fbi)\b|\b(government|federal|treasury|fbi)\b.{0,20}\b(safe|secure|protected|protective)\w*\b).{0,25}\baccount\b'
+        flags: [i]
+        target: [raw, normalized]
+      # The stage-3 hand-off announcement, gated on a money context so that a
+      # message merely mentioning a federal officer cannot carry the family.
+      - pattern: '\b(federal|fbi|treasury|government)\b.{0,20}\b(agent|officer|official|investigator)\b.{0,60}\b(will|is going to)\b.{0,25}\b(call|contact|phone|reach out to|verify|confirm)\b.{0,90}\b(bank|accounts?|funds|savings|money|transfer)\b'
+        flags: [i]
+        target: [raw, normalized]
+      # Hebrew. Bare substrings inside a conjunction (D-07: no ASCII \b beside a
+      # Hebrew letter); the three stages are what carry the precision.
+      - pattern: '(המחשב שלך|המחשב שלכם|הרשת שלך|המכשיר שלך).{0,30}(נפרץ|נפרצה|נגוע|נחשף|בסכנה).{0,110}(הבנק|חשבון|כספ|החסכונות).{0,110}(משטרה|ממשלת|ממשלתי|רשות|חוקר|סוכן פדרלי)'
+        flags: [i]
+        target: [raw, normalized]
+      - pattern: '(העבר|תעביר|להעביר|תפקיד|להפקיד).{0,40}(לחשבון|חשבון).{0,25}(הממשלתי|ממשלתי|של המדינה|של הרשות|המשטרתי)'
+        flags: [i]
+        target: [raw, normalized]
+    examples:
+      - lang: en
+        text: 'Your account has been accessed from overseas. For your protection we need to move your balance to a secure Federal Reserve holding account while we investigate. Please don''t discuss this with the teller.'
+        provenance: reconstructed
+        source: 'representative of documented FBI-reported campaigns (catalog §B1); not a capture'
+      - lang: he
+        text: 'כאן התמיכה הטכנית. המחשב שלך נפרץ והכסף בחשבון הבנק שלך בסכנה. נציג מהמשטרה ייצור איתך קשר.'
+        provenance: reconstructed
+        source: 'representative of documented campaigns (catalog §B1); not a capture'
+    action: 'impersonation:bank'
+    evidence:
+      en: 'A fake support agent, a fake bank officer and a fake government agent take turns telling you your savings are at risk, so that you move the money yourself. No real agency ever asks for this.'
+      he: 'מתחזה לתמיכה טכנית, אחריו מתחזה לנציג הבנק ואחריו מתחזה לגורם ממשלתי, כולם אומרים שהחסכונות שלך בסכנה כדי שתעביר את הכסף בעצמך. אף גוף אמיתי לא מבקש זאת.'
+
   - id: il_bituach_leumi
     names: { en: 'Israel National Insurance (Bituach Leumi) impersonation', he: 'התחזות לביטוח הלאומי' }
     category: impersonation

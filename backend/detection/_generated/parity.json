@@ -509,6 +509,32 @@
       ]
     },
     {
+      "id": "phantom_hacker",
+      "base_weight": 0.5,
+      "action": "impersonation:bank",
+      "patterns_py": [
+        "\\b(your|the) (computer|pc|laptop|device|system|network)\\b.{0,40}\\b(compromis\\w*|hack\\w*|infect\\w*|breach\\w*|at risk)\\b.{0,90}\\b(bank|savings|accounts?|funds|money|assets)\\b.{0,90}\\b(federal|fbi|treasury|government|homeland security|law enforcement)\\b",
+        "\\b(move|transfer|wire|send|deposit|convert)\\b.{0,60}(?:\\b(safe|secure|protected|protective)\\w*\\b.{0,20}\\b(government|federal|treasury|fbi)\\b|\\b(government|federal|treasury|fbi)\\b.{0,20}\\b(safe|secure|protected|protective)\\w*\\b).{0,25}\\baccount\\b",
+        "\\b(federal|fbi|treasury|government)\\b.{0,20}\\b(agent|officer|official|investigator)\\b.{0,60}\\b(will|is going to)\\b.{0,25}\\b(call|contact|phone|reach out to|verify|confirm)\\b.{0,90}\\b(bank|accounts?|funds|savings|money|transfer)\\b",
+        "(המחשב שלך|המחשב שלכם|הרשת שלך|המכשיר שלך).{0,30}(נפרץ|נפרצה|נגוע|נחשף|בסכנה).{0,110}(הבנק|חשבון|כספ|החסכונות).{0,110}(משטרה|ממשלת|ממשלתי|רשות|חוקר|סוכן פדרלי)",
+        "(העבר|תעביר|להעביר|תפקיד|להפקיד).{0,40}(לחשבון|חשבון).{0,25}(הממשלתי|ממשלתי|של המדינה|של הרשות|המשטרתי)"
+      ],
+      "patterns_js": [
+        "\\b(your|the) (computer|pc|laptop|device|system|network)\\b.{0,40}\\b(compromis\\w*|hack\\w*|infect\\w*|breach\\w*|at risk)\\b.{0,90}\\b(bank|savings|accounts?|funds|money|assets)\\b.{0,90}\\b(federal|fbi|treasury|government|homeland security|law enforcement)\\b",
+        "\\b(move|transfer|wire|send|deposit|convert)\\b.{0,60}(?:\\b(safe|secure|protected|protective)\\w*\\b.{0,20}\\b(government|federal|treasury|fbi)\\b|\\b(government|federal|treasury|fbi)\\b.{0,20}\\b(safe|secure|protected|protective)\\w*\\b).{0,25}\\baccount\\b",
+        "\\b(federal|fbi|treasury|government)\\b.{0,20}\\b(agent|officer|official|investigator)\\b.{0,60}\\b(will|is going to)\\b.{0,25}\\b(call|contact|phone|reach out to|verify|confirm)\\b.{0,90}\\b(bank|accounts?|funds|savings|money|transfer)\\b",
+        "(המחשב שלך|המחשב שלכם|הרשת שלך|המכשיר שלך).{0,30}(נפרץ|נפרצה|נגוע|נחשף|בסכנה).{0,110}(הבנק|חשבון|כספ|החסכונות).{0,110}(משטרה|ממשלת|ממשלתי|רשות|חוקר|סוכן פדרלי)",
+        "(העבר|תעביר|להעביר|תפקיד|להפקיד).{0,40}(לחשבון|חשבון).{0,25}(הממשלתי|ממשלתי|של המדינה|של הרשות|המשטרתי)"
+      ],
+      "flags_js": [
+        "i",
+        "i",
+        "i",
+        "i",
+        "i"
+      ]
+    },
+    {
       "id": "phishing_bank",
       "base_weight": 0.45,
       "action": "impersonation:bank",

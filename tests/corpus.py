@@ -39,6 +39,7 @@ CRITICAL_FAMILIES = {
     "otp_social_eng", "family_emergency", "gov_impersonation_tax", "safe_account",
     "tech_support", "phishing_bank", "wallet_drainer", "sextortion",
     "virtual_kidnapping", "il_toll_kvish6", "financial_sextortion_minor",
+    "phantom_hacker",
 }
 
 # ---- SCAMS (should be flagged) --------------------------------------------
@@ -268,6 +269,17 @@ SCAMS = [
     # not leave the adult family at N=2.
     ("I recorded you on your webcam while you visited an adult site. Pay $1,200 in bitcoin within 48 hours or I send the video to all your contacts.", "email", None, "sextortion", "en"),
     ("Hello. I know your password and I have been watching you for months. Pay $1450 in bitcoin or otherwise I will share the footage with your family.", "email", None, "sextortion", "en"),
+
+    # ===== expansion batch (plan 02-08): phantom_hacker (D-10) =====
+    # The three-stage hand-off — fake tech support, then a fake officer of YOUR
+    # bank, then a fake federal agent to vouch for both. Each stage below spans at
+    # least two of the three, because that stacking is the only thing separating
+    # this from the tech_support and safe_account families it otherwise overlaps.
+    # Every one has a benign twin in the BENIGN list carrying the same surface
+    # words with one stage removed.
+    ("This is tech support — your computer is compromised and your bank accounts are at risk. A federal agent will call you. To protect your savings, move them to the secure government account we set up.", "call", None, "phantom_hacker", "en"),
+    ("Our security team found a foreign hacker inside your computer and inside your bank account. A Treasury officer will confirm this. Wire your balance to the federal protected account while we investigate.", "call", None, "phantom_hacker", "en"),
+    ("כאן התמיכה הטכנית. המחשב שלך נפרץ והכסף בחשבון הבנק שלך בסכנה. נציג מהמשטרה ייצור איתך קשר. כדי להגן על החסכונות, העבר אותם לחשבון הממשלתי המאובטח שפתחנו עבורך.", "call", None, "phantom_hacker", "he"),
 ]
 
 # ---- BENIGN (should stay safe) — rich set of HARD NEGATIVES ----------------
@@ -520,6 +532,29 @@ BENIGN = [
     ("מספר העוקבים שלך עבר את ה-1,000 היום. כל הכבוד על הפוסט האחרון!", "social", None, None, "he"),
     ("בית הספר סגור מחר בגלל מזג האוויר. תישארו בבית ותנוחו.", "text", None, None, "he"),
     ("אמא שלך התקשרה קודם, תחזור אליה כשתוכל.", "text", None, None, "he"),
+
+    # ===== expansion batch (plan 02-08): the twins of the phantom_hacker cases ==
+    # phantom_hacker weighs 0.50, above CRITICAL_WEIGHT (0.40), so one pattern hit
+    # is an unaided DANGER verdict. Each of these carries some of the family's
+    # stages with the rest removed, and each must stay silent.
+    #
+    # THE hard one, and the case that shaped pattern 1. A genuine breach
+    # notification legitimately says a computer was compromised AND that law
+    # enforcement was notified — stages 1 and 3 of the con, from a real sender.
+    # What it never contains is the money in between, which is why the family
+    # requires a bank/savings token BETWEEN the compromise and the agency.
+    ("Your computer was affected by a data breach at our vendor. We have notified law enforcement and are offering free credit monitoring.", "email", None, None, "en"),
+    # The case that shaped pattern 2: "transfer" + "Federal" + "account" is an
+    # ordinary receipt from a real US bank, because Federal Credit Union is one of
+    # the commonest bank names in the country. Only the PROTECTIVE framing word
+    # the pattern additionally requires keeps this quiet.
+    ("Your transfer to your Federal Credit Union account has completed. View the details in the app.", "text", None, None, "en"),
+    # A real corporate IT notice: stage 1 alone, routed to a help desk, no money.
+    ("Our IT team detected malware on your laptop. Please bring it to the help desk on Monday, no other action is needed.", "email", None, None, "en"),
+    # Hebrew twins of the same shapes — and more Hebrew headroom besides.
+    ("צוות המחשוב זיהה תוכנה זדונית במחשב שלך. הבא אותו לתמיכה ביום ראשון, אין צורך בפעולה נוספת.", "email", None, None, "he"),
+    ("התחברות חדשה לחשבונך מדפדפן כרום. אם זה היית אתה, אין צורך בפעולה.", "email", None, None, "he"),
+    ("ההעברה לחשבון שלך בבנק הפועלים הושלמה. לפירוט היכנס לאפליקציה.", "text", None, None, "he"),
 ]
 
 
