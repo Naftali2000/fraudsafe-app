@@ -1,0 +1,51 @@
+# detection-data/calibration.yaml - fitted fusion operating point (SSOT).
+#
+# THIS FILE IS THE SINGLE SOURCE OF TRUTH for the fusion decision thresholds.
+# tools/compile_detection.py reads it and emits the dependency-free
+# backend/detection/_generated/calibration.py that orchestrator.py imports at
+# runtime (CALIB-01) — the yaml itself NEVER touches the /api/analyze path.
+#
+# The VALUES here are MACHINE-EMITTED by tools/fit_calibration.py (built in
+# 03-08): a constrained operating-point search over the labeled corpus. So:
+# do NOT hand-edit values; re-fit to change them. A hand-edit desynchronizes the
+# committed corpus from the fit and is exactly what the drift gate exists to catch.
+#
+# BOOTSTRAP (this file, plan 03-01): the values below are set byte-equal to the
+# CURRENT hand-tuned constants in backend/detection/orchestrator.py
+# (DANGER_T=0.62, CAUTION_T=0.30, CRITICAL_WEIGHT=0.40; fusion_scale held at 1.0)
+# so the later runtime swap (03-04) is provably behavior-preserving — no verdict
+# changes. The real re-fit that derives these from the grown corpus is 03-08.
+#
+# Contract: detection-data/schema/calibration.schema.json
+version: 1
+
+# Actively fitted this phase's successor (03-08, D-07). All three are decision
+# thresholds: caution_t/danger_t are the risk-tier cutpoints; critical_weight is
+# the single-signal danger floor — measured to carry 9 of 64 critical-family
+# detections, so it is a third load-bearing threshold, not a held scalar.
+fitted:
+  caution_t: 0.3
+  danger_t: 0.62
+  critical_weight: 0.4
+
+# Versioned here so it is fit-able later WITHOUT a schema change; only fusion_scale
+# is truly held this milestone (satisfies CALIB-01's fusion-weights clause without
+# per-signal fitting, per the small-corpus / sacred-budget logic).
+held:
+  fusion_scale: 1.0
+
+# The per-language budget the fit is proven against. A governing invariant — never
+# loosened to make a fit "work" (fix the corpus or the weights instead).
+constraints:
+  max_fpr: 0.04
+  min_critical_recall: 0.95
+  per_language: [en, he]
+
+# Honesty + reproducibility (D-09, D-12). corpus_sha256 is a bootstrap placeholder
+# until 03-08's first real fit pins the actual corpus hash.
+provenance:
+  corpus_sha256: "bootstrap"
+  corpus_n: 265
+  seed: 20260720
+  method: "bootstrap — current hand-tuned constants, pre-fit"
+  fit_date: "2026-07-20"

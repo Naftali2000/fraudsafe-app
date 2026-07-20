@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fraudsafe.app/detection-data/schema/calibration.schema.json",
+  "title": "FraudSafe SSOT — fitted calibration",
+  "description": "Draft 2020-12 contract for detection-data/calibration.yaml (the fusion operating point — the two decision thresholds plus the critical-signal floor — fitted against the labeled corpus and compiled to backend/detection/_generated/calibration.py by tools/compile_detection.py). CALIB-01: fusion params live in a versioned, schema-validated, drift-gated artifact, not as code constants in orchestrator.py. A bad key or an out-of-range threshold is a hard compile failure (additionalProperties:false + [0,1] numeric bounds), so a typo cannot silently ship. Only fusion_scale is truly held this phase; all three thresholds under `fitted` are actively re-fit in 03-08 (D-07). See detection-data/README.md.",
+  "type": "object",
+  "required": ["version", "fitted", "held", "constraints", "provenance"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Bumped on every re-fit; feeds model_version (D-09)."
+    },
+    "fitted": {
+      "type": "object",
+      "description": "Actively fitted this phase (D-07). All three are decision thresholds the constrained operating-point search moves: caution_t / danger_t are the risk-tier cutpoints; critical_weight is the single-signal danger floor (measured to carry 9/64 critical detections, so it is a third load-bearing threshold, not a held scalar).",
+      "required": ["caution_t", "danger_t", "critical_weight"],
+      "additionalProperties": false,
+      "properties": {
+        "caution_t": { "type": "number", "minimum": 0, "maximum": 1 },
+        "danger_t": { "type": "number", "minimum": 0, "maximum": 1 },
+        "critical_weight": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "held": {
+      "type": "object",
+      "description": "Versioned but not actively fitted this phase — held so it can be fitted later WITHOUT a schema change. fusion_scale is the only truly-held scalar (satisfies CALIB-01's fusion-weights clause without per-signal fitting).",
+      "required": ["fusion_scale"],
+      "additionalProperties": false,
+      "properties": {
+        "fusion_scale": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "description": "The per-language budget the fit was proven against — a governing invariant, never loosened to make a fit 'work'.",
+      "required": ["max_fpr", "min_critical_recall", "per_language"],
+      "additionalProperties": false,
+      "properties": {
+        "max_fpr": { "type": "number", "minimum": 0, "maximum": 1 },
+        "min_critical_recall": { "type": "number", "minimum": 0, "maximum": 1 },
+        "per_language": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Honesty + reproducibility (D-09, D-12). corpus_sha256 pins the exact corpus the values were derived from; a bootstrap placeholder until 03-08's first real fit replaces it.",
+      "required": ["corpus_sha256", "corpus_n", "seed", "method", "fit_date"],
+      "additionalProperties": false,
+      "properties": {
+        "corpus_sha256": { "type": "string" },
+        "corpus_n": { "type": "integer", "minimum": 0 },
+        "seed": { "type": "integer" },
+        "method": { "type": "string" },
+        "fit_date": { "type": "string" }
+      }
+    },
+    "holdout_metrics": {
+      "type": "object",
+      "description": "INTERNAL ONLY — never user-facing (D-12). Optional: the bootstrap has no fit metrics; 03-08 fills these from the held-out slice.",
+      "additionalProperties": false,
+      "properties": {
+        "en": { "$ref": "#/$defs/slice_metrics" },
+        "he": { "$ref": "#/$defs/slice_metrics" }
+      }
+    }
+  },
+  "$defs": {
+    "slice_metrics": {
+      "type": "object",
+      "description": "Per-language held-out budget measurement.",
+      "additionalProperties": false,
+      "properties": {
+        "fpr": { "type": "number", "minimum": 0, "maximum": 1 },
+        "critical_recall": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  }
+}
