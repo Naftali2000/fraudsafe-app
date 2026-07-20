@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 3 plan 03-05 executed (operator review + export CLI tools/review_queue.py — LOCAL, no HTTP surface; engine-suggests/human-confirms; export re-scrubs recipient PII + writes beta-confirmed 6-tuples; adaptive.py clean; eval-harness byte-identical; LEARN-01 COMPLETE, CALIB-05 pending growth/fit)
-last_updated: "2026-07-20T20:40:00.000Z"
-last_activity: 2026-07-20 — plan 03-05 executed; operator review+export CLI (list/confirm/export) + export-gate test (no-auto-export, suggestion-only, export-boundary PII scrub, beta-confirmed provenance); LEARN-01 COMPLETE (ingress 03-02 + export 03-05); adaptive.py clean, test_detection 78/78, capture-queue 7/7, drift clean
+stopped_at: Phase 3 plan 03-06 executed (Hebrew kept AS-IS ~64: 35 benign / 29 scam; the ~80/~80 hand-curation DROPPED per user decision 2026-07-20; capture-driven "train as we go" growth documented in tests/corpus.py; HE FPR budget verified holding at n=35 with a MEASURED 0.12 margin below caution — 34/35 HE benigns fuse to 0.000, the one non-zero at 0.180; NO fit-insurance buffer added; eval-harness byte-identical/green; CALIB-05 stays PENDING — >=500 growth is 03-07, fit is 03-08)
+last_updated: "2026-07-20T21:05:00.000Z"
+last_activity: 2026-07-20 — plan 03-06 executed; HE kept as-is, "train as we go" capture-driven growth documented in corpus.py (greppable); HE knife-edge assessed by MEASURING benign scores against the live score() seam (not the aggregate FPR): 34/35 at 0.000, one at 0.180 (0.12 below caution) → no buffer needed; eval_harness byte-identical (HE 0/35, 15/15; EN 0/106, 49/49; PASS), test_detection 78/78, test_corpus mechanism green (>=500 RED by design), drift clean
 progress:
   total_phases: 11
   completed_phases: 2
   total_plans: 19
-  completed_plans: 16
+  completed_plans: 17
   percent: 18
 ---
 
@@ -21,21 +21,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 3 EXECUTING (5/8). 03-05 shipped the operator review + export CLI (`tools/review_queue.py`) — the human gate OUT of the encrypted queue into the corpus (engine suggests, human confirms, export re-scrubs PII); LEARN-01 is now COMPLETE; next is 03-06 (Hebrew kept as-is; verify budget holds).
+**Current focus:** Phase 3 EXECUTING (6/8). 03-06 settled the Hebrew slice: kept AS-IS (~64), the ~80/~80 hand-curation DROPPED (user: "train as we go"), capture-driven growth documented in corpus.py, and the HE FPR budget verified holding at n=35 with a measured margin (no fit-insurance buffer needed). Next is 03-07 (EN corpus growth to >=500).
 
 ## Current Position
 
 Phase: 3 of 11 (Calibration & Corpus) — 🔨 IN PROGRESS
-Plan: 5 of 8 complete (03-01..03-05 done; 03-06..03-08 pending)
-Status: Phase 3 executing; 03-05 shipped `tools/review_queue.py` — a LOCAL operator CLI (no /api route) that lists pending captures with the engine verdict as a SUGGESTION, records a human-confirmed label (a distinct `label` key, validated against the taxonomy), and on a deliberate `export` re-scrubs recipient PII and appends `beta-confirmed` 6-tuples to the corpus; adaptive.py untouched, eval-harness byte-identical
-Last activity: 2026-07-20 — plan 03-05 executed; operator review+export CLI + export-gate test (no-auto-export, suggestion-only, export-boundary PII scrub, beta-confirmed provenance); LEARN-01 COMPLETE (ingress 03-02 + export 03-05); test_detection 78/78, capture-queue 7/7, drift clean
+Plan: 6 of 8 complete (03-01..03-06 done; 03-07..03-08 pending)
+Status: Phase 3 executing; 03-06 kept the Hebrew slice AS-IS (~64: 35 benign / 29 scam), dropped the planned ~80/~80 hand-curation (user decision 2026-07-20: "keep what we have for the Hebrew, train as we go"), documented the capture-driven growth path in `tests/corpus.py` (greppable "train as we go"), and verified the HE FPR budget holds at n=35 — assessed by MEASURING benign fused confidences against the live `score()` seam (34/35 at 0.000; the one non-zero at 0.180, a 0.12 margin below caution 0.30), so NO fit-insurance buffer was added; docs-only, eval_harness byte-identical
+Last activity: 2026-07-20 — plan 03-06 executed; HE kept as-is + "train as we go" growth documented; HE knife-edge cleared by measurement not aggregate FPR; eval_harness byte-identical (HE 0/35 & 15/15, EN 0/106 & 49/49, PASS), test_detection 78/78, test_corpus mechanism green (>=500 RED by design), drift clean
 
-Progress: [█████░░░] 5 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
+Progress: [██████░░] 6 of 8 Phase-3 plans executed. Phases 1–2 fully delivered (2 of 11 phases).
 
 ## Resume Here
 
-Next action: execute plan 03-06 (`/gsd:execute-phase 3`) — Hebrew kept as-is (~64); HE growth deferred to beta-capture (LEARN-01); verify budget holds [CALIB-05].
-Phase 3 plans 03-01..03-05 are complete; 03-05 shipped the operator review + export CLI (`tools/review_queue.py`): the ONLY sanctioned path from the encrypted review queue into `tests/corpus.py` — the engine suggests, a human confirms per case, and `export` is a deliberate append-only step that re-scrubs recipient PII (defense-in-depth over the 03-02 capture-time scrub) and writes `beta-confirmed` 6-tuples. LEARN-01 is now COMPLETE (ingress + export halves). CALIB-05 stays PENDING: the >=500 growth is 03-06/03-07 and the FIT (CALIB-01) is 03-08 — honesty gate.
+Next action: execute plan 03-07 (`/gsd:execute-phase 3`) — EN corpus growth via licensed-dataset ingestion (Mendeley + UCI, human-confirmed) to reach the >=500 total [CALIB-05]. HE is now settled at 64, so the >=500 target is purely EN-carried.
+Phase 3 plans 03-01..03-06 are complete; 03-06 settled the Hebrew slice: kept AS-IS (~64: 35 benign / 29 scam), the planned ~80/~80 hand-curation DROPPED per user decision (2026-07-20: "keep what we have for the Hebrew, train as we go"). HE now grows via the LEARN-01 beta-capture pipeline (03-02 ingress + 03-05 export) as real HE beta traffic arrives; the EN:HE imbalance is a documented, user-accepted deferral. The HE FPR knife-edge was assessed by MEASUREMENT (34/35 benigns fuse to 0.000; the one non-zero at 0.180, a 0.12 margin below caution; EN binds caution_t, not HE) → no fit-insurance buffer added. CALIB-05 stays PENDING: the >=500 growth is 03-07 and the FIT (CALIB-01) is 03-08 — honesty gate. HE is now a gated (merge-blocking) slice (64 >= HE_GATE_MIN_CASES=50).
 Full context handoff: `.planning/HANDOFF.md`
 
 **Phase 2 outcome (what Phase 3 inherits):**
@@ -55,7 +55,7 @@ Full context handoff: `.planning/HANDOFF.md`
 
 **Velocity:**
 
-- Total plans completed: 16 (Phase 1: 2, Phase 2: 9, Phase 3: 5)
+- Total plans completed: 17 (Phase 1: 2, Phase 2: 9, Phase 3: 6)
 - Average duration: ~1.7h per plan (measured over the plans that recorded one)
 - Total execution time: not tracked for 02-01..02-05; 02-06 1h, 02-07 2h, 02-08 2.5h, 02-09 ~1.4h
 
@@ -79,6 +79,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 3 P03 | ~40min | 3 tasks | 3 files |
 | Phase 3 P04 | ~25min | 2 tasks | 3 files |
 | Phase 3 P05 | ~30min | 2 tasks | 2 files |
+| Phase 3 P06 | ~20min | 2 tasks | 1 file |
 
 ## Accumulated Context
 
@@ -121,6 +122,8 @@ Recent decisions affecting current work:
 - [Phase 3]: 03-05: review + export is a LOCAL operator CLI (`tools/review_queue.py`), NOT an HTTP endpoint — review/export WRITE ground truth (privileged), so a CLI avoids adding an admin-authz surface to a consumer app and the export is a git-committed change reviewed in CI anyway (RESEARCH Open-Q 4 / V4). No `/api` route added; `backend/main.py` untouched.
 - [Phase 3]: 03-05: engine SUGGESTS, human CONFIRMS — `confirm` writes a distinct `label` key (validated against taxonomy∪corpus families; a critical family is in CRITICAL_FAMILIES), NEVER auto-accepting `engine_suggestion` (CALIB-05, proven by confirming a family DIFFERENT from the suggestion). `export` is deliberate + append-only, refuses non-confirmed records, re-runs the SAME `review_capture.scrub_recipient_pii` at the git boundary (defense-in-depth over 03-02's capture-time scrub — scam URL/phone kept, recipient greeting-name stripped), writes `provenance=beta-confirmed` 6-tuples, and flips confirmed→exported so a re-run never double-appends. No live beta traffic yet, so `tests/corpus.py` is NOT edited this plan (substrate only).
 - [Phase 3]: 03-05: LEARN-01 marked COMPLETE — ingress (03-02 encrypted consent-gated queue) + export CLI (03-05 human-gated PII-scrubbed export) together satisfy "reports land in a review queue; no report auto-updates the shipping model" (proven: `test_capture_queue` adaptive-untouched + `test_review_export` no-auto-export). CALIB-05 stays PENDING (>=500 growth is 03-06/03-07, fit is 03-08) — marking it complete now would be a false status (honesty gate).
+- [Phase 3]: 03-06: Hebrew kept AS-IS (~64: 35 benign / 29 scam); the planned ~80/~80 hand-curation is DROPPED per the user decision (2026-07-20: "keep what we have for the Hebrew, it will have to do, and we will train it as we go"). HE growth is now the LEARN-01 beta-capture pipeline (03-02 ingress + 03-05 export), not up-front curation; the >=500 corpus target is EN-carried (03-07); the EN:HE imbalance is a deliberate, user-accepted deferral. Documented in the `tests/corpus.py` header with the greppable phrase "train as we go". Docs-only change — no case text/label touched, eval_harness byte-identical.
+- [Phase 3]: 03-06: the HE FPR knife-edge was assessed by MEASURING benign fused confidences against the live `score()` seam, NOT by reading the aggregate 0.0% (at n=35 the 4% budget tolerates exactly one FP, so a bare 0.0% can hide a case balancing on the caution line — here it does not). 34/35 HE benigns fuse to 0.000; the single non-zero (a love-bombing hard-negative) sits at 0.180 — a 0.120 margin below caution (0.30). EN (top benign ~0.28) is the language that binds caution_t, not HE, so HE is comfortably clear → NO fit-insurance buffer added (the plan default; buffer cap would have been HE benign <= ~50, provenance="reconstructed"). The budget is never a knob (03-08 owns the fit; must hold HE FPR <= 4% at n=35 or grow HE via capture, never loosen the gate).
 
 ### Pending Todos
 
@@ -143,6 +146,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-20T20:40:00.000Z
-Stopped at: Phase 3 plan 03-05 executed (operator review + export CLI tools/review_queue.py — local, no HTTP; engine-suggests/human-confirms; export re-scrubs PII + writes beta-confirmed 6-tuples; adaptive.py clean; eval-harness byte-identical; LEARN-01 COMPLETE, CALIB-05 pending growth/fit)
-Resume file: .planning/phases/03-calibration-corpus/03-06-PLAN.md
+Last session: 2026-07-20T21:05:00.000Z
+Stopped at: Phase 3 plan 03-06 executed (Hebrew kept AS-IS ~64: 35 benign / 29 scam; ~80/~80 hand-curation DROPPED per user decision 2026-07-20; capture-driven "train as we go" growth documented in tests/corpus.py; HE FPR budget verified holding at n=35 by MEASURING benign scores against the live score() seam — 34/35 at 0.000, one at 0.180 (0.12 below caution) → no fit-insurance buffer added; docs-only, eval-harness byte-identical/green; CALIB-05 stays PENDING — >=500 growth is 03-07, fit is 03-08)
+Resume file: .planning/phases/03-calibration-corpus/03-07-PLAN.md
