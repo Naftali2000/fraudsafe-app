@@ -210,5 +210,31 @@ Likewise, every `examples[]` entry in the SSOT carries a `provenance` field, and
 
 ---
 
+## 7 · Corpus data attribution (CC BY 4.0)
+
+The English evaluation corpus (`tests/corpus.py`) is grown from real, licensed,
+human-labeled scam datasets (CALIB-05 / D-01, D-02). Two directly-verified **CC BY
+4.0** sources are used, and CC BY 4.0 **requires attribution** — the full credit is
+recorded in the repository-root [`NOTICE`](../NOTICE) file and summarized here:
+
+| Source | License | Contents | Role |
+|---|---|---|---|
+| [Mendeley SMS Phishing Dataset](https://data.mendeley.com/datasets/f45bkkt8pr/1) | CC BY 4.0 | 638 smishing + 489 spam + 4,844 ham | Anchor EN source (smishing = real scam text) |
+| [UCI SMS Spam Collection](https://archive.ics.uci.edu/dataset/228/sms+spam+collection) | CC BY 4.0 | 5,574 ham / spam SMS | Supplemental EN volume (auto-fetched by the ingest tool) |
+
+Honesty rules that govern the ingest (see `NOTICE` and `tools/ingest_dataset.py`):
+
+- **Human-confirmed only.** The engine SUGGESTS a fraud family to speed review; a
+  human confirms every label. No engine-derived ground truth, no synthetic rows.
+- **Sampled, not bulk-ingested (D-02).** Only a balanced sample of individual cases
+  is committed — each tagged `provenance="dataset:mendeley"` / `"dataset:uci"`.
+- **Raw datasets are not redistributed.** They are downloaded to `data/datasets/`
+  (gitignored); only the sampled, attributed cases enter the repo.
+- **SpamShield + Nazario/MeAJOR were dropped** (2026-07-20) for unclear commercial
+  licensing — FraudSafe is a for-profit product, so only directly-verified CC BY
+  4.0 sources are committed.
+
+---
+
 *DATA-06 coverage map for the FraudSafe Comprehensive Single-Source Fraud Knowledge Engine (Phase 2).*
 *Machine-checked by `tests/test_landscape_coverage.py` against `backend/detection/_generated/taxonomy.py`. Last authored: 2026-07-20.*

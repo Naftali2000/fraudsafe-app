@@ -2,6 +2,12 @@
 .env
 backend/data/
 
+# raw licensed scam datasets (CC BY 4.0) — downloaded locally for corpus ingest,
+# NOT redistributable in bulk. Only sampled, human-confirmed, attributed cases are
+# committed to tests/corpus.py (see NOTICE + tools/ingest_dataset.py). Note this is
+# a DIFFERENT path from backend/data/ above.
+data/datasets/
+
 # python
 __pycache__/
 *.pyc

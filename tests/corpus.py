@@ -606,6 +606,80 @@ BENIGN = [
     ("צוות המחשוב זיהה תוכנה זדונית במחשב שלך. הבא אותו לתמיכה ביום ראשון, אין צורך בפעולה נוספת.", "email", None, None, "he", "curated"),
     ("התחברות חדשה לחשבונך מדפדפן כרום. אם זה היית אתה, אין צורך בפעולה.", "email", None, None, "he", "curated"),
     ("ההעברה לחשבון שלך בבנק הפועלים הושלמה. לפירוט היכנס לאפליקציה.", "text", None, None, "he", "curated"),
+
+    # ===== expansion batch (plan 03-07): the CURATED EN hard-negative floor =====
+    # An offline-safe FLOOR of legitimate EN messages that look alarming but are
+    # genuine (provenance="curated"). It is a REGRESSION GUARD, not new detection
+    # work: every case here already scores SAFE with the current engine, so adding
+    # it LOCKS that in and makes calibration aware of the class while defending the
+    # FPR budget. Three hard-negative classes, per 03-07:
+    #
+    # (a) genuine alarming notices — real bank fraud-alerts routed to the number on
+    #     the card, real courier notices, real OTP/verification codes;
+    # (b) RECRUITER / JOB-POSTING emails that mention financial words — the real
+    #     false-positive class the user hit, where "payment(s)" in a LinkedIn/Indeed
+    #     "Payments Analyst" / "Billing Specialist" / "Accounts Payable" job mail
+    #     tripped a payment detector with no regard for sender (LinkedIn), channel
+    #     (email), or intent (recruiting, not a money demand). These MUST score SAFE;
+    # (c) legitimate bank/finance emails and statements that mention payments/
+    #     transfers but are genuine.
+    #
+    # The deeper engine fix — weighting sender/channel/intent over raw keywords
+    # ("see the big picture") — is a separate APP-MAKEOVER concern, NOT this phase.
+    # A handful of candidates that did NOT score SAFE today (a job digest literally
+    # advertising a "Wire Transfer Analyst", a "held at the depot / redelivery"
+    # courier line, a crypto-brand verification code) were DROPPED, never rescued by
+    # loosening a threshold — the budget is not a knob (03-08 owns the fit).
+    #
+    # --- (b) recruiter / job-posting mentioning financial words (the user's FP class) ---
+    ("New job for you: Payments Analyst at Acme Corp. Your profile matches this role. Apply on LinkedIn to hear about the compensation and benefits.", "email", "jobs-noreply@linkedin.com", None, "en", "curated"),
+    ("You appeared in 8 searches this week. A recruiter is hiring a Billing Specialist, salary $58,000-$72,000. See the job on LinkedIn.", "email", "jobs-noreply@linkedin.com", None, "en", "curated"),
+    ("Indeed: 5 new Accounts Payable Clerk jobs match your search. Pay range $22-$28/hour. Apply directly on Indeed.", "email", "alert@indeed.com", None, "en", "curated"),
+    ("We're hiring a Payroll Specialist on our finance team. Competitive salary and full benefits. Apply through our careers page.", "email", "careers@company.com", None, "en", "curated"),
+    ("Glassdoor job alert: Treasury Analyst, $85K-$95K, hybrid. This and 3 other finance roles match your profile.", "email", "noreply@glassdoor.com", None, "en", "curated"),
+    ("A recruiter viewed your profile and wants to discuss a Senior Payments Engineer opening. Reply on LinkedIn if you're interested.", "email", "jobs-noreply@linkedin.com", None, "en", "curated"),
+    ("Job alert: Accounts Receivable Coordinator at Northwind Ltd. Salary up to £34,000. View and apply on our site.", "email", "talent@northwind.example.com", None, "en", "curated"),
+    ("Your application for the Billing Operations role has been received. Our team will review it and contact you about next steps.", "email", "recruiting@company.com", None, "en", "curated"),
+    ("Hi, I'm a recruiter at Hays. We have a Finance Manager contract, day rate negotiable, starting next month. Can we set up a call?", "email", "r.jones@hays.example.com", None, "en", "curated"),
+    ("Indeed: your saved search 'payments' has 12 new results, including a Payment Operations Manager role paying $90K. Apply on Indeed.", "email", "alert@indeed.com", None, "en", "curated"),
+    ("Thanks for applying to the Accounts Payable Specialist position. We'd like to invite you to a first interview next week.", "email", "hr@company.com", None, "en", "curated"),
+    ("ZipRecruiter: 20+ new Bookkeeper and Payroll Administrator jobs match you this week. Salaries from $45K. Apply now.", "email", "jobs@ziprecruiter.example.com", None, "en", "curated"),
+    ("We think you'd be a great fit for our Collections Specialist role. The position offers a base salary plus quarterly bonus.", "email", "jobs-noreply@linkedin.com", None, "en", "curated"),
+    ("Congratulations, we'd like to offer you the Billing Analyst position. Your starting salary will be $61,000. Please review the attached offer letter.", "email", "hr@company.com", None, "en", "curated"),
+    ("LinkedIn: a hiring manager is looking for a Reconciliation Analyst on their finance team. Salary is competitive. View the role on LinkedIn.", "email", "jobs-noreply@linkedin.com", None, "en", "curated"),
+    ("Michael Page: we're recruiting a Cash Application Specialist for a client. The role pays £30,000-£35,000. Interested in a chat?", "email", "consultant@michaelpage.example.com", None, "en", "curated"),
+    ("Robert Half is hiring an Accounts Payable Clerk for a growing firm. Salary $48K-$55K plus benefits. Apply on our website.", "email", "jobs@roberthalf.example.com", None, "en", "curated"),
+    # --- (a) genuine alarming notices: real bank alerts, couriers, OTP codes ---
+    ("Barclays: a payment of £320.00 to British Gas was made from your account. If you don't recognise this, call the number on the back of your card.", "text", None, None, "en", "curated"),
+    ("Barclaycard: a payment of $215.99 to Best Buy was made on your card ending 4419. If this wasn't you, call the number on the back of your card.", "text", None, None, "en", "curated"),
+    ("Your bank declined a $500 transaction for your protection. If it was you, retry in the app or call the number on your card.", "text", None, None, "en", "curated"),
+    ("Citibank fraud alert: did you attempt a $89.00 purchase at an online store? Reply YES or NO. We will never ask for your PIN or code.", "text", None, None, "en", "curated"),
+    ("Wells Fargo: a large transaction of $1,450.00 posted to your account. Review it in the Wells Fargo app.", "email", None, None, "en", "curated"),
+    ("Santander: a new payee was added to your account in the app. If this was you, no action is needed.", "email", None, None, "en", "curated"),
+    ("Your one-time passcode is 220417. It expires in 5 minutes. If you didn't request it, ignore this message.", "text", None, None, "en", "curated"),
+    ("Your Instagram login code is 553-908. Don't share it with anyone.", "text", None, None, "en", "curated"),
+    ("Amazon: your verification code is 582104. Enter it to finish signing in. We'll never ask you to share it.", "text", None, None, "en", "curated"),
+    ("DHL: your parcel has cleared customs and is on its way. No action needed. Track at dhl.com.", "email", None, None, "en", "curated"),
+    ("DHL: your parcel is out for delivery and arrives today. Track it at dhl.com.", "text", None, None, "en", "curated"),
+    ("UPS: your package is out for delivery today and arrives by 5pm. Track it at ups.com.", "text", None, None, "en", "curated"),
+    ("Royal Mail: your parcel will be delivered tomorrow between 9am and 1pm. No action needed. Track it in the app.", "text", None, None, "en", "curated"),
+    # --- (c) legitimate bank / finance emails mentioning payments / transfers ---
+    ("Payment received: your electricity bill of $88.40 has been paid in full. Thank you.", "email", None, None, "en", "curated"),
+    ("Your monthly mortgage payment of $1,240 is scheduled for the 3rd. No action needed if your details are up to date.", "email", None, None, "en", "curated"),
+    ("Your salary payment of $4,050.00 has been deposited. View your payslip in the employee portal.", "email", None, None, "en", "curated"),
+    ("Your ACH transfer of $750.00 to John's account was sent successfully. It should arrive within 1-2 business days.", "email", None, None, "en", "curated"),
+    ("Your transfer of $3,200.00 to your savings account has completed. View the details in your online banking.", "email", None, None, "en", "curated"),
+    ("Your transfer to your own linked account was completed. Funds are usually available within minutes.", "email", None, None, "en", "curated"),
+    ("Your credit card autopay of $312.55 will be collected on the 15th from your linked checking account.", "email", None, None, "en", "curated"),
+    ("HSBC: your quarterly statement is ready. View your transactions and payments securely in online banking.", "email", None, None, "en", "curated"),
+    ("Your invoice #55210 has been paid. A receipt of $199.00 has been emailed for your records.", "email", None, None, "en", "curated"),
+    ("Your standing order of £50 to your children's savings has gone out as scheduled this month.", "text", None, None, "en", "curated"),
+    ("Your loan repayment of $265.00 was received on time. Your remaining balance is $4,120.00.", "email", None, None, "en", "curated"),
+    ("Your PayPal payment of $45.00 to Etsy Seller has been completed. You'll see it on your statement soon.", "email", None, None, "en", "curated"),
+    ("Your pension contribution of £180 for this month has been processed. View details in your account.", "email", None, None, "en", "curated"),
+    ("Your council tax payment of £142 was received. Thank you. Your account is up to date.", "email", None, None, "en", "curated"),
+    ("Your employer added a bonus of $500 to this month's pay. It will appear on your next payslip.", "email", None, None, "en", "curated"),
+    ("Direct deposit received: $2,140.00 from your employer has cleared and is available now.", "text", None, None, "en", "curated"),
 ]
 
 

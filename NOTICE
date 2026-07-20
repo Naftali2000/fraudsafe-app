@@ -1,0 +1,51 @@
+FraudSafe — Third-Party Data Attribution
+=========================================
+
+FraudSafe's English evaluation corpus (tests/corpus.py) includes a sampled,
+human-confirmed subset of real, human-labeled scam and ham messages drawn from
+the public datasets listed below. Each is licensed CC BY 4.0, which REQUIRES
+attribution; this file is that attribution (also summarized in
+detection-data/LANDSCAPE.md). The raw datasets themselves are NOT redistributed
+in this repository — they are downloaded locally into data/datasets/ (gitignored)
+and only a sampled, human-confirmed subset of individual cases is committed, each
+tagged with a `dataset:<source>` provenance in the corpus.
+
+Only these two directly-verified CC BY 4.0 sources are used. SpamShield and the
+Nazario/MeAJOR phishing corpora were evaluated and DROPPED (2026-07-20) because
+their commercial-use licensing is unclear and FraudSafe is a for-profit product;
+their email-channel coverage is deferred to the beta-captured corpus instead.
+
+
+1. Mendeley — SMS Phishing Dataset for Machine Learning and Pattern Recognition
+-------------------------------------------------------------------------------
+   Source:   https://data.mendeley.com/datasets/f45bkkt8pr/1
+   License:  Creative Commons Attribution 4.0 International (CC BY 4.0)
+             https://creativecommons.org/licenses/by/4.0/
+   Contents: 638 smishing + 489 spam + 4,844 ham SMS messages.
+   Use:      Anchor English source. The smishing subset is real scam text
+             (human-confirmed and mapped onto a FraudSafe fraud family before it
+             enters the corpus); ham provides legitimate hard-negatives.
+
+
+2. UCI Machine Learning Repository — SMS Spam Collection
+--------------------------------------------------------
+   Source:   https://archive.ics.uci.edu/dataset/228/sms+spam+collection
+   License:  Creative Commons Attribution 4.0 International (CC BY 4.0)
+             https://creativecommons.org/licenses/by/4.0/
+   Citation: Almeida, T. & Hidalgo, J. (2011). SMS Spam Collection.
+             UCI Machine Learning Repository.
+   Contents: 5,574 SMS messages labeled ham / spam.
+   Use:      Supplemental English volume. Auto-fetched by
+             tools/ingest_dataset.py (fetch-uci); ham gives hard-negatives and
+             marketing spam is treated as BENIGN (FraudSafe is a fraud detector,
+             not a spam filter).
+
+
+Provenance & honesty (CALIB-05 / D-01 / D-04)
+---------------------------------------------
+No message enters tests/corpus.py without a human confirming its label. The
+detection engine only SUGGESTS a fraud family to speed review — it never assigns
+the ground-truth label, and no synthetic or model-derived row is admitted. Every
+committed case carries an allowlisted `provenance` (`dataset:mendeley`,
+`dataset:uci`, `curated`, ...); no case is ever tagged with an engine-derived
+label. See tests/corpus.py (ALLOWED_PROVENANCE) and tools/ingest_dataset.py.
