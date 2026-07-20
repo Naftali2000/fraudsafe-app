@@ -34,7 +34,14 @@ Progress: [████████] 8 of 8 Phase-3 plans complete. Phases 1–3
 
 ## Resume Here
 
-Next action: Phase 3 is COMPLETE. Choose the next phase:
+**Full session handoff: `.planning/HANDOFF.md` (rewritten 2026-07-21 — read it first).**
+
+**⚠ Immediate open items before new phase work (HANDOFF §6, priority order):**
+1. **`cryptography` bump 48.0.1 → 49.0.0** (recommended, do first with CI validation). CI's dependency-audit flagged 48.0.1 ~14h ago (2 CRITICAL + 1 HIGH), but that was a transient advisory-data glitch — OSV now shows 0 vulns for 48.0.1 and the gate passes locally, so a CI re-run should pass. Bump anyway for defense-in-depth (49.0.0 has real newer fixes + OpenSSL 3.5.6). Load-bearing (Fernet) — validate on CI + run security tests; not done this session on purpose.
+2. **Push the 42 local commits** (all of Phase 3 + 3.1 intake + gsd-sdk/pip-audit work is unpushed).
+3. **Branch-protection: add the `Detection-data drift gate (SSOT ↔ generated)` required check** — a genuine open human step (Claude can't; D-01). Confirmed 4/4 required, not 5/5.
+
+Next action (phase work): Phase 3 is COMPLETE. Choose the next phase:
 - **Phase 3.1 (INSERTED)** — App UX & Detection-Context Makeover. Run `/gsd:discuss-phase 3.1` then plan/execute. It depends on Phase 3 (now done): it needs the calibrated confidence + version stamp + the corpus/regression guards. Addresses real beta issues (alert-threshold notification policy, stuck/repeat alert + deep-link bugs, and a first-cut sender/channel/intent "big-picture" detection so recruiter/finance messages with scam-adjacent words are not flagged).
 - **Phase 4** — Compact ML Signal (CALIB-03/04): a calibrated, bounded, rule-corroborated ML head. This is where the noisy-OR score would become a probability (Platt/isotonic) — explicitly OUT of scope for Phase 3.
 

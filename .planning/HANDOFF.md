@@ -1,122 +1,91 @@
 # FraudSafe — Session Handoff
 
-**Written:** 2026-07-20 · **Repo:** `fraudsafe-app` (github.com/Naftali2000/fraudsafe-app, branch `master`, all work pushed/committed)
-**State:** Phase 1 COMPLETE & verified. Phase 2 IN PROGRESS — **5 of 9 plans done**, paused cleanly. Working tree clean, all gates green.
+**Written:** 2026-07-21 · **Repo:** `fraudsafe-app` (github.com/Naftali2000/fraudsafe-app, branch `master`)
+**State:** Phases **1, 2, 3 COMPLETE & verified**. Next = **Phase 3.1 (INSERTED): App UX & Detection-Context Makeover** — captured, not yet discussed/planned. Working tree clean; all gates green.
+**⚠ 42 commits are LOCAL / UNPUSHED** (this whole session). Push is a pending decision — see §6.
 
-Read this + `.planning/STATE.md` and you can resume cold. Everything below is already on disk; nothing lives only in chat.
-
----
-
-## 1 · What this project is
-
-FraudSafe is a consumer anti-scam guardian (FastAPI backend + single-file bilingual EN/HE PWA + Capacitor Android). It analyzes texts/links/calls and returns a calm plain-language verdict: risk level, one short reason, one action. Built for vulnerable users, seniors especially.
-
-**The one constraint that governs everything:** a defended false-positive budget (EN FPR ≤ 4%, critical-family recall ≥ 95%, red-team ≥ 90%). For a senior, a false alarm destroys trust as badly as a miss. **A change that improves recall but blows FPR does not ship.** Never "renegotiate the budget" to make a change fit — fix the change.
+Read this + `.planning/STATE.md` and you resume cold. Everything below is on disk; nothing lives only in chat.
 
 ---
 
-## 2 · What GSD is doing here
+## 1 · What this project is (unchanged)
 
-The GSD framework was installed and initialized this session. `.planning/` now holds the full plan of record:
+Consumer anti-scam guardian: FastAPI backend + single-file bilingual EN/HE PWA + Capacitor Android. Analyzes texts/links/calls → calm plain-language verdict (risk level, one reason, one action). Built for vulnerable users, seniors especially.
 
-| File | What it is |
-|---|---|
-| `PROJECT.md` | Product context; Validated (shipped) vs Active (this milestone) requirements |
-| `REQUIREMENTS.md` | 40 v1 requirements (GATE-01..04, DATA-01..06, CALIB, URL, LLM, LEARN, BACKEND, OFFLINE) + traceability |
-| `ROADMAP.md` | 10 phases, dependency-ordered; per-phase goals + success criteria + plan checkboxes |
-| `STATE.md` | Current position / resume pointer |
-| `codebase/` | 7-doc map of the existing code (STACK, ARCHITECTURE, CONVENTIONS, TESTING, CONCERNS, …) |
-| `research/` | 4 domain-research docs + SUMMARY (stack, features, architecture, pitfalls) |
-| `research/scam-landscape/` | **The fraud catalog** — 4 domain docs + `00-CATALOG.md`, the reconciliation of record |
-| `phases/01-*/`, `phases/02-*/` | CONTEXT (locked decisions), PLAN files, SUMMARY files, VERIFICATION |
-
-**The roadmap's ordering insight** (from research, not obvious): the CI eval-gate had to come *first* — it's the safety net every later change depends on, and it was running manually. Then **data → logic → packaging**: SSOT → calibration → ML → feeds → learning → backend → offline.
+**The one constraint that governs everything:** a defended false-positive budget — **EN & HE FPR ≤ 4%, critical-family recall ≥ 95%, red-team ≥ 90%**, per language. A false alarm destroys a senior's trust as badly as a miss. **A change that raises recall but blows FPR does not ship. Never renegotiate the budget — fix the change.**
 
 ---
 
-## 3 · Phase 1 — COMPLETE ✓ (verified 13/13)
+## 2 · This session, compressed (2026-07-20 → 07-21)
 
-Made the false-positive safety net machine-enforced.
+Started with Phase 2 at 5/9 (per the old handoff). Ended with **Phases 2 AND 3 fully done**. The arc:
 
-- `.github/workflows/ci.yml` split into independently-named blocking jobs (`detection-tests`, `eval-harness`, `verdict-quality`, `dependency-audit`, + `drift-gate` added in Phase 2)
-- **Branch protection is ENABLED on `master`** — those checks are genuinely required; a failing gate blocks merge. (`docs/branch-protection.md`)
-- Corpus gained an explicit `lang` field; harness reports **EN and HE independently**. EN is hard-gated; **HE is report-only until `HE_GATE_MIN_CASES = 50`**, then it auto-flips to blocking. (Currently 35/50 — 15 more HE cases and it gates automatically.)
-- Evidence-grounding gate: any DANGER/CAUTION verdict with empty evidence fails the harness
-- `tests/audit_deps.py` — CVE gate that **fails closed** (HIGH/CRITICAL *and* UNKNOWN severity block). Deliberate: a lookup failure must never let a real CVE through.
+1. **Verified waves 1–5 of Phase 2**, then executed **waves 6–9** (Israeli signals `il_official_domain`/`sms_sender_id_untrust`/`il_toll_kvish6`, `fraud_variant`, `financial_sextortion_minor` crisis routing, `phantom_hacker`, LANDSCAPE.md). Phase 2 closed 9/9. A Phase-2 wave also **fixed a pre-existing DANGER-level FP**: `url_intel._registrable()` computed `israelpost.co.il`→`co.il`, flagging real `.co.il` bank sites as impersonating themselves.
+2. **Restored `gsd-sdk`** (was missing all last session). Root cause: someone ran `npx get-shit-done-cc` which deploys the payload but never links the `gsd-sdk` shim (documented issue #2775). Found the full resolved install in the npx cache (`_npx/4db0de1f85c3165e`, v1.42.3), created the missing `C:\Users\nafta\AppData\Roaming\npm` (on Windows PATH but absent — also why `npm -g` errored), and wrote `gsd-sdk.cmd/.ps1/sh` shims there via GSD's own projector. **`gsd-sdk` now works in bash + PowerShell.** The shim targets the npx cache — `npm cache clean` would break it; a real `npm i -g get-shit-done-cc` would harden it.
+3. **Added the `pip-audit` module fallback** (`tests/audit_deps.py` → `_resolve_pip_audit_cmd()`): prefers the executable, falls back to `python -m pip_audit`, still fails closed if neither exists. Killed the local-only "pip-audit not installed" false alarm; CI unchanged; fail-closed verified.
+4. **Pushed Phase 2 + pip-audit** (commits up to `5d95e3a`). Everything after is unpushed.
+5. **Planned + executed all of Phase 3** (8 plans, 4 waves) via sequential executors on `master`. See §3.
 
----
-
-## 4 · Phase 2 — IN PROGRESS (5/9)
-
-**Goal:** detection knowledge becomes both *authoritative* (one source, compiled to Python + JS, drift impossible) and *comprehensive* (covers the researched 2026 global scam landscape).
-
-### The research that drives it
-
-`research/scam-landscape/00-CATALOG.md` is the reference of record. It reconciled ~70 researched fraud families against the 47 already shipping: **65 unified families = 47 existing + 18 genuine gaps**, plus 9 cross-cutting additions and 10 high-precision rules. When docs and code disagree, that file wins.
-
-### Locked decisions (in `phases/02-*/02-CONTEXT.md`, D-01..D-12)
-
-- **D-01 scope:** Phase 2 = SSOT + migrate 47 + **3 P0 families** (`financial_sextortion_minor`, `phantom_hacker`, `il_toll_kvish6`) + the cross-cutting additions. The **other 15 gap families are deferred to Phase 3**, documented as `planned-P3` in `LANDSCAPE.md` — they need the ≥500-case corpus to stay FPR-safe.
-- **D-02 governing:** every new family/indicator/tactic ships with corpus cases (with `lang`) AND the harness must still pass. If it can't hold the budget, lower the weight or defer the family — never touch `DANGER_T`/`CAUTION_T` (that's Phase 3's calibration).
-- **D-03b:** **nothing** stays a hand-maintained Python literal — families, rails (weights + evidence), tactics, and brand lists all live in `detection-data/` and are *read from generated* at runtime. No write-only shadow copies.
-- **D-04:** `schema.Channel` extended additively (`dm`/`web`/`physical`); **D-05:** optional `Verdict.fraud_variant`.
-- **D-09:** `financial_sextortion_minor` routes to **crisis resources** (trusted adult, child-safety report channel), NOT a money verdict.
-- **D-12 honesty:** no research statistic reaches a user; every `examples[]` carries provenance; reconstructed Hebrew examples are never shown as captured.
-
-### Waves done
-
-| Wave | Plan | Delivered |
-|---|---|---|
-| 1 | 02-01 | 4 JSON-Schema contracts; `Channel` +dm/web/physical; optional `Verdict.fraud_variant`; PyYAML + jsonschema pinned (build/CI-only) |
-| 2 | 02-02 | `tools/compile_detection.py` (975 lines, 5 gates); Node parity check; **regex-portability lint**; `normalize.yaml`; CI drift gate |
-| 3 | 02-03 | All 47 families + 10 rails (weight+evidence) + 8 tactics + both brand lists migrated into the SSOT; field-for-field equivalence proof |
-| 4 | 02-04 | **The swap.** `fraud_taxonomy.py` 802 lines → 50-line shim; engine/url_intel read rails+brands from generated; explicit tie-break; harness **byte-identical** |
-| 5 | 02-05 | 5 psychological levers (social_proof, reciprocity, sunk_cost, isolation, love_bombing) + `pay_to_withdraw`; supersedes semantics |
-
-**Current harness:** EN FPR 0.0% [0/96] · EN critical-recall 100% [43/43] · HE FPR 0.0% [0/15] (report-only, 35/50) · flag recall 100% [58/58] · red-team 96.3% · 0 evidence violations · **PASS**
-
-### Waves remaining
-
-| Wave | Plan | Scope |
-|---|---|---|
-| 6 | 02-06 | `il_official_domain` (.gov.il trust anchor — the #1 Israeli tell), `sms_sender_id_untrust`, Israeli bank/card brands, Hebrew final-form normalization, **+ folded-in `il_tracking_format` & `bank_transfer_il`** |
-| 7 | 02-07 | `il_toll_kvish6` (+ Carmel Tunnels/Pango variants) + `fraud_variant` reporting end-to-end |
-| 8 | 02-08 | `financial_sextortion_minor` (crisis routing) + `phantom_hacker` (multi-stage arc) |
-| 9 | 02-09 | `detection-data/LANDSCAPE.md` coverage map + machine-checked final gates (closes DATA-06) |
-
-Plans are fully written and plan-checker-verified (0 blockers). **Resume with `/gsd:execute-phase 2`** — it continues from the first incomplete plan.
+Model note: `gsd-sdk` verbs are the real surface; the older `node ~/.claude/get-shit-done/bin/gsd-tools.cjs` is the **deprecated** shim (no `query` subcommand). Executors were spawned **sequential-on-master** (not worktrees) because the workflow's `gsd-sdk query worktree.cleanup-wave` path isn't wired here; the plan-checker confirmed no same-wave file conflicts so this was safe.
 
 ---
 
-## 5 · Non-obvious things learned the hard way — DO NOT re-derive
+## 3 · Phase 3 — COMPLETE ✓ (Calibration & Corpus)
 
-1. **Python `\b` ≠ JS `\b` on Hebrew.** JS `\b` is ASCII-only, so `זכית\b` means the *opposite* thing across runtimes. A real shipping bug in `lottery_prize`, found by the lint. **Use `(?<![א-ת])…(?![א-ת])`.** The compiler now rejects `\b` adjacent to Hebrew — but note alternation is *not* transparent, so `\b(gift ?cards?)\b|כרטיס מתנה` is legitimately fine.
-2. **Aggregate metrics cannot prove equivalence** — two errors that cancel leave FPR unmoved. Wave 4 diffed a **257-row per-case behavioural profile**; wave 5 used 1,803 rows. Both times the per-case profile caught things the green harness did not (wave 5 found two verdicts that would have *lied to the user* — claiming a payment demand that wasn't there, and claiming the user had already sent money when they hadn't).
-3. **"Nothing broke" is not a fix.** The equal-score tie-break happened to agree by luck (authoring order vs id order). It was made explicit anyway: `key=(-score, family_id)`. Its first regression test *passed for the wrong reason* and had to be rewritten against a reversed copy — mutation-test your tests.
-4. **A green tautology is worse than a missing check.** After the shim, `check_seed_fidelity` compared the generated module against itself (`x != x`) and passed while data was corrupted. Removed.
-5. **`CLAUDE.md` sections are GENERATED** from `.planning/codebase/*.md` (see the `GSD:stack-start` markers). Editing `CLAUDE.md` alone gets silently reverted on the next `/gsd:map-codebase`. **Fix the `.planning/codebase/` source too.**
-6. **Brand-list order is load-bearing** (first-match-wins loops, 0.6-vs-0.5 typosquat weighting) — compare element-by-element, never as sets.
-7. **Supersedes must ride with the weights** into Python, JS *and* `parity.json` — it decides whether a lever contributes at all, so a runtime disagreement is a scoring divergence.
+Delivered CALIB-01, CALIB-02, CALIB-05, and **LEARN-01 (pulled forward)**. What Phase 3.1+ inherits:
+
+- **Thresholds are now fitted, versioned data** in `detection-data/calibration.yaml` → compiled to `backend/detection/_generated/calibration.py`, read by `orchestrator.py` at runtime (the three module constants are GONE), under the CI drift gate. Fitted by `tools/fit_calibration.py` (stdlib, constrained max-margin operating-point selection over the shared `orchestrator.score()` seam — never reimplements `_fuse_confidence`).
+  - **Fitted values:** `caution_t` 0.30→**0.29**, `critical_weight` 0.40→**0.37**, `danger_t` **0.62 RETAINED**, `fusion_scale` 1.0 held.
+  - **`danger_t` is non-identifiable (KEY Phase-4 signal):** every critical case is floor-caught by `CRITICAL_WEIGHT` (`_critical_present` uses `>=`), so the floor carries **100% of critical recall** and `danger_t` gates nothing — a 239-point feasible plateau. Confirms Phase-2 D-ITEM-6. Fusion needs rework before `danger_t` means anything.
+- **Every Verdict is version-stamped** (`ruleset_version` + `model_version`) at all THREE construction sites incl. `blocked_verdict()`; never shown in user copy (honesty gate). `MODEL_VERSION` now `cal_v2_22d3fa9b`.
+- **Corpus at 560** (EN 496 / HE 64): provenance `curated 311` + `dataset:mendeley 249`. Leakage-safe **campaign/template-family split** (stdlib shingle-Jaccard + shared-indicator union-find) + time/novelty holdout slices. Labels human-confirmed, never engine-derived.
+  - **EN growth = real licensed data.** Downloaded the **Mendeley SMS Phishing Dataset (CC BY 4.0)** into gitignored `data/datasets/` (raw data NOT committed; `NOTICE` + LANDSCAPE.md attribute it). Ingest via `tools/ingest_dataset.py` (engine SUGGESTS family, human CONFIRMS). Operator (Naftali) confirmed the batch. UCI SMS Spam auto-fetches.
+  - **HE kept as-is (~64), by user decision** — "train as we go" via the capture pipeline; the ~80/80 hand-curation was dropped. HE calibration is thin (35 benigns) but holds; capture grows it.
+- **LEARN-01 capture substrate built** (the "beta learning" the user asked for): consent-gated → encrypted review queue (`backend/detection/review_capture.py`, Fernet-at-rest, `CAPTURE_LIMITER`, capture-time PII scrub) → human confirm/export via **local CLI `tools/review_queue.py`** → corpus. `adaptive.py` is UNTOUCHED; no report auto-moves a weight or enters the corpus. Shaped for Phase-7 (salted hashes, pseudonym, cluster_id, capture_ts).
+
+**Current harness:** EN FPR 0.0% [0/238] · EN critical-recall 100% [67/67] · HE FPR 0.0% [0/35] (gated) · flag recall 100% [205/205] · red-team 96.4% [27/28] · **PASS**. Full suite green: test_detection 78/78, test_corpus (560), test_calibration (5), test_capture_queue (7), test_review_export (5), test_compiler (8), test_schema (5), verdict_quality, js_artifact (50 families), drift CLEAN.
 
 ---
 
-## 6 · Open items
+## 4 · Phase 3.1 (INSERTED) — App UX & Detection-Context Makeover — NEXT, the user's real priority
 
-**Deferred, logged in `phases/02-*/deferred-items.md` (D-ITEM-1..4):**
-- D-ITEM-1 — cryptography CVE — **RESOLVED** (bumped 45.0.7 → 48.0.1; note 48.0.1 was required because the *HIGH* set the floor, not the CRITICAL)
-- D-ITEM-2/3/4 — three **pre-existing** detection issues found while adding levers, deliberately unfixed so a plan wouldn't go red for something it didn't cause. Notably: `secrecy` cautions on *"don't tell Sarah about the surprise party"*. Worth a targeted fix.
+Driven by real beta bugs. Full root-cause analysis in **`.planning/phases/03.1-app-ux-detection-makeover/INTAKE.md`**. Five issues, three groups (Android hypotheses need confirming against `MsgNotificationListener.java` / `Scanner.java`):
 
-**Environment:**
-- `gsd-sdk` is **not on PATH**, so `/gsd:quick` hard-exits. Workaround used all session: call `node ~/.claude/get-shit-done/bin/gsd-tools.cjs <cmd>` directly. Fix properly with `npm install -g get-shit-done-cc`.
-- `tests/audit_deps.py` shells out to the `pip-audit` *executable*; if the module is installed but Scripts isn't on PATH it fails closed with a scary-but-harmless "severity could not be determined". CI is fine (the job pip-installs it). A `python -m pip_audit` fallback would remove the local false alarm — **not done, wants your OK since it touches a security gate.**
+- **A · Alert threshold (notification policy).** App alerts on caution OR danger → too noisy. Add a distinct alert threshold: log spam quietly, **push only for high-confidence fraud**. It's a calibration output. **OPEN DECISION (asked, unanswered): danger-only vs danger+confidence-floor.**
+- **B1 · Stuck Telegram alert.** A message re-flags on every new Telegram notification until the channel is opened. Root cause (hypothesis): Telegram posts one *updating/summary* notification; the listener re-analyzes the stale text on each `onNotificationPosted`. Fix class: dedup by app+conversation, content-hash to skip re-posts, analyze only the new line, clear state on read/dismiss.
+- **B2 · Tap-to-alert deep-link.** Tapping an alert opens the app front page, not that verdict. Fix: verdict id in the notification PendingIntent → route to the alert view.
+- **C · Big-picture detection.** LinkedIn "payments analyst" JOB email flagged as a payment request — content-keyword matching over sender/channel/intent. **NOT reproduced:** a generic version scores SAFE today — **need the actual message/screenshot.** A regression guard (recruiter/finance hard-negatives) is already in the corpus. Deeper fix = sender reputation + intent + corroboration (a payment rail alone must not alert).
+- **C3 · Real recall gaps (measured):** running real Mendeley data, the engine **misses ~88 real smishing** — 62/88 are UK-style *"call this number to claim your prize/cash"* premium-rate/lottery. Regenerable from the local CSV (see INTAKE). Concrete targets for the big-picture work.
 
-**Ahead:** Phase 3 (Calibration & Corpus) needs the corpus to ≥500 cases with campaign/template-family splitting (not random — scam kits reuse templates, so a naive split leaks), plus the 15 deferred families. Getting HE from 35 → 50 auto-enables the Hebrew gate.
+**Start it with `/gsd:discuss-phase 3.1`** (needs: the alert-threshold cutoff, the real LinkedIn message, any other captured beta false-alarms).
+
+---
+
+## 5 · Non-obvious things learned this session — DO NOT re-derive
+
+1. **`danger_t` is non-identifiable under the critical floor** (§3). Any threshold work must fix the `CRITICAL_WEIGHT >=` floor semantics first (also D-ITEM-6). Phase 4 concern.
+2. **Real-data labels satisfy CALIB-05 cheaply:** Mendeley's ham/smishing/spam are *human* labels (dataset authors) — mapping ham/spam→benign, smishing→scam is not engine-derived; the engine only suggests the *family*, which the operator confirms.
+3. **`adaptive._indicators` has a URL-tokenization bug:** it collapses every URL to `u:http:` (`url.split("/")[0]` grabs the scheme). `campaign_split` works around it read-only. Real latent bug worth fixing (makeover/Phase 7).
+4. **Sequential-executor-on-master** is the working execution mode here (worktree cleanup tooling not wired). Verify each executor's claims independently — this session caught the `.co.il` FP, the URL-token bug, and the fit's non-identifiability by re-running, not trusting reports.
+5. **Fit/serve skew defense:** the fitter and the runtime BOTH go through the single `orchestrator.score()` seam. Never reimplement `_fuse_confidence` — a grep gate enforces it.
+6. **Licensing bar (user-set):** only datasets with **clear commercial permission or a genuinely open license** may be committed. Mendeley + UCI (both CC BY 4.0) kept; **SpamShield + Nazario dropped** (SpamShield aggregates unknown-licensed community data; Nazario states no commercial license). Raw data stays gitignored; only sampled+attributed cases enter the corpus.
+
+---
+
+## 6 · Open items (in priority order)
+
+1. **⚠ `cryptography` bump — RECOMMENDED, do first, with CI validation.** CI's `dependency-audit` failed ~14h ago flagging `cryptography 48.0.1` with 2 CRITICAL (PYSEC-2026-36) + 1 HIGH (GHSA-537c-gmf6-5ccf). **This appears to be a transient advisory-data glitch, now cleared:** OSV.dev currently returns **0 vulns for 48.0.1**, the gate passes locally (2×), and GHSA-537c-gmf6-5ccf's own *fix* version IS 48.0.1. So a CI re-run should pass now. **BUT** `cryptography 49.0.0` (Jun 2026) has real newer fixes (CVE-2026-39892 buffer overflow, CVE-2026-34073 name-constraints, binary-curves, OpenSSL 3.5.6). **Recommend bumping `requirements.txt` 48.0.1→49.0.0** (defense-in-depth + future-proofs the gate), then update the CLAUDE.md version reference. NOT done this session: it's load-bearing (Fernet at-rest, `security.py`) and shouldn't be bumped blind — validate on CI (Python 3.12) and run the security tests. Uses abi3 wheels so it installs on local 3.14 too.
+2. **⚠ Push the 42 local commits.** All of Phase 3 + the 3.1 intake + the gsd-sdk/pip-audit work is unpushed. Pushing triggers CI (should pass now; see item 1). Direct push to `master` works here (admin bypass; prior sessions did it).
+3. **⚠ Branch-protection drift gate — a genuine OPEN human step (Claude can't do it, D-01).** Confirmed empirically on the 2026-07-20 push: GitHub reported "**4 of 4** required status checks" — so the 5th CI job, **`Detection-data drift gate (SSOT ↔ generated)`**, is NOT required. It runs on PRs but stays advisory; a hand-edited generated file could go red in CI yet still merge. Add it as a required check in GitHub branch-protection settings. (`docs/branch-protection.md` still lists only the 4 and was never updated.)
+4. **Deferred detection items** live in `phases/02-*/deferred-items.md` (D-ITEM-1..9) — mostly reserved scoring/threshold work for Phase 3.1/4 (secrecy breadth, critical-floor calibration, IL final-demand damp, adult-sextortion HE patterns, etc.).
 
 ---
 
 ## 7 · How to work here
 
-- Tests are plain-assert, offline, deterministic: `py tests/test_detection.py`, `py tests/eval_harness.py`, `py tests/test_verdict_quality.py`, `py tests/test_compiler.py`, `py tests/test_schema_contracts.py`, `node tools/check_js_artifact.mjs`
-- Detection data is edited in **`detection-data/*.yaml` only**, then `py tools/compile_detection.py`. Generated files carry do-not-edit banners; the CI drift gate fails the build if they're stale.
-- `.claude/skills/fraudsafe-dev/SKILL.md` has the repo's exact commands and gotchas.
-- Windows dev uses the `py` launcher; CI (Ubuntu) uses `python`.
+- **Windows:** `py` launcher locally (CI uses `python`); `node` for JS checks. `gsd-sdk` is on PATH now.
+- **Tests (plain-assert, offline, deterministic):** `py tests/eval_harness.py` (the budget gate), `test_detection.py`, `test_corpus.py`, `test_calibration.py`, `test_capture_queue.py`, `test_review_export.py`, `test_compiler.py`, `test_schema_contracts.py`, `test_verdict_quality.py`, `node tools/check_js_artifact.mjs`.
+- **Detection + calibration data** are edited in `detection-data/*.yaml` ONLY, then `py tools/compile_detection.py`. Generated files carry do-not-edit banners; the CI drift gate fails on staleness. Same discipline now covers `calibration.yaml`.
+- **Never write `\b` next to Hebrew** (JS `\b` is ASCII-only; compiler rejects it). Use `url_intel.token_pattern(token)` for SSOT-token matching; a bare Hebrew substring matches attached ה/ב/ל/מ/ו prefixes for free.
+- **The corpus** is `tests/corpus.py` (6-tuple: text, channel, sender, family_hint, lang, provenance). Grow scam cases only onto BUILT families (unbuilt = recall miss). Provenance allowlist excludes `engine*`.
+- `.claude/skills/fraudsafe-dev/SKILL.md` has the repo's exact commands + gotchas. **`CLAUDE.md` sections are GENERATED** from `.planning/codebase/*.md` — fix the source, not just CLAUDE.md.
