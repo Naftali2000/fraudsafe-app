@@ -1212,6 +1212,13 @@ def emit_calibration(cal: dict, parity_bytes: bytes) -> str:
         "critical_weight": float(fitted["critical_weight"]),
         "danger_t": float(fitted["danger_t"]),
         "fusion_scale": float(held["fusion_scale"]),
+        # Phase 4 (CALIB-03/04): the compact-ML fusion bound + slope. ml_signal.py
+        # reads these to bound ml:scam_prob (w = min(ml_cap, ml_weight * p)); ml_cap
+        # < critical_weight keeps the model below the DANGER floor. Bootstrap 0.0 =
+        # no fused ML until Plan 04 fits them (MODEL_VERSION rolls automatically via
+        # the fitted-dict hash below).
+        "ml_cap": float(fitted["ml_cap"]),
+        "ml_weight": float(fitted["ml_weight"]),
     }
     ruleset_version = "rs_" + hashlib.sha256(parity_bytes).hexdigest()[:12]
     canonical = json.dumps(

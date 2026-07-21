@@ -14,14 +14,16 @@
     },
     "fitted": {
       "type": "object",
-      "description": "Actively fitted this phase (D-07). Decision thresholds the constrained operating-point search moves: caution_t / danger_t are the risk-tier cutpoints; critical_weight is the single-signal danger floor (measured to carry 9/64 critical detections, so it is a third load-bearing threshold, not a held scalar). alert_floor (D-02, v3+) is the notification-interrupt gate should_alert reads (Plan 03) — fitted on the RAW fused confidence, bounded <= danger_t so it never drops a critical-family danger below the alert line; non-identifiable at this corpus and retained = danger_t.",
-      "required": ["caution_t", "danger_t", "critical_weight", "alert_floor"],
+      "description": "Actively fitted this phase (D-07). Decision thresholds the constrained operating-point search moves: caution_t / danger_t are the risk-tier cutpoints; critical_weight is the single-signal danger floor (measured to carry 9/64 critical detections, so it is a third load-bearing threshold, not a held scalar). alert_floor (D-02, v3+) is the notification-interrupt gate should_alert reads (Plan 03) — fitted on the RAW fused confidence, bounded <= danger_t so it never drops a critical-family danger below the alert line; non-identifiable at this corpus and retained = danger_t. ml_cap / ml_weight (Phase 4 compact-ML signal, v4+) bound the fused ml:scam_prob contribution: ml_cap is the max fused weight (kept < critical_weight so the model can lift to CAUTION but never DANGER alone — CALIB-04) and ml_weight is the P(scam)->contribution slope; both bootstrap to 0.0 (no fused ML) until the Plan-04 fit replaces them.",
+      "required": ["caution_t", "danger_t", "critical_weight", "alert_floor", "ml_cap", "ml_weight"],
       "additionalProperties": false,
       "properties": {
         "caution_t": { "type": "number", "minimum": 0, "maximum": 1 },
         "danger_t": { "type": "number", "minimum": 0, "maximum": 1 },
         "critical_weight": { "type": "number", "minimum": 0, "maximum": 1 },
-        "alert_floor": { "type": "number", "minimum": 0, "maximum": 1 }
+        "alert_floor": { "type": "number", "minimum": 0, "maximum": 1 },
+        "ml_cap": { "type": "number", "minimum": 0, "maximum": 1, "description": "Phase 4 (CALIB-03/04): the maximum fused weight the compact-ML signal ml:scam_prob may contribute. A fused weight in [0,1] that MUST stay < critical_weight so the model can independently reach CAUTION but never the DANGER floor (asserted at import in ml_signal.py). Bootstrap 0.0 = no fused ML until Plan 04 fits it." },
+        "ml_weight": { "type": "number", "minimum": 0, "maximum": 8, "description": "Phase 4 (CALIB-03): the slope mapping calibrated P(scam) to the fused contribution (w = min(ml_cap, ml_weight * p)). It is a SLOPE, not a probability, so a legitimate fitted value can exceed 1.0 — the bound is deliberately widened to 8 (vs the [0,1] thresholds) so a real fitted slope is not rejected, while a corrupt/typo'd value is still a hard compile failure. Bootstrap 0.0 until Plan 04." }
       }
     },
     "held": {
@@ -50,7 +52,7 @@
     },
     "provenance": {
       "type": "object",
-      "description": "Honesty + reproducibility (D-09, D-12). corpus_sha256 pins the exact corpus the values were derived from; a bootstrap placeholder until 03-08's first real fit replaces it.",
+      "description": "Honesty + reproducibility (D-09, D-12). corpus_sha256 pins the exact corpus the values were derived from; a bootstrap placeholder until 03-08's first real fit replaces it. model_sha256 (v4+, OPTIONAL) hash-pins the bundled compact-ML ONNX artifact once Plan 04 builds it.",
       "required": ["corpus_sha256", "corpus_n", "seed", "method", "fit_date"],
       "additionalProperties": false,
       "properties": {
@@ -58,7 +60,8 @@
         "corpus_n": { "type": "integer", "minimum": 0 },
         "seed": { "type": "integer" },
         "method": { "type": "string" },
-        "fit_date": { "type": "string" }
+        "fit_date": { "type": "string" },
+        "model_sha256": { "type": "string", "description": "Phase 4 (CALIB-02): sha256 of the bundled backend/detection/_models/ml_signal.int8.onnx artifact, hash-pinning the shipped model to this calibration. OPTIONAL — it exists only once Plan 04 builds the .onnx; the int8 export is not bit-reproducible, so the artifact is drift-gated by hash rather than by re-training in CI." }
       }
     },
     "holdout_metrics": {

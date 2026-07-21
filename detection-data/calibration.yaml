@@ -27,18 +27,28 @@
 # alert_floor is non-identifiable (like danger_t) and RETAINED = danger_t; the spam tag
 # is the operative suppressor this milestone.
 #
+# ml_cap / ml_weight (Phase 4 compact-ML signal, added v4) bound the fused ml:scam_prob
+# contribution (w = min(ml_cap, ml_weight * p)): ml_cap is the max fused weight, kept
+# < critical_weight so the model can lift to CAUTION but never DANGER alone (CALIB-04);
+# ml_weight is the P(scam)->contribution slope. BOOTSTRAP 0.0 (no fused ML, zero
+# behaviour change) until the Plan-04 fit replaces them THROUGH this same renderer.
+#
 # Contract: detection-data/schema/calibration.schema.json
-version: 3
+version: 4
 
 # Decision thresholds (D-07) + the alert gate (D-02). caution_t/danger_t are the
 # risk-tier cutpoints; critical_weight is the single-signal danger floor; alert_floor
 # is the notification-interrupt gate (should_alert reads it — Plan 03), retained =
 # danger_t so it never silences a critical-family danger (bound <= danger_t).
+# ml_cap/ml_weight (Phase 4, v4) bound the compact-ML fusion signal — bootstrap 0.0
+# (no fused ML until Plan 04; ml_cap < critical_weight keeps ml:scam_prob sub-DANGER).
 fitted:
   caution_t: 0.29
   danger_t: 0.62
   critical_weight: 0.37
   alert_floor: 0.62
+  ml_cap: 0.0
+  ml_weight: 0.0
 
 # Versioned here so it is fit-able later WITHOUT a schema change; only fusion_scale
 # is truly held this milestone (satisfies CALIB-01's fusion-weights clause without

@@ -23,10 +23,12 @@ CALIBRATION = {
     'caution_t': 0.29,
     'critical_weight': 0.37,
     'danger_t': 0.62,
-    'fusion_scale': 1.0
+    'fusion_scale': 1.0,
+    'ml_cap': 0.0,
+    'ml_weight': 0.0
 }
 
 # Content-hash version stamps (D-09). RULESET_VERSION tracks detection-data via
 # parity.json's bytes; MODEL_VERSION tracks the fitted values + the version int.
 RULESET_VERSION = 'rs_cfa43515b170'
-MODEL_VERSION = 'cal_v3_d473b041'
+MODEL_VERSION = 'cal_v4_8d6a5ef9'

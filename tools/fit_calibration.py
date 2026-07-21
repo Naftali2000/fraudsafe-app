@@ -75,6 +75,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+import yaml  # PyYAML — the build-tier dep compile_detection already relies on; used to
+             # read the committed ml_cap/ml_weight back through the renderer (Phase 4).
+
 # ---- engine isolation (BEFORE importing the engine) -----------------------
 # Mirror tests/eval_harness.py: a fresh data dir means the adaptive model starts
 # empty and the fit is a pure function of the committed corpus (determinism), and
@@ -103,7 +106,7 @@ LANGS = ("en", "he")
 # ---- fit configuration (fixed for reproducibility) ------------------------
 SEED = DEFAULT_SEED         # 20260720 — the leakage-safe split's fold seed
 FIT_DATE = "2026-07-21"     # authored constant, NOT a runtime timestamp (Pitfall 2)
-CAL_VERSION = 3             # bump on every re-fit -> feeds MODEL_VERSION (D-09); v3 adds alert_floor
+CAL_VERSION = 4             # bump on every re-fit -> feeds MODEL_VERSION (D-09); v4 adds ml_cap/ml_weight
 PRECISION = 4              # thresholds rounded to this many decimals (byte-stability)
 
 # danger_t is NON-IDENTIFIABLE under the critical-weight floor (see module docstring):
@@ -472,6 +475,12 @@ def emit_yaml(sel: dict, sha: str, corpus_n: int, hold: dict) -> str:
         "# alert_floor is non-identifiable (like danger_t) and RETAINED = danger_t; the spam tag\n"
         "# is the operative suppressor this milestone.\n"
         "#\n"
+        "# ml_cap / ml_weight (Phase 4 compact-ML signal, added v4) bound the fused ml:scam_prob\n"
+        "# contribution (w = min(ml_cap, ml_weight * p)): ml_cap is the max fused weight, kept\n"
+        "# < critical_weight so the model can lift to CAUTION but never DANGER alone (CALIB-04);\n"
+        "# ml_weight is the P(scam)->contribution slope. BOOTSTRAP 0.0 (no fused ML, zero\n"
+        "# behaviour change) until the Plan-04 fit replaces them THROUGH this same renderer.\n"
+        "#\n"
         "# Contract: detection-data/schema/calibration.schema.json\n"
         f"version: {CAL_VERSION}\n"
         "\n"
@@ -479,11 +488,15 @@ def emit_yaml(sel: dict, sha: str, corpus_n: int, hold: dict) -> str:
         "# risk-tier cutpoints; critical_weight is the single-signal danger floor; alert_floor\n"
         "# is the notification-interrupt gate (should_alert reads it — Plan 03), retained =\n"
         "# danger_t so it never silences a critical-family danger (bound <= danger_t).\n"
+        "# ml_cap/ml_weight (Phase 4, v4) bound the compact-ML fusion signal — bootstrap 0.0\n"
+        "# (no fused ML until Plan 04; ml_cap < critical_weight keeps ml:scam_prob sub-DANGER).\n"
         "fitted:\n"
         f"  caution_t: {_f(sel['caution_t'])}\n"
         f"  danger_t: {_f(sel['danger_t'])}\n"
         f"  critical_weight: {_f(sel['critical_weight'])}\n"
         f"  alert_floor: {_f(sel['alert_floor'])}\n"
+        f"  ml_cap: {_f(sel['ml_cap'])}\n"
+        f"  ml_weight: {_f(sel['ml_weight'])}\n"
         "\n"
         "# Versioned here so it is fit-able later WITHOUT a schema change; only fusion_scale\n"
         "# is truly held this milestone (satisfies CALIB-01's fusion-weights clause without\n"
@@ -517,10 +530,31 @@ def emit_yaml(sel: dict, sha: str, corpus_n: int, hold: dict) -> str:
 
 # ---- driver ----------------------------------------------------------------
 
-def run_fit() -> tuple[str, dict]:
+def _read_committed_ml() -> tuple[float, float]:
+    """Read the committed fitted ml_cap/ml_weight from calibration.yaml (the SSOT), or
+    (0.0, 0.0) when the file or the keys are absent — the bootstrap-safe read that keeps a
+    fresh `--check` byte-identical (the renderer passes the committed values straight
+    through). The Plan-04 trainer overrides this via run_fit(ml_cap_override=..., ...) to
+    inject the FITTED values through the SAME renderer — one renderer, one version."""
+    try:
+        doc = yaml.safe_load(CAL_YAML.read_text(encoding="utf-8")) or {}
+        fitted = doc.get("fitted", {}) or {}
+        return float(fitted.get("ml_cap", 0.0)), float(fitted.get("ml_weight", 0.0))
+    except (OSError, ValueError, yaml.YAMLError):
+        return 0.0, 0.0
+
+
+def run_fit(ml_cap_override: float | None = None,
+            ml_weight_override: float | None = None) -> tuple[str, dict]:
     """Score -> cluster -> split -> grid -> select -> render. Returns (yaml_text, report)
     WITHOUT writing anything (so --check can compare in memory). Raises FitError if
-    infeasible."""
+    infeasible.
+
+    ml_cap_override / ml_weight_override (Phase 4): when None (the default — what `--check`
+    and the bootstrap use) the compact-ML cap/slope are READ THROUGH from the committed
+    calibration.yaml (0.0 when absent), so a fresh fit is byte-identical. The Plan-04
+    trainer passes the FITTED values here so the SAME renderer emits them — no second
+    renderer, no duplicated fitted block."""
     cases = list(all_cases())
     rows = _scored_rows(cases)
 
@@ -537,6 +571,15 @@ def run_fit() -> tuple[str, dict]:
     # confidence, retained = danger_t (non-identifiable), critical-family exempt. Proven
     # on the FULL corpus (same rows the budget is proven against).
     sel.update(_select_alert_floor(rows, sel["caution_t"], sel["danger_t"], sel["critical_weight"]))
+
+    # ml_cap/ml_weight (Phase 4 compact-ML signal): read-through from the committed SSOT
+    # (default 0.0 = no fused ML, the byte-equal bootstrap) unless the Plan-04 trainer
+    # injects the fitted values via the override params. Rendered through this SAME emitter.
+    committed_cap, committed_weight = _read_committed_ml()
+    sel["ml_cap"] = round(
+        float(committed_cap if ml_cap_override is None else ml_cap_override), PRECISION)
+    sel["ml_weight"] = round(
+        float(committed_weight if ml_weight_override is None else ml_weight_override), PRECISION)
 
     sha = corpus_sha256(cases)
     hold = holdout_metrics(rows, holdout_idx, sel["caution_t"], sel["danger_t"], sel["critical_weight"])
@@ -564,6 +607,9 @@ def _print_report(rep: dict) -> None:
           f"(robustness {rep['separation']} vs {rep['boot_separation']} at 0.40)")
     print(f"    alert_floor     = {rep['alert_floor']}   (NEW v3, = danger_t) — RETAINED alert "
           f"gate (bound <= danger_t; {rep['alert_crit_dangers']} critical dangers all above the line)")
+    print(f"    ml_cap          = {rep['ml_cap']}   (NEW v4) — compact-ML fusion bound (bootstrap "
+          f"0.0 = no fused ML until Plan 04; ml_cap < critical_weight)")
+    print(f"    ml_weight       = {rep['ml_weight']}   (NEW v4) — P(scam)->contribution slope (bootstrap 0.0)")
     print(f"  budget margin   = {rep['max_margin']}  (ceiling 0.09; plateau size {rep['plateau_size']})")
     dlo, dhi, dn = rep["danger_plateau"]
     print(f"  danger_t plateau: {dn} candidate values in ({dlo}, {dhi}] all score identically "
