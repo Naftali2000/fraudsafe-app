@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: planning
+status: executing
 stopped_at: Phase 4 (Compact ML Signal) context gathered — 4 decisions locked (D-01..04), ready for planning
-last_updated: "2026-07-21T18:55:44.655Z"
-last_activity: 2026-07-21
+last_updated: "2026-07-21T21:41:53.364Z"
+last_activity: 2026-07-21 -- Phase 4 planning complete
 progress:
   total_phases: 11
   completed_phases: 4
-  total_plans: 27
+  total_plans: 33
   completed_plans: 27
   percent: 36
 ---
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 
 Phase: 03.1 (app-ux-detection-makeover) — COMPLETE (8/8 plans, 7/7 requirements)
 Plan: 03.1-08 COMPLETE (all plans done: 01–08). FEEDBACK-01 CLOSED — the phase closer.
-Status: Phase 3.1 code-complete + verified (12/12 automated truths) + code-review --fix applied (9/10 findings fixed, all gates green). Two OPEN items before the phase is fully signed off: (1) end-of-phase on-device human smoke test — 9 items in 03.1-HUMAN-UAT.md (human_verify_mode: end-of-phase); (2) HI-01 product decision — should lottery_prize keep class:spam (mutes should_alert) or be split into a fraud variant that alerts? See 03.1-REVIEW.md. Then: Phase 4 (Compact ML Signal) planning. NOTE: 41 commits local on master, not pushed.
-Last activity: 2026-07-21
+Status: Ready to execute
+Last activity: 2026-07-21 -- Phase 4 planning complete
 
 Progress: [██████████] 100%
 
