@@ -43,8 +43,9 @@ public class MainActivity extends BridgeActivity {
         String text = intent.getStringExtra(Intent.EXTRA_TEXT);
         if (text == null || text.trim().isEmpty()) return;
         // Pass the FULL JS expression; deliver() no longer wraps it in __fsShare.
-        // JSONObject.quote produces a safely escaped JS string literal.
-        deliver("window.__fsShare(" + JSONObject.quote(text) + ")", 0);
+        // jsQuote() produces a safely escaped JS string literal (LO-02: incl. the
+        // Unicode line/paragraph separators org.json.JSONObject.quote leaves raw).
+        deliver("window.__fsShare(" + jsQuote(text) + ")", 0);
     }
 
     /**
@@ -59,7 +60,30 @@ public class MainActivity extends BridgeActivity {
         if (intent == null) return;
         String vj = intent.getStringExtra("fs_verdict");
         if (vj == null || vj.isEmpty()) return;
-        deliver("window.__fsVerdict(" + JSONObject.quote(vj) + ")", 0);
+        deliver("window.__fsVerdict(" + jsQuote(vj) + ")", 0);
+    }
+
+    /**
+     * Quote a string into a JS string literal for evaluateJavascript(). org.json's
+     * JSONObject.quote() emits valid JSON, which permits a RAW U+2028 LINE SEPARATOR or
+     * U+2029 PARAGRAPH SEPARATOR inside a string; a pre-ES2019 JS parser treats either as
+     * a line terminator and throws a SyntaxError when the quoted text is spliced into the
+     * expression handed to evaluateJavascript(). Each is rewritten to its six-character
+     * JavaScript unicode-escape (valid in JSON and JS alike), so no raw separator ever
+     * reaches the JS string literal regardless of what an attacker-controlled
+     * content_preview / shared text contains (LO-02, defense-in-depth).
+     */
+    private static String jsQuote(String s) {
+        String q = JSONObject.quote(s);
+        // Matched by CODE POINT so no raw separator character appears in this source file.
+        StringBuilder out = new StringBuilder(q.length());
+        for (int i = 0; i < q.length(); i++) {
+            char c = q.charAt(i);
+            if (c == 0x2028) out.append("\\u2028");
+            else if (c == 0x2029) out.append("\\u2029");
+            else out.append(c);
+        }
+        return out.toString();
     }
 
     /**
