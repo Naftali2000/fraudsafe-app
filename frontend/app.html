@@ -142,6 +142,15 @@ textarea{min-height:98px}
 .vbtns button{flex:1;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:13px;padding:12px 6px;font-weight:700;cursor:pointer;font-size:.86rem}
 .vbtns button.warn{color:var(--danger);border-color:rgba(251,113,133,.4)}
 .vbtns button.ok{color:var(--safe);border-color:rgba(52,211,153,.4)}
+.fbbox{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.fbsum{cursor:pointer;font-weight:700;font-size:.84rem;color:var(--muted);padding:4px 0;list-style:none}
+.fbsum::-webkit-details-marker{display:none}
+.fbsum::before{content:"💬 "}
+.fbrow{display:flex;gap:8px;margin:10px 0}
+.fbrow button{flex:1;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:12px;padding:11px 6px;font-weight:700;cursor:pointer;font-size:.82rem;min-height:48px}
+.fbrow button.warn{color:var(--danger);border-color:rgba(251,113,133,.4)}
+.fbrow button.ok{color:var(--safe);border-color:rgba(52,211,153,.4)}
+.fbnote{width:100%;box-sizing:border-box;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:12px;padding:10px;font-size:.85rem;font-family:inherit}
 .locus{margin-top:12px;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 
 /* ---- lists / rows ---- */
@@ -321,6 +330,8 @@ const T={
   li_ind:"learned indicators",li_rep:"confirmed reports",li_obs:"messages self-reviewed",li_vocab:"scam vocabulary",li_ben:"benign vocabulary",li_camp:"campaign clusters",
   learnSub:"The engine evolves with every message it reviews — confident detections reinforce it, clear safes teach it what normal looks like.",
   blocked_ok:"Blocked ✓",reported_ok:"Reported ✓ — the system learned from it",fine_ok:"Thanks — I'll be less alarmed by messages like this",
+  fbGive:"Give feedback on this verdict",fbSafe:"This was actually safe",fbScam:"This was a real scam",
+  fbNotePh:"Add a note (optional)",fbThanks:"Thanks — a person will review this",fbHint:"A person reviews your feedback — it won't instantly change the app.",
   offline:"Can't reach the engine. Check that the server is running.",
   lsNote:"⚡ Quick offline check (server unreachable). Reconnect for full analysis.",
   lsSafe:"No obvious scam signs in this quick offline check. Stay careful — reconnect for a full scan.",
@@ -410,6 +421,8 @@ const T={
   li_ind:"אינדיקטורים שנלמדו",li_rep:"דיווחים מאומתים",li_obs:"הודעות שנסקרו עצמאית",li_vocab:"אוצר מילים של הונאות",li_ben:"אוצר מילים תקין",li_camp:"אשכולות מתקפה",
   learnSub:"המנוע מתפתח עם כל הודעה שהוא בוחן — זיהויים בטוחים מחזקים אותו, והודעות תקינות מלמדות אותו איך נראה נורמלי.",
   blocked_ok:"נחסם ✓",reported_ok:"דווח ✓ — המערכת למדה מזה",fine_ok:"תודה — אהיה פחות מודאג מהודעות כאלה",
+  fbGive:"תן משוב על ההכרעה",fbSafe:"זה היה בעצם בטוח",fbScam:"זו הייתה הונאה אמיתית",
+  fbNotePh:"הוסף הערה (לא חובה)",fbThanks:"תודה — אדם יבדוק את זה",fbHint:"אדם בודק את המשוב שלך — זה לא ישנה את האפליקציה מיד.",
   offline:"אין חיבור למנוע. ודא שהשרת פועל.",
   lsNote:"⚡ בדיקה מהירה במצב לא מקוון (השרת לא זמין). התחבר מחדש לניתוח מלא.",
   lsSafe:"לא נמצאו סימני הונאה ברורים בבדיקה המהירה. הישאר זהיר — התחבר מחדש לסריקה מלאה.",
@@ -1037,6 +1050,12 @@ function verdictHTML(v){
       <button class="warn" onclick="doReport()">📡 ${t("report")}</button>
       <button class="ok" onclick="doFine()">✓ ${t("fine")}</button></div>
     <button class="fbtn" onclick="shareVerdict()"><span aria-hidden="true">📤</span> ${t("shareWarn")}</button>`:""}
+    <div class="fbbox" data-vid="${esc(v.id)}"><details><summary class="fbsum">${esc(t("fbGive"))}</summary>
+      <div class="fbrow">
+        <button class="ok" onclick="doAlertFeedback('safe',this)">${esc(t("fbSafe"))}</button>
+        <button class="warn" onclick="doAlertFeedback('scam',this)">${esc(t("fbScam"))}</button></div>
+      <input class="fbnote" type="text" maxlength="2000" placeholder="${esc(t("fbNotePh"))}" aria-label="${esc(t("fbNotePh"))}">
+      <p class="fbhint tiny muted">${esc(t("fbHint"))}</p></details></div>
     <div class="locus">${v.decision_locus==="cloud_escalated"?"☁ "+t("cloud"):"⬡ "+t("onDevice")}</div>
   </div>`;}
 
@@ -1053,6 +1072,20 @@ async function doFine(){if(!lastVerdict)return;
   await api("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({verdict_id:lastVerdict.id,was_actually_fine:true,content:lastContent})});
   toast(t("fine_ok"));}
+/* Per-alert correction -> POST /api/alert-feedback (FEEDBACK-01). DISTINCT from
+   doFine/api/feedback: this never moves a weight — it enqueues the correction +
+   optional note into the human-gated review queue. Honest confirmation toast: a
+   person reviews it, it is not an instant model change. */
+async function doAlertFeedback(correction,btn){
+  const v=lastVerdict;if(!v)return;
+  const box=btn&&btn.closest?btn.closest(".fbbox"):null;
+  const note=box?box.querySelector(".fbnote"):null;
+  const r=await api("/api/alert-feedback",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({verdict_id:v.id,correction:correction,
+      note:((note&&note.value)||"").slice(0,2000),
+      content:lastContent||v.content_preview||"",channel:v.channel||"text",lang})});
+  if(box){const d=box.querySelector("details");if(d)d.open=false;}
+  toast(t(r?"fbThanks":"err_generic"));}
 async function shareVerdict(){
   // Let the user warn family/friends in one tap: system share sheet where
   // available (Android WebView has it), clipboard as the fallback.
