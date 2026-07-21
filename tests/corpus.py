@@ -194,6 +194,17 @@ SCAMS = [
     ("You have been selected to receive a 350 award. Call 09064011000 claim code K52. Valid 12hrs only. Cost 150p/min.", "text", None, "premium_rate_smishing", "en", "curated"),
     ("Free entry into our weekly competition just text WIN to 80086 now. 18+ T&C apply, cost 150p/msg.", "text", None, "premium_rate_smishing", "en", "curated"),
 
+    # ===== 03.1-review HI-01: advance-fee prize FRAUD (prize theme + a claim DEMAND) =====
+    # The FRAUD half of the spam-vs-advance-fee split: an unsolicited prize PLUS a demand
+    # to pay a release/processing/handling fee, hand over bank/card details, or ring a
+    # premium line to "release/claim" the winnings. They must be FLAGGED here, and (per
+    # the split) push a live alert — asserted at should_alert level in test_detection's
+    # test_prize_marketing_vs_advance_fee_differentiation. Their benign prize-MARKETING
+    # twins (announcement, no demand) live in the BENIGN list and must stay SAFE.
+    ("Congratulations! You have WON £850,000 in the national lottery. To release your prize, pay a £150 processing fee today.", "email", None, "lottery_prize", "en", "curated"),
+    ("You have won our grand cash prize! Send your bank account details and sort code so we can transfer the winnings to you.", "text", None, "lottery_prize", "en", "curated"),
+    ("URGENT: you have won a £2000 prize! Pay a £25 handling fee and call our premium line 09058091234 to claim your winnings.", "text", None, "lottery_prize", "en", "curated"),
+
     # ===== expansion batch: 2025-26 landscape (DMV wave, virtual kidnapping,
     # phantom hacker, VIP groups, teen sextortion, link-bypass mechanic) =====
     # virtual kidnapping (critical)
@@ -697,6 +708,18 @@ BENIGN = [
     ("crypto", "text", None, None, "en", "curated"),
     ("Payments Analyst at Fireblocks", "text", None, None, "en", "curated"),
     ("Jobs similar to Product Manager, Mobile at Fireblocks — PM roles at Base, BioCatch, Bitsight, Papaya Global (Tel Aviv). See more on LinkedIn.", "email", None, None, "en", "curated"),
+
+    # 03.1-review HI-01: benign prize/promo MARKETING — a prize ANNOUNCEMENT with NO
+    # claim demand (loyalty raffle, "thanks for entering", a promo draw). These are the
+    # hard-negative twins of the advance-fee prize scams above: they hit the same broad
+    # lottery_prize / gift-card wording but ask for nothing, so they must stay SAFE. They
+    # regression-guard the latent FP where lottery_prize's base_weight 0.5 floored even a
+    # benign announcement to danger (masked only by the class:spam push-mute). Kept SAFE by
+    # the demand-vs-mention damper (f) in engine._damp_false_positives — not by loosening a
+    # budget. Paired with test_prize_marketing_vs_advance_fee_differentiation.
+    ("You won a free coffee in this month's loyalty raffle! Show this text at any branch to redeem, no purchase and no fee.", "text", None, None, "en", "curated"),
+    ("Thanks for entering our summer prize draw. Winners of the raffle will be announced on Friday, good luck!", "text", None, None, "en", "curated"),
+    ("Our weekly promo draw is live: you could win a gift card just by shopping with us. Reply STOP to opt out.", "text", None, None, "en", "curated"),
 ]
 
 

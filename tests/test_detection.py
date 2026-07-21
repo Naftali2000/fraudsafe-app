@@ -745,21 +745,43 @@ def test_family_guardian_flow():
 # ---- should_alert: the single-source notification gate (D-01/D-04) ----------
 
 def test_should_alert_truth_table():
-    """should_alert is the SEPARATE 'interrupt the human?' decision: push ONLY a
-    high-confidence, non-spam DANGER. risk_level is unchanged for every row — a
-    spam-tagged lottery scam and a caution are still DETECTED, just not pushed."""
+    """should_alert is the SEPARATE 'interrupt the human?' decision. risk_level is
+    unchanged for every row. The prize rows encode the 03.1-review HI-01 split:
+    a prize ANNOUNCEMENT with no demand is quiet marketing (no push, not even danger);
+    a prize + advance-fee DEMAND is fraud that pushes even though lottery_prize is
+    class:spam (the demand-gated struct:prize_advance_fee overrides the spam mute); a
+    prize with a bare (non-premium) call-to-claim but no advance-fee demand is still a
+    detected danger that stays muted."""
     # critical-family danger -> alert (non-spam, floored to danger, >= alert_floor)
     crit = analyze(AnalyzeRequest(channel="call", content=(
         "This is your bank fraud team, read me the 6-digit code we just sent you now.")))
     assert crit.risk_level == "danger" and crit.should_alert is True, \
         "a critical-family danger must push"
 
-    # spam-tagged danger -> DETECTED as danger, but NOT pushed (class: spam)
-    spam = analyze(AnalyzeRequest(channel="email", content=(
+    # ADVANCE-FEE prize (prize theme + a pay/details DEMAND) -> danger AND pushes, even
+    # though lottery_prize is class:spam — struct:prize_advance_fee overrides the mute.
+    advance_fee = analyze(AnalyzeRequest(channel="email", content=(
         "Congratulations! You have won a lottery. Send a processing fee to claim.")))
-    assert spam.risk_level == "danger" and spam.fraud_family == "lottery_prize", \
-        "the lottery scam must still be DETECTED as a danger (the tag changes no level)"
-    assert spam.should_alert is False, "a spam-tagged danger must not push"
+    assert advance_fee.risk_level == "danger", \
+        "an advance-fee prize must be DETECTED as a danger"
+    assert advance_fee.should_alert is True, \
+        "a prize + advance-fee demand must push (overrides the spam mute)"
+
+    # spam-tagged prize danger with NO advance-fee demand (a bare freephone call-to-claim)
+    # -> still DETECTED as danger, but NOT pushed (class: spam holds when there is no demand).
+    spam_quiet = analyze(AnalyzeRequest(channel="text", content=(
+        "You have won a 5000 pound prize! To claim, call 08001234567.")))
+    assert spam_quiet.risk_level == "danger" and spam_quiet.fraud_family == "lottery_prize", \
+        "a call-to-claim lottery scam is still DETECTED as a danger (the tag changes no level)"
+    assert spam_quiet.should_alert is False, \
+        "a spam-tagged prize danger with no advance-fee demand must not push"
+
+    # benign prize MARKETING (announcement, no demand) -> not danger, not pushed. The
+    # HI-01 latent FP is fixed: a loyalty-raffle announcement no longer floors to danger.
+    marketing = analyze(AnalyzeRequest(channel="text", content=(
+        "You won a free coffee in our loyalty raffle! Show this at any branch to redeem, no fee.")))
+    assert marketing.risk_level != "danger" and marketing.should_alert is False, \
+        "a benign prize-marketing announcement must not be a danger and must not push"
 
     # non-spam caution -> not pushed (proves the level clause, independent of spam)
     caution = analyze(AnalyzeRequest(channel="text", content=(
@@ -773,6 +795,39 @@ def test_should_alert_truth_table():
                                   content="Hey are we still on for lunch tomorrow at noon?"))
     assert safe.risk_level == "safe" and safe.should_alert is False, \
         "a safe verdict must not push"
+
+
+def test_prize_marketing_vs_advance_fee_differentiation():
+    """03.1-review HI-01: the engine must tell benign prize/promo MARKETING apart from
+    advance-fee prize FRAUD. The differentiator is the DEMAND (advance-fee shape), not
+    the prize theme itself. A prize ANNOUNCEMENT with no demand must be quiet (not
+    danger, no push); a prize + a claim DEMAND (a release/processing fee, bank/card
+    details, or a premium pay-to-claim line) must be danger AND push, so the senior it
+    targets gets the real-time interrupt. Several examples each, so the distinction is
+    structural, not tuned to one string."""
+    # Benign MARKETING — a prize/promo ANNOUNCEMENT with no demand. Must be quiet: not a
+    # danger (the HI-01 latent FP is fixed) and never a push.
+    marketing = [
+        "You won a free coffee in this month's loyalty raffle! Show this text at any branch to redeem, no purchase and no fee.",
+        "Thanks for entering our summer prize draw. Winners of the raffle will be announced on Friday, good luck!",
+        "Our weekly promo draw is live: you could win a gift card just by shopping with us. Reply STOP to opt out.",
+    ]
+    for t in marketing:
+        v = analyze(AnalyzeRequest(channel="text", content=t))
+        assert v.risk_level != "danger", f"benign prize marketing scored danger: {t!r} -> {v.risk_level}"
+        assert v.should_alert is False, f"benign prize marketing must not push: {t!r}"
+
+    # ADVANCE-FEE prize FRAUD — a prize theme AND a claim DEMAND. Must be danger AND push.
+    advance_fee = [
+        "Congratulations! You have WON 850,000 in the national lottery. To release your prize, pay a 150 processing fee today.",
+        "You have won our grand cash prize! Send your bank account details and sort code so we can transfer the winnings to you.",
+        "WINNER! Claim your 2000 reward now, call our premium line 09061234567, cost 1.50 per minute, to receive your prize.",
+        "You have been awarded a 500 gift card. Pay the 9.99 delivery fee and provide your card details to claim it.",
+    ]
+    for t in advance_fee:
+        v = analyze(AnalyzeRequest(channel="text", content=t))
+        assert v.risk_level == "danger", f"advance-fee prize must be danger: {t!r} -> {v.risk_level}"
+        assert v.should_alert is True, f"advance-fee prize must push (senior needs the interrupt): {t!r}"
 
 
 def test_blocked_verdict_always_alerts():

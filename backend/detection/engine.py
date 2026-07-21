@@ -266,7 +266,8 @@ _PRIZE_THEME = re.compile(
     r"|\b(?:award|awarded)\b"
     r"|\bvoucher\s+holder\b"
     r"|\bguaranteed\b[^.]{0,25}\b(?:cash|prize|gift|award|£|\$|€|\d)\b"   # guaranteed £1000 cash
-    r"|\bbonus\s+caller\b", re.I)
+    r"|\bbonus\s+caller\b"
+    r"|זכית(?![א-ת])|זכייה|זכיה|הגרלה|פרס", re.I)   # HE: you won / winning / lottery / prize
 _CLAIM_NUMBER = re.compile(
     r"\b(?:call|ring|telephone|dial|txt|text)\b[^.]{0,45}?\d{5,}"   # call / ring / text ... a 5+ digit number
     r"|\b(?:txt|text)\s+\w{2,15}\s+to\s+\d{4,6}\b"                  # text WORD to 8xxxx
@@ -284,6 +285,40 @@ _CLAIM_NUMBER = re.compile(
 _PRIZE_CALL_TO_CLAIM_WEIGHT = 0.33
 assert _PRIZE_CALL_TO_CLAIM_WEIGHT < CALIBRATION["critical_weight"], \
     "struct:prize_call_to_claim must stay below the critical floor (a corroborating flag, not a critical family)"
+
+# The advance-fee/claim DEMAND that turns a prize ANNOUNCEMENT into advance-fee FRAUD
+# (03.1-review HI-01). This is the differentiator the spam-vs-fraud split turns on:
+#   • prize theme + THIS demand  => advance-fee FRAUD (danger, and it overrides the
+#     class:spam push-mute so a senior gets interrupted);
+#   • prize theme WITHOUT it      => marketing ANNOUNCEMENT (quiet: no floor, no push).
+# A DEMAND is a request to PAY, to hand over bank/card/verification details, or to ring
+# a PREMIUM line, in order to "release"/"claim" the winnings. Deliberately TIGHT — a
+# real fee/bank/OTP/premium ask, NEVER a bare "call our freephone helpline" — so a
+# benign "you were awarded gold status, call our 0800 line for help" is not misread as
+# a claim demand. Only meaningful ANDed with _PRIZE_THEME (see _structural_signals).
+_PRIZE_FEE_DEMAND = re.compile(
+    r"\b(?:processing|release|releasing|claim(?:ing)?|handling|admin(?:istrative)?|"
+    r"clearance|delivery|courier|shipping|insurance|legal|transfer|customs|redemption)"
+    r"\s*(?:fee|charge|cost|payment|tax|duty|deposit)\b"                       # advance FEE to release
+    r"|\b(?:fee|charge|payment|tax|deposit)\b[^.]{0,20}\b(?:to|b4|before)\b[^.]{0,15}"
+    r"(?:claim|release|receive|collect|process|unlock)\b"                      # a fee ... to claim/release
+    r"|\b(?:pay|send|transfer|wire|deposit|remit)\b[^.]{0,30}?\b(?:to|b4|before)\b"
+    r"[^.]{0,18}(?:claim|release|receive|collect|unlock|get your)\b"           # PAY ... to claim/release
+    r"|\b(?:bank\s*(?:account|details)|card\s*(?:details|number)|"
+    r"account\s*(?:number|details)|sort\s*code|routing\s*number|cvv|"
+    r"(?:full|personal|payment)\s*details)\b"                                  # BANK/CARD details to claim
+    r"|\b(?:one[- ]time|verification|security|otp|pin)\s*(?:code|number|password)\b"  # OTP/PIN to claim
+    r"|\b09\d{6,}|\b087[0-6]\d{5,}|\bcost\s?\d+\s?p(?:pm|/?\s?min| ?per ?min)"  # PREMIUM-rate pay-to-claim
+    r"|\b(?:txt|text)\s+\w{2,15}\s+to\s+\d{4,6}\b"                             # premium SHORTCODE
+    r"|דמי\s?(?:טיפול|מימוש|שחרור|משלוח|עיבוד|רישום)"                          # HE: handling/claim/release/delivery/processing fee
+    r"|עמלה|פרטי\s?(?:אשראי|כרטיס|בנק|הבנק|חשבון|החשבון)",                     # HE: fee / card/bank/account details to claim
+    re.I)
+# WEIGHT is at/above the fitted critical floor so a prize+demand fraud floors to DANGER
+# on its own (unlike the sub-critical prize_call_to_claim corroborating flag). Asserted
+# at import so a re-fit that RAISED the floor above this can never silently un-floor it.
+_PRIZE_ADVANCE_FEE_WEIGHT = 0.5
+assert _PRIZE_ADVANCE_FEE_WEIGHT >= CALIBRATION["critical_weight"], \
+    "struct:prize_advance_fee must stay at/above the critical floor (advance-fee prize fraud is a danger)"
 
 
 def _structural_signals(text: str, lang: str) -> list[Signal]:
@@ -310,6 +345,18 @@ def _structural_signals(text: str, lang: str) -> list[Signal]:
         sig.append(Signal(detector="struct:prize_call_to_claim", weight=_PRIZE_CALL_TO_CLAIM_WEIGHT,
             text_en="Offers a prize or cash you did not expect, then tells you to call or text a number to claim it. Real prizes never work this way.",
             text_he="מציע פרס או כסף שלא ציפית להם, ואז מבקש שתתקשר או תשלח הודעה למספר כדי לממש אותם. פרסים אמיתיים לעולם לא עובדים כך."))
+    # struct:prize_advance_fee (03.1-review HI-01) — the FRAUD half of the spam-vs-
+    # advance-fee split: an unsolicited prize/award/windfall theme AND an advance-fee
+    # claim DEMAND (pay a release fee, hand over bank/card/OTP details, ring a premium
+    # line to "claim"). BOTH halves required, so a bare prize ANNOUNCEMENT never fires it
+    # — that stays quiet marketing. The weight is at/above the critical floor so it
+    # floors to DANGER on its own, and orchestrator reads this detector to OVERRIDE the
+    # class:spam push-mute — a senior facing "pay to release your winnings" gets the
+    # real-time interrupt, while a benign "you won our raffle" (no demand) never does.
+    if _PRIZE_THEME.search(text) and _PRIZE_FEE_DEMAND.search(text):
+        sig.append(Signal(detector="struct:prize_advance_fee", weight=_PRIZE_ADVANCE_FEE_WEIGHT,
+            text_en="Says you won a prize you did not expect, then asks you to pay a fee or hand over your bank or card details to claim it. Real prizes never ask for money up front.",
+            text_he="אומר שזכית בפרס שלא ציפית לו, ואז מבקש שתשלם עמלה או תמסור את פרטי הבנק או הכרטיס שלך כדי לממש אותו. פרסים אמיתיים לעולם לא מבקשים כסף מראש."))
     # "Reply Y, then exit and reopen this message (or copy the link to Safari)" —
     # instructions to defeat the phone's disabled-link protection for unknown
     # senders. Only scam campaigns write this; weight puts it at the danger floor.
@@ -501,6 +548,24 @@ def _damp_false_positives(signals, text, rails, top_family, has_url,
             for s in signals)
         if bare and not corroborated:
             signals = [s for s in signals if s.detector not in bare]
+
+    # (f) PRIZE MARKETING vs ADVANCE-FEE FRAUD (03.1-review HI-01). A prize/raffle/promo
+    #     ANNOUNCEMENT with NO claim demand — no advance-fee/bank/OTP/premium ask
+    #     (_PRIZE_FEE_DEMAND), no call/text-to-claim number (_CLAIM_NUMBER), and no
+    #     actionable hook — is MARKETING, not fraud ("you won a coffee in our loyalty
+    #     raffle", "thanks for entering our prize draw", "promo draw — win a gift card").
+    #     The broad lottery_prize family (base_weight 0.5) plus a bare gift-card/voucher
+    #     MENTION would otherwise floor these benign texts to DANGER — a latent FP that
+    #     the class:spam push-mute merely hid. Drop those mention-level signals so a bare
+    #     announcement reads SAFE. A real advance-fee prize is UNTOUCHED: its demand makes
+    #     _PRIZE_FEE_DEMAND (or _CLAIM_NUMBER, or a hook) true so this damper does NOT
+    #     fire, and it raises struct:prize_advance_fee, which floors to danger AND (in the
+    #     orchestrator) overrides the spam push-mute. Same demand-vs-mention principle as
+    #     (c2)/(d): the DEMAND is the evidence, the bare theme word is only a mention.
+    if (top_family == "lottery_prize" and not hook
+            and not _PRIZE_FEE_DEMAND.search(low) and not _CLAIM_NUMBER.search(low)):
+        signals = [s for s in signals if s.detector not in
+                   ("taxonomy:lottery_prize", "payment:gift_card", "payment:prepaid")]
 
     # (e) Trusted-sender prior (D-09): the message genuinely comes from a curated,
     #     known-legit EMAIL domain (EXACT registrable-domain match — a typosquat or

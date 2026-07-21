@@ -162,8 +162,16 @@ def analyze(req: AnalyzeRequest, observe: bool = True) -> Verdict:
     # floored to >= danger_t and alert_floor <= danger_t, it is always true for a
     # danger, so the spam tag is the operative suppressor this milestone.
     fam_class = (FAMILY_BY_ID.get(family) or {}).get("class", "fraud")
+    # 03.1-review HI-01 — spam-marketing vs advance-fee-fraud override: a spam-tagged
+    # prize family (lottery_prize etc.) is normally push-muted, BUT an ADVANCE-FEE prize
+    # DEMAND (pay a release fee, hand over bank/card/OTP details, ring a premium line to
+    # "claim") is fraud a senior needs interrupted. The demand-gated engine signal
+    # struct:prize_advance_fee (both a prize theme AND a claim demand present) overrides
+    # the spam mute; a bare prize ANNOUNCEMENT never raises that signal, so genuine
+    # marketing stays quiet. This is the whole spam-vs-fraud differentiation at the push.
+    prize_advance_fee = any(s.detector == "struct:prize_advance_fee" for s in signals)
     should_alert = (level == "danger"
-                    and fam_class != "spam"
+                    and (fam_class != "spam" or prize_advance_fee)
                     and confidence >= CALIBRATION["alert_floor"])
 
     evidence = []
