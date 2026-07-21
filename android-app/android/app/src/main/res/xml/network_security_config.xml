@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FraudSafe transport policy (F1) — protects OTP codes, bank alerts and the device
+  bearer token while they are in transit.
+
+  base-config: cleartext is FORBIDDEN for every domain, so when the app is pointed
+  at a public server (e.g. an onrender.com backend) the OS itself refuses to send a
+  plaintext HTTP request. An on-path attacker on shared Wi-Fi can no longer read the
+  message body or the X-Device-Token off the wire — all public traffic is forced to
+  TLS. This OS-level guardrail backs up the client-side https:// default in app.html
+  (setServer / normalizeServerUrl).
+
+  domain-config: cleartext is permitted ONLY for loopback / emulator addresses, so
+  the app can still (a) load its own UI, which Capacitor serves over http://localhost
+  on-device, and (b) reach a FraudSafe server running on the same machine during
+  local development. These addresses never travel a real network.
+
+  NOTE: Android domain-config entries are exact hostnames or IP literals — CIDR
+  ranges are NOT supported here (unlike the RFC1918 range check in app.html). To
+  test against a home-LAN server over plain http:// during development, add that one
+  IP as another <domain>, e.g. <domain includeSubdomains="false">192.168.1.20</domain>.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

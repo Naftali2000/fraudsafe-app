@@ -365,6 +365,7 @@ const T={
   connSub:"This app talks to your FraudSafe server — the computer running start.bat on your Wi-Fi, or your hosted server. Enter its address once.",
   connPh:"e.g.  192.168.1.20:8000",connBtn:"Connect",connOk:"Connected ✓",
   connFail:"Couldn't reach a FraudSafe server at that address. Check the address and that the server is running.",
+  insecureHttp:"⚠ For your safety, a public server must use https:// — a plain http:// address would send your codes and login token in the clear. Add https:// (local home addresses may use http://).",
   serverAddr:"Server address",connHint:"The address is shown in the black window when the server starts.",
   liveTitle:"Live protection",
   liveSub:"Scan incoming messages and calls automatically, the moment they arrive — across every app.",
@@ -455,6 +456,7 @@ const T={
   connSub:"האפליקציה מתקשרת עם שרת FraudSafe — המחשב שמריץ את start.bat ברשת ה-Wi-Fi שלך, או שרת מאוחסן. הזן את הכתובת פעם אחת.",
   connPh:"לדוגמה  192.168.1.20:8000",connBtn:"התחבר",connOk:"מחובר ✓",
   connFail:"לא ניתן להגיע לשרת FraudSafe בכתובת הזו. בדוק את הכתובת ושהשרת פועל.",
+  insecureHttp:"⚠ לבטיחותך, שרת ציבורי חייב https:// — כתובת http:// רגילה תשלח את הקודים ואסימון ההתחברות שלך גלויים. הוסף https:// (כתובת בית מקומית יכולה להשתמש ב-http://).",
   serverAddr:"כתובת השרת",connHint:"הכתובת מוצגת בחלון השחור כשהשרת עולה.",
   liveTitle:"הגנה חיה",
   liveSub:"סרוק הודעות ושיחות נכנסות אוטומטית, ברגע שהן מגיעות — בכל האפליקציות.",
@@ -534,16 +536,46 @@ async function api(path,opts){
     dev?{"X-Device-Id":dev.id,"X-Device-Token":dev.token}:{});
   try{const r=await fetch(apiUrl(path),opts);if(!r.ok)throw 0;return await r.json();}
   catch(e){return null;}}
+/* F1 — transport safety. This app carries OTP codes, bank alerts and a long-lived
+   device token to the server, so a scheme-less address must NOT silently become
+   cleartext http:// (an on-path attacker on shared Wi-Fi would read the code and
+   token). Public hosts default to — and are required to use — https://. Plain
+   http:// is permitted ONLY for loopback / RFC1918 LAN addresses, so connecting to
+   a home-PC server on the same network still works. */
+function isLocalHost(h){
+  h=(h||"").toLowerCase().replace(/^\[|\]$/g,"");           // strip IPv6 [..] brackets
+  if(h==="localhost"||h==="::1"||h==="0.0.0.0"||h.endsWith(".localhost"))return true;
+  if(/^127\./.test(h)||/^10\./.test(h)||/^192\.168\./.test(h))return true;
+  if(/^172\.(1[6-9]|2\d|3[01])\./.test(h))return true;      // 172.16.0.0/12 private range
+  return false;
+}
+function normalizeServerUrl(raw){
+  const url=(raw||"").trim().replace(/\/+$/,"");
+  if(!url)return{error:"connFail"};
+  const scheme=(url.match(/^(https?):\/\//i)||[])[1];
+  const rest=url.replace(/^https?:\/\//i,"");
+  const host=rest[0]==="["?rest.slice(0,rest.indexOf("]")+1):rest.split(/[\/:?#]/)[0];
+  const local=isLocalHost(host);
+  if(scheme){
+    // A user who explicitly typed http:// for a PUBLIC host is refused — we never
+    // downgrade their codes to cleartext. https:// and any local http:// pass.
+    if(scheme.toLowerCase()==="http"&&!local)return{error:"insecureHttp"};
+    return{url};
+  }
+  // No scheme typed: default to https:// for a public host, http:// only for LAN.
+  return{url:(local?"http://":"https://")+url};
+}
 async function setServer(url){
-  url=(url||"").trim().replace(/\/+$/,"");
-  if(url&&!/^https?:\/\//i.test(url))url="http://"+url;
-  try{const r=await fetch((url||"")+"/api/health");if(!r.ok)throw 0;}
-  catch(e){return false;}
+  const norm=normalizeServerUrl(url);
+  if(norm.error)return norm.error;                // "insecureHttp" | "connFail"
+  url=norm.url;
+  try{const r=await fetch(url+"/api/health");if(!r.ok)throw 0;}
+  catch(e){return "connFail";}
   API=url;localStorage.setItem("fs_api",API);
   dev=null;localStorage.removeItem("fs_dev");   // register freshly against this server
   await ensureDevice();
   configureShield();initShieldEvents();          // give the live services the new server+token
-  return true;
+  return "ok";
 }
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(msg){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");
@@ -1151,9 +1183,9 @@ async function saveName(){
 async function saveServer(){
   const url=(document.getElementById("srvAddr2").value||"").trim();
   if(!url)return;
-  const ok=await setServer(url);
-  toast(ok?t("connOk"):t("connFail"));
-  if(ok)render();}
+  const res=await setServer(url);
+  toast(res==="ok"?t("connOk"):t(res==="insecureHttp"?"insecureHttp":"connFail"));
+  if(res==="ok")render();}
 
 /* ================= router ================= */
 /* PM layout: the 95% flow is Scan → History → Family. Engine internals moved
@@ -1189,8 +1221,8 @@ function connectScreen(){return `
 async function doConnect(){
   const url=(document.getElementById("srvAddr").value||"").trim();
   if(!url)return;
-  const ok=await setServer(url);
-  if(!ok){toast(t("connFail"));return;}
+  const res=await setServer(url);
+  if(res!=="ok"){toast(t(res==="insecureHttp"?"insecureHttp":"connFail"));return;}
   toast(t("connOk"));
   const h=await api("/api/health");
   document.getElementById("aiOrbTxt").textContent=h?(h.llm_enabled?"AI":"CORE"):"OFF";

@@ -3,8 +3,7 @@
   "appName": "FraudSafe",
   "webDir": "www",
   "server": {
-    "androidScheme": "http",
-    "cleartext": true
+    "androidScheme": "http"
   },
   "android": {
     "backgroundColor": "#030614",
