@@ -43,7 +43,15 @@ final class Scanner {
     // the conversation's stored content hash is unchanged; a genuinely new message in the
     // same chat changes the hash and warns once more. Keyed on the stable convKey
     // (sbn.getKey()); cleared in onNotificationRemoved when the chat is read/dismissed.
-    private static final ConcurrentHashMap<String, Integer> CONV_HASH = new ConcurrentHashMap<>();
+    //
+    // ME-03: each entry is {contentHash, lastSeenMillis} and carries a bounded TTL. The
+    // previous version cleared an entry ONLY on onNotificationRemoved, dropping the old
+    // ~60s expiry — so a scammer resending byte-identical text in the same thread before
+    // the user opened the chat was silently never re-scanned. A repeat is now suppressed
+    // only WITHIN DEDUP_TTL_MS; an identical lure that reappears after the TTL falls
+    // through and is re-scanned (and can re-alert).
+    private static final ConcurrentHashMap<String, long[]> CONV_HASH = new ConcurrentHashMap<>();
+    private static final long DEDUP_TTL_MS = 60_000L;   // re-scan an identical resend after 60s
 
     /** Fire-and-forget scan of an incoming message from a background service. */
     static void scan(final Context ctx, final String convKey, final String channel,
@@ -53,9 +61,12 @@ final class Scanner {
 
         final String key = (convKey != null && !convKey.isEmpty()) ? convKey : (channel + "|" + content);
         int contentHash = (key + "|" + content).hashCode();
-        Integer prev = CONV_HASH.get(key);
-        if (prev != null && prev == contentHash) return;   // same stale message → no re-alert
-        CONV_HASH.put(key, contentHash);
+        long now = System.currentTimeMillis();
+        long[] prev = CONV_HASH.get(key);
+        // Skip only a byte-identical repeat seen WITHIN the TTL; an identical message that
+        // reappears after DEDUP_TTL_MS falls through here and is re-scanned (ME-03).
+        if (prev != null && prev[0] == contentHash && (now - prev[1]) < DEDUP_TTL_MS) return;
+        CONV_HASH.put(key, new long[]{contentHash, now});
         if (CONV_HASH.size() > 200) CONV_HASH.clear();
 
         POOL.execute(() -> {
