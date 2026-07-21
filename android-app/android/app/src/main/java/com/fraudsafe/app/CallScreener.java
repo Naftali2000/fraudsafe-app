@@ -29,7 +29,7 @@ public class CallScreener extends CallScreeningService {
                 t.start();
                 t.join(4000);              // short wait; if the server is slow we let the call through
                 block = result[0];
-                if (block) Scanner.scan(getApplicationContext(), "call", num,
+                if (block) Scanner.scan(getApplicationContext(), "call|" + num, "call", num,
                         "Incoming call from a number on your scam blocklist: " + num, "Call");
             }
         } catch (Exception ignored) { }

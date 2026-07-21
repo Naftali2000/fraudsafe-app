@@ -25,6 +25,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FraudSafeShield.class);
         super.onCreate(savedInstanceState);
         handleShare(getIntent());
+        handleVerdict(getIntent());
     }
 
     @Override
@@ -32,6 +33,7 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleShare(intent);
+        handleVerdict(intent);
     }
 
     private void handleShare(Intent intent) {
@@ -40,22 +42,45 @@ public class MainActivity extends BridgeActivity {
         if (type == null || !type.startsWith("text/")) return;
         String text = intent.getStringExtra(Intent.EXTRA_TEXT);
         if (text == null || text.trim().isEmpty()) return;
+        // Pass the FULL JS expression; deliver() no longer wraps it in __fsShare.
         // JSONObject.quote produces a safely escaped JS string literal.
-        deliver(JSONObject.quote(text), 0);
+        deliver("window.__fsShare(" + JSONObject.quote(text) + ")", 0);
     }
 
-    /** Retry until the web app has booted and accepts the shared text. */
-    private void deliver(final String quoted, final int attempt) {
+    /**
+     * A tapped warning notification carries the verdict JSON in the "fs_verdict"
+     * extra (Scanner sets it). Hand it straight to the WebView's window.__fsVerdict,
+     * which renders THAT specific verdict's detail view directly from the JSON — no
+     * server lookup, no re-scan (D-08 on-device privacy). It is evaluated as its own
+     * expression, NOT wrapped in __fsShare, so its boolean return is never coerced
+     * into a fresh POST /api/analyze that would overwrite the correct verdict.
+     */
+    private void handleVerdict(Intent intent) {
+        if (intent == null) return;
+        String vj = intent.getStringExtra("fs_verdict");
+        if (vj == null || vj.isEmpty()) return;
+        deliver("window.__fsVerdict(" + JSONObject.quote(vj) + ")", 0);
+    }
+
+    /**
+     * Retry until the web app has booted, then evaluate the given JS expression.
+     * Generalized: it runs the FULL expression passed in (window.__fsShare(...) for
+     * a shared text, window.__fsVerdict(...) for a tapped-alert verdict) — it does
+     * NOT hardcode a __fsShare wrapper, so a verdict is rendered directly and never
+     * double-wrapped. The ?'ok':'no' truthy probe is only the "WebView booted"
+     * signal that ends the retry loop.
+     */
+    private void deliver(final String expr, final int attempt) {
         if (attempt > 20) return;
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             if (bridge == null || bridge.getWebView() == null) {
-                deliver(quoted, attempt + 1);
+                deliver(expr, attempt + 1);
                 return;
             }
             bridge.getWebView().evaluateJavascript(
-                "(function(){try{return window.__fsShare&&window.__fsShare(" + quoted + ")?'ok':'no'}catch(e){return 'no'}})()",
+                "(function(){try{return (" + expr + ")?'ok':'no'}catch(e){return 'no'}})()",
                 value -> {
-                    if (value == null || !value.contains("ok")) deliver(quoted, attempt + 1);
+                    if (value == null || !value.contains("ok")) deliver(expr, attempt + 1);
                 });
         }, attempt == 0 ? 600 : 700);
     }
