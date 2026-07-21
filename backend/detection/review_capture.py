@@ -172,51 +172,28 @@ def enqueue(device_id: str, content: str, engine_verdict: dict,
 
 
 # ---- adaptive-neutral engine suggestion (D-14 hard boundary) ----------------
-# The persisted fields of the adaptive model (mirrors AdaptiveModel._save/_load).
-# suggest_readonly snapshots+restores exactly these so a feedback-driven verdict
-# leaves the shipping model byte-identical.
-_ADAPTIVE_PERSISTED = ("weights", "pending", "vocab", "benign_vocab", "campaigns",
-                       "reports_seen", "false_positives", "messages_observed")
-
-
 def suggest_readonly(channel: str, content: str, lang: str) -> dict:
     """Run the full orchestrator verdict as a REVIEW SUGGESTION while leaving the
     adaptive model byte-identical (FEEDBACK-01 / D-14 hard boundary).
 
-    orchestrator.analyze() fuses every layer into the verdict a human reviewer
-    wants to see — but it also calls ADAPTIVE.observe(), the ambient self-learning
-    that increments messages_observed, rewrites adaptive_model.json, and (on a
-    confident danger) reinforces the message's indicators. Letting that run off a
-    user's *correction* would be the shipping model auto-updating from feedback —
-    exactly the boundary D-14 forbids. So we snapshot the adaptive model state +
-    its on-disk file, compute the suggestion, then restore both in a `finally`,
-    guaranteeing the feedback path writes NO adaptive state (adaptive.py stays
-    untouched — proven byte-identical in tests/test_alert_feedback.py). Nothing
-    here calls ingest_report / ingest_feedback."""
-    import copy
+    orchestrator.analyze() normally also calls ADAPTIVE.observe() — the ambient
+    self-learning that increments messages_observed, rewrites adaptive_model.json,
+    and (on a confident danger) reinforces the message's indicators. Letting that
+    run off a user's *correction* would be the shipping model auto-updating from
+    feedback — exactly the boundary D-14 forbids. So we pass observe=False, which
+    makes analyze() skip that learning at the SOURCE: no adaptive state is ever
+    written on this path, so the model stays byte-identical (adaptive.py untouched
+    — proven in tests/test_alert_feedback.py) WITHOUT the previous snapshot/restore.
+    That old snapshot/restore was not isolated from concurrent requests: it rolled
+    the whole shared model (in-memory state AND adaptive_model.json) back to its
+    pre-call value in a `finally`, so a parallel /api/analyze, /api/report or
+    /api/feedback that legitimately mutated the model between snapshot and restore
+    had its learning silently clobbered (CR-01, a lost-update race). Skipping
+    observe() removes the write entirely, so there is nothing to restore and no
+    race. Nothing here calls ingest_report / ingest_feedback."""
     from ..schema import AnalyzeRequest
     from . import orchestrator
-    from .adaptive import MODEL as ADAPTIVE, _MODEL_FILE
 
-    # Snapshot under the model lock (a short critical section; NOT held across the
-    # analyze() call — AdaptiveModel._lock is a non-reentrant Lock).
-    with ADAPTIVE._lock:
-        snap = {f: copy.deepcopy(getattr(ADAPTIVE, f)) for f in _ADAPTIVE_PERSISTED}
-        file_bytes = _MODEL_FILE.read_bytes() if _MODEL_FILE.exists() else None
-
-    try:
-        verdict = orchestrator.analyze(
-            AnalyzeRequest(channel=channel, content=content, lang=lang))
-    finally:
-        with ADAPTIVE._lock:
-            for f in _ADAPTIVE_PERSISTED:
-                setattr(ADAPTIVE, f, copy.deepcopy(snap[f]))
-            if file_bytes is None:
-                try:
-                    _MODEL_FILE.unlink()
-                except FileNotFoundError:
-                    pass
-            else:
-                _MODEL_FILE.write_bytes(file_bytes)
-
+    verdict = orchestrator.analyze(
+        AnalyzeRequest(channel=channel, content=content, lang=lang), observe=False)
     return verdict.model_dump()

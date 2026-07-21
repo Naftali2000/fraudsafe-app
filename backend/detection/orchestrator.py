@@ -96,7 +96,7 @@ def _should_escalate(engine_conf: float, result: dict) -> bool:
     return False
 
 
-def analyze(req: AnalyzeRequest) -> Verdict:
+def analyze(req: AnalyzeRequest, observe: bool = True) -> Verdict:
     text = req.content or ""
 
     # Layers 1–7: the state-of-the-art engine (taxonomy of ~35 fraud families
@@ -188,10 +188,20 @@ def analyze(req: AnalyzeRequest) -> Verdict:
     # Self-evolution: every reviewed message teaches the adaptive layer —
     # confident dangers reinforce indicators and campaign clusters, clear safes
     # grow the benign vocabulary. Guardrails live in AdaptiveModel.observe().
-    try:
-        ADAPTIVE.observe(text, level, confidence, family)
-    except Exception:
-        pass
+    #
+    # observe=False is the read-only suggestion path (CR-01): the alert-feedback
+    # review suggestion (D-14) must leave the shipping model untouched. Skipping
+    # observe() at the SOURCE means no ambient learning runs, so there is nothing
+    # to snapshot and restore — which eliminates the lost-update race the old
+    # snapshot/restore had, where a concurrent request's legitimate observe()/
+    # ingest() could be clobbered by this path's stale restore. The returned
+    # Verdict is identical either way: observe() only mutates the model AFTER the
+    # verdict is fully computed, never the verdict itself.
+    if observe:
+        try:
+            ADAPTIVE.observe(text, level, confidence, family)
+        except Exception:
+            pass
 
     # Family metadata: the engine knows era/name for taxonomy families; an
     # LLM-named family outside the taxonomy gets a prettified label only.
