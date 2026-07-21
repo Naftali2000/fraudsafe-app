@@ -1584,11 +1584,18 @@ def test_prize_call_to_claim_benign_twins_stay_safe():
             f"benign prize/refund twin must stay safe, got {v.risk_level}: {t[:60]!r}"
 
 
-# NOTE: the "both halves required" guarantee (a bare prize OR a bare call-a-number
-# alone must NOT fire struct:prize_call_to_claim) is pinned precisely by the
-# MECHANISM unit test test_prize_call_to_claim_requires_both_halves (added with the
-# engine signal in 03.1-07 Task 2) — checking the detector set directly, so the
-# guard does not depend on unrelated tactic fusion.
+def test_prize_call_to_claim_requires_both_halves():
+    """struct:prize_call_to_claim is a CONJUNCTION — a prize theme AND a call-to-claim
+    number are BOTH required. Checked at the detector level (not the fused level) so it
+    does not depend on unrelated tactic fusion: a bare prize theme and a bare
+    call-a-number must each LACK the signal; only together does it fire (Pitfall 1)."""
+    D = "struct:prize_call_to_claim"
+    both = _detectors("You have won a £900 prize! To claim call 09061701461 now.")
+    assert D in both, "a prize theme WITH a call-to-claim number must fire the conjunction"
+    bare_prize = _detectors("You have been chosen to receive a wonderful prize this year.")
+    assert D not in bare_prize, "a bare prize theme with no call-to-claim number must not fire"
+    bare_call = _detectors("Please call our office on 09061701461 to book your appointment.")
+    assert D not in bare_call, "a bare call-a-number with no prize theme must not fire"
 
 
 # ---- helpers ----------------------------------------------------------------

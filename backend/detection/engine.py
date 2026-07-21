@@ -242,6 +242,49 @@ _BANK_SWAP_MATCHERS = [
     for t in ((_INDICATORS.get("bank_transfer_il") or {}).get("params") or {}).get("swap_tokens") or ()]
 
 
+# struct:prize_call_to_claim (03.1-07, RECALL-01) — the recall counterpart to the
+# struct:money_urgency combo below, built the SAME way: a CONJUNCTION of two halves,
+# both required. Half (a) is an UNSOLICITED prize / winner / award / voucher / cash
+# theme; half (b) is a call-to-CLAIM NUMBER (a premium "call 09xx", a "text WORD to
+# 8xxxx" short-code, a "claim code / claim number", a "cost 150ppm", freefone). Both
+# halves are required so a bare "prize" or a bare "call us" cannot fire — that is what
+# keeps a benign "call to claim your REFUND" (no prize theme) and a solicited
+# "competition you entered" (no premium number) SAFE (03.1-RESEARCH Pitfall 1). It
+# reads message STRUCTURE, never memorized dataset text: the dominant class of the
+# Mendeley smishing MISSES (INTAKE C3) is scam-shaped this way even when the exact
+# tokens dodge the lottery_prize / premium_rate_smishing family patterns (an odd number
+# shape, "chosen/selected to receive", "quoting claim code"). Compiled once, like the
+# family/rail regexes above.
+_PRIZE_THEME = re.compile(
+    r"(?:you|u|ur)\b[^.]{0,25}\b(?:won|winner)\b"          # you/u ... won / are a winner
+    r"|\b(?:has|have|hav)\s+won\b"                          # (mobile number) has won
+    r"|\bwon\s+(?:£|\$|€|rs\.?|a\b|the\b|\d)"               # won £5000 / won a ... / won 2
+    r"|(?:specially\s+)?(?:been\s+)?(?:chosen|selected)\s+to\s+receive"  # (specially/been) chosen/selected to receive
+    r"|\bspecially\s+selected\b"
+    r"|\bprize\s+draw\b|\bcash\s+prize\b|\bprize\b|\bjackpot\b|\bwinnings\b"
+    r"|(?:£|\$|€|rs\.?)\s?[\d,]+(?:\.\d+)?\s*(?:cash|award|prize|reward|voucher|gift|bonus)\b"  # £450 AWARD / £500 Cash
+    r"|\b(?:award|awarded)\b"
+    r"|\bvoucher\s+holder\b"
+    r"|\bguaranteed\b[^.]{0,25}\b(?:cash|prize|gift|award|£|\$|€|\d)\b"   # guaranteed £1000 cash
+    r"|\bbonus\s+caller\b", re.I)
+_CLAIM_NUMBER = re.compile(
+    r"\b(?:call|ring|telephone|dial|txt|text)\b[^.]{0,45}?\d{5,}"   # call / ring / text ... a 5+ digit number
+    r"|\b(?:txt|text)\s+\w{2,15}\s+to\s+\d{4,6}\b"                  # text WORD to 8xxxx
+    r"|\bclaim\b[^.]{0,20}?\d{5,}"                                  # ... 2 claim 0871... / claim on 09050...
+    r"|\bclaim\s+(?:code|number|line)\b"                            # claim code / claim number / claims line
+    r"|\b0(?:9|8)\d{6,}"                                            # a bare premium / special 09xx / 08xx run
+    r"|\bcost\s?\d+\s?p(?:pm|/?\s?min| per min| per msg|/msg)?"     # cost 150ppm / 150p/min
+    r"|\bfreefone\b", re.I)
+# WEIGHT sits BELOW the fitted critical_weight floor: a lone conjunction lifts a
+# message to at least CAUTION (>= caution_t) WITHOUT an unaided DANGER floor — it is a
+# corroborating recall flag, not a critical family. 0.33 < critical_weight (0.37);
+# asserted at import so a future re-fit that lowered the floor can never silently turn
+# this into an unaided danger.
+_PRIZE_CALL_TO_CLAIM_WEIGHT = 0.33
+assert _PRIZE_CALL_TO_CLAIM_WEIGHT < CALIBRATION["critical_weight"], \
+    "struct:prize_call_to_claim must stay below the critical floor (a corroborating flag, not a critical family)"
+
+
 def _structural_signals(text: str, lang: str) -> list[Signal]:
     sig: list[Signal] = []
     if re.search(r"\b(dear (customer|user|client|account holder|member)|valued customer)\b", text, re.I):
@@ -257,6 +300,15 @@ def _structural_signals(text: str, lang: str) -> list[Signal]:
         sig.append(Signal(detector="struct:money_urgency", weight=0.18,
             text_en="Combines a specific sum of money with time pressure.",
             text_he="משלב סכום כסף מסוים עם לחץ זמן."))
+    # struct:prize_call_to_claim — an UNSOLICITED prize/award/voucher/cash theme AND a
+    # call/text-to-CLAIM number (the money_urgency two-half idiom). BOTH halves required,
+    # so a bare "prize" or a bare "call us" never fires — the measured Mendeley "call 09xx
+    # to claim your prize" misses lift to CAUTION while a benign "claim your refund" /
+    # "competition you entered" twin stays SAFE (RECALL-01, 03.1-07).
+    if _PRIZE_THEME.search(text) and _CLAIM_NUMBER.search(text):
+        sig.append(Signal(detector="struct:prize_call_to_claim", weight=_PRIZE_CALL_TO_CLAIM_WEIGHT,
+            text_en="Offers a prize or cash you did not expect, then tells you to call or text a number to claim it. Real prizes never work this way.",
+            text_he="מציע פרס או כסף שלא ציפית להם, ואז מבקש שתתקשר או תשלח הודעה למספר כדי לממש אותם. פרסים אמיתיים לעולם לא עובדים כך."))
     # "Reply Y, then exit and reopen this message (or copy the link to Safari)" —
     # instructions to defeat the phone's disabled-link protection for unknown
     # senders. Only scam campaigns write this; weight puts it at the danger floor.
@@ -402,6 +454,20 @@ def _damp_false_positives(signals, text, rails, top_family, has_url,
             else:
                 capped.append(s)
         signals = capped
+
+    # (c2) refund_overpay is a REMOTE-ACCESS / bank-login scam ("you were overcharged —
+    #      log in to your bank / install remote access to get your refund"): its evidence
+    #      is the HOOK, not the word "refund". The family weight (0.42) is >= the critical
+    #      floor, so the family match ALONE floors a bare refund line to DANGER — and
+    #      "Call us to claim your refund on your recent order" (a legit merchant service
+    #      line) trips it via "refund ... order" with no hook and neither the remote_access
+    #      nor bank_details rail. Same demand-vs-mention principle as (d): with no hook and
+    #      neither rail, this is a MENTION, so drop the lone family signal. A DEMAND (a
+    #      login/install/remote-access hook, a bank rail, or a flagged URL — has_url makes
+    #      `hook` True) is UNTOUCHED and still floors via _critical_present. No corpus scam
+    #      is labelled refund_overpay, so this can never un-flag a labelled case.
+    if top_family == "refund_overpay" and not hook and not ({"remote_access", "bank_details"} & set(rails)):
+        signals = [s for s in signals if s.detector != "taxonomy:refund_overpay"]
 
     # (d) DEMAND vs MENTION (D-10, generalizing the 03.1-01 D-11 crypto guard). A
     #     bare-MENTION payment rail is a money-movement TOPIC, not a demand: the token
