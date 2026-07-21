@@ -40,7 +40,7 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 - [x] **NOTIF-02**: The Android notification listener analyzes only the new message (MessagingStyle delta, with the big-text fallback retained), warns once per app+conversation with a stable notification id, clears alert state on `onNotificationRemoved`, and deep-links a tapped alert to that specific verdict-detail view via the notification `PendingIntent` extras (no server lookup); the PWA mirrors the push for high-confidence fraud (D-05, D-06, D-07, D-08, D-04b)
 - [x] **SENDER-01**: A first-cut trusted-sender prior damps content-keyword flags for known-legitimate senders/domains without ever reducing risk on a spoofable channel or un-flooring a critical signal, holding the per-language FPR budget (D-09)
 - [x] **INTENT-01**: The engine distinguishes a message demanding money/action from one merely mentioning payment (a job posting), so a payment mention alone does not alert, holding the per-language FPR budget (D-10)
-- [ ] **FEEDBACK-01**: A per-alert "give feedback" control submits a verdict correction (+ optional note) to a NEW `POST /api/alert-feedback` that enqueues into the existing LEARN-01 encrypted, PII-scrubbed, human-gated review queue as a strong-but-human-confirmed suggestion; the submit tap is the per-item consent; `adaptive.py` is never touched and no submission auto-moves a weight or the corpus (D-13, D-14)
+- [x] **FEEDBACK-01**: A per-alert "give feedback" control submits a verdict correction (+ optional note) to a NEW `POST /api/alert-feedback` that enqueues into the existing LEARN-01 encrypted, PII-scrubbed, human-gated review queue as a strong-but-human-confirmed suggestion; the submit tap is the per-item consent; `adaptive.py` is never touched and no submission auto-moves a weight or the corpus (D-13, D-14) — CLOSED 03.1-08 (suggest_readonly snapshot/restore neutralizes analyze()'s observe() back-door; adaptive byte-identical proven THROUGH the endpoint in tests/test_alert_feedback.py)
 - [x] **RECALL-01**: A budget-guarded structural "unsolicited prize + call-to-claim number" pattern catches the measured Mendeley smishing misses; it ships only if EN & HE FPR ≤ 4% and critical recall ≥ 95% still hold, and the newly-caught cases are added as corpus recall guards (D-12)
 
 ### URL Threat Intelligence (URL)
@@ -136,7 +136,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | NOTIF-02 | Phase 3.1 | Complete |
 | SENDER-01 | Phase 3.1 | Complete |
 | INTENT-01 | Phase 3.1 | Complete |
-| FEEDBACK-01 | Phase 3.1 | Pending |
+| FEEDBACK-01 | Phase 3.1 | Complete |
 | RECALL-01 | Phase 3.1 | Complete |
 | URL-01 | Phase 5 | Pending |
 | URL-02 | Phase 5 | Pending |
@@ -172,4 +172,4 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 ---
 *Requirements defined: 2026-07-19*
-*Last updated: 2026-07-21 — Phase 3.1 (INSERTED) requirements defined at plan time: CORROB-01, NOTIF-01, NOTIF-02, SENDER-01, INTENT-01, FEEDBACK-01, RECALL-01 (from the D-01..D-15 beta-issue decisions). Phase 3 COMPLETE: CALIB-01 + CALIB-05 closed by 03-08, joining CALIB-02 + LEARN-01. Phase 1 (GATE-01..04) + Phase 2 (DATA-01..06) already complete*
+*Last updated: 2026-07-21 — Phase 3.1 (INSERTED) COMPLETE: all 7 requirements closed (CORROB-01, NOTIF-01, NOTIF-02, SENDER-01, INTENT-01, RECALL-01, and FEEDBACK-01 closed by 03.1-08 — the phase closer). Phase 3 COMPLETE: CALIB-01 + CALIB-05 closed by 03-08, joining CALIB-02 + LEARN-01. Phase 1 (GATE-01..04) + Phase 2 (DATA-01..06) already complete. Remaining Phase 3.1 gate: the end-of-phase interactive human smoke test (human_verify_mode: end-of-phase)*

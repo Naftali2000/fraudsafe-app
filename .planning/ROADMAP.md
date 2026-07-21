@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: CI Eval-Gate Enforcement** - Make the three harness gates hard, merge-blocking CI checks so no later change regresses FPR silently
 - [x] **Phase 2: Comprehensive Single-Source Fraud Knowledge Engine** - One schema-validated, exhaustively-researched fraud dataset (every known scam family, EN+HE) compiled to Python + JS at build time, killing drift
 - [x] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights, a leakage-safe ≥500-case corpus, and a human-gated beta-capture pipeline (LEARN-01 foundation)
-- [ ] **Phase 3.1: App UX & Detection-Context Makeover** (INSERTED 2026-07-20) - Alert-threshold notification policy, notification-listener bug fixes (stuck/repeat alert, deep-link), and first-cut sender/channel/intent "big-picture" detection — from real beta issues
+- [x] **Phase 3.1: App UX & Detection-Context Makeover** (INSERTED 2026-07-20) - Alert-threshold notification policy, notification-listener bug fixes (stuck/repeat alert, deep-link), and first-cut sender/channel/intent "big-picture" detection — from real beta issues. All 8 plans + 7 requirements delivered; end-of-phase interactive human smoke test is the remaining gate (`human_verify_mode: end-of-phase`)
 - [ ] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine
 - [ ] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
 - [ ] **Phase 6: LLM Tier Hardening** - Cached, budgeted, timed, circuit-broken cloud adjudication that never blocks a verdict
@@ -116,7 +116,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [x] 03.1-05-PLAN.md — Android listener: MessagingStyle delta, dedup/stable-id, clear-on-remove, deep-link + should_alert gate [NOTIF-02]
   - [x] 03.1-06-PLAN.md — PWA verdict-detail view (window.__fsVerdict) + web-push parity [NOTIF-02]
   - [x] 03.1-07-PLAN.md — Budget-guarded "prize + call-to-claim number" recall pattern + recall guards [RECALL-01]
-  - [ ] 03.1-08-PLAN.md — POST /api/alert-feedback -> LEARN-01 queue + feedback control on the verdict-detail view [FEEDBACK-01]
+  - [x] 03.1-08-PLAN.md — POST /api/alert-feedback (adaptive-free, enqueue-only) -> LEARN-01 human-gated queue + give-feedback control on the verdict-detail view; per-item consent = the submit tap (D-14); suggest_readonly snapshot/restore leaves adaptive.py byte-identical [FEEDBACK-01]
 
 ### Phase 4: Compact ML Signal
 
