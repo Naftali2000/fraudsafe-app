@@ -109,7 +109,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 **Plans**: 8 plans
 
-  - [ ] 03.1-01-PLAN.md — CORROB-01 rail-aware corroboration damper (live crypto-FP fix) + D-15 hard-negatives + re-fit [CORROB-01]
+  - [x] 03.1-01-PLAN.md — CORROB-01 rail-aware corroboration damper (live crypto-FP fix) + D-15 hard-negatives + re-fit [CORROB-01]
   - [ ] 03.1-02-PLAN.md — Fitted, bounded, drift-gated alert_floor calibration output [NOTIF-01]
   - [ ] 03.1-03-PLAN.md — Server should_alert output + spam-family tag (single-source alert policy) [NOTIF-01]
   - [ ] 03.1-04-PLAN.md — Trusted-sender prior + demand-vs-mention intent (first-cut big-picture) [SENDER-01, INTENT-01]

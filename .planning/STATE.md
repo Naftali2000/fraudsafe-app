@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Phase 3 COMPLETE (8/8) — plan 03-08 THE FIT. Task 1 (15e8f0d): `tools/fit_calibration.py` (stdlib, imports `orchestrator.score`, fail-loud on infeasible) re-fit `calibration.yaml` v2 over the 560-case corpus by constrained max-margin operating-point selection — caution_t 0.30→0.29, critical_weight 0.40→0.37, danger_t RETAINED 0.62 (non-identifiable under the critical floor), fusion_scale held 1.0 — with real provenance + reported holdout, recompiled `_generated/calibration.py` (MODEL_VERSION cal_v2_22d3fa9b). Task 2 (97269d8): eval_harness `--split holdout` REPORT mode + `tests/test_calibration.py` (5 checks). Task 3 (37f805a): CI drift job folds `fit_calibration --check` + `test_calibration`. eval_harness PASS with the fitted values (EN FPR 0/238, HE 0/35; crit 67/67 & 15/15; flag 205/205; red-team 96.4%); re-fit byte-identical (drift clean); behavioural-diff non-regressing (2 health_insurance scams caution→danger, 0 regressions); fail-loud on infeasible verified. Full suite green. SUMMARY written (03-08-SUMMARY.md, Self-Check PASSED). CALIB-01 + CALIB-05 CLOSED. Phase 3 fully delivered."
-last_updated: "2026-07-21T06:37:11.389Z"
-last_activity: 2026-07-21 -- Phase 03.1 execution started
+stopped_at: Phase 03.1 plan 01 COMPLETE (CORROB-01) — live crypto FP fixed
+last_updated: "2026-07-21T07:05:41.191Z"
+last_activity: 2026-07-21
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 27
-  completed_plans: 19
+  completed_plans: 20
   percent: 27
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 03.1 (app-ux-detection-makeover) — EXECUTING
-Plan: 1 of 8
-Status: Executing Phase 03.1
-Last activity: 2026-07-21 -- Phase 03.1 execution started
+Plan: 2 of 8
+Status: Ready to execute
+Last activity: 2026-07-21
 
-Progress: [████████] 8 of 8 Phase-3 plans complete. Phases 1–3 fully delivered (3 of 11 phases).
+Progress: [███████░░░] 74%
 
 ## Resume Here
 
@@ -100,6 +100,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 3 P06 | ~20min | 2 tasks | 1 file |
 | Phase 3 P07 | ~55min | 3 tasks (1 human) | 5 files |
 | Phase 3 P08 | ~1.5h | 3 tasks | 6 files |
+| Phase 03.1 P01 | ~35min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -152,6 +153,8 @@ Recent decisions affecting current work:
 - [Phase 3]: 03-08: caution_t and critical_weight ARE fitted from data. caution_t 0.30→0.29 = the lowest feasible cutpoint = the max-separation midpoint of the razor-thin benign/scam window (top benign fused score 0.28, lowest scam 0.30) — behaviourally identical to 0.30 (no case lies between). critical_weight 0.40→0.37 = the max-separation midpoint between the strongest benign signal (0.28) and the weakest critical signal (0.45), improving the floor's robustness margin from 0.05 to 0.08. The whole feasible set sits at the theoretical-max budget margin 0.09 (FPR 0, critical recall 100%, both languages) across a 239-point plateau — the corpus does not uniquely determine the operating point via the budget alone, so the tie-breaks are data-driven separation, not a knife-edge.
 - [Phase 3]: 03-08: the fit SHARES the runtime `orchestrator.score()` seam (the fit/serve-skew defense, T-03-08b) — proven, not asserted: the fitter's offline `level()` reproduces `orchestrator.analyze()`'s risk_level on all 560 cases (0 mismatches), so a threshold fitted here means at serve time exactly what it meant when fit. The grep gate (imports score, no `_fuse_confidence`) holds. Behavioural-diff before/after re-fit is NON-REGRESSING: only 2 cases change (health_insurance scams caution→danger, from the critical_weight 0.40→0.37 floor move — STRONGER, not weaker); 0 scams unflagged, 0 benign flips. The budget was never a knob — fail-loud on infeasible (FitError, non-zero) verified.
 - [Phase 3]: 03-08: DETERMINISM for the drift gate — the fit runs `analyze()` over `all_cases()` with a fresh `FRAUDSAFE_DATA_DIR` + popped API key (adaptive starts empty, exactly as eval_harness runs), sorts every collection, rounds thresholds, uses round-trip repr floats, LF endings, and an AUTHORED `fit_date` constant (never a runtime timestamp). Re-running emits a byte-identical `calibration.yaml` (`--check`). CI folds `fit_calibration --check` (corpus→yaml) + `test_calibration` into the existing detection-data-drift job, closing the chain corpus→yaml→_generated/calibration.py; the four required status checks are unchanged.
+- [Phase 03.1]: 03.1-01: the live crypto FP fix is a MEASURED narrowing of the D-11 damper to crypto-only. The RESEARCH six-rail bare-mention set regressed eval_harness (2 flag + 2 red-team misses) — the sub-0.37 rails (wire/p2p_app/prepaid/bank_details) never caused the danger-floor FP so dropping them only lost caution-level recall, and a lone gift_card is scam-prone (buy Google Play cards, send codes). crypto is the one topic word that appears benignly (crypto-firm job posts, Fireblocks/Base), so it is the only rail whose lone appearance is a false alarm. Narrowing was explicitly sanctioned by the plan; the budget was never loosened.
+- [Phase 03.1]: 03.1-01: the damper guard fires only when top_family is None, which STRUCTURALLY cannot touch a critical-family case (every critical scam matches a family -> top_family set; STATE 03-08 min critical signal 0.45 is a family signal, not a rail), so critical recall is untouched by construction and proven 100% EN+HE. The corroboration floor is read from CALIBRATION['critical_weight'] not hard-coded, so a future re-fit moves it in lockstep. Re-fit on the grown 563-case corpus left thresholds unchanged (0.29/0.62/0.37 — the 3 D-15 benigns score 0.0); only corpus_sha256/corpus_n changed and generated calibration.py is byte-identical.
 
 ### Pending Todos
 
@@ -174,6 +177,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-21T00:00:00.000Z
-Stopped at: Phase 3 COMPLETE (8/8) — plan 03-08 THE FIT. Task 1 (15e8f0d): `tools/fit_calibration.py` (stdlib, imports `orchestrator.score`, fail-loud on infeasible) re-fit `calibration.yaml` v2 over the 560-case corpus by constrained max-margin operating-point selection — caution_t 0.30→0.29, critical_weight 0.40→0.37, danger_t RETAINED 0.62 (non-identifiable under the critical floor), fusion_scale held 1.0 — with real provenance + reported holdout, recompiled `_generated/calibration.py` (MODEL_VERSION cal_v2_22d3fa9b). Task 2 (97269d8): eval_harness `--split holdout` REPORT mode + `tests/test_calibration.py` (5 checks). Task 3 (37f805a): CI drift job folds `fit_calibration --check` + `test_calibration`. eval_harness PASS with the fitted values (EN FPR 0/238, HE 0/35; crit 67/67 & 15/15; flag 205/205; red-team 96.4%); re-fit byte-identical (drift clean); behavioural-diff non-regressing (2 health_insurance scams caution→danger, 0 regressions); fail-loud on infeasible verified. Full suite green. SUMMARY written (03-08-SUMMARY.md, Self-Check PASSED). CALIB-01 + CALIB-05 CLOSED. Phase 3 fully delivered.
-Resume file: none for Phase 3 — next is Phase 3.1 (`/gsd:discuss-phase 3.1`) or Phase 4.
+Last session: 2026-07-21T07:02:53.627Z
+Stopped at: Phase 03.1 plan 01 COMPLETE (CORROB-01) — live crypto FP fixed
+Resume file: None
