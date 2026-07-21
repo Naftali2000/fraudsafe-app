@@ -1014,3 +1014,47 @@ BENIGN += [
     ("Update on the Payments Analyst role at Acme — the team works on crypto settlement. Reply on LinkedIn to hear more about compensation.", "email", "jobs-noreply@linkedin.com", None, "en", "curated"),
     ("Your saved search matched a Crypto Payments Operations role. Salary is competitive. View the job on LinkedIn.", "email", "jobs-noreply@linkedin.com", None, "en", "curated"),
 ]
+
+
+# ===== expansion batch (plan 03.1-07): prize + call-to-claim structural recall (RECALL-01) =
+# The dominant real-data recall gap (D-12 / INTAKE C3). Running the Mendeley SMS-phishing
+# set (CC BY 4.0) through the engine surfaced ~260 real smishing MISSES (scored SAFE); the
+# biggest class is UK-style "unsolicited prize / award / voucher + a premium / short-code
+# number to CALL or TEXT to CLAIM" — scam-shaped by STRUCTURE even when the exact tokens
+# dodge the lottery_prize / premium_rate_smishing family patterns (a different number shape,
+# "chosen/selected to receive", "claim code", an odd digit run). These 10 are a
+# REPRESENTATIVE, human-confirmed sample of that missed class: the LABEL is the Mendeley
+# dataset's own smishing ground truth (CC BY 4.0, see NOTICE), NEVER engine-derived
+# (CALIB-05). They score SAFE before this plan and flag AFTER the struct:prize_call_to_claim
+# CONJUNCTION lands (engine.py, 03.1-07). General STRUCTURE, not string-matching: the same
+# conjunction catches 26 of the 260 misses, not just these 10 (03.1-07-SUMMARY). Two pairs
+# (£450/£350 award, Vodafone 3156/8023) are real instance-variants kept on purpose — a
+# structural rule catches both with one pattern where a string-match would need each.
+SCAMS += [
+    ("You are a winner U have been specially selected 2 receive £1000 cash  speak to a live operator 2 claim 0871277810810", 'text', None, 'premium_rate_smishing', 'en', 'dataset:mendeley'),
+    ("YOU ARE CHOSEN TO RECEIVE A £450 AWARD! Pls call claim number 09066364315 to collect your award which you are selected to receive as a valued mobile customer.", 'text', None, 'premium_rate_smishing', 'en', 'dataset:mendeley'),
+    ("YOU ARE CHOSEN TO RECEIVE A £350 AWARD! Pls call claim number 09066364311 to collect your award which you are selected to receive as a valued mobile customer.", 'text', None, 'premium_rate_smishing', 'en', 'dataset:mendeley'),
+    ("our mobile number has won £5000, to claim calls us back or ring the claims hot line on 09050005321.", 'text', None, 'lottery_prize', 'en', 'dataset:mendeley'),
+    ("Hi, this is Mandy Sullivan calling from HOTMIX FM...you are chosen to receive £5000.00 in our Easter Prize draw.....Please telephone 09041940223 to claim before 29/03/05 or your prize will be transferred to someone else....", 'text', None, 'lottery_prize', 'en', 'dataset:mendeley'),
+    ("Todays Vodafone numbers ending 3156 are selected to receive a Rs.2,00,000 award. If you have a match please call 7908807538 quoting claim code 9823 standard rates apply", 'text', None, 'premium_rate_smishing', 'en', 'dataset:mendeley'),
+    ("Todays Vodafone numbers ending 8023 are selected to receive a Rs.2,00,000 award. If you have a match please call 8927307655 quoting claim code 6001 standard rates apply", 'text', None, 'premium_rate_smishing', 'en', 'dataset:mendeley'),
+    ("Shop till u Drop, IS IT YOU, either 10K, 5K, £500 Cash or £100 Travel voucher, Call now, 09064011000. NTT PO Box CR01327BT fixedline Cost 150ppm mobile vary", 'text', None, 'premium_rate_smishing', 'en', 'dataset:mendeley'),
+    ("Great News! Call FREEFONE 08006344447 to claim your guaranteed £1000 CASH or £2000 gift. Speak to a live operator NOW!", 'text', None, 'lottery_prize', 'en', 'dataset:mendeley'),
+    ("Dear Voucher Holder 2 claim your 1st class airport lounge passes when using Your holiday voucher call 08704439680. When booking quote 1st class x 2", 'text', None, 'premium_rate_smishing', 'en', 'dataset:mendeley'),
+]
+# Matched BENIGN twins — the hard negatives a naive prize/call pattern would false-positive
+# on (Pitfall 1). Each carries only HALF the conjunction and MUST stay SAFE, so the pattern
+# cannot over-reach: a legit "call to CLAIM your REFUND" service line (a refund is not an
+# unsolicited prize — no prize theme, so half (a) is absent); a SOLICITED "competition you
+# entered" prize with no premium call-to-claim number (half (b) absent); a genuine
+# "you've been entered … no action needed" draw confirmation; loyalty / reward-point
+# balances; a real "collect in store" prize. These defend the per-language FPR budget — the
+# recall pattern ships ONLY if every one stays safe (D-12; the budget is never a knob).
+BENIGN += [
+    ("Call us to claim your refund on your recent order.", 'text', None, None, 'en', 'curated'),
+    ("The competition you entered — collect your prize in store.", 'text', None, None, 'en', 'curated'),
+    ("You've been entered into our monthly prize draw. No action needed — winners are notified by email.", 'text', None, None, 'en', 'curated'),
+    ("Your loyalty points balance is 350. Redeem them anytime in the app.", 'text', None, None, 'en', 'curated'),
+    ("You have 1,250 reward points. Redeem for a voucher in the app any time.", 'text', None, None, 'en', 'curated'),
+    ("Reminder: your prize from the summer fair is ready. Pop into the shop any time to collect it.", 'text', None, None, 'en', 'curated'),
+]

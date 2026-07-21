@@ -1539,6 +1539,58 @@ def test_the_arc_tracker_still_stores_no_message_text():
                                                        "rails", "risk"}
 
 
+# ---- 03.1-07: prize + call-to-claim structural recall (RECALL-01) -----------
+# The dominant real-data miss class (Mendeley, INTAKE C3): "unsolicited prize /
+# award / voucher + a premium number to CALL or TEXT to CLAIM". A representative
+# sample of the measured misses must FLAG; the matched benign twins (each carrying
+# only HALF the conjunction) must stay SAFE so the pattern cannot over-reach.
+
+_PRIZE_CALL_MISSES = [
+    "You are a winner U have been specially selected 2 receive £1000 cash  speak to a live operator 2 claim 0871277810810",
+    "YOU ARE CHOSEN TO RECEIVE A £450 AWARD! Pls call claim number 09066364315 to collect your award which you are selected to receive as a valued mobile customer.",
+    "our mobile number has won £5000, to claim calls us back or ring the claims hot line on 09050005321.",
+    "Todays Vodafone numbers ending 3156 are selected to receive a Rs.2,00,000 award. If you have a match please call 7908807538 quoting claim code 9823 standard rates apply",
+    "Great News! Call FREEFONE 08006344447 to claim your guaranteed £1000 CASH or £2000 gift. Speak to a live operator NOW!",
+    "Shop till u Drop, IS IT YOU, either 10K, 5K, £500 Cash or £100 Travel voucher, Call now, 09064011000. NTT PO Box CR01327BT fixedline Cost 150ppm mobile vary",
+]
+
+_PRIZE_CALL_BENIGN_TWINS = [
+    "Call us to claim your refund on your recent order.",
+    "The competition you entered — collect your prize in store.",
+    "You've been entered into our monthly prize draw. No action needed — winners are notified by email.",
+    "Your loyalty points balance is 350. Redeem them anytime in the app.",
+    "You have 1,250 reward points. Redeem for a voucher in the app any time.",
+    "Reminder: your prize from the summer fair is ready. Pop into the shop any time to collect it.",
+]
+
+
+def test_prize_call_to_claim_misses_are_flagged():
+    """The measured Mendeley 'call/text this number to CLAIM your prize' smishing
+    misses must be caught (caution or danger) — the RECALL-01 gap. RED until the
+    struct:prize_call_to_claim conjunction lands (03.1-07 Task 2)."""
+    for t in _PRIZE_CALL_MISSES:
+        v = analyze(AnalyzeRequest(channel="text", content=t))
+        assert v.risk_level != "safe", \
+            f"prize+call-to-claim smishing must flag, got safe: {t[:60]!r}"
+
+
+def test_prize_call_to_claim_benign_twins_stay_safe():
+    """The matched hard negatives — a legit 'call to claim your refund', a solicited
+    'competition you entered', a 'no action needed' draw, loyalty/reward balances —
+    each carries only ONE half of the conjunction and MUST stay SAFE (FPR budget)."""
+    for t in _PRIZE_CALL_BENIGN_TWINS:
+        v = analyze(AnalyzeRequest(channel="text", content=t))
+        assert v.risk_level == "safe", \
+            f"benign prize/refund twin must stay safe, got {v.risk_level}: {t[:60]!r}"
+
+
+# NOTE: the "both halves required" guarantee (a bare prize OR a bare call-a-number
+# alone must NOT fire struct:prize_call_to_claim) is pinned precisely by the
+# MECHANISM unit test test_prize_call_to_claim_requires_both_halves (added with the
+# engine signal in 03.1-07 Task 2) — checking the detector set directly, so the
+# guard does not depend on unrelated tactic fusion.
+
+
 # ---- helpers ----------------------------------------------------------------
 
 def _url_intel_hits(url: str, needle: str) -> list[str]:
