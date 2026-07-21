@@ -2,9 +2,9 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Phase 03.1 plan 08 COMPLETE — a NEW adaptive-free POST /api/alert-feedback enqueues a per-alert verdict correction (+ optional note) into the LEARN-01 encrypted, PII-scrubbed, human-gated review queue as a strong-but-human-confirmed suggestion; the submit tap IS the per-item consent (D-14), so it captures even with the standing consent toggle off (DoS cap + PII scrub + human-gate all kept). suggest_readonly snapshots+restores the adaptive model (state + on-disk adaptive_model.json) around the orchestrator suggestion, neutralizing analyze()'s observe() self-learning back-door so the feedback path writes NO adaptive state — proven byte-identical THROUGH the real endpoint in test_alert_feedback. FEEDBACK-01 CLOSED; Phase 3.1 COMPLETE (8/8 plans, 7/7 requirements). Next: Phase 4 (Compact ML Signal) needs planning. Remaining 3.1 gate: end-of-phase interactive human smoke test. Code-review --fix cycle complete: 9/10 findings fixed (CR-01 adaptive-race eliminated via observe=False; HI-02 note PII-scrubbed; ME-01..05 + LO-01/02), all gates green (eval PASS, detection 95/95, drift clean, Android compiles); HI-01 DEFERRED as a product decision — retagging lottery_prize off class:spam would push benign prize/marketing to danger interrupts (needs pattern-split + corpus evidence, not a review fix).
-last_updated: "2026-07-21T11:05:00.000Z"
+status: planning
+stopped_at: Phase 4 (Compact ML Signal) context gathered — 4 decisions locked (D-01..04), ready for planning
+last_updated: "2026-07-21T18:55:44.655Z"
 last_activity: 2026-07-21
 progress:
   total_phases: 11
@@ -195,7 +195,7 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-21T10:20:00.000Z
-Stopped at: Phase 03.1 plan 08 COMPLETE — a NEW adaptive-free POST /api/alert-feedback enqueues a per-alert verdict correction (+ optional note) into the LEARN-01 human-gated review queue as a strong-but-human-confirmed suggestion; the submit tap IS the per-item consent (D-14). review_capture.suggest_readonly snapshots+restores the adaptive model around the orchestrator suggestion, neutralizing analyze()'s observe() self-learning back-door so the feedback path writes NO adaptive state — adaptive.py byte-identical proven THROUGH the endpoint (test_alert_feedback 5/5). Bilingual give-feedback control on the verdict-detail view; sw.js v16->v17. FEEDBACK-01 CLOSED; Phase 3.1 COMPLETE (8/8 plans, 7/7 requirements). All gates green. Next: Phase 4 (Compact ML Signal) planning; remaining 3.1 gate = end-of-phase human smoke test.
+Last session: 2026-07-21T18:55:44.640Z
+Stopped at: Phase 4 (Compact ML Signal) context gathered — 4 decisions locked (D-01..04), ready for planning
 Post-review (2026-07-21): `/gsd:code-review --fix` applied all 10 findings of the 03.1 code review (atomic commits, prefix `fix(03.1-review):`). HI-01 CLOSED — shipped the spam-marketing vs advance-fee-fraud differentiation: a prize ANNOUNCEMENT with no demand is quiet/safe (latent lottery_prize FP fixed), while a prize + advance-fee DEMAND (release/processing fee, bank/card/OTP details, premium pay-to-claim) is danger + push via the demand-gated `struct:prize_advance_fee` signal that overrides the class:spam mute. All gates green (eval FPR 0% EN+HE, flag recall 219/219, test_detection 96/96, drift clean, calibration re-fit provenance-only). Deferred to LAST per instruction: Android device build + on-device smoke test.
-Resume file: None
+Resume file: .planning/phases/04-compact-ml-signal/04-CONTEXT.md
