@@ -248,8 +248,10 @@ def contribute(req: ContributeRequest, request: Request,
         raise HTTPException(status_code=429, detail="Too many contributions — slow down.")
     suggestion = orchestrator.analyze(
         AnalyzeRequest(channel=req.channel, content=req.content, lang=req.lang))
+    # rate_limit=False: the CAPTURE_LIMITER pre-check above already consumed one hit
+    # (and would have raised the 429), so enqueue() must not charge it again (ME-01).
     queued = review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(),
-                                    req.channel, req.lang)
+                                    req.channel, req.lang, rate_limit=False)
     return {"ok": True, "queued": queued}
 
 
@@ -282,9 +284,12 @@ def alert_feedback(req: AlertFeedbackRequest, request: Request,
     # enqueue with the user_assertion so the reviewer sees the correction beside
     # the engine's guess. NO adaptive weight is moved anywhere on this path.
     suggestion = review_capture.suggest_readonly(req.channel, req.content, req.lang)
+    # rate_limit=False: the CAPTURE_LIMITER pre-check above already consumed one hit
+    # (and would have raised the 429), so enqueue() must not charge it again (ME-01).
     queued = review_capture.enqueue(
         dev["id"], req.content, suggestion, req.channel, req.lang,
-        user_assertion={"correction": req.correction, "note": req.note})
+        user_assertion={"correction": req.correction, "note": req.note},
+        rate_limit=False)
     return {"ok": True, "queued": queued}
 
 

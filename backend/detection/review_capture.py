@@ -118,7 +118,8 @@ def salted(indicator: str) -> str:
 
 # ---- the capture itself -----------------------------------------------------
 def enqueue(device_id: str, content: str, engine_verdict: dict,
-            channel: str, lang: str, user_assertion: dict | None = None) -> bool:
+            channel: str, lang: str, user_assertion: dict | None = None,
+            rate_limit: bool = True) -> bool:
     """Capture one message into the encrypted review queue as a PENDING record.
 
     Returns False (captures nothing) when the device has not opted into
@@ -140,7 +141,13 @@ def enqueue(device_id: str, content: str, engine_verdict: dict,
     # correction carries its own per-item consent in the submit tap and skips it.
     if user_assertion is None and not store.has_training_consent(device_id):
         return False
-    if not security.CAPTURE_LIMITER.allow(device_id):    # DoS gate — kept even under per-item consent
+    # DoS gate (kept even under per-item consent). rate_limit=False is passed by
+    # callers that ALREADY consumed CAPTURE_LIMITER themselves and surfaced a 429
+    # (/api/contribute, /api/alert-feedback); charging it again here would burn 2 of
+    # the 6-per-60s budget per request, silently halving documented throughput
+    # (ME-01). /api/report and /api/feedback do NOT pre-check and rely on THIS gate,
+    # so the default stays True and their limiting is unchanged.
+    if rate_limit and not security.CAPTURE_LIMITER.allow(device_id):
         return False
 
     scrubbed = scrub_recipient_pii(content)              # PII out BEFORE persist; artifacts kept
