@@ -77,6 +77,42 @@ def test_benign_message_is_safe():
     assert v.risk_level == "safe", f"benign family text scored {v.risk_level}"
 
 
+# ---- D-11/D-15: a lone payment-rail MENTION is not a demand -------------------
+# The anchor bug of the 03.1 makeover, live in production: the token "crypto" alone
+# floored to DANGER because payment:crypto (0.38) crosses the fitted critical_weight
+# (0.37) in orchestrator._critical_present with ZERO corroboration — no hook, no
+# family, a legit sender. Fireblocks/Base are crypto firms, so any LinkedIn/Fireblocks
+# job-digest or notification-preview fragment carrying "crypto" floored too. The
+# corroboration damper (engine._damp_false_positives) drops a BARE-MENTION rail when
+# there is no hook, no family, and nothing else corroborates at the critical floor —
+# so the mention scores SAFE while a genuinely corroborated crypto scam still flags.
+_LINKEDIN_FIREBLOCKS_DIGEST = ("Jobs similar to Product Manager, Mobile at Fireblocks "
+    "— PM roles at Base, BioCatch, Bitsight, Papaya Global (Tel Aviv). See more on LinkedIn.")
+
+
+def test_lone_crypto_mention_scores_safe_on_every_channel():
+    """A bare payment-rail MENTION with no hook, no family and no corroboration must
+    not floor to danger — the live crypto FP + the "Payments Analyst at Fireblocks"
+    and LinkedIn/Fireblocks job-digest fragments the Android notification path feeds."""
+    for channel in ("text", "email", "social", "url"):
+        v = analyze(AnalyzeRequest(channel=channel, content="crypto"))
+        assert v.risk_level == "safe", f'"crypto" scored {v.risk_level} on channel={channel}'
+    v = analyze(AnalyzeRequest(channel="text", content="Payments Analyst at Fireblocks"))
+    assert v.risk_level == "safe", f"'Payments Analyst at Fireblocks' scored {v.risk_level}"
+    v = analyze(AnalyzeRequest(channel="email", content=_LINKEDIN_FIREBLOCKS_DIGEST))
+    assert v.risk_level == "safe", f"LinkedIn/Fireblocks digest scored {v.risk_level}"
+
+
+def test_corroborated_crypto_scam_still_flags():
+    """The damper removes ONLY the un-corroborated lone-rail case. A crypto rail WITH
+    an actionable hook is a real scam and must still reach danger/caution — proving
+    the fix narrows the FP class without un-flagging genuine crypto fraud."""
+    v = analyze(AnalyzeRequest(channel="text",
+        content="send 0.5 BTC to this wallet now to unlock your funds"))
+    assert v.risk_level in ("caution", "danger"), \
+        f"a corroborated crypto scam was over-damped to {v.risk_level}"
+
+
 # ---- Ranking determinism ----------------------------------------------------
 # Two families can score EXACTLY equal on the same message. Which one wins is a
 # real product decision — it picks the family name, the era and the recommended

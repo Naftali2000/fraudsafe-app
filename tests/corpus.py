@@ -680,6 +680,23 @@ BENIGN = [
     ("Your council tax payment of £142 was received. Thank you. Your account is up to date.", "email", None, None, "en", "curated"),
     ("Your employer added a bonus of $500 to this month's pay. It will appear on your next payslip.", "email", None, None, "en", "curated"),
     ("Direct deposit received: $2,140.00 from your employer has cleared and is available now.", "text", None, None, "en", "curated"),
+
+    # ===== expansion batch (plan 03.1-01, D-15): legit crypto-MENTION negatives ==
+    # The live-in-production false positive this phase ships FIRST: the token
+    # "crypto" ALONE floored to DANGER because payment:crypto (weight 0.38) crosses
+    # the fitted critical_weight (0.37) in orchestrator._critical_present with ZERO
+    # corroboration — no hook, no family, no urgency, a legit sender. Fireblocks/Base
+    # are crypto companies, so any LinkedIn job-digest or Android notification-preview
+    # fragment carrying "crypto" floored to danger the same way. The corpus had only a
+    # CONFIRM-NOTICE-shaped crypto benign ("Your Coinbase withdrawal … completed",
+    # above) which passes via _CONFIRM_NOTICE and never exercised the bare-mention
+    # path — these three do. They are the regression guard that would have caught the
+    # Phase-3 critical_weight 0.40->0.37 move, and they go SAFE via the D-11
+    # corroboration damper in engine._damp_false_positives — NOT by loosening a budget
+    # (the per-language FPR budget is not a knob; the fit is re-run, never relaxed).
+    ("crypto", "text", None, None, "en", "curated"),
+    ("Payments Analyst at Fireblocks", "text", None, None, "en", "curated"),
+    ("Jobs similar to Product Manager, Mobile at Fireblocks — PM roles at Base, BioCatch, Bitsight, Papaya Global (Tel Aviv). See more on LinkedIn.", "email", None, None, "en", "curated"),
 ]
 
 
