@@ -190,9 +190,16 @@ def report(req: ReportRequest, request: Request,
     dev = _auth(request, x_device_id, x_device_token)
     record = store.add_report(req.target, req.verdict_id, req.to_authority, dev["id"])
     # Feed the adaptive learning layer: a reported scam strengthens its indicators
-    # and joins a campaign cluster.
+    # and joins a campaign cluster — BUT only when the report is tied to a verdict
+    # THIS device actually received (F5 ownership gate) and within the per-device
+    # ingest cap. Without the gate any registered device could POST crafted content
+    # with a fabricated/foreign verdict_id and drive a real bank's domain/phone
+    # toward MAX_WEIGHT, pushing legitimate mail toward a false DANGER — a false
+    # alarm erodes trust as badly as a miss. set_user_action returns True only for a
+    # device-owned verdict (the same ME-02 signal /api/alert-feedback uses).
+    owns = bool(req.verdict_id) and store.set_user_action(req.verdict_id, "reported", dev["id"])
     campaign = None
-    if req.content:
+    if owns and req.content and security.INGEST_LIMITER.allow("ingest:" + dev["id"]):
         from .detection.adaptive import MODEL as ADAPTIVE
         campaign = ADAPTIVE.ingest_report(req.content, req.fraud_family)
     # BESIDE (never through) the adaptive path above: if the user opted into
@@ -210,8 +217,13 @@ def report(req: ReportRequest, request: Request,
 def feedback(req: FeedbackRequest, request: Request,
              x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
     dev = _auth(request, x_device_id, x_device_token)
-    store.set_user_action(req.verdict_id, "marked_safe" if req.was_actually_fine else "confirmed_scam", dev["id"])
-    if req.content:
+    # set_user_action returns True only when verdict_id is a verdict THIS device
+    # received. Gate the adaptive weight move on that ownership (F5) + the per-device
+    # ingest cap: otherwise a device could decay a real scam's indicators (was_fine)
+    # or, via ingest_report, promote a legit domain — both with fabricated verdict_ids.
+    owns = store.set_user_action(
+        req.verdict_id, "marked_safe" if req.was_actually_fine else "confirmed_scam", dev["id"])
+    if owns and req.content and security.INGEST_LIMITER.allow("ingest:" + dev["id"]):
         from .detection.adaptive import MODEL as ADAPTIVE
         ADAPTIVE.ingest_feedback(req.content, req.was_actually_fine)
     # Consent-gated capture beside the adaptive path (D-06): a "was actually fine"

@@ -179,6 +179,15 @@ JOIN_LIMITER = RateLimiter(limit=8, window=3600)
 # review-gate is the corpus-poisoning defense; THIS is the separate DoS defense
 # (LEARN-01 / D-05.3 — two different controls, both required).
 CAPTURE_LIMITER = RateLimiter(limit=6, window=60)
+# Adaptive-ingest flood cap (F5): /api/report and /api/feedback move the SHARED
+# learned model. Even gated on verdict-ownership (so an attacker must analyze
+# their own crafted content first), an unbounded loop could still shove many
+# indicators/campaigns toward their weight ceiling. A genuine user reporting a
+# handful of scams in a session stays well under this; a poisoning bot is throttled
+# to a trickle. This bounds VOLUME; cross-device corroboration for the specific
+# (u:/w:/h:/p:) fast-path indicators — to stop targeted single-indicator promotion
+# from a device's own content — is a learning-design change tracked for Phase 7.
+INGEST_LIMITER = RateLimiter(limit=12, window=300)
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
