@@ -975,3 +975,42 @@ BENIGN += [
     ('Shopping lor. Them raining mah hard 2 leave orchard.', 'text', None, None, 'en', 'dataset:mendeley'),
     ("What's up my own oga. Left my phone at home and just saw ur messages. Hope you are good. Have a great weekend.", 'text', None, None, 'en', 'dataset:mendeley'),
 ]
+
+# ===== expansion batch (plan 03.1-04): D-09 trusted-sender + D-10 demand-vs-mention =
+# The first cut of "see the big picture" (C1/C2): weigh the SENDER and the INTENT,
+# not just content keywords. Three MATCHED guards pin the two engine refinements so
+# neither can over-reach — a damper that silently costs recall does NOT ship:
+#
+#   (a) MENTION  — a legit recruiter email FROM a known-legit domain (linkedin.com)
+#       that merely NAMES payment/crypto, no demand, no hook. MUST stay SAFE. The
+#       trusted-sender prior (D-09) damps its weak content signals; even without it,
+#       the 03.1-01 crypto-corroboration damper already clears the lone rail.
+#   (b) DEMAND   — the SAME payments/job surface shaped as a DEMAND: an imperative +
+#       a hook + a link ("update your payroll bank details here: http://..."). A real
+#       scam that MUST flag — proves the intent refinement (D-10) caps a MENTION
+#       without ever touching a DEMAND (job_scam, non-critical: it only owes flag-recall).
+#   (c) SPOOFED LOOKALIKE — a phishing email from a TYPOSQUAT of a trusted domain
+#       (security@linkedln.com — note the missing 'i'). The trusted allow-list is
+#       EXACT-registrable-domain match, so a lookalike is NOT trusted and MUST still
+#       flag (an otp-theft, critical) — this is the very attack the prior must never
+#       enable. A companion unit test pins engine._is_trusted_sender() on the boundary.
+#
+# General patterns only, never string-matched to this text (that would overfit). The
+# operating point is undisturbed: the mention scores below the benign ceiling, the
+# typosquat is a critical otp danger (>= the critical floor), the demand a non-critical
+# caution — none moves benign_sig_ceiling or crit_sig_floor, so the re-fit only bumps
+# corpus_sha256 / corpus_n (thresholds byte-identical), exactly like 03.1-01's D-15 add.
+SCAMS += [
+    # (b) DEMAND: a fake-job payroll-details phish — imperative + hook + link. The
+    #     demand (not the "payments"/"payroll" words) is what escalates it.
+    ("Action required for your Payments Analyst onboarding: update your payroll bank details here to receive your first salary: http://payroll-verify.top/login", "email", "hr@onboard-portal.top", "job_scam", "en", "curated"),
+    # (c) SPOOFED LOOKALIKE: an OTP-theft from a linkedin TYPOSQUAT (missing 'i'). The
+    #     exact-match allow-list means linkedln.com is NOT trusted, so it still flags.
+    ("Security alert: read us the 6-digit code we texted to verify your account now.", "email", "security@linkedln.com", "otp_social_eng", "en", "curated"),
+]
+BENIGN += [
+    # (a) MENTION: a genuine LinkedIn recruiter digest naming payment + crypto, no
+    #     demand. From the EXACT trusted domain, so the D-09 prior damps weak content.
+    ("Update on the Payments Analyst role at Acme — the team works on crypto settlement. Reply on LinkedIn to hear more about compensation.", "email", "jobs-noreply@linkedin.com", None, "en", "curated"),
+    ("Your saved search matched a Crypto Payments Operations role. Salary is competitive. View the job on LinkedIn.", "email", "jobs-noreply@linkedin.com", None, "en", "curated"),
+]

@@ -113,6 +113,56 @@ def test_corroborated_crypto_scam_still_flags():
         f"a corroborated crypto scam was over-damped to {v.risk_level}"
 
 
+# ---- D-09/D-10: trusted-sender prior + demand-vs-mention intent (03.1-04) -------
+# The first cut of "see the big picture" — weigh the SENDER and the INTENT, not just
+# content keywords. A recruiter email FROM the EXACT trusted domain (linkedin.com)
+# that merely MENTIONS payment/crypto stays SAFE; the SAME surface shaped as a DEMAND
+# (a hook + a link) flags; and a TYPOSQUAT lookalike (linkedln.com) is NOT trusted and
+# still flags. The allow-list is exact-registrable-domain match (a lookalike cannot
+# inherit the trust) and the damper NEVER un-floors a signal at/above critical_weight.
+_TRUSTED_MENTION = ("Update on the Payments Analyst role at Acme — the team works on "
+    "crypto settlement. Reply on LinkedIn to hear more about compensation.")
+
+
+def test_trusted_domain_payment_mention_is_safe():
+    """A recruiter email from the EXACT trusted domain naming payment/crypto with no
+    demand hook must stay SAFE — the trusted-sender prior (D-09) damps weak content."""
+    v = analyze(AnalyzeRequest(channel="email", content=_TRUSTED_MENTION,
+                               sender="jobs-noreply@linkedin.com"))
+    assert v.risk_level == "safe", f"trusted-domain payment mention scored {v.risk_level}"
+
+
+def test_payment_demand_still_escalates():
+    """The SAME payments/job surface shaped as a DEMAND (imperative + hook + link) is a
+    real scam and must still flag — the intent refinement (D-10) caps a MENTION, not a DEMAND."""
+    v = analyze(AnalyzeRequest(channel="email",
+        content="Action required for your Payments Analyst onboarding: update your payroll "
+                "bank details here to receive your first salary: http://payroll-verify.top/login",
+        sender="hr@onboard-portal.top"))
+    assert v.risk_level != "safe", f"a payment DEMAND was over-damped to {v.risk_level}"
+
+
+def test_typosquat_lookalike_sender_is_not_trusted():
+    """A phishing email from a TYPOSQUAT of a trusted domain (linkedln.com — missing 'i')
+    must NOT inherit the trust and must still flag. The allow-list is EXACT-registrable-
+    domain match, so a lookalike cannot be typosquatted into a trust discount."""
+    v = analyze(AnalyzeRequest(channel="email",
+        content="Security alert: read us the 6-digit code we texted to verify your account now.",
+        sender="security@linkedln.com"))
+    assert v.risk_level != "safe", f"typosquat lookalike OTP-theft scored {v.risk_level}"
+
+
+def test_trusted_prior_never_unfloors_a_critical_ask():
+    """Even from the EXACT trusted domain, a critical ask (OTP theft) still floors to
+    danger — the trusted damper never drops a signal at/above critical_weight, so a
+    compromised/spoofed legit account cannot buy silence with the trust discount."""
+    v = analyze(AnalyzeRequest(channel="email",
+        content="Urgent: read us the one-time code we just texted you to verify your account.",
+        sender="security@linkedin.com"))
+    assert v.risk_level == "danger", \
+        f"a critical ask from a trusted domain was un-floored to {v.risk_level}"
+
+
 # ---- Ranking determinism ----------------------------------------------------
 # Two families can score EXACTLY equal on the same message. Which one wins is a
 # real product decision — it picks the family name, the era and the recommended
