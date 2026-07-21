@@ -629,6 +629,76 @@ def test_family_guardian_flow():
         pass
 
 
+# ---- should_alert: the single-source notification gate (D-01/D-04) ----------
+
+def test_should_alert_truth_table():
+    """should_alert is the SEPARATE 'interrupt the human?' decision: push ONLY a
+    high-confidence, non-spam DANGER. risk_level is unchanged for every row — a
+    spam-tagged lottery scam and a caution are still DETECTED, just not pushed."""
+    # critical-family danger -> alert (non-spam, floored to danger, >= alert_floor)
+    crit = analyze(AnalyzeRequest(channel="call", content=(
+        "This is your bank fraud team, read me the 6-digit code we just sent you now.")))
+    assert crit.risk_level == "danger" and crit.should_alert is True, \
+        "a critical-family danger must push"
+
+    # spam-tagged danger -> DETECTED as danger, but NOT pushed (class: spam)
+    spam = analyze(AnalyzeRequest(channel="email", content=(
+        "Congratulations! You have won a lottery. Send a processing fee to claim.")))
+    assert spam.risk_level == "danger" and spam.fraud_family == "lottery_prize", \
+        "the lottery scam must still be DETECTED as a danger (the tag changes no level)"
+    assert spam.should_alert is False, "a spam-tagged danger must not push"
+
+    # non-spam caution -> not pushed (proves the level clause, independent of spam)
+    caution = analyze(AnalyzeRequest(channel="text", content=(
+        "Hello dear, I am a widow with $8.5 million to transfer. I need your help "
+        "and trust to move the funds.")))
+    assert caution.risk_level == "caution" and caution.should_alert is False, \
+        "a caution verdict must not push"
+
+    # safe -> not pushed
+    safe = analyze(AnalyzeRequest(channel="text",
+                                  content="Hey are we still on for lunch tomorrow at noon?"))
+    assert safe.risk_level == "safe" and safe.should_alert is False, \
+        "a safe verdict must not push"
+
+
+def test_blocked_verdict_always_alerts():
+    """A known blocked attacker always pushes (D-04): the user/guardian already
+    decided this sender is a threat, so it is never quietly logged."""
+    from backend.detection.orchestrator import blocked_verdict
+    v = blocked_verdict(AnalyzeRequest(channel="text", sender="+15551234567",
+                                       content="hi there"), "+15551234567")
+    assert v.risk_level == "danger" and v.should_alert is True
+
+
+def test_guardian_family_alert_honors_should_alert():
+    """D-04 single-source: the guardian family-alert gates on verdict.should_alert,
+    not risk_level == 'danger'. A should_alert-True danger raises a guardian alert;
+    a should_alert-False danger (spam-tagged or sub-alert_floor) is still logged for
+    the member but raises NO guardian alert."""
+    from backend import store
+    head = store.register_device("Grandma Ruth")
+    kid = store.register_device("Sam")
+    fam = store.create_family(head["device_id"], "The Levis")
+    store.join_family(kid["device_id"], fam["code"])
+
+    # a high-confidence, non-spam danger -> should_alert True -> raises one alert
+    v = analyze(AnalyzeRequest(channel="text", sender="+972501112233", content=(
+        "URGENT: your account is suspended. Buy a Google Play gift card and "
+        "send the redeem code within 24 hours.")))
+    assert v.risk_level == "danger" and v.should_alert is True
+    store.add_log(v, kid["device_id"])
+    after_true = len(store.family_view(head["device_id"])["alerts"])
+    assert after_true == 1, "a should_alert-True danger must raise one guardian alert"
+
+    # the SAME danger with should_alert flipped False -> logged, but NO new alert
+    store.add_log(v.model_copy(update={"id": "aaaaaaaaaaaa", "should_alert": False}),
+                  kid["device_id"])
+    after_false = len(store.family_view(head["device_id"])["alerts"])
+    assert after_false == after_true, \
+        "a should_alert-False danger must NOT raise a guardian alert (single-source D-04)"
+
+
 def test_input_sanitization():
     from backend.schema import AnalyzeRequest, MAX_CONTENT
     # control chars stripped, length capped

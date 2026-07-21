@@ -15,6 +15,9 @@ from . import llm_intent, vision, engine
 # The fusion operating point + version stamps come from the compiled calibration
 # source (same generated-import idiom as normalize.py's _generated.taxonomy).
 from ._generated.calibration import CALIBRATION, RULESET_VERSION, MODEL_VERSION
+# The fraud/spam family class (D-03) that gates should_alert comes from the same
+# compiled SSOT the engine matches against (generated-import idiom, like above).
+from ._generated.taxonomy import FAMILY_BY_ID
 from .adaptive import MODEL as ADAPTIVE
 from .conversation import TRACKER as CONVO
 from .. import i18n
@@ -149,6 +152,20 @@ def analyze(req: AnalyzeRequest) -> Verdict:
     family = (llm_family or result.get("family")) if level != "safe" else None
     action_key = result.get("action")
 
+    # Notification-alert decision (D-01/D-04): the SINGLE server-computed "interrupt
+    # the human?" gate — SEPARATE from the safe/caution/danger risk_level. Push ONLY
+    # a high-confidence, non-spam DANGER; a spam-tagged family (lottery_prize etc.)
+    # or a caution/safe is still DETECTED but logged quietly. A None / LLM-named
+    # family is not in the SSOT, so it defaults to "fraud" and CAN alert — only a
+    # family explicitly tagged class: spam is silenced. The confidence clause reads
+    # the fitted alert_floor from CALIBRATION (03.1-02); because every danger is
+    # floored to >= danger_t and alert_floor <= danger_t, it is always true for a
+    # danger, so the spam tag is the operative suppressor this milestone.
+    fam_class = (FAMILY_BY_ID.get(family) or {}).get("class", "fraud")
+    should_alert = (level == "danger"
+                    and fam_class != "spam"
+                    and confidence >= CALIBRATION["alert_floor"])
+
     evidence = []
     seen = set()
     for s in sorted(signals, key=lambda x: x.weight, reverse=True):
@@ -213,6 +230,7 @@ def analyze(req: AnalyzeRequest) -> Verdict:
         # identical input, rides into the audit log, never shown to users.
         ruleset_version=RULESET_VERSION,
         model_version=MODEL_VERSION,
+        should_alert=should_alert,
         fraud_family=family,
         fraud_family_name=family_name,
         fraud_variant=family_variant,
@@ -241,6 +259,9 @@ def blocked_verdict(req: AnalyzeRequest, blocked_target: str) -> Verdict:
         # Blocklist path still carries the calibration/ruleset stamp (CALIB-02:
         # EVERY verdict is attributable), even though it applies no threshold.
         ruleset_version=RULESET_VERSION, model_version=MODEL_VERSION,
+        # A known blocked attacker always alerts (D-04): the user/guardian already
+        # decided this sender is a threat, so it is never quietly logged.
+        should_alert=True,
         fraud_family="blocked_sender", fraud_family_name="Known blocked attacker",
         sender=req.sender,
         content_preview=(text[:140] + "…") if len(text) > 140 else text,
@@ -256,6 +277,15 @@ def analyze_image(image_b64: str, media_type: str = "image/png", lang: str = "en
     if level != "danger" and critical:
         level = "danger"
         confidence = max(confidence, CALIBRATION["danger_t"])
+
+    # Same single-source alert rule as analyze() (D-04): a high-confidence,
+    # non-spam DANGER pushes. The vision path resolves no SSOT fraud family
+    # (v_tactic is a tactic, not a family id), so there is nothing to look up —
+    # fam_class defaults to "fraud" and a high-confidence image DANGER alerts.
+    fam_class = "fraud"
+    should_alert = (level == "danger"
+                    and fam_class != "spam"
+                    and confidence >= CALIBRATION["alert_floor"])
 
     evidence, seen = [], set()
     for s in sorted(signals, key=lambda x: x.weight, reverse=True):
@@ -285,5 +315,6 @@ def analyze_image(image_b64: str, media_type: str = "image/png", lang: str = "en
         # Calibration/ruleset provenance stamp (CALIB-02, D-09) — the image path
         # is the third construction site; every verdict is attributable.
         ruleset_version=RULESET_VERSION, model_version=MODEL_VERSION,
+        should_alert=should_alert,
         content_preview=f"[image · {extra.get('kind') or 'unknown'}]",
     )

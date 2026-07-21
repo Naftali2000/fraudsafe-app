@@ -105,6 +105,18 @@ class Verdict(BaseModel):
     # builds) — the two scalars are the calibration/ruleset provenance stamp.
     ruleset_version: Optional[str] = None
     model_version: Optional[str] = None
+    # Notification-alert decision (D-01/D-04): the SINGLE server-computed source of
+    # "interrupt the human?" — TRUE only for a high-confidence, non-spam DANGER
+    # (risk_level == "danger" AND the family's class != "spam" AND confidence >=
+    # the fitted CALIBRATION alert_floor). Additive/nullable-safe with a False
+    # default — same idiom as fraud_variant / ruleset_version above — so existing
+    # serialization, tests, and already-persisted log entries keep loading. It is
+    # SEPARATE from risk_level: a spam-tagged or sub-floor danger is still DETECTED
+    # (risk_level stays "danger") but is logged quietly rather than pushed. Clients
+    # (PWA / Android) and the guardian family-alert read THIS boolean instead of
+    # re-deriving the decision from risk_level. It is a boolean DECISION, not a raw
+    # score — an INTERNAL policy flag, never shown to end users (D-09 / D-12).
+    should_alert: bool = False
     family_since: Optional[int] = None           # year this scam family first appeared
     novelty: float = 0.0                         # 0..1 how unfamiliar vs. known scams
     # Echoed context so the log is self-describing:

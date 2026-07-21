@@ -355,7 +355,13 @@ def add_log(verdict: Verdict, device_id: str | None = None) -> None:
         entry["device_id"] = device_id
         log.insert(0, entry)
         _write(LOG_FILE, log[:1000])  # cap retained entries (short retention)
-        if device_id and verdict.risk_level == "danger":
+        # Single-source alert policy (D-04): the guardian family-alert gates on the
+        # server-computed should_alert — the SAME decision the PWA/Android push on —
+        # not on risk_level == "danger". So a spam-tagged or sub-alert_floor danger
+        # is still logged for the member but does NOT push a guardian alert, while a
+        # high-confidence non-spam danger and a blocked attacker (should_alert True)
+        # still do. The guardian is never re-deriving the decision or seeing spam.
+        if device_id and verdict.should_alert:
             _raise_family_alert(device_id, verdict)
 
 
