@@ -168,6 +168,32 @@ class ContributeRequest(BaseModel):
         return _clean(str(v) if v is not None else "", MAX_CONTENT) or ""
 
 
+class AlertFeedbackRequest(BaseModel):
+    """A per-alert verdict CORRECTION submitted from the verdict-detail view
+    (FEEDBACK-01). DISTINCT from FeedbackRequest: this never moves an adaptive
+    weight — the explicit submit tap is the per-item training consent (D-14), and
+    the correction is only enqueued into the human-gated review queue as a strong
+    suggestion. Free-text (content + optional note) is sanitized (control chars
+    stripped) and capped by the validators below, which truncate rather than reject
+    so a long paste / note still gets captured."""
+    verdict_id: str = Field(..., max_length=64)
+    correction: Literal["safe", "scam"]                     # D-13 quick two-choice correction
+    note: Optional[str] = Field(None, max_length=2000)      # optional free-text context (untrusted)
+    content: str = Field(..., max_length=MAX_CONTENT)       # the message text under correction
+    channel: Channel = "text"
+    lang: Lang = "en"
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def _clean_content(cls, v) -> str:
+        return _clean(str(v) if v is not None else "", MAX_CONTENT) or ""
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def _clean_note(cls, v) -> str | None:
+        return _clean(v if v is None else str(v), 2000)
+
+
 class RegisterRequest(BaseModel):
     name: str = Field("My device", max_length=40)
 

@@ -39,6 +39,7 @@ from pydantic import BaseModel
 from .schema import (
     AnalyzeRequest, BlockRequest, ReportRequest, FeedbackRequest,
     RegisterRequest, RenameRequest, ConsentRequest, ContributeRequest,
+    AlertFeedbackRequest,
     FamilyCreateRequest, FamilyJoinRequest, FamilyBlockRequest, AlertActionRequest,
 )
 from .detection import orchestrator, review_capture
@@ -249,6 +250,41 @@ def contribute(req: ContributeRequest, request: Request,
         AnalyzeRequest(channel=req.channel, content=req.content, lang=req.lang))
     queued = review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(),
                                     req.channel, req.lang)
+    return {"ok": True, "queued": queued}
+
+
+@app.post("/api/alert-feedback")
+def alert_feedback(req: AlertFeedbackRequest, request: Request,
+                   x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    """Per-alert verdict correction from the verdict-detail view (FEEDBACK-01).
+
+    The HARD D-14 boundary, and why it is a NEW route and not /api/feedback: the
+    latter drives the active-learning path that moves adaptive weights; this one
+    must never move the shipping model. It enqueues the user's correction (+ an
+    optional note) into the encrypted, PII-scrubbed, human-gated review queue as a
+    strong-but-human-confirmed SUGGESTION and writes NO adaptive state. The explicit
+    submit tap is the per-item training consent, so it captures even when the
+    standing consent toggle is off — still rate-limited (CAPTURE_LIMITER), still
+    PII-scrubbed, still human-gated. A person confirms via tools/review_queue.py
+    before anything reaches the corpus; nothing here auto-updates the model. This
+    handler never imports or calls the adaptive model."""
+    dev = _auth(request, x_device_id, x_device_token)
+    if not security.CAPTURE_LIMITER.allow(dev["id"]):
+        raise HTTPException(status_code=429, detail="Too much feedback at once — slow down.")
+    # Record the user's quick correction on the logged verdict (same action verbs
+    # as /api/feedback), so the history reflects what the user said.
+    store.set_user_action(
+        req.verdict_id,
+        "marked_safe" if req.correction == "safe" else "confirmed_scam",
+        dev["id"])
+    # Full fused verdict as a review SUGGESTION, computed WITHOUT touching the
+    # adaptive model (suggest_readonly snapshots + restores it — D-14). We then
+    # enqueue with the user_assertion so the reviewer sees the correction beside
+    # the engine's guess. NO adaptive weight is moved anywhere on this path.
+    suggestion = review_capture.suggest_readonly(req.channel, req.content, req.lang)
+    queued = review_capture.enqueue(
+        dev["id"], req.content, suggestion, req.channel, req.lang,
+        user_assertion={"correction": req.correction, "note": req.note})
     return {"ok": True, "queued": queued}
 
 

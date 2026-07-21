@@ -118,17 +118,29 @@ def salted(indicator: str) -> str:
 
 # ---- the capture itself -----------------------------------------------------
 def enqueue(device_id: str, content: str, engine_verdict: dict,
-            channel: str, lang: str) -> bool:
+            channel: str, lang: str, user_assertion: dict | None = None) -> bool:
     """Capture one message into the encrypted review queue as a PENDING record.
 
     Returns False (captures nothing) when the device has not opted into
     training-capture (D-05.1) or is over the per-device flood cap (D-05.3). On
     success the message is PII-scrubbed, shaped into a Phase-7-ready record with
     the engine verdict kept DISTINCT as a suggestion, and appended to the queue —
-    never to the corpus, never to an adaptive weight."""
-    if not store.has_training_consent(device_id):        # opt-in gate — no consent, no capture
+    never to the corpus, never to an adaptive weight.
+
+    `user_assertion` (FEEDBACK-01, D-14): when present it is a user-INITIATED
+    verdict correction ({"correction": "safe"|"scam", "note": ...}) from the
+    verdict-detail view. The explicit submit tap IS the per-item training consent,
+    so a correction bypasses ONLY the standing has_training_consent gate — the DoS
+    cap (CAPTURE_LIMITER), the capture-time PII scrub, and the human-review gate
+    all still apply. It is stored beside (never merged into) engine_suggestion so
+    the reviewer sees a strong-but-unconfirmed user assertion next to the engine's
+    guess; it is still human-confirmed before anything reaches the corpus (CALIB-05)
+    and still moves no adaptive weight."""
+    # Standing consent is required for a passive capture; a user-initiated
+    # correction carries its own per-item consent in the submit tap and skips it.
+    if user_assertion is None and not store.has_training_consent(device_id):
         return False
-    if not security.CAPTURE_LIMITER.allow(device_id):    # DoS gate — distinct from the human review gate
+    if not security.CAPTURE_LIMITER.allow(device_id):    # DoS gate — kept even under per-item consent
         return False
 
     scrubbed = scrub_recipient_pii(content)              # PII out BEFORE persist; artifacts kept
@@ -152,4 +164,59 @@ def enqueue(device_id: str, content: str, engine_verdict: dict,
                              if i[:2] in ("u:", "w:", "h:", "p:")],  # strong artifacts only, salted (LEARN-05)
         "capture_ts": time.time(),                       # time-based holdout + burst detection
     }
+    if user_assertion is not None:
+        # The user's correction + optional note, kept DISTINCT from engine_suggestion
+        # so the human reviewer weighs it as a strong (but still unconfirmed) signal.
+        record["user_assertion"] = user_assertion
     return store.enqueue_review(record)
+
+
+# ---- adaptive-neutral engine suggestion (D-14 hard boundary) ----------------
+# The persisted fields of the adaptive model (mirrors AdaptiveModel._save/_load).
+# suggest_readonly snapshots+restores exactly these so a feedback-driven verdict
+# leaves the shipping model byte-identical.
+_ADAPTIVE_PERSISTED = ("weights", "pending", "vocab", "benign_vocab", "campaigns",
+                       "reports_seen", "false_positives", "messages_observed")
+
+
+def suggest_readonly(channel: str, content: str, lang: str) -> dict:
+    """Run the full orchestrator verdict as a REVIEW SUGGESTION while leaving the
+    adaptive model byte-identical (FEEDBACK-01 / D-14 hard boundary).
+
+    orchestrator.analyze() fuses every layer into the verdict a human reviewer
+    wants to see — but it also calls ADAPTIVE.observe(), the ambient self-learning
+    that increments messages_observed, rewrites adaptive_model.json, and (on a
+    confident danger) reinforces the message's indicators. Letting that run off a
+    user's *correction* would be the shipping model auto-updating from feedback —
+    exactly the boundary D-14 forbids. So we snapshot the adaptive model state +
+    its on-disk file, compute the suggestion, then restore both in a `finally`,
+    guaranteeing the feedback path writes NO adaptive state (adaptive.py stays
+    untouched — proven byte-identical in tests/test_alert_feedback.py). Nothing
+    here calls ingest_report / ingest_feedback."""
+    import copy
+    from ..schema import AnalyzeRequest
+    from . import orchestrator
+    from .adaptive import MODEL as ADAPTIVE, _MODEL_FILE
+
+    # Snapshot under the model lock (a short critical section; NOT held across the
+    # analyze() call — AdaptiveModel._lock is a non-reentrant Lock).
+    with ADAPTIVE._lock:
+        snap = {f: copy.deepcopy(getattr(ADAPTIVE, f)) for f in _ADAPTIVE_PERSISTED}
+        file_bytes = _MODEL_FILE.read_bytes() if _MODEL_FILE.exists() else None
+
+    try:
+        verdict = orchestrator.analyze(
+            AnalyzeRequest(channel=channel, content=content, lang=lang))
+    finally:
+        with ADAPTIVE._lock:
+            for f in _ADAPTIVE_PERSISTED:
+                setattr(ADAPTIVE, f, copy.deepcopy(snap[f]))
+            if file_bytes is None:
+                try:
+                    _MODEL_FILE.unlink()
+                except FileNotFoundError:
+                    pass
+            else:
+                _MODEL_FILE.write_bytes(file_bytes)
+
+    return verdict.model_dump()
