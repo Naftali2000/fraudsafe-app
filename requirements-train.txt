@@ -1,0 +1,43 @@
+# requirements-train.txt — FraudSafe compact-ML TRAIN / BUILD-time dependencies.
+#
+# BUILD / TRAIN-TIME ONLY. Installed EXCLUSIVELY by the Plan-03 model trainer
+# (`py -m pip install -r requirements-train.txt`, run in tools/ and the CI train
+# job), NEVER by the five merge-gating CI jobs, and NEVER imported by the live
+# /api/analyze request path. The runtime path ships only onnxruntime(+extensions)
+# from requirements.txt; this file is the heavy stack that produces the bundled
+# .onnx artifact and is discarded afterward. Keeping it OUT of requirements.txt is
+# load-bearing: every CI job runs `pip install -r requirements.txt`, so a heavy
+# tensor backend here would make every gate pay a multi-hundred-MB install.
+#
+# The dependency-audit gate (tests/audit_deps.py) resolves THIS file's pins against
+# OSV too — fail-closed on HIGH/CRITICAL/UNKNOWN, with `--no-deps` so the pinned
+# stack is CVE-covered WITHOUT installing it (no CI job pays the install).
+#
+# Every version is an exact `==` pin (reproducible, auditable builds) and clears the
+# audit gate (0 known advisories on OSV, Jul 2026). All packages human-verified as
+# the canonical PyPI projects (Task-1 supply-chain legitimacy gate: SBERT / PyTorch /
+# Hugging Face / scikit-learn / ONNX).
+
+# Frozen multilingual (EN+HE) sentence-embedding feature extractor (SBERT).
+sentence-transformers==5.6.0
+# Tensor backend the embedder trains/exports on (train-time only; serve inference is
+# pure ONNX Runtime on CPU, no torch on the request path).
+torch==2.13.0
+# HF model + tokenizer library the embedder loads. Pinned 5.5.4: every release in the
+# `<4.54` window that optimum 1.x's onnxruntime extra allowed carries HIGH/CRITICAL
+# advisories (fixed only in >=5.3.0 / 5.5.0), so the export path uses optimum 2.x
+# (below) which lifts that cap, and 5.5.4 is the EARLIEST release clearing every
+# HIGH/CRITICAL/UNKNOWN advisory on the pip-audit gate.
+transformers==5.5.4
+# Calibrated logistic head: LogisticRegression + CalibratedClassifierCV(sigmoid) —
+# the probability-valid P(scam) output (CALIB-03).
+scikit-learn==1.7.2
+# sklearn head -> ONNX converter (emits the plain [N,2] float tensor, zipmap off).
+skl2onnx==1.20.0
+# ONNX helper types shared by the converters (dtype / quantization helpers).
+onnxconverter-common==1.16.0
+# Embedder -> ONNX export + int8 dynamic quantization. Pinned 2.2.0: the 2.x line
+# DROPS the `transformers<4.54` cap the 1.x onnxruntime extra imposed (that window has
+# no CVE-clean transformers). The onnxruntime extra pulls optimum-onnx at train time —
+# Plan 03 pins that when it builds the trainer.
+optimum[onnxruntime]==2.2.0

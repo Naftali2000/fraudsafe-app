@@ -23,11 +23,14 @@ Run:
   py tests/audit_deps.py                                  # live (CI): pip-audit + OSV
   py tests/audit_deps.py --from-json tests/fixtures/...   # offline, deterministic
 
-Live mode runs `pip-audit -r requirements.txt --format json`, resolves each
-advisory's severity (via OSV.dev when needed), and exits non-zero iff any
-vulnerability is CRITICAL, HIGH, or UNKNOWN. Offline mode loads a JSON list of
-`{package, id, severity}` objects and runs only the pure classify+exit logic —
-this is the path the fixtures and acceptance tests exercise.
+Live mode runs `pip-audit` over BOTH dependency tiers — `requirements.txt` (the
+runtime tier, audited with full dependency resolution) and `requirements-train.txt`
+(the Phase-4 build/train tier, audited with `--no-deps`: the exact `==`-pinned heavy
+ML stack, covered against OSV WITHOUT installing torch or dragging its transitive
+tree into this gate). It resolves each advisory's severity (via OSV.dev when needed)
+and exits non-zero iff any vulnerability is CRITICAL, HIGH, or UNKNOWN. Offline mode
+loads a JSON list of `{package, id, severity}` objects and runs only the pure
+classify+exit logic — this is the path the fixtures and acceptance tests exercise.
 """
 from __future__ import annotations
 
@@ -218,43 +221,42 @@ def _resolve_pip_audit_cmd() -> list[str] | None:
     return None
 
 
-def _run_pip_audit() -> list[dict]:
-    """Run pip-audit and flatten its JSON into {package, id, severity} rows.
+def _audit_file(cmd: list[str], req_file: str, resolve_deps: bool) -> list[dict]:
+    """Run pip-audit against ONE requirements file; flatten to {package, id, severity}.
 
-    pip-audit exits non-zero when it *finds* a vulnerability, which is expected
-    here — we capture stdout regardless and let severity, not pip-audit's exit
-    code, decide the gate.
+    `resolve_deps=True` audits the file AND its full transitive dependency tree (the
+    strong default, used for the runtime tier — no coverage regression from before the
+    Phase-4 split). `resolve_deps=False` passes `--no-deps`, auditing ONLY the exact
+    `==`-pinned packages the file lists — used for the build/train tier so the gate
+    covers those pins against OSV WITHOUT resolving/installing torch's enormous
+    transitive (CUDA) tree, and so a transitive UNKNOWN in a build-only dep can never
+    block every merge.
+
+    pip-audit exits non-zero when it *finds* a vulnerability, which is expected here —
+    we capture stdout regardless and let severity, not pip-audit's exit code, decide
+    the gate. Any launch / no-output / parse failure is a fail-closed UNKNOWN row.
     """
-    cmd = _resolve_pip_audit_cmd()
-    if cmd is None:
-        print(
-            "ERROR: pip-audit is not installed (neither the `pip-audit` "
-            "executable nor the `pip_audit` module) — cannot audit dependencies."
-        )
-        print("severity could not be determined — failing closed for triage")
-        return [{"package": "-", "id": "pip-audit-missing", "severity": "UNKNOWN"}]
+    argv = [*cmd, "-r", req_file]
+    if not resolve_deps:
+        argv.append("--no-deps")
+    argv += ["--format", "json"]
     try:
-        proc = subprocess.run(
-            [*cmd, "-r", "requirements.txt", "--format", "json"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        proc = subprocess.run(argv, capture_output=True, text=True, check=False)
     except FileNotFoundError:
         # Resolver said one form existed but launch still failed (race, or a
         # shim that lies). Stay fail-closed rather than guess.
-        print("ERROR: pip-audit could not be launched — failing closed for triage.")
+        print(f"ERROR: pip-audit could not be launched for {req_file} — failing closed.")
         return [{"package": "-", "id": "pip-audit-missing", "severity": "UNKNOWN"}]
 
     payload = (proc.stdout or "").strip()
     if not payload:
         # No JSON at all is itself undetermined — fail closed.
-        print("ERROR: pip-audit produced no JSON output — failing closed.")
+        print(f"ERROR: pip-audit produced no JSON output for {req_file} — failing closed.")
         return [{"package": "-", "id": "pip-audit-no-output", "severity": "UNKNOWN"}]
     try:
         data = json.loads(payload)
     except json.JSONDecodeError:
-        print("ERROR: could not parse pip-audit JSON — failing closed for triage.")
+        print(f"ERROR: could not parse pip-audit JSON for {req_file} — failing closed.")
         return [{"package": "-", "id": "pip-audit-parse-error", "severity": "UNKNOWN"}]
 
     vulns: list[dict] = []
@@ -266,6 +268,31 @@ def _run_pip_audit() -> list[dict]:
             vulns.append(
                 {"package": pkg, "id": vuln_id, "severity": _severity_for_ids(ids)}
             )
+    return vulns
+
+
+def _run_pip_audit() -> list[dict]:
+    """Audit BOTH dependency tiers and return the merged {package, id, severity} rows.
+
+    Runtime tier (`requirements.txt`) is audited WITH full dependency resolution — the
+    live /api/analyze path and its transitive deps, exactly as before Phase 4 (no
+    coverage regression). Build/train tier (`requirements-train.txt`, Phase 4) is
+    audited with `--no-deps`: the exact `==`-pinned heavy ML stack is CVE-covered
+    against OSV without installing torch and without dragging its transitive tree into
+    this fail-closed merge gate. That stack is installed ONLY by the Plan-03 trainer —
+    never by a CI job (every CI job runs `pip install -r requirements.txt`, which does
+    NOT pull the train tier), so no gate pays the torch install.
+    """
+    cmd = _resolve_pip_audit_cmd()
+    if cmd is None:
+        print(
+            "ERROR: pip-audit is not installed (neither the `pip-audit` "
+            "executable nor the `pip_audit` module) — cannot audit dependencies."
+        )
+        print("severity could not be determined — failing closed for triage")
+        return [{"package": "-", "id": "pip-audit-missing", "severity": "UNKNOWN"}]
+    vulns = _audit_file(cmd, "requirements.txt", resolve_deps=True)
+    vulns += _audit_file(cmd, "requirements-train.txt", resolve_deps=False)
     return vulns
 
 
