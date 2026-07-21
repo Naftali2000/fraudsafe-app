@@ -552,7 +552,7 @@ function initShieldEvents(){
     // Plan 05's upgraded emit carries the FULL verdict — open the same detail
     // view a tapped Android alert opens (not just a toast). Fall back to the
     // legacy toast when only the old payload (v.risk, no risk_level) is present.
-    if(v&&(v.risk_level||v.plain_explanation)){renderVerdictDetail(v);}
+    if(v&&(v.risk_level||v.plain_explanation)){renderVerdictDetail(v);maybeNotify(v);}
     else toast(`${v&&v.risk==="danger"?"⚠":"◈"} ${t("liveWarn")}${v&&v.app?" · "+v.app:""}`);
   });}catch(e){}
 }
@@ -820,11 +820,13 @@ async function liveCard(){
       <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("livePrivacy")}</p>`:""}
   </div>`;
 }
-async function toggleLive(on){const s=Shield();if(!s)return;try{await s.setEnabled({enabled:!!on});}catch(e){}
+async function toggleLive(on){
+  if(on)ensureNotifyPermission();   // request browser-notif permission within the click gesture
+  const s=Shield();if(!s)return;try{await s.setEnabled({enabled:!!on});}catch(e){}
   if(on){try{await s.requestNotifPost();}catch(e){}}render();}
 async function grantNotif(){const s=Shield();if(s){try{await s.openNotificationAccess();}catch(e){}}}
 async function grantCall(){const s=Shield();if(s){try{await s.requestCallScreening();}catch(e){}setTimeout(render,800);}}
-async function grantNotifPost(){const s=Shield();if(s){try{await s.requestNotifPost();}catch(e){}setTimeout(render,600);}}
+async function grantNotifPost(){ensureNotifyPermission();const s=Shield();if(s){try{await s.requestNotifPost();}catch(e){}setTimeout(render,600);}}
 async function testLive(){
   const s=Shield();if(!s)return;
   toast(t("liveTesting"));
@@ -993,6 +995,9 @@ async function runScan(){
     v.risk_level==="danger"?[80,60,80,60,160]:v.risk_level==="caution"?[60,40,60]:30);
   // Low-vision mode: speak the verdict without needing to find the button.
   if(voiceAuto)speakVerdict();
+  // Foreground push parity with Android: interrupt for high-confidence fraud
+  // (server should_alert). Spam/caution/safe never push; permission-gated.
+  maybeNotify(v);
 }
 
 function traceHTML(v){
@@ -1219,6 +1224,27 @@ window.__fsVerdict=function(json){
     return true;
   }catch(e){return false;}
 };
+/* Foreground push parity with Android (D-04b): interrupt only for high-confidence
+   fraud — the SERVER-computed should_alert single source (Plan 03). Spam / caution
+   / safe never push. Feature-detected + permission-gated; the body is the same
+   calm one-line explanation shown in-app (no raw scores — D-12). Background Web
+   Push (VAPID) is intentionally NOT built. */
+function maybeNotify(v){
+  if(!v||v.should_alert!==true)return;
+  if(!("Notification" in window)||Notification.permission!=="granted")return;
+  try{
+    const n=new Notification(`🛡 FraudSafe — ${t("danger")}`,{
+      body:v.plain_explanation||t("liveWarn"),tag:"fraudsafe-alert",icon:"/static/icon-192.png",
+      lang:lang==="he"?"he":"en",dir:lang==="he"?"rtl":"ltr"});
+    n.onclick=()=>{try{window.focus();}catch(e){}renderVerdictDetail(v);n.close();};
+  }catch(e){}
+}
+/* Ask for browser-notification permission at a sensible moment — when the user
+   enables live protection / grants warnings — never on load. */
+function ensureNotifyPermission(){
+  if(!("Notification" in window))return;
+  try{if(Notification.permission==="default")Notification.requestPermission();}catch(e){}
+}
 
 /* ================= boot ================= */
 async function boot(){
