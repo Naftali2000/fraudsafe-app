@@ -32,6 +32,11 @@ from ._generated.taxonomy import (
     TACTIC_META as _TACTIC_META,
     INDICATORS as _INDICATORS,
 )
+# The critical-weight floor is fitted DATA, not a code constant (CALIB-01), so the
+# corroboration damper reads it from the same compiled source orchestrator.py does
+# rather than hard-coding 0.37 — a re-fit that moves the floor moves the damper's
+# "does anything else already corroborate at the floor?" test in lockstep.
+from ._generated.calibration import CALIBRATION
 
 # ---- Compile once ---------------------------------------------------------
 _FAMILIES = [(f, [re.compile(p, re.I) for p in f["patterns"]]) for f in FAMILIES]
@@ -295,6 +300,31 @@ def _has_hook(text: str, has_url: bool) -> bool:
 # either, these families must not float to the critical-danger floor on their own.
 _HOOK_REQUIRED_FAMILIES = {"romance", "pig_butchering"}
 
+# Payment rails whose regex is a bare TOPIC MENTION rather than a solicitation, and
+# which cross the critical floor so a lone one — no hook, no family — falsely floors
+# to DANGER. This is the D-11 corroboration fix (03.1-RESEARCH §Code Examples 1): a
+# damper here has a far smaller blast radius than editing the global critical floor,
+# which would also un-floor otp/remote_access.
+#
+# NARROWED TO crypto ONLY, and the narrowing is MEASURED, not assumed (the plan's
+# Task-2 fallback: "NARROW the bare-mention set (e.g. crypto-only) and re-measure").
+# The RESEARCH starter set {crypto, wire, bank_details, prepaid, p2p_app, gift_card}
+# regressed eval_harness — 2 flag misses + 2 red-team misses — because:
+#   * wire (0.32) / p2p_app (0.30) / prepaid (0.36) / bank_details (0.35) sit BELOW
+#     the 0.37 floor, so they never caused the danger-floor FP; dropping them only
+#     erased the caution-level fusion that legitimately flags real scams (a Western-
+#     Union wire lure, a Hebrew ביט-transfer task scam) — pure recall loss, no FP fix.
+#   * gift_card (0.42) DOES cross the floor, but a lone "gift card / Google Play /
+#     voucher code" mention is almost always a real scam ("buy Google Play cards, send
+#     the codes") — dropping it lost that red-team case. "crypto" is the outlier: it
+#     is a topic word that appears constantly in benign text (a crypto-firm job post,
+#     a company name like Fireblocks/Base, market news), so it is the ONE rail whose
+#     lone appearance is a false alarm rather than a scam.
+# otp / remote_access / credential_harvest are excluded regardless — their regexes
+# already REQUIRE a solicitation verb ("read me the code", "install AnyDesk", "share
+# your password"), so they carry real solicitation and keep their critical floor.
+_BARE_MENTION_RAILS = frozenset({"payment:crypto"})
+
 
 def _damp_false_positives(signals, text, rails, top_family, has_url):
     """Suppress the weak signals legitimate messages trip. Principle: a message can
@@ -335,6 +365,30 @@ def _damp_false_positives(signals, text, rails, top_family, has_url):
             else:
                 capped.append(s)
         signals = capped
+
+    # (d) A lone BARE-MENTION payment rail with no hook and no family is a
+    #     money-movement TOPIC, not a demand — the live D-11 crypto false positive.
+    #     The token "crypto" (payment:crypto 0.38) crosses the critical floor and
+    #     floors to danger on its own, so a LinkedIn/Fireblocks job digest or any
+    #     notification preview carrying it read DANGER with zero corroboration. Drop
+    #     the bare rail UNLESS something else already corroborates at the critical
+    #     floor — a matched family, a flagged URL, or a spoofed-brand sender. If such
+    #     a corroborator is present the verdict floors anyway (via _critical_present),
+    #     so this is a no-op on real scams and removes only the un-corroborated
+    #     lone-rail alarm. The verb-encoded rails (otp/remote_access/credential_harvest)
+    #     are NOT in the bare-mention set, so their critical recall is untouched.
+    #     Because adaptive:emerging (added AFTER this damper) reads only rails that
+    #     SURVIVED it, dropping the lone rail here also stops that heuristic re-firing
+    #     — which is what turns the bare "crypto" fragment from DANGER into SAFE.
+    if not hook and top_family is None:
+        bare = {"payment:" + r for r in rails} & _BARE_MENTION_RAILS
+        crit_w = CALIBRATION["critical_weight"]
+        corroborated = any(
+            s.weight >= crit_w
+            and s.detector.startswith(("taxonomy:", "url_intel", "sender:"))
+            for s in signals)
+        if bare and not corroborated:
+            signals = [s for s in signals if s.detector not in bare]
     return signals
 
 

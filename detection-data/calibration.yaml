@@ -45,8 +45,8 @@ constraints:
 # Honesty + reproducibility (D-09, D-12). corpus_sha256 pins the exact corpus the
 # values were derived from; a re-fit on a changed corpus changes this hash.
 provenance:
-  corpus_sha256: "35b477b51927bac8d56cb63e3aba62b2d9442d0c73a2206696b64975343935ff"
-  corpus_n: 560
+  corpus_sha256: "568a35f90387559769145f997717cef28a9d1f5a5352ad3a55f975972c5646f1"
+  corpus_n: 563
   seed: 20260720
   method: "grouped-kfold leakage-safe split + constrained max-margin operating-point selection; caution_t and critical_weight fitted to the corpus, danger_t retained (non-identifiable under the critical-weight floor)"
   fit_date: "2026-07-21"
