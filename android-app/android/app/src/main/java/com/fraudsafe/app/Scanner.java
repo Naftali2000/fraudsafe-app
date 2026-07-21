@@ -38,34 +38,62 @@ final class Scanner {
 
     private static final String CH_ID = "fraudsafe_live";
     private static final ExecutorService POOL = Executors.newFixedThreadPool(2);
-    // De-dupe: the same message often arrives via several notifications.
-    private static final ConcurrentHashMap<Integer, Long> RECENT = new ConcurrentHashMap<>();
+    // D-05 dedup: one warning per app+conversation+content. A single updating/summary
+    // notification (e.g. Telegram) keeps re-posting the SAME unread text — skip it when
+    // the conversation's stored content hash is unchanged; a genuinely new message in the
+    // same chat changes the hash and warns once more. Keyed on the stable convKey
+    // (sbn.getKey()); cleared in onNotificationRemoved when the chat is read/dismissed.
+    private static final ConcurrentHashMap<String, Integer> CONV_HASH = new ConcurrentHashMap<>();
 
     /** Fire-and-forget scan of an incoming message from a background service. */
-    static void scan(final Context ctx, final String channel, final String sender,
-                     final String content, final String appLabel) {
+    static void scan(final Context ctx, final String convKey, final String channel,
+                     final String sender, final String content, final String appLabel) {
         if (content == null || content.trim().length() < 3) return;
         if (!Prefs.enabled(ctx) || !Prefs.configured(ctx)) return;
 
-        int key = (channel + "|" + content).hashCode();
-        long now = System.currentTimeMillis();
-        Long seen = RECENT.get(key);
-        if (seen != null && now - seen < 60_000) return;   // scanned in the last minute
-        RECENT.put(key, now);
-        if (RECENT.size() > 200) RECENT.clear();
+        final String key = (convKey != null && !convKey.isEmpty()) ? convKey : (channel + "|" + content);
+        int contentHash = (key + "|" + content).hashCode();
+        Integer prev = CONV_HASH.get(key);
+        if (prev != null && prev == contentHash) return;   // same stale message → no re-alert
+        CONV_HASH.put(key, contentHash);
+        if (CONV_HASH.size() > 200) CONV_HASH.clear();
 
         POOL.execute(() -> {
             try {
                 JSONObject v = post(ctx, channel, sender, content);
                 if (v == null) return;
+                // D-01/D-04: obey the SERVER single-source alert policy. Only a
+                // high-confidence, non-spam fraud (should_alert) interrupts the person
+                // with a heads-up push; caution / spam / safe are never pushed.
+                boolean shouldAlert = v.optBoolean("should_alert", false);
                 String risk = v.optString("risk_level", "safe");
-                if ("safe".equals(risk)) return;   // no news is good news — stay silent
-                String explain = v.optString("plain_explanation", "This message looks suspicious.");
-                String action = v.optString("recommended_action", "");
-                alert(ctx, risk, appLabel, sender, explain, action);
-                FraudSafeShield.emit(risk, channel, appLabel, sender, explain);
+                if (shouldAlert) {
+                    String explain = v.optString("plain_explanation", "This message looks suspicious.");
+                    String action = v.optString("recommended_action", "");
+                    alert(ctx, key, v, risk, appLabel, sender, explain, action);
+                    FraudSafeShield.emit(v);            // push + open the same verdict live if the app is up
+                } else if (!"safe".equals(risk)) {
+                    // No push. A caution (or a spam/sub-floor danger the server suppressed)
+                    // still surfaces in the open app's live view; a plain safe verdict stays
+                    // silent — no news is good news.
+                    FraudSafeShield.emit(v);
+                }
             } catch (Exception ignored) { }
         });
+    }
+
+    /**
+     * Called from the listener's onNotificationRemoved when a monitored chat is
+     * opened or dismissed: drop the conversation's dedup state and cancel its
+     * FraudSafe warning, so a later genuinely-new message can warn again and the
+     * warning otherwise returns only on a tap (D-06/D-07).
+     */
+    static void clearConversation(Context ctx, String convKey) {
+        if (convKey == null) return;
+        CONV_HASH.remove(convKey);
+        try {
+            NotificationManagerCompat.from(ctx).cancel(convKey.hashCode());
+        } catch (Exception ignored) { }
     }
 
     /**
@@ -83,7 +111,7 @@ final class Scanner {
             if (v == null) return "server_unreachable";
             String risk = v.optString("risk_level", "safe");
             if (!"safe".equals(risk)) {
-                alert(ctx, risk, "self-test", "FraudSafe",
+                alert(ctx, "fraudsafe-self-test", v, risk, "self-test", "FraudSafe",
                         v.optString("plain_explanation", "Test scam detected."),
                         v.optString("recommended_action", ""));
             }
@@ -136,19 +164,28 @@ final class Scanner {
         return new JSONObject(buf.toString("UTF-8"));
     }
 
-    private static void alert(Context ctx, String risk, String appLabel, String sender,
-                              String explain, String action) {
+    private static void alert(Context ctx, String convKey, JSONObject verdict, String risk,
+                              String appLabel, String sender, String explain, String action) {
         ensureChannel(ctx);
         boolean danger = "danger".equals(risk);
         String title = (danger ? "⚠ Likely scam" : "◈ Be careful")
                 + (appLabel != null && !appLabel.isEmpty() ? " in " + appLabel : "");
         String bodyText = explain + (action != null && !action.isEmpty() ? "\n\n➤ " + action : "");
 
+        // D-06: a STABLE id per conversation so the warning updates in place (no
+        // stacking), and clearConversation() can cancel exactly this one on read.
+        int notifId = convKey.hashCode();
+
+        // D-08: the FULL verdict rides in the intent extras with a UNIQUE request code
+        // (notifId) — fixing the request-code-0 collision (Pitfall 6) where every tap
+        // resolved to the latest extras. MainActivity hands it to window.__fsVerdict,
+        // which renders THAT verdict with no server lookup (on-device privacy).
         Intent open = new Intent(ctx, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        if (verdict != null) open.putExtra("fs_verdict", verdict.toString());
         int flags = PendingIntent.FLAG_UPDATE_CURRENT
                 | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-        PendingIntent pi = PendingIntent.getActivity(ctx, 0, open, flags);
+        PendingIntent pi = PendingIntent.getActivity(ctx, notifId, open, flags);
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CH_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
@@ -162,7 +199,7 @@ final class Scanner {
                 .setContentIntent(pi);
 
         try {
-            NotificationManagerCompat.from(ctx).notify((int) (System.currentTimeMillis() % 100000), b.build());
+            NotificationManagerCompat.from(ctx).notify(notifId, b.build());   // stable id → updates in place
         } catch (SecurityException ignored) { /* POST_NOTIFICATIONS not granted yet */ }
     }
 

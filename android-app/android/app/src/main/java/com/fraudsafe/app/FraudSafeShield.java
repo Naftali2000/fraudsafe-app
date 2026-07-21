@@ -17,6 +17,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import org.json.JSONObject;
+
 /**
  * Bridge between the FraudSafe web UI and the native live-protection services.
  *
@@ -36,7 +38,21 @@ public class FraudSafeShield extends Plugin {
         Scanner.ensureChannel(getContext());
     }
 
-    /** Called by the services to forward a verdict to the WebView, if it's open. */
+    /**
+     * Forward the FULL verdict JSON to the WebView, if it's open, so the
+     * liveVerdict listener (app.html) opens the SAME verdict-detail view a tapped
+     * alert opens — not just a toast (D-13 substrate). The web side reads
+     * risk_level / plain_explanation etc. directly off the verdict object.
+     */
+    static void emit(JSONObject verdict) {
+        if (instance == null || verdict == null) return;
+        try {
+            instance.notifyListeners("liveVerdict", JSObject.fromJSONObject(verdict));
+        } catch (Exception ignored) { /* malformed verdict — skip the live event */ }
+    }
+
+    /** Legacy 5-field emit, retained for back-compat (the web listener still falls
+     *  back to a toast for this shape when no full verdict is present). */
     static void emit(String risk, String channel, String appLabel, String sender, String explain) {
         if (instance == null) return;
         JSObject o = new JSObject();
