@@ -168,7 +168,14 @@ class RateLimiter:
 
 
 LIMITER = RateLimiter(limit=120, window=60)
-REGISTER_LIMITER = RateLimiter(limit=10, window=300)  # registration is rarer
+# Registration is once-per-install, so this is deliberately tight (F8): it caps the
+# rate a single IP can MINT devices, which is the cheap "authenticated device" an
+# attacker needs to reach the F2 (DoS) and F5 (adaptive-poisoning) surfaces. 5 per
+# 10 min still lets a household / small office set up several phones in one session
+# (cut from the old 120/hr/IP to 30/hr/IP). Deliberately per-IP and NOT a single
+# global ceiling: a global cap would be a self-inflicted DoS — one botnet could
+# exhaust it and block every legitimate new sign-up.
+REGISTER_LIMITER = RateLimiter(limit=5, window=600)
 # Family join codes are 6 chars (~2^28); a strict limiter makes brute force
 # infeasible — a handful of tries per device per hour, well below any attack rate.
 JOIN_LIMITER = RateLimiter(limit=8, window=3600)
