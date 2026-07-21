@@ -272,7 +272,8 @@ _CLAIM_NUMBER = re.compile(
     r"|\b(?:txt|text)\s+\w{2,15}\s+to\s+\d{4,6}\b"                  # text WORD to 8xxxx
     r"|\bclaim\b[^.]{0,20}?\d{5,}"                                  # ... 2 claim 0871... / claim on 09050...
     r"|\bclaim\s+(?:code|number|line)\b"                            # claim code / claim number / claims line
-    r"|\b0(?:9|8)\d{6,}"                                            # a bare premium / special 09xx / 08xx run
+    r"|\b(?:09\d{6,}|087[0-6]\d{5,}|118\d{3,})"                     # a bare PREMIUM-rate run only (09xx, 0870-6, 118) — NOT
+                                                                    #   0800/0808 freephone or 0843/0844/0845 local-rate business lines (ME-04)
     r"|\bcost\s?\d+\s?p(?:pm|/?\s?min| per min| per msg|/msg)?"     # cost 150ppm / 150p/min
     r"|\bfreefone\b", re.I)
 # WEIGHT sits BELOW the fitted critical_weight floor: a lone conjunction lifts a
