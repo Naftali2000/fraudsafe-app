@@ -14,13 +14,14 @@
     },
     "fitted": {
       "type": "object",
-      "description": "Actively fitted this phase (D-07). All three are decision thresholds the constrained operating-point search moves: caution_t / danger_t are the risk-tier cutpoints; critical_weight is the single-signal danger floor (measured to carry 9/64 critical detections, so it is a third load-bearing threshold, not a held scalar).",
-      "required": ["caution_t", "danger_t", "critical_weight"],
+      "description": "Actively fitted this phase (D-07). Decision thresholds the constrained operating-point search moves: caution_t / danger_t are the risk-tier cutpoints; critical_weight is the single-signal danger floor (measured to carry 9/64 critical detections, so it is a third load-bearing threshold, not a held scalar). alert_floor (D-02, v3+) is the notification-interrupt gate should_alert reads (Plan 03) — fitted on the RAW fused confidence, bounded <= danger_t so it never drops a critical-family danger below the alert line; non-identifiable at this corpus and retained = danger_t.",
+      "required": ["caution_t", "danger_t", "critical_weight", "alert_floor"],
       "additionalProperties": false,
       "properties": {
         "caution_t": { "type": "number", "minimum": 0, "maximum": 1 },
         "danger_t": { "type": "number", "minimum": 0, "maximum": 1 },
-        "critical_weight": { "type": "number", "minimum": 0, "maximum": 1 }
+        "critical_weight": { "type": "number", "minimum": 0, "maximum": 1 },
+        "alert_floor": { "type": "number", "minimum": 0, "maximum": 1 }
       }
     },
     "held": {

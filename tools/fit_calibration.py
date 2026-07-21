@@ -103,7 +103,7 @@ LANGS = ("en", "he")
 # ---- fit configuration (fixed for reproducibility) ------------------------
 SEED = DEFAULT_SEED         # 20260720 — the leakage-safe split's fold seed
 FIT_DATE = "2026-07-21"     # authored constant, NOT a runtime timestamp (Pitfall 2)
-CAL_VERSION = 2             # bump on every re-fit -> feeds MODEL_VERSION (D-09)
+CAL_VERSION = 3             # bump on every re-fit -> feeds MODEL_VERSION (D-09); v3 adds alert_floor
 PRECISION = 4              # thresholds rounded to this many decimals (byte-stability)
 
 # danger_t is NON-IDENTIFIABLE under the critical-weight floor (see module docstring):
@@ -112,9 +112,23 @@ PRECISION = 4              # thresholds rounded to this many decimals (byte-stab
 # operating value and PROVES it lies in the feasible plateau (_report_danger_plateau).
 RETAINED_DANGER_T = 0.62
 
+# alert_floor (D-02) is the notification-alert gate the should_alert policy reads (Plan 03):
+# "is this danger confident enough to interrupt the human?" — a SEPARATE gate from the
+# safe/caution/danger risk level. It is fitted on the RAW fused confidence (pre-floor, via
+# the SAME score() seam), bounded strictly in (caution_t, danger_t], with CRITICAL_FAMILIES
+# EXEMPT. Because every DANGER verdict is floored to confidence >= danger_t
+# (orchestrator.py:141-143), any alert_floor <= danger_t keeps EVERY critical-family danger
+# above the line — so alert_floor is NON-IDENTIFIABLE exactly like danger_t and is RETAINED
+# = danger_t (the top of a proven feasible plateau; it suppresses nothing at serve time).
+# The spam tag (Plan 03) is the operative suppressor this milestone; alert_floor becomes a
+# live trim once Phase-4 makes non-critical danger separation identifiable. See RESEARCH
+# Pitfall 3 / Code Examples 3. The bound <= danger_t is a HARD constraint (fail LOUD).
+RETAINED_ALERT_FLOOR = RETAINED_DANGER_T   # == danger_t by construction (the D-02 bound)
+
 METHOD = ("grouped-kfold leakage-safe split + constrained max-margin operating-point "
-          "selection; caution_t and critical_weight fitted to the corpus, danger_t "
-          "retained (non-identifiable under the critical-weight floor)")
+          "selection; caution_t and critical_weight fitted to the corpus, danger_t and "
+          "alert_floor retained (both non-identifiable — danger_t under the critical-weight "
+          "floor, alert_floor under the danger-confidence floor, bounded <= danger_t)")
 
 CAL_YAML = ROOT / "detection-data" / "calibration.yaml"
 
@@ -324,6 +338,77 @@ def _report_danger_plateau(full_rows: list[dict], caution_t: float, critical_wei
     return (min(ok), max(ok), len(ok)) if ok else (None, None, 0)
 
 
+# ---- alert_floor (D-02): the notification-interrupt gate -------------------
+
+def alert_critical_retention(rows: list[dict], caution_t: float, danger_t: float,
+                             critical_weight: float, alert_floor: float) -> tuple[float, int]:
+    """Fraction of critical-family DANGERS whose serve-time confidence >= alert_floor.
+
+    should_alert (Plan 03) can only fire on a danger, so a critical-family case that
+    fails to reach danger is a RECALL problem (caught by the main fit), not an
+    alert_floor suppression — only critical-family dangers are counted here. Their
+    serve-time confidence is floored to >= danger_t (orchestrator.py:141-143), so any
+    alert_floor <= danger_t retains 100% of them. This is measured, not asserted: it is
+    the D-02 safety budget — the floor must NEVER drop a critical-family danger below the
+    alert line."""
+    crit_dangers = [r for r in rows if r["critical"]
+                    and level(r, caution_t, danger_t, critical_weight) == "danger"]
+    if not crit_dangers:
+        return 1.0, 0
+    kept = sum(1 for r in crit_dangers if max(r["conf"], danger_t) >= alert_floor)
+    return kept / len(crit_dangers), len(crit_dangers)
+
+
+def _report_alert_floor_plateau(full_rows: list[dict], caution_t: float, danger_t: float,
+                                critical_weight: float) -> tuple:
+    """Prove alert_floor is non-identifiable: sweep it across every candidate floor in
+    (caution_t, danger_t] and report the feasible range that keeps 100% of critical-family
+    dangers above the line. A wide range that all retain every critical danger IS the
+    non-identifiability finding — there is no false-alert ground truth to pick a single
+    value, so the fit retains danger_t and the spam tag (Plan 03) does the real
+    suppression. Mirrors _report_danger_plateau (which sweeps danger_t)."""
+    dt = round(danger_t, PRECISION)
+    cands = [c for c in _conf_candidates(full_rows) if caution_t < c <= dt]
+    if dt not in cands:                                 # guarantee the retained value is swept
+        cands.append(dt)
+    ok = [c for c in sorted(set(cands))
+          if alert_critical_retention(full_rows, caution_t, danger_t, critical_weight, c)[0] >= 1.0]
+    return (min(ok), max(ok), len(ok)) if ok else (None, None, 0)
+
+
+def _select_alert_floor(full_rows: list[dict], caution_t: float, danger_t: float,
+                        critical_weight: float) -> dict:
+    """Fit + bound alert_floor (D-02), operating on the RAW fused confidence.
+
+    Bounded strictly in (caution_t, danger_t] with CRITICAL_FAMILIES exempt. Because every
+    critical-family danger is floored to serve-time confidence >= danger_t, any floor
+    <= danger_t retains 100% of them — a WIDE plateau — so alert_floor is NON-IDENTIFIABLE
+    exactly like danger_t. The fit RETAINS alert_floor = danger_t (the top of the feasible
+    plateau; it suppresses nothing at serve time — the spam tag is the operative suppressor
+    this milestone) and PROVES the plateau. Fails LOUD (FitError) if the bound cannot hold:
+    the D-02 guarantee that a critical danger is never silenced is a hard constraint."""
+    alert_floor = round(danger_t, PRECISION)            # RETAINED = danger_t (top of the bound)
+    if not (caution_t < alert_floor <= danger_t):
+        raise FitError(
+            f"alert_floor {alert_floor} violates its bound (caution_t {caution_t} < "
+            f"alert_floor <= danger_t {danger_t}). The bound is a hard D-02 constraint.")
+    retention, n_crit = alert_critical_retention(
+        full_rows, caution_t, danger_t, critical_weight, alert_floor)
+    if retention < 1.0:
+        raise FitError(
+            f"alert_floor {alert_floor} would drop a critical-family danger below the alert "
+            f"line (retention {retention:.3f} < 1.0 over {n_crit} critical-family dangers). "
+            "D-02 FORBIDS ever silencing a critical danger — the bound alert_floor <= "
+            "danger_t must keep every one above the line. Fix the corpus or the weights.")
+    plo, phi, pn = _report_alert_floor_plateau(full_rows, caution_t, danger_t, critical_weight)
+    return {
+        "alert_floor": alert_floor,
+        "alert_floor_plateau": (plo, phi, pn),
+        "alert_crit_dangers": n_crit,
+        "alert_crit_retention": round(retention, PRECISION),
+    }
+
+
 # ---- provenance + holdout metrics -----------------------------------------
 
 def corpus_sha256(cases: list[dict]) -> str:
@@ -379,15 +464,26 @@ def emit_yaml(sel: dict, sha: str, corpus_n: int, hold: dict) -> str:
         "# identifiable from this corpus and is held rather than pushed to a degenerate\n"
         "# extreme. See tools/fit_calibration.py and 03-08-SUMMARY.md.\n"
         "#\n"
+        "# alert_floor (D-02, added v3) is the notification-interrupt gate should_alert reads\n"
+        "# (Plan 03) — a SEPARATE question from the risk level: is this danger confident enough\n"
+        "# to interrupt the human? It is fitted on the RAW fused confidence, bounded in\n"
+        "# (caution_t, danger_t], critical-family EXEMPT. Every danger is floored to confidence\n"
+        "# >= danger_t, so alert_floor <= danger_t keeps every critical-family danger alerting —\n"
+        "# alert_floor is non-identifiable (like danger_t) and RETAINED = danger_t; the spam tag\n"
+        "# is the operative suppressor this milestone.\n"
+        "#\n"
         "# Contract: detection-data/schema/calibration.schema.json\n"
         f"version: {CAL_VERSION}\n"
         "\n"
-        "# All three are decision thresholds (D-07). caution_t/danger_t are the risk-tier\n"
-        "# cutpoints; critical_weight is the single-signal danger floor.\n"
+        "# Decision thresholds (D-07) + the alert gate (D-02). caution_t/danger_t are the\n"
+        "# risk-tier cutpoints; critical_weight is the single-signal danger floor; alert_floor\n"
+        "# is the notification-interrupt gate (should_alert reads it — Plan 03), retained =\n"
+        "# danger_t so it never silences a critical-family danger (bound <= danger_t).\n"
         "fitted:\n"
         f"  caution_t: {_f(sel['caution_t'])}\n"
         f"  danger_t: {_f(sel['danger_t'])}\n"
         f"  critical_weight: {_f(sel['critical_weight'])}\n"
+        f"  alert_floor: {_f(sel['alert_floor'])}\n"
         "\n"
         "# Versioned here so it is fit-able later WITHOUT a schema change; only fusion_scale\n"
         "# is truly held this milestone (satisfies CALIB-01's fusion-weights clause without\n"
@@ -437,6 +533,11 @@ def run_fit() -> tuple[str, dict]:
     dlo, dhi, dn = _report_danger_plateau(rows, sel["caution_t"], sel["critical_weight"])
     sel["danger_plateau"] = (dlo, dhi, dn)
 
+    # alert_floor (D-02): fit + bound the notification-interrupt gate on the RAW fused
+    # confidence, retained = danger_t (non-identifiable), critical-family exempt. Proven
+    # on the FULL corpus (same rows the budget is proven against).
+    sel.update(_select_alert_floor(rows, sel["caution_t"], sel["danger_t"], sel["critical_weight"]))
+
     sha = corpus_sha256(cases)
     hold = holdout_metrics(rows, holdout_idx, sel["caution_t"], sel["danger_t"], sel["critical_weight"])
     text = emit_yaml(sel, sha, len(cases), hold)
@@ -461,10 +562,15 @@ def _print_report(rep: dict) -> None:
           f"floor gates critical recall)")
     print(f"    critical_weight = {rep['critical_weight']}   (was 0.40) — max-separation floor "
           f"(robustness {rep['separation']} vs {rep['boot_separation']} at 0.40)")
+    print(f"    alert_floor     = {rep['alert_floor']}   (NEW v3, = danger_t) — RETAINED alert "
+          f"gate (bound <= danger_t; {rep['alert_crit_dangers']} critical dangers all above the line)")
     print(f"  budget margin   = {rep['max_margin']}  (ceiling 0.09; plateau size {rep['plateau_size']})")
     dlo, dhi, dn = rep["danger_plateau"]
     print(f"  danger_t plateau: {dn} candidate values in ({dlo}, {dhi}] all score identically "
           f"-> danger_t is free; 0.62 retained")
+    alo, ahi, an = rep["alert_floor_plateau"]
+    print(f"  alert_floor plateau: {an} candidate floors in ({alo}, {ahi}] keep 100% of critical "
+          f"dangers alerting -> non-identifiable; spam tag is the operative suppressor")
     for name, m in (("FIT", rep["fit_metrics"]), ("FULL", rep["full_metrics"])):
         print(f"  {name:4} budget: "
               f"EN fpr {m['en']['fpr']:.3f} crit {m['en']['crit_recall']:.3f} "

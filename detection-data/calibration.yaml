@@ -19,15 +19,26 @@
 # identifiable from this corpus and is held rather than pushed to a degenerate
 # extreme. See tools/fit_calibration.py and 03-08-SUMMARY.md.
 #
+# alert_floor (D-02, added v3) is the notification-interrupt gate should_alert reads
+# (Plan 03) — a SEPARATE question from the risk level: is this danger confident enough
+# to interrupt the human? It is fitted on the RAW fused confidence, bounded in
+# (caution_t, danger_t], critical-family EXEMPT. Every danger is floored to confidence
+# >= danger_t, so alert_floor <= danger_t keeps every critical-family danger alerting —
+# alert_floor is non-identifiable (like danger_t) and RETAINED = danger_t; the spam tag
+# is the operative suppressor this milestone.
+#
 # Contract: detection-data/schema/calibration.schema.json
-version: 2
+version: 3
 
-# All three are decision thresholds (D-07). caution_t/danger_t are the risk-tier
-# cutpoints; critical_weight is the single-signal danger floor.
+# Decision thresholds (D-07) + the alert gate (D-02). caution_t/danger_t are the
+# risk-tier cutpoints; critical_weight is the single-signal danger floor; alert_floor
+# is the notification-interrupt gate (should_alert reads it — Plan 03), retained =
+# danger_t so it never silences a critical-family danger (bound <= danger_t).
 fitted:
   caution_t: 0.29
   danger_t: 0.62
   critical_weight: 0.37
+  alert_floor: 0.62
 
 # Versioned here so it is fit-able later WITHOUT a schema change; only fusion_scale
 # is truly held this milestone (satisfies CALIB-01's fusion-weights clause without
@@ -48,7 +59,7 @@ provenance:
   corpus_sha256: "568a35f90387559769145f997717cef28a9d1f5a5352ad3a55f975972c5646f1"
   corpus_n: 563
   seed: 20260720
-  method: "grouped-kfold leakage-safe split + constrained max-margin operating-point selection; caution_t and critical_weight fitted to the corpus, danger_t retained (non-identifiable under the critical-weight floor)"
+  method: "grouped-kfold leakage-safe split + constrained max-margin operating-point selection; caution_t and critical_weight fitted to the corpus, danger_t and alert_floor retained (both non-identifiable — danger_t under the critical-weight floor, alert_floor under the danger-confidence floor, bounded <= danger_t)"
   fit_date: "2026-07-21"
 
 # INTERNAL ONLY — never user-facing (D-12). Measured on the reserved time+novelty

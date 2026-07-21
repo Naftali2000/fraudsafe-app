@@ -1205,6 +1205,7 @@ def emit_calibration(cal: dict, parity_bytes: bytes) -> str:
     """
     fitted, held = cal["fitted"], cal["held"]
     calibration = {
+        "alert_floor": float(fitted["alert_floor"]),
         "caution_t": float(fitted["caution_t"]),
         "critical_weight": float(fitted["critical_weight"]),
         "danger_t": float(fitted["danger_t"]),
