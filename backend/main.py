@@ -274,14 +274,23 @@ def alert_feedback(req: AlertFeedbackRequest, request: Request,
     if not security.CAPTURE_LIMITER.allow(dev["id"]):
         raise HTTPException(status_code=429, detail="Too much feedback at once — slow down.")
     # Record the user's quick correction on the logged verdict (same action verbs
-    # as /api/feedback), so the history reflects what the user said.
-    store.set_user_action(
+    # as /api/feedback). set_user_action returns whether it matched a verdict THIS
+    # device actually received.
+    matched = store.set_user_action(
         req.verdict_id,
         "marked_safe" if req.correction == "safe" else "confirmed_scam",
         dev["id"])
+    # ME-02: the per-item consent bypass (the submit tap IS the consent — D-14) is
+    # honored ONLY when the correction corresponds to a real verdict this device
+    # received (matched) OR the device has standing training consent. Otherwise any
+    # registered device could enqueue fabricated verdict_ids/content indefinitely
+    # and fill the fail-closed review queue (REVIEW_QUEUE_MAX), denying capture to
+    # every genuine user — a correction to a verdict you never received is not consent.
+    if not matched and not store.has_training_consent(dev["id"]):
+        return {"ok": True, "queued": False}
     # Full fused verdict as a review SUGGESTION, computed WITHOUT touching the
-    # adaptive model (suggest_readonly snapshots + restores it — D-14). We then
-    # enqueue with the user_assertion so the reviewer sees the correction beside
+    # adaptive model (suggest_readonly runs analyze with observe=False — D-14). We
+    # then enqueue with the user_assertion so the reviewer sees the correction beside
     # the engine's guess. NO adaptive weight is moved anywhere on this path.
     suggestion = review_capture.suggest_readonly(req.channel, req.content, req.lang)
     # rate_limit=False: the CAPTURE_LIMITER pre-check above already consumed one hit

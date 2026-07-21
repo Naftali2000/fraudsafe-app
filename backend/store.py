@@ -365,15 +365,24 @@ def add_log(verdict: Verdict, device_id: str | None = None) -> None:
             _raise_family_alert(device_id, verdict)
 
 
-def set_user_action(verdict_id: str, action: str, device_id: str | None = None) -> None:
+def set_user_action(verdict_id: str, action: str, device_id: str | None = None) -> bool:
+    """Record a user action on a logged verdict. Returns True only when a matching
+    entry (same verdict_id, and — when device_id is given — owned by that device)
+    was found and updated; False otherwise. The boolean lets a caller treat a real,
+    device-owned verdict as a per-item authorization signal: /api/alert-feedback's
+    consent bypass is honored only for a verdict this device actually received, so a
+    fabricated verdict_id cannot fill the fail-closed review queue (ME-02)."""
     with _lock:
         log = _read(LOG_FILE)
+        matched = False
         for entry in log:
             if entry["verdict"]["id"] == verdict_id and \
                (device_id is None or entry.get("device_id") == device_id):
                 entry["user_action"] = action
+                matched = True
                 break
         _write(LOG_FILE, log)
+    return matched
 
 
 def get_log(device_id: str | None = None) -> list:

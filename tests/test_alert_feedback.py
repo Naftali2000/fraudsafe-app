@@ -50,7 +50,7 @@ from backend import store                                # noqa: E402
 from backend.detection import review_capture             # noqa: E402
 from backend.detection import adaptive                   # noqa: E402
 from backend.detection import orchestrator               # noqa: E402
-from backend.schema import AnalyzeRequest, AlertFeedbackRequest  # noqa: E402
+from backend.schema import AnalyzeRequest, AlertFeedbackRequest, Verdict  # noqa: E402
 from backend.main import alert_feedback                  # noqa: E402
 from tests.corpus import all_cases                       # noqa: E402
 
@@ -85,11 +85,20 @@ def _last_for(device_id: str) -> dict:
     return [r for r in store.read_review_queue() if r.get("device_id") == device_id][-1]
 
 
+def _seed_verdict(device_id: str, verdict_id: str = "vtest") -> None:
+    """Log a real verdict this device 'received', so a subsequent correction citing
+    that verdict_id is recognized as device-owned (ME-02 per-item consent bypass is
+    honored only for a verdict the device actually got)."""
+    store.add_log(Verdict(id=verdict_id, channel="text", risk_level="danger",
+                          confidence=0.9), device_id)
+
+
 # ---- the invariants --------------------------------------------------------
 def check_adaptive_untouched_via_endpoint(fails: list[str]) -> None:
     # D-14 hard boundary: submitting a correction must NOT move the shipping model.
     m = adaptive.MODEL
     dev = store.register_device("fb-adaptive")
+    _seed_verdict(dev["device_id"])   # ME-02: the correction cites a verdict this device owns
     content = ("Claim your PRIZE! You have WON a cash award. Pay the release fee "
                "now at http://prize-fee-claim.example or call 0906 111 2222 to claim.")
     # Non-vacuity guard: a BARE analyze() DOES move observe state (messages_observed),
@@ -110,6 +119,7 @@ def check_adaptive_untouched_via_endpoint(fails: list[str]) -> None:
 
 def check_enqueue_only_carries_user_assertion(fails: list[str]) -> None:
     dev = store.register_device("fb-enqueue")
+    _seed_verdict(dev["device_id"])   # ME-02: the correction cites a verdict this device owns
     canary = "alertfb-canary-not-in-corpus-9x7z"
     before = len(store.read_review_queue())
     _endpoint(dev, "scam", f"Urgent: verify your account at http://{canary}.example now",
@@ -159,6 +169,7 @@ def check_per_item_consent(fails: list[str]) -> None:
 
 def check_pii_scrub(fails: list[str]) -> None:
     dev = store.register_device("fb-scrub")
+    _seed_verdict(dev["device_id"])   # ME-02: the correction cites a verdict this device owns
     # PII in BOTH the message content AND the recipient-authored free-text note is
     # scrubbed before persist (D-05.4 / HI-02); the scammer's URL artifact survives.
     _endpoint(dev, "scam",
@@ -175,6 +186,31 @@ def check_pii_scrub(fails: list[str]) -> None:
         fails.append("PII scrub left a recipient name in the stored user_assertion note (HI-02)")
     if "[name]" not in note:
         fails.append("PII scrub did not run over the user_assertion note (expected [name] placeholder)")
+
+
+def check_consent_bypass_requires_owned_verdict(fails: list[str]) -> None:
+    # ME-02: the per-item consent bypass is honored ONLY for a correction to a
+    # verdict this device actually received. A fabricated verdict_id with NO standing
+    # consent must not enqueue — otherwise a registered device could flood the
+    # fail-closed review queue with no opt-in and no verdict correlation.
+    dev = store.register_device("fb-bypass-guard")
+    if store.has_training_consent(dev["device_id"]):
+        fails.append("test setup error: fb-bypass-guard should have no standing consent")
+    before = len(store.read_review_queue())
+    r = _endpoint(dev, "scam",
+                  "Totally fabricated http://fake-bypass.example claim your prize",
+                  note="I never received this verdict", verdict_id="never-issued-id")
+    if r.get("queued") is not False:
+        fails.append("consent bypass enqueued a correction to a NON-owned verdict (ME-02)")
+    if len(store.read_review_queue()) != before:
+        fails.append("consent bypass wrote to the review queue for a fabricated verdict_id (ME-02)")
+    # Once the device DOES own the cited verdict, the same correction enqueues.
+    _seed_verdict(dev["device_id"], "real-issued-id")
+    before2 = len(store.read_review_queue())
+    r2 = _endpoint(dev, "scam", "http://real-bypass.example claim your prize",
+                   note="this verdict I did receive", verdict_id="real-issued-id")
+    if not r2.get("queued") or len(store.read_review_queue()) != before2 + 1:
+        fails.append("a correction to a device-OWNED verdict did not enqueue (ME-02 over-blocked)")
 
 
 def check_no_adaptive_learning_calls(fails: list[str]) -> None:
@@ -194,6 +230,7 @@ CHECKS = [
     ("enqueue-only, carries the user_assertion, not in corpus", check_enqueue_only_carries_user_assertion),
     ("per-item consent (tap) + DoS cap kept", check_per_item_consent),
     ("capture-time PII scrub (name out, url kept)", check_pii_scrub),
+    ("consent bypass requires a device-owned verdict (ME-02)", check_consent_bypass_requires_owned_verdict),
     ("endpoint/substrate never auto-learn", check_no_adaptive_learning_calls),
 ]
 
@@ -235,6 +272,12 @@ def test_per_item_consent():
 def test_pii_scrub():
     f: list[str] = []
     check_pii_scrub(f)
+    assert f == []
+
+
+def test_consent_bypass_requires_owned_verdict():
+    f: list[str] = []
+    check_consent_bypass_requires_owned_verdict(f)
     assert f == []
 
 
