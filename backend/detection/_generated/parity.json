@@ -1409,6 +1409,28 @@
       "flags_js": "i"
     },
     {
+      "id": "trusted_senders",
+      "kind": "struct",
+      "weight": 0.0,
+      "heuristic": "email_registrable_domain_on_trusted_allowlist",
+      "params": {
+        "channel": "email",
+        "domains": [
+          "linkedin.com",
+          "indeed.com",
+          "glassdoor.com",
+          "ziprecruiter.com",
+          "gov.il",
+          "israelpost.co.il",
+          "leumi.co.il",
+          "bankhapoalim.co.il"
+        ]
+      },
+      "pattern_py": null,
+      "pattern_js": null,
+      "flags_js": "i"
+    },
+    {
       "id": "wire",
       "kind": "rail",
       "weight": 0.32,

@@ -163,6 +163,48 @@ def test_trusted_prior_never_unfloors_a_critical_ask():
         f"a critical ask from a trusted domain was un-floored to {v.risk_level}"
 
 
+def test_is_trusted_sender_is_exact_registrable_domain_and_email_only():
+    """The trust prior fires ONLY on an email whose EXACT registrable domain is on the
+    curated allow-list. A typosquat, a mere suffix, a deeper registrable domain, a
+    spoofable SMS alpha-sender, and a display-name sender are all NOT trusted."""
+    T = engine._is_trusted_sender
+    assert T("email", "jobs-noreply@linkedin.com") is True          # exact registrable domain
+    assert T("email", "careers@e.linkedin.com") is True             # a real sub-domain of it
+    assert T("email", "security@linkedln.com") is False             # typosquat (missing 'i')
+    assert T("email", "hr@evil-linkedin.com") is False              # label-boundary, not a suffix match
+    assert T("email", "x@linkedin.com.evil.top") is False           # trusted label is not the registrable domain
+    assert T("text", "jobs-noreply@linkedin.com") is False          # channel-gated: SMS/text is spoofable
+    assert T("email", "דואר ישראל") is False                        # a display-name alpha-sender is never trusted
+    assert T("email", None) is False
+
+
+def test_trusted_prior_damps_sub_critical_content_only():
+    """The D-09 prior removes a trusted-domain email's SUB-CRITICAL content signals, but
+    NEVER a signal at/above critical_weight, and NEVER a url_intel or sender signal."""
+    cw = engine.CALIBRATION["critical_weight"]
+    # weak lone content (a reward tactic) from the trusted domain -> fully cleared
+    weak = engine.analyze("Reply on LinkedIn to hear more about the compensation and benefits.",
+                          channel="email", sender="jobs-noreply@linkedin.com")
+    assert weak["signals"] == [], f"weak content not damped: {[s.detector for s in weak['signals']]}"
+    # a critical OTP-theft ask from the SAME trusted domain -> the critical signal survives
+    crit = engine.analyze("Read us the one-time code we just texted you to verify your account.",
+                          channel="email", sender="security@linkedin.com")
+    assert any(s.weight >= cw for s in crit["signals"]), "trusted damper wrongly dropped a critical signal"
+    # a flagged link from the trusted domain -> the url_intel signal survives (sub-critical but never dropped)
+    link = engine.analyze("See the role here: http://bit.ly/xyz", channel="email",
+                          sender="jobs-noreply@linkedin.com")
+    assert any(s.detector.startswith("url_intel") for s in link["signals"]), \
+        "trusted damper dropped a url_intel signal (a flagged link must survive the trust discount)"
+
+
+def test_untrusted_domain_keeps_its_weak_content():
+    """The prior is a DISCOUNT for a proven-legit domain only: the SAME weak content from
+    an untrusted look-alike domain keeps its signal (no blanket content suppression)."""
+    dets = _detectors("Reply on LinkedIn to hear more about the compensation and benefits.",
+                      channel="email", sender="jobs@linkedln.com")
+    assert "tactic:reward" in dets, "an untrusted sender must not receive the trust discount"
+
+
 # ---- Ranking determinism ----------------------------------------------------
 # Two families can score EXACTLY equal on the same message. Which one wins is a
 # real product decision — it picks the family name, the era and the recommended

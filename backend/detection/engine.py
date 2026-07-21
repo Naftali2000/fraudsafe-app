@@ -196,6 +196,42 @@ def _sender_signals(sender: str | None, lang: str) -> list[Signal]:
     return sig
 
 
+# D-09 trusted-sender prior (03.1-04). The COUNTERPART to _SENDER_MAY_REDUCE_RISK above:
+# that flag keeps a SPOOFABLE sender from ever reducing risk; this reads a curated
+# allow-list of EXACT registrable domains whose EMAIL may have its weak content-keyword
+# signals damped (a recruiter email naming "payments"/"crypto" is a mention, not a
+# demand). Read from the SSOT exactly like _SENDER_MAY_REDUCE_RISK reads its params, so
+# the list is DATA (detection-data/indicators.yaml) and reaches the JS engine too —
+# never a Python literal that drifts.
+_TRUSTED_SENDERS = (_INDICATORS.get("trusted_senders") or {}).get("params") or {}
+_TRUSTED_SENDER_DOMAINS = frozenset(
+    d.strip().lower().strip(".") for d in (_TRUSTED_SENDERS.get("domains") or ()) if d)
+_TRUSTED_SENDER_CHANNEL = (_TRUSTED_SENDERS.get("channel") or "email")
+
+
+def _is_trusted_sender(channel: str | None, sender: str | None) -> bool:
+    """True iff `sender` is an email whose EXACT registrable domain is on the curated
+    allow-list, on the one channel the prior is allowed to fire on (email).
+
+    Gated three ways so it can never grant a spoofable channel a trust discount and can
+    never be typosquatted into:
+      * channel must equal the SSOT channel (email) — an SMS/call alpha-sender id is
+        attacker-controlled (T-02-06a) and stays untrusted;
+      * the sender must be email-shaped (contain "@"); a bare display name is not trusted;
+      * the host must EQUAL an allow-list domain OR be a sub-domain of it on a LABEL
+        boundary (host == d or host endswith "." + d) — so linkedin.com and
+        e.linkedin.com match, but the typosquat linkedln.com, the look-alike
+        evil-linkedin.com, and the deeper-registrable linkedin.com.evil.top do NOT
+        (a plain endswith("linkedin.com") would wrongly trust evil-linkedin.com).
+    """
+    if channel != _TRUSTED_SENDER_CHANNEL or not sender or "@" not in sender:
+        return False
+    host = sender.rsplit("@", 1)[-1].strip().lower().split(":")[0].strip().strip(".")
+    if not host:
+        return False
+    return any(host == d or host.endswith("." + d) for d in _TRUSTED_SENDER_DOMAINS)
+
+
 # An Israeli IBAN: IL + 2 check digits + the account block, optionally grouped in
 # fours the way people paste them. Matched CASE-SENSITIVELY and on the ORIGINAL
 # text only, never the de-obfuscated copy: normalize._deleet rewrites digits to
@@ -326,7 +362,8 @@ _HOOK_REQUIRED_FAMILIES = {"romance", "pig_butchering"}
 _BARE_MENTION_RAILS = frozenset({"payment:crypto"})
 
 
-def _damp_false_positives(signals, text, rails, top_family, has_url):
+def _damp_false_positives(signals, text, rails, top_family, has_url,
+                          channel: str = "text", sender: str | None = None):
     """Suppress the weak signals legitimate messages trip. Principle: a message can
     only defraud you if it has an actionable HOOK. With no hook, topic words and
     'payment-rail' mentions alone must not raise an alarm."""
@@ -389,6 +426,25 @@ def _damp_false_positives(signals, text, rails, top_family, has_url):
             for s in signals)
         if bare and not corroborated:
             signals = [s for s in signals if s.detector not in bare]
+
+    # (e) Trusted-sender prior (D-09): the message genuinely comes from a curated,
+    #     known-legit EMAIL domain (EXACT registrable-domain match — a typosquat or
+    #     look-alike is not on the list), so its weak content-keyword signals are a
+    #     MENTION, not a demand — drop them. This is a DIFFERENT mechanism than a
+    #     negative sender signal: it removes weak CONTENT, it does not add a discount,
+    #     so it does NOT touch _SENDER_MAY_REDUCE_RISK and cannot re-introduce a
+    #     spoofable-sender trust by accident (the SMS alpha-sender stays untrusted —
+    #     channel-gated to email). Hard safety rails preserve the T-02-06a invariant's
+    #     spirit: NEVER drop a signal at/above critical_weight (a compromised/spoofed
+    #     legit account's otp/credential ask still floors via _critical_present), and
+    #     NEVER drop a url_intel:* or sender:* signal (a flagged link or a brand mismatch
+    #     survives the discount). So a real attack wearing a trusted domain still flags.
+    if _is_trusted_sender(channel, sender):
+        crit_w = CALIBRATION["critical_weight"]
+        signals = [s for s in signals
+                   if s.weight >= crit_w
+                   or s.detector.startswith("url_intel")
+                   or s.detector.startswith("sender:")]
     return signals
 
 
@@ -480,8 +536,10 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
     signals += _structural_signals(text, lang)
 
     # 6b. Benign dampers — suppress the weak signals that legitimate messages trip,
-    # so a real OTP delivery or "no action needed" security notice stays SAFE.
-    signals = _damp_false_positives(signals, text, rails, top_family, has_url)
+    # so a real OTP delivery or "no action needed" security notice stays SAFE. channel
+    # + sender are threaded through for the D-09 trusted-sender prior (damper (e)).
+    signals = _damp_false_positives(signals, text, rails, top_family, has_url,
+                                    channel=channel, sender=sender)
 
     # 7. Adaptive learned indicators + novelty
     novelty = 0.0

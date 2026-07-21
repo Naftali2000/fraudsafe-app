@@ -2548,6 +2548,29 @@ INDICATORS = {
         'evidence_en': 'The sender name shown on a text can be faked, so it is not treated as proof of who sent it.',
         'evidence_he': 'שם השולח שמוצג בהודעה ניתן לזיוף, ולכן אינו נחשב הוכחה לזהות השולח.'
     },
+    'trusted_senders': {
+        'kind': 'struct',
+        'weight': 0.0,
+        'regex': None,
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': 'email_registrable_domain_on_trusted_allowlist',
+        'params': {
+            'channel': 'email',
+            'domains': [
+                'linkedin.com',
+                'indeed.com',
+                'glassdoor.com',
+                'ziprecruiter.com',
+                'gov.il',
+                'israelpost.co.il',
+                'leumi.co.il',
+                'bankhapoalim.co.il'
+            ]
+        },
+        'evidence_en': 'Comes from a verified, well-known sender domain, so ordinary wording is not treated as a scam on its own.',
+        'evidence_he': 'מגיע מדומיין שולח מוכר ומאומת, ולכן ניסוח רגיל אינו נחשב הונאה בפני עצמו.'
+    },
     'wire': {
         'kind': 'rail',
         'weight': 0.32,

@@ -1468,6 +1468,19 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "may_reduce_risk": false,
       "spoofable_channels": ["text", "call", "email"]
     }, "en": "The sender name shown on a text can be faked, so it is not treated as proof of who sent it.", "he": "שם השולח שמוצג בהודעה ניתן לזיוף, ולכן אינו נחשב הוכחה לזהות השולח." },
+    "trusted_senders": { re: null, "kind": "struct", "weight": 0.0, "target": "raw", "heuristic": "email_registrable_domain_on_trusted_allowlist", "params": {
+      "channel": "email",
+      "domains": [
+        "linkedin.com",
+        "indeed.com",
+        "glassdoor.com",
+        "ziprecruiter.com",
+        "gov.il",
+        "israelpost.co.il",
+        "leumi.co.il",
+        "bankhapoalim.co.il"
+      ]
+    }, "en": "Comes from a verified, well-known sender domain, so ordinary wording is not treated as a scam on its own.", "he": "מגיע מדומיין שולח מוכר ומאומת, ולכן ניסוח רגיל אינו נחשב הונאה בפני עצמו." },
     "wire": { re: new RegExp("\\b(wire transfer|western union|moneygram|bank transfer|swift|iban|routing number|sort code)\\b|\\bwire\\s+(the\\s+|your\\s+)?(balance|funds|money|payment)\\b|\\b(transfer|move|send)\\s+(the\\s+|your\\s+)?(balance|funds|money|savings|payment)\\s+(to|via|now|today)\\b", "i"), "kind": "rail", "weight": 0.32, "target": "raw", "heuristic": null, "params": null, "en": "Pushes a wire transfer (Western Union / bank wire) that can't be recalled once sent.", "he": "דוחף העברה בנקאית (ווסטרן יוניון / העברה) שלא ניתן לבטל לאחר השליחה." },
   };
 

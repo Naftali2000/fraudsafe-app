@@ -189,6 +189,51 @@ indicators:
       en: 'The sender name shown on a text can be faked, so it is not treated as proof of who sent it.'
       he: 'שם השולח שמוצג בהודעה ניתן לזיוף, ולכן אינו נחשב הוכחה לזהות השולח.'
 
+  - id: trusted_senders
+    # D-09 trusted-sender prior (03.1-04). The COUNTERPART to sms_sender_id_untrust
+    # above: that guard says a spoofable alpha-sender NAME carries no trust; this one
+    # says a message from an email whose EXACT registrable domain is a curated, known-
+    # legit domain may have its WEAK content-keyword signals damped — a recruiter email
+    # naming "payments"/"crypto" is a MENTION, not a demand. Deliberately narrow + safe:
+    #   * channel-gated to EMAIL — an SMS/call alpha-sender stays untrusted (the T-02-06a
+    #     invariant: nothing derived from a SPOOFABLE sender may ever reduce risk).
+    #   * EXACT registrable-domain match only (engine matches host == d OR host endswith
+    #     "." + d on LABEL boundaries), so a typosquat (linkedln.com) or a look-alike
+    #     (evil-linkedin.com, linkedin.com.evil.top) is NOT trusted — an exact-match
+    #     allow-list cannot be typosquatted into.
+    #   * the engine NEVER drops a signal >= critical_weight, nor a url_intel:* / sender:*
+    #     signal, so a compromised/spoofed legit account's critical ask (otp theft, a
+    #     flagged link, a brand mismatch) still floors. This damps CONTENT; it does not
+    #     grant amnesty. weight 0.0 — a guard, never a scorer (like sms_sender_id_untrust).
+    # The list is SSOT data read by engine._is_trusted_sender exactly like
+    # _SENDER_MAY_REDUCE_RISK reads sms_sender_id_untrust.params — never a Python literal.
+    kind: struct
+    weight: 0.0
+    heuristic: email_registrable_domain_on_trusted_allowlist
+    params:
+      # The one channel the prior may fire on. Only an email's registrable domain is
+      # treated as non-spoofable enough for a first-cut trust discount (SPF/DKIM/DMARC
+      # make domain spoofing hard); SMS/call alpha-sender ids stay untrusted.
+      channel: email
+      # Curated, EXACT registrable domains — small and high-confidence on purpose: the
+      # user's real FP class (recruiter mail), official IL gov, Israel Post, and the two
+      # largest IL banks (domains verifiable + entity-owned). A sub-domain of any of
+      # these is trusted; a look-alike never is. Only add a domain the entity provably
+      # owns — a wrongly-listed domain a scammer could register would earn the discount
+      # (bounded: it still cannot hide a critical/url/sender signal, but avoid it).
+      domains:
+        - linkedin.com
+        - indeed.com
+        - glassdoor.com
+        - ziprecruiter.com
+        - gov.il
+        - israelpost.co.il
+        - leumi.co.il
+        - bankhapoalim.co.il
+    evidence:
+      en: 'Comes from a verified, well-known sender domain, so ordinary wording is not treated as a scam on its own.'
+      he: 'מגיע מדומיין שולח מוכר ומאומת, ולכן ניסוח רגיל אינו נחשב הונאה בפני עצמו.'
+
   - id: il_tracking_format
     # A real Israel Post tracking number is 13 straight letters/digits with no
     # spaces or symbols. A parcel message that names Israel Post, sends you to a
