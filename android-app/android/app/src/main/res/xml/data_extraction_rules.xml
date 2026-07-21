@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FraudSafe backup / transfer policy (F6) — keeps the long-lived device bearer
+  token from being lifted off the phone.
+
+  Prefs.java stores apiBase + deviceId + the raw token in plain SharedPreferences.
+  android:allowBackup="false" already disables adb backup and cloud Auto Backup on
+  every API level. On Android 12+ (API 31+), device-to-device transfer is a SEPARATE
+  channel that allowBackup does NOT govern, so these rules exclude all app data from
+  BOTH cloud-backup and device-transfer. A reinstalled / transferred app simply
+  re-registers a fresh device — no credential is worth carrying across the copy.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="external" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="external" />
+    </device-transfer>
+</data-extraction-rules>
