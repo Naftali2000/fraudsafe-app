@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 03.1 plan 04 COMPLETE — trusted-sender prior (D-09) + demand-vs-mention (D-10); SENDER-01 + INTENT-01 CLOSED
-last_updated: "2026-07-21T08:27:09.000Z"
+stopped_at: Phase 03.1 plan 06 COMPLETE — PWA verdict-detail deep-link (window.__fsVerdict, D-08) + foreground should_alert push (D-04b); NOTIF-02 PWA half (Android listener = Plan 05, the closer)
+last_updated: "2026-07-21T08:49:52.010Z"
 last_activity: 2026-07-21
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 27
-  completed_plans: 23
+  completed_plans: 24
   percent: 27
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 03.1 (app-ux-detection-makeover) — EXECUTING
-Plan: 5 of 8
-Status: Ready to execute
+Plan: 03.1-06 COMPLETE (5 of 8 plans done: 01–04 + 06; 05, 07, 08 remain)
+Status: Ready to execute — next: 03.1-05 (Android listener, NOTIF-02 closer)
 Last activity: 2026-07-21
 
-Progress: [████████░░] 85%
+Progress: [█████████░] 89%
 
 ## Resume Here
 
@@ -42,7 +42,7 @@ Progress: [████████░░] 85%
 2. ✅ **Push** — the 42 commits (Phase 3 + 3.1 intake + gsd-sdk/pip-audit) were ALREADY pushed before this session (HANDOFF's "unpushed" note was stale); verified `HEAD == origin/master == d968752`. The cryptography commit is the only new local commit awaiting push.
 3. ⚠ **Branch-protection: add the `Detection-data drift gate (SSOT ↔ generated)` required check** — STILL OPEN, human-only (Claude can't; D-01). Confirmed 4/4 required, not 5/5.
 
-Next action (phase work): **Phase 3.1 EXECUTING — 03.1-01..04 done (CORROB-01, alert_floor, should_alert/NOTIF-01, sender/intent).** **Next: `/gsd:execute-phase 3.1` → the remaining wave-4/5 client + recall/feedback plans (`03.1-05` Android listener, `03.1-06` PWA verdict-detail, `03.1-07` call-to-claim recall, `03.1-08` alert-feedback endpoint).** Wave map: ✅1 crypto-damper+D-15 → ✅2 alert_floor → ✅3 should_alert+spam-tag → ✅4-detection [sender/intent, this plan] → ▶ 4-client [Android listener · PWA] → 5 [recall pattern · feedback endpoint]. 7 req IDs (CORROB-01 ✅, NOTIF-01 ✅, SENDER-01 ✅, INTENT-01 ✅, NOTIF-02, RECALL-01, FEEDBACK-01). **03.1-04 shipped D-09 (trusted-sender prior, exact-domain email damper) + D-10 (demand-vs-mention generalization) — all budgets held, re-fit thresholds byte-identical.**
+Next action (phase work): **Phase 3.1 EXECUTING — 03.1-01..04 + 06 done (CORROB-01, alert_floor, should_alert/NOTIF-01, sender/intent, PWA verdict-detail deep-link + should_alert push).** **Next: `/gsd:execute-phase 3.1` → `03.1-05` Android listener (NOTIF-02 closer), then `03.1-07` call-to-claim recall, `03.1-08` alert-feedback endpoint.** Wave map: ✅1 crypto-damper+D-15 → ✅2 alert_floor → ✅3 should_alert+spam-tag → ✅4-detection [sender/intent] → ▶ 4-client [Android listener ← next · ✅PWA verdict-detail] → 5 [recall pattern · feedback endpoint]. 7 req IDs (CORROB-01 ✅, NOTIF-01 ✅, SENDER-01 ✅, INTENT-01 ✅, NOTIF-02, RECALL-01, FEEDBACK-01). **03.1-04 shipped D-09 (trusted-sender prior, exact-domain email damper) + D-10 (demand-vs-mention generalization) — all budgets held, re-fit thresholds byte-identical.**
 
 - **Phase 3.1 (INSERTED)** — App UX & Detection-Context Makeover. Decisions locked: (A) alert-threshold policy = push only on danger + fitted `alert_floor` + non-spam family (spam categories never push; caution/spam logged quietly in-app; decision server-side); (B) notification fixes = warn-once-per-message dedup + stable per-conversation id + verdict-detail deep-link (content in intent); (C) first-cut big-picture = trusted-sender prior + intent(demand-vs-mention) + corroboration gate + a budget-gated "call-to-claim" recall pattern; (NEW) per-alert feedback capture → human-gated LEARN-01 queue (no auto-learn; Phase 7 automates). **C1 root-caused live:** the LinkedIn/Fireblocks email is SAFE on the full path, but the token `"crypto"` alone → DANGER 0.62 because `payment:crypto` (0.38) crosses the fitted `critical_weight` (0.37) critical floor (`orchestrator.py:65`) — a likely Phase-3 regression (0.40→0.37) the corpus couldn't catch. Corroboration gate + a crypto-mention hard-negative are the fix. **It is live in production** — sequence that plan early.
 - **Phase 4** — Compact ML Signal (CALIB-03/04): a calibrated, bounded, rule-corroborated ML head. This is where the noisy-OR score would become a probability (Platt/isotonic) — explicitly OUT of scope for Phase 3.
@@ -104,6 +104,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 03.1 P02 | ~14min | 2 tasks | 6 files |
 | Phase 03.1 P03 | ~15min | 2 tasks | 9 files |
 | Phase 03.1 P04 | 40min | 3 tasks | 9 files |
+| Phase 03.1 P06 | ~20min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -163,6 +164,8 @@ Recent decisions affecting current work:
 - [Phase 03.1]: 03.1-03: the fraud/spam class tag is level-neutral by construction (eval_harness BYTE-IDENTICAL) — it mirrors risk_tier, which is excluded from the parity manifest, so parity.json/RULESET_VERSION correctly did NOT bump (a stronger level-neutrality proof than a bump). alert_floor clause is always-true for dangers (<= danger_t), so the spam tag is the operative suppressor until Phase 4. should_alert is additive/back-compat (old log entries load as False).
 - [Phase 03.1]: 03.1-04: SENDER-01 CLOSED — the trusted-sender prior (D-09) is a curated EXACT-registrable-domain email allow-list authored in the SSOT (indicators.yaml `trusted_senders`, read by engine._is_trusted_sender exactly like sms_sender_id_untrust) that damps ONLY sub-critical content signals — NEVER a signal >= critical_weight, a url_intel:*, or a sender:* — so a typosquat (linkedln.com), a spoofed brand, or a compromised-account critical ask STILL flags. Channel-gated to email (host==d OR host endswith "."+d on label boundaries — evil-linkedin.com / linkedin.com.evil.top rejected); the SMS alpha-sender stays untrusted (T-02-06a preserved). It does NOT flip _SENDER_MAY_REDUCE_RISK: it removes weak CONTENT, it is not a negative sender signal. 0 corpus scams use an email sender, so the list can't damp an existing scam.
 - [Phase 03.1]: 03.1-04: INTENT-01 CLOSED — demand-vs-mention (D-10) GENERALIZES the 03.1-01 crypto guard from "no family at all" (top_family is None) to "no CRITICAL corroboration": a bare crypto MENTION riding a WEAK sub-critical family (subscription/newsletter naming crypto) no longer floors to danger (PROVEN old=danger vs new=safe via a subscription_trap+crypto probe), while _has_hook stays the DEMAND proxy and every CRITICAL_FAMILIES signal (>= 0.45 >= critical_weight) corroborates so critical recall is untouched BY CONSTRUCTION. Rail set stays crypto-only (a wider set regressed, per 03.1-01). Single re-fit (563→567 cases): thresholds BYTE-IDENTICAL 0.29/0.62/0.37/0.62, only corpus_sha256/corpus_n move, generated calibration.py unchanged, fit --check clean. All budgets held (EN/HE FPR 0%, crit 100% [68/15], flag 100% [206], red-team 96.4% [27/28]).
+- [Phase 03.1]: 03.1-06: NOTIF-02 PWA HALF shipped (requirement stays PENDING) — `window.__fsVerdict(json)` renders a tapped-alert's verdict-detail view DIRECTLY via `verdictHTML` (no server lookup, no `runScan/runShared/__fsShare`, no `/api/analyze` — D-08; verified the only such tokens in the body are the comment forbidding them), and the `liveVerdict` listener opens the SAME view (legacy-toast fallback for the old 5-field emit). The boolean return is the native WebView-booted probe ONLY, never fed back into a scan. NOTIF-02 in REQUIREMENTS.md is a TWO-plan requirement — its Android-listener half (MessagingStyle delta / dedup / stable id / onNotificationRemoved / PendingIntent-extras deep-link, D-05/06/07/08) is `03.1-05`, which executes NEXT and is the closer; marking NOTIF-02 complete now would be a false status (honesty gate, same as NOTIF-01/CALIB-01/02/LEARN-01 partials).
+- [Phase 03.1]: 03.1-06: the PWA foreground `Notification` is gated on the SERVER `should_alert` single source (strict `=== true`) mirroring Android (D-04b) — spam/caution/safe NEVER push and the client never re-derives policy (T-03.1-06b). Feature-detected + permission-gated; permission requested on a click GESTURE at protection-enable (`toggleLive`/`grantNotifPost`), never on load. Background Web Push/VAPID is OUT of scope (in-app log is the floor). `sw.js` CACHE → `fraudsafe-v16`. Rule 2 security: `chChip` label `esc()`-hardened so `verdictHTML` is fully escape-based for the untrusted verdict JSON (T-03.1-06a). `localScan`'s `.40` offline floor left untouched (offline-phase anti-pattern).
 
 ### Pending Todos
 
@@ -185,6 +188,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-21T08:27:09.000Z
-Stopped at: Phase 03.1 plan 04 COMPLETE — trusted-sender prior (D-09) + demand-vs-mention (D-10); SENDER-01 + INTENT-01 CLOSED
+Last session: 2026-07-21T08:49:51.996Z
+Stopped at: Phase 03.1 plan 06 COMPLETE — PWA verdict-detail deep-link (window.__fsVerdict, D-08) + foreground should_alert push (D-04b); NOTIF-02 PWA half (Android listener = Plan 05, the closer)
 Resume file: None

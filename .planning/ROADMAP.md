@@ -114,7 +114,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [x] 03.1-03-PLAN.md — Server should_alert output + spam-family tag (single-source alert policy) [NOTIF-01]
   - [x] 03.1-04-PLAN.md — Trusted-sender prior + demand-vs-mention intent (first-cut big-picture) [SENDER-01, INTENT-01]
   - [ ] 03.1-05-PLAN.md — Android listener: MessagingStyle delta, dedup/stable-id, clear-on-remove, deep-link + should_alert gate [NOTIF-02]
-  - [ ] 03.1-06-PLAN.md — PWA verdict-detail view (window.__fsVerdict) + web-push parity [NOTIF-02]
+  - [x] 03.1-06-PLAN.md — PWA verdict-detail view (window.__fsVerdict) + web-push parity [NOTIF-02]
   - [ ] 03.1-07-PLAN.md — Budget-guarded "prize + call-to-claim number" recall pattern + recall guards [RECALL-01]
   - [ ] 03.1-08-PLAN.md — POST /api/alert-feedback -> LEARN-01 queue + feedback control on the verdict-detail view [FEEDBACK-01]
 
