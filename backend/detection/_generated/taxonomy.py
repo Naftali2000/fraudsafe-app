@@ -34,6 +34,7 @@ FAMILIES = [
         'era': (2019, True),
         'channels': ['text', 'dm'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.36,
         'patterns': [
             r"\b(sent|transferred|paid) you [^.]{0,20}(by (mistake|accident)|in error)\b",
@@ -84,6 +85,7 @@ FAMILIES = [
         'era': (2012, True),
         'channels': ['email', 'text'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.38,
         'patterns': [
             r"\b(new (sign[- ]?in|login|device) (detected|to your account)|was this you\??|reset your (password|2fa|two[- ]?factor)|your (apple id|google account|facebook|instagram|paypal) (was|has been) (locked|limited|disabled))\b"
@@ -116,6 +118,7 @@ FAMILIES = [
         'era': (1994, True),
         'channels': ['email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.55,
         'patterns': [
             r"\b(next of kin|beneficiary|dormant account|late (mr|mrs|dr)|deceased client|transfer.{0,20}(fund|sum)|million (usd|dollars|pounds)|barrister|attorney to the late|business proposal|100%\s*(risk[- ]?free|confidential)|reconfirm your)\b",
@@ -154,6 +157,7 @@ FAMILIES = [
         'era': (2013, True),
         'channels': ['email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.5,
         'patterns': [
             r"\b(change (of )?bank (details|account)|updated (banking|payment) (details|information)|new (account|beneficiary) details|remit(tance)? to|kindly (process|arrange) (the )?payment|outstanding invoice|wire the (funds|payment)|are you (at your desk|available)\?)\b",
@@ -198,6 +202,7 @@ FAMILIES = [
         'era': (2023, True),
         'channels': ['email', 'text', 'dm'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.42,
         'patterns': [
             r"\b(your (booking|reservation) (will be|has been) (cancell?ed|suspended)|(booking|airbnb|expedia|hotels?)\.?com?.{0,30}(verify|confirm) (your )?(card|payment)|property (has )?requested (additional )?verification|confirm your (stay|reservation) within \d+ hours)\b",
@@ -236,6 +241,7 @@ FAMILIES = [
         'era': (2023, True),
         'channels': ['web', 'dm', 'email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.45,
         'patterns': [
             r"\b(elon musk|celebrity|famous (investor|billionaire)).{0,40}(investment|platform|giveaway|secret)\b",
@@ -292,6 +298,7 @@ FAMILIES = [
         'era': (2005, True),
         'channels': ['email', 'text', 'web'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.35,
         'patterns': [
             r"\b(donate (now|today) to (help|support)|urgent appeal|disaster relief|victims of (the )?(earthquake|flood|war|hurricane)|every (dollar|pound) helps|tax[- ]?deductible donation)\b"
@@ -324,6 +331,7 @@ FAMILIES = [
         'era': (2018, True),
         'channels': ['dm', 'web', 'email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.5,
         'patterns': [
             r"\b(send \d+ (btc|eth|usdt) .{0,15}(receive|get back) \d+|(elon|musk|tesla|binance|coinbase) .{0,15}(giveaway|airdrop|double)|claim your (airdrop|tokens?|free crypto)|connect your wallet to (claim|verify)|seed phrase|recovery phrase)\b"
@@ -356,6 +364,7 @@ FAMILIES = [
         'era': (2010, True),
         'channels': ['call', 'email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.38,
         'patterns': [
             r"\b(outstanding debt|you owe|final demand|debt collector|legal action will be taken|pay (now|today) to avoid (court|bailiff|marshals)|settle (the|your) (account|balance) (immediately|today))\b"
@@ -388,6 +397,7 @@ FAMILIES = [
         'era': (2023, True),
         'channels': ['call'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.45,
         'patterns': [
             r"\b(it'?s me,? .{0,15}(mum|dad|son|daughter|boss)|you (must )?recognise my voice|i can'?t talk long|i'?m in (trouble|an accident) .{0,20}(send|need) money)\b"
@@ -420,6 +430,7 @@ FAMILIES = [
         'era': (2009, True),
         'channels': ['email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.34,
         'patterns': [
             r"\b(your (subscription|licen[cs]e|domain|antivirus|membership) (will|has) (auto[- ]?)?(renew|expire)|invoice (attached|for renewal)|(geek ?squad|norton|mcafee|paypal) .{0,20}(renewal|charged|\$\d+)|to cancel .{0,15}call \+?\d)\b",
@@ -458,6 +469,7 @@ FAMILIES = [
         'era': (2008, True),
         'channels': ['call', 'text'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.45,
         'patterns': [
             r"\b(grandma|grandpa|nan|mum|mom|dad)\b.{0,30}(it'?s me|new number|in trouble|accident|arrested|hospital|bail|need money|don'?t tell)\b",
@@ -514,6 +526,7 @@ FAMILIES = [
         'era': (2022, True),
         'channels': ['social', 'dm'],
         'risk_tier': 'danger',
+        'class': 'fraud',
         'base_weight': 0.55,
         'patterns': [
             r"\bi (have|got|hold)\b.{0,20}\byour\b.{0,20}\b(photos?|pics?|pictures?|images?|nudes?|videos?|screenshots?)\b.{0,90}(?:\b(pay|cash ?app|venmo|zelle|paypal|gift ?cards?|steam cards?|bitcoin|btc|crypto)\b|[$£€₪]\s?\d).{0,90}\b(school|classmates?|followers|principal|your teacher|your mom|your mum|your dad|your parents|everyone you know)\b",
@@ -577,6 +590,7 @@ FAMILIES = [
         'era': (2000, True),
         'channels': ['call', 'text', 'email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.48,
         'patterns': [
             r"\b(arrest warrant|court (summons|order)|deportation|outstanding (tax|fine|debt))\b",
@@ -627,6 +641,7 @@ FAMILIES = [
         'era': (2015, True),
         'channels': ['call', 'text', 'email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.38,
         'patterns': [
             r"\b(medicare|medicaid|health insurance|new (medicare|health) card|your (coverage|benefits) (will|has) (lapse|expire|been updated)|confirm your (medicare|insurance|policy) number)\b",
@@ -665,6 +680,7 @@ FAMILIES = [
         'era': (2018, True),
         'channels': ['text', 'call'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.45,
         'patterns': [
             'ביטוח לאומי|בטוח לאומי|מענק|החזר.{0,10}(מס|כספי)|זכאות.{0,10}(מענק|תשלום)|עדכן.{0,10}פרטי.{0,10}חשבון',
@@ -703,6 +719,7 @@ FAMILIES = [
         'era': (2019, True),
         'channels': ['dm', 'text', 'web'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.4,
         'patterns': [
             r"יד2|יד שנייה|לוח.{0,10}מודעות|שליח.{0,10}(יבוא|יגיע)|תשלום.{0,10}(מקדמה|מראש).{0,15}(לשמור|להבטיח)|קישור.{0,10}תשלום.{0,10}מאובטח|bit\.ly.{0,15}(תשלום|pay)"
@@ -735,6 +752,7 @@ FAMILIES = [
         'era': (2020, True),
         'channels': ['text', 'call'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.44,
         'patterns': [
             'משטרת ישראל|דו.?ח.{0,10}(תנועה|חניה)|קנס.{0,10}(תנועה|לתשלום)|צו.{0,10}(מעצר|בית משפט)|תשלום.{0,10}(דו.?ח|קנס).{0,15}(מיידי|היום)'
@@ -767,6 +785,7 @@ FAMILIES = [
         'era': (2019, True),
         'channels': ['text'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.42,
         'patterns': [
             'חבילה.{0,15}(ממתינה|מעוכבת|בבית הדואר)|דמי.{0,10}(מכס|משלוח|שחרור)|עדכן.{0,10}כתובת.{0,10}(למסירה|משלוח)|החבילה שלך.{0,15}(ממתינה|מעוכבת|תשלום|מכס)|דואר ישראל.{0,30}(תשלום|דמי|קישור|לחץ|עדכן|מכס|http)'
@@ -799,6 +818,7 @@ FAMILIES = [
         'era': (2023, True),
         'channels': ['text', 'email'],
         'risk_tier': 'danger',
+        'class': 'fraud',
         'base_weight': 0.46,
         'patterns': [
             r"(כביש\s?6|כביש שש|דרך ארץ|כביש אגרה|כביש חוצה ישראל|kvish\s?6|highway\s?6)[^.!?]{0,70}(חוב|לא שולם|לא שולמה|טרם שולם|בפיגור|unpaid|outstanding)[\s\S]{0,140}(היום|מיידי|תוך 24|הוצאה לפועל|עיקול|גבייה|הליכים משפטיים|today|immediately|within 24|enforcement|bailiff)",
@@ -889,6 +909,7 @@ FAMILIES = [
         'era': (1996, True),
         'channels': ['email', 'dm', 'web'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.45,
         'patterns': [
             r"\b(high[- ]?yield|guaranteed (returns?|income|profit)|risk[- ]?free (investment|profit)|double your (money|investment)|\d+% (guaranteed|per (day|week|month)|daily|weekly|monthly)|passive income|forex signals?|binary options|get rich|financial freedom)\b",
@@ -933,6 +954,7 @@ FAMILIES = [
         'era': (2005, True),
         'channels': ['email', 'text', 'dm'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.42,
         'patterns': [
             r"\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\$\d+/(hour|hr|day))|earn \$?\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\b"
@@ -965,6 +987,7 @@ FAMILIES = [
         'era': (2003, True),
         'channels': ['email', 'text', 'call'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.4,
         'patterns': [
             r"\b(guaranteed (loan|approval)|no credit check|pre[- ]?approved (loan|grant)|government grant .{0,15}(you qualify|approved)|pay .{0,15}(insurance|processing|advance) fee .{0,15}(to release|before) (the )?(loan|grant|funds))\b",
@@ -1009,6 +1032,7 @@ FAMILIES = [
         'era': (1995, True),
         'channels': ['email', 'text', 'call'],
         'risk_tier': None,
+        'class': 'spam',
         'base_weight': 0.5,
         'patterns': [
             r"\b(you('?ve| have) won|winning notification|lucky winner|claim your (prize|winnings|reward)|lottery|sweepstake|raffle|ballot|promo(tion)? draw|microsoft award|coca[- ]?cola award)\b",
@@ -1053,6 +1077,7 @@ FAMILIES = [
         'era': (2017, True),
         'channels': ['email', 'text'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.34,
         'patterns': [
             r"\b(your (points|miles|rewards|cashback) (are|will) expir|redeem your \d+[, ]?\d* (points|miles)|loyalty (points|reward) .{0,15}(expire|claim)|(amex|airline|credit card) (points|miles) .{0,15}(expire|redeem now))\b"
@@ -1085,6 +1110,7 @@ FAMILIES = [
         'era': (2015, True),
         'channels': ['call', 'text'],
         'risk_tier': 'danger',
+        'class': 'fraud',
         'base_weight': 0.55,
         'patterns': [
             r"\b(read (out|me)?.{0,20}code|share (the|your) code|what('?s| is) the code|tell me the.{0,15}code|confirm the code (we|i) (sent|texted)|the code (we|i) (just )?(sent|texted)|do not share this code with anyone .{0,30}(unless|but))\b"
@@ -1130,6 +1156,7 @@ FAMILIES = [
         'era': (2022, True),
         'channels': ['call', 'web', 'text'],
         'risk_tier': 'danger',
+        'class': 'fraud',
         'base_weight': 0.5,
         'patterns': [
             r"\b(your|the) (computer|pc|laptop|device|system|network)\b.{0,40}\b(compromis\w*|hack\w*|infect\w*|breach\w*|at risk)\b.{0,90}\b(bank|savings|accounts?|funds|money|assets)\b.{0,90}\b(federal|fbi|treasury|government|homeland security|law enforcement)\b",
@@ -1199,6 +1226,7 @@ FAMILIES = [
         'era': (1996, True),
         'channels': ['email', 'text'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.45,
         'patterns': [
             r"\b(verify your (account|identity|details)|confirm your (password|login|account|identity|details)|account (has been )?(locked|suspended|limited|on hold|restricted)|unusual (activity|sign[- ]?in|login)|update your (details|information|payment|card|payment method)|re[- ]?activate|log ?in to (verify|confirm))\b",
@@ -1243,6 +1271,7 @@ FAMILIES = [
         'era': (2019, True),
         'channels': ['dm', 'text'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.5,
         'patterns': [
             r"\b(wrong number|is this (still )?\w+\?|sorry to bother)\b",
@@ -1281,6 +1310,7 @@ FAMILIES = [
         'era': (2003, True),
         'channels': ['text'],
         'risk_tier': None,
+        'class': 'spam',
         'base_weight': 0.4,
         'patterns': [
             r"\b(txt|text) [a-z]{2,10} to \d{4,6}\b",
@@ -1337,6 +1367,7 @@ FAMILIES = [
         'era': (2016, True),
         'channels': ['web', 'text'],
         'risk_tier': None,
+        'class': 'spam',
         'base_weight': 0.36,
         'patterns': [
             r"\b(spin (the wheel|to win)|you('?re| are) (today'?s|our) (\d+(st|th)|lucky) (visitor|winner)|claim your (free )?(iphone|prize|gift) .{0,15}(spin|answer|survey)|congratulations you have been chosen)\b"
@@ -1369,6 +1400,7 @@ FAMILIES = [
         'era': (2004, True),
         'channels': ['web', 'dm', 'email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.34,
         'patterns': [
             r"\b(puppy|pet|kitten) .{0,20}(shipping|delivery|crate|insurance) fee\b",
@@ -1413,6 +1445,7 @@ FAMILIES = [
         'era': (2021, True),
         'channels': ['text', 'email', 'physical'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.4,
         'patterns': [
             r"\b(scan (the|this) qr( ?code)?|scan to (pay|verify|park|confirm|log ?in)|qr code (to|for) (payment|parking|penalty|refund))\b"
@@ -1445,6 +1478,7 @@ FAMILIES = [
         'era': (2013, True),
         'channels': ['email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.4,
         'patterns': [
             r"\b(open the attach(ed|ment)|enable (macros|content|editing)|view (your )?(invoice|document|voicemail|fax) .{0,15}attach|your (files|documents) (have been|are) encrypted|download to (view|unlock))\b"
@@ -1477,6 +1511,7 @@ FAMILIES = [
         'era': (2015, True),
         'channels': ['call', 'email', 'dm'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.42,
         'patterns': [
             r"\b(we can (help you )?recover (your )?(lost )?(funds|money|crypto)|(funds?|fund)[- ]recovery (agency|service|specialist)|(get|recover) (your |the )?(lost )?money back|pay .{0,15}(fee|tax|commission) .{0,15}(to release|before) .{0,15}(recovered|your) funds|pay .{0,10}\d{1,3}%.{0,15}(release|recovery) fee|we recovered your (lost )?(money|funds))\b"
@@ -1509,6 +1544,7 @@ FAMILIES = [
         'era': (2016, True),
         'channels': ['call', 'email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.42,
         'patterns': [
             r"\b(refund .{0,20}(overcharg|subscription|renewal|antivirus|order)|we (accidentally )?(refunded|sent) you too much|log ?in to your bank to (receive|confirm) (the|your) refund|install .{0,15}(to process|for) (the|your) refund)\b"
@@ -1541,6 +1577,7 @@ FAMILIES = [
         'era': (2006, True),
         'channels': ['email', 'web', 'dm'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.4,
         'patterns': [
             r"\b(deposit to (hold|secure) the (flat|apartment|room|car)|i'?m (currently )?(abroad|overseas|out of town)|can'?t (show|meet) in person|use (a )?shipping (agent|company)|i'?ll send (a )?(cheque|check) for more|overpay|refund the difference|pay (via|with|through) (gift ?card|zelle|wire) to (reserve|confirm))\b"
@@ -1573,6 +1610,7 @@ FAMILIES = [
         'era': (2000, True),
         'channels': ['dm', 'email', 'text'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.4,
         'patterns': [
             r"\b(i love you|my love|my dear|soulmate|never felt this way|we have a connection|can'?t (video ?call|meet)|stuck (abroad|overseas)|on an? (oil rig|deployment|mission)|widow(er)?|army (general|doctor)|need (money|help) to (come|travel|clear customs))\b"
@@ -1605,6 +1643,7 @@ FAMILIES = [
         'era': (2016, True),
         'channels': ['call', 'text'],
         'risk_tier': 'danger',
+        'class': 'fraud',
         'base_weight': 0.55,
         'patterns': [
             r"\b(move|transfer|send) (your )?(money|funds|savings|balance|cash) to (a|the|this|our|your)?\s?(new )?(safe|secure|holding|protected|different) account\b",
@@ -1692,6 +1731,7 @@ FAMILIES = [
         'era': (2014, True),
         'channels': ['email', 'dm'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.5,
         'patterns': [
             r"\b(i (have|recorded|filmed) .{0,20}(video|footage|webcam)|i know your password|i('?ve| have) been watching|pay .{0,15}(bitcoin|btc|cash ?app|venmo|zelle|gift ?cards?) .{0,15}(or|otherwise|in \d+)|i will (send|leak|expose|release|post|share) .{0,30}(to (all )?your (contacts|friends|family|followers)|video|school)|(or|otherwise) i('?ll| will)? (send|post|share|leak|expose) .{0,40}(followers|school|contacts|friends|family))\b"
@@ -1724,6 +1764,7 @@ FAMILIES = [
         'era': (2017, True),
         'channels': ['call', 'text'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.4,
         'patterns': [
             r"\b(port(ing)? your number|sim (swap|replacement|card)|upgrade your sim|activate (your )?(new|e)?sim|network upgrade requires|your number will be (deactivated|ported))\b"
@@ -1756,6 +1797,7 @@ FAMILIES = [
         'era': (2013, True),
         'channels': ['text'],
         'risk_tier': 'danger',
+        'class': 'fraud',
         'base_weight': 0.42,
         'patterns': [
             r"\b(parcel|package|shipment|delivery|courier)\b.{0,45}(fee|pay\b|charge|customs|held|re[- ]?deliver|re[- ]?schedul|verify|confirm|incomplete|invalid|https?://|bit\.ly|update your)",
@@ -1813,6 +1855,7 @@ FAMILIES = [
         'era': (2019, True),
         'channels': ['email', 'dm'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.42,
         'patterns': [
             r"\b(your (instagram|facebook|tiktok|x|twitter|youtube|whatsapp|snapchat|linkedin|telegram) account.{0,45}(violat|suspend|disabl|delet|restrict|deactivat)|copyright (infringement|violation) (report|notice)|(apply|eligible) for (the )?(blue|verified) badge|appeal (form|within \d+ hours)|community guidelines? .{0,20}(violation|strike))\b",
@@ -1857,6 +1900,7 @@ FAMILIES = [
         'era': (2010, True),
         'channels': ['web', 'email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.28,
         'patterns': [
             r"\b(free trial .{0,20}(just pay|shipping)|you will be (auto[- ]?)?(billed|charged) .{0,15}(unless|after)|cancel any ?time .{0,15}(before|within)|risk[- ]?free trial|only pay (postage|shipping))\b"
@@ -1889,6 +1933,7 @@ FAMILIES = [
         'era': (2022, True),
         'channels': ['text', 'dm'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.45,
         'patterns': [
             r"\b((easy|simple) (daily )?tasks?|complete (orders|tasks).{0,20}(commission|earn))\b",
@@ -1951,6 +1996,7 @@ FAMILIES = [
         'era': (2008, True),
         'channels': ['call', 'email', 'web'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.5,
         'patterns': [
             r"\b(microsoft|windows|apple) (support|security|technician|team)\b",
@@ -1989,6 +2035,7 @@ FAMILIES = [
         'era': (2023, True),
         'channels': ['text'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.42,
         'patterns': [
             r"\b(unpaid (toll|road ?toll|congestion charge)|outstanding (toll|fine|penalty charge)|(e[- ]?zpass|sunpass|dartford|m6 toll|clean air) .{0,20}(pay|link|fee)|final reminder .{0,15}(toll|fine) .{0,15}(before|to avoid))\b",
@@ -2039,6 +2086,7 @@ FAMILIES = [
         'era': (2011, True),
         'channels': ['call', 'text', 'email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.36,
         'patterns': [
             r"\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\b"
@@ -2071,6 +2119,7 @@ FAMILIES = [
         'era': (2015, True),
         'channels': ['call', 'text'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.55,
         'patterns': [
             r"\bwe (have|took|are holding|'?ve got) your (son|daughter|child|kid|wife|husband|mother|father|mom|dad|grand(son|daughter|child))\b",
@@ -2127,6 +2176,7 @@ FAMILIES = [
         'era': (2021, True),
         'channels': ['dm', 'web', 'email'],
         'risk_tier': None,
+        'class': 'fraud',
         'base_weight': 0.5,
         'patterns': [
             r"\b(claim your (free )?(airdrop|tokens?|nft)|connect your wallet|validate your wallet|wallet (sync|verification|migration)|(seed|recovery) phrase|sign (this )?transaction|approve.{0,20}(token|contract)|your (wallet|assets) (will be|are) (suspended|lost) unless)\b",

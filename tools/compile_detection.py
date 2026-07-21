@@ -618,6 +618,7 @@ def build_model() -> dict:
             "regions": list(f.get("regions") or ["global"]),
             "era": (int(era.get("first_seen", 0)), bool(era.get("active", True))),
             "channels": list(f["channels"]), "risk_tier": f.get("risk_tier"),
+            "class": f.get("class", "fraud"),
             "base_weight": float(f["base_weight"]),
             "match": pats,
             "payment_rails": list(ind.get("rails") or []),
@@ -763,7 +764,7 @@ def _pyval(v, indent: int = 0) -> str:
 
 
 _FAMILY_ORDER = ["id", "name", "name_he", "category", "subcategory", "regions", "era",
-                 "channels", "risk_tier", "base_weight", "patterns", "match",
+                 "channels", "risk_tier", "class", "base_weight", "patterns", "match",
                  "payment_rails", "url_indicators", "linguistic_indicators", "tactics",
                  "aliases", "examples", "variants", "variant_patterns", "action",
                  "explain_en", "explain_he"]
@@ -965,6 +966,7 @@ def emit_js(model: dict) -> str:
             "category": f["category"], "subcategory": f["subcategory"],
             "regions": f["regions"], "era": {"firstSeen": f["era"][0], "active": f["era"][1]},
             "channels": f["channels"], "riskTier": f["risk_tier"],
+            "cls": f.get("class", "fraud"),
             "baseWeight": f["base_weight"],
             "paymentRails": f["payment_rails"], "urlIndicators": f["url_indicators"],
             "linguisticIndicators": f["linguistic_indicators"], "tactics": f["tactics"],

@@ -152,6 +152,11 @@
           "description": "Advisory authoring/eval label only — the runtime decision stays in the orchestrator via calibration.yaml, never baked into a family.",
           "enum": ["safe", "caution", "danger"]
         },
+        "class": {
+          "type": "string",
+          "description": "Alert-policy class (D-03). Feeds should_alert ONLY; never changes risk_level. Absent defaults to fraud; only spam-tagged families are suppressed from the notification push.",
+          "enum": ["fraud", "spam"]
+        },
         "base_weight": { "type": "number", "minimum": 0, "maximum": 1 },
         "tactics": { "type": "array", "items": { "$ref": "#/$defs/idref" } },
         "indicators": {

@@ -54,6 +54,7 @@ families:
     category: advance_fee
     era: { first_seen: 1995, active: true }
     channels: [email, text, call]
+    class: spam          # D-03: still DETECTED as advance_fee; not pushed as a notification (feeds should_alert only)
     base_weight: 0.5
     tactics: [reward, urgency]
     indicators:
@@ -82,6 +83,7 @@ families:
     category: advance_fee
     era: { first_seen: 2003, active: true }
     channels: [text]
+    class: spam          # D-03: detected, logged quietly — a premium-rate nuisance, not a push-worthy fraud
     base_weight: 0.4
     tactics: [reward, urgency, scarcity]
     indicators:
@@ -1252,6 +1254,7 @@ families:
     category: advance_fee
     era: { first_seen: 2016, active: true }
     channels: [web, text]
+    class: spam          # D-03: data-harvesting nuisance; still detected, but logged not pushed
     base_weight: 0.36
     tactics: [reward, scarcity, urgency]
     indicators:
