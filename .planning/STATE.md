@@ -9,7 +9,7 @@ last_activity: 2026-07-21 — plan 03-08 COMPLETE (Phase 3 finale, THE FIT). The
 progress:
   total_phases: 11
   completed_phases: 3
-  total_plans: 19
+  total_plans: 27
   completed_plans: 19
   percent: 27
 ---
@@ -41,7 +41,7 @@ Progress: [████████] 8 of 8 Phase-3 plans complete. Phases 1–3
 2. ✅ **Push** — the 42 commits (Phase 3 + 3.1 intake + gsd-sdk/pip-audit) were ALREADY pushed before this session (HANDOFF's "unpushed" note was stale); verified `HEAD == origin/master == d968752`. The cryptography commit is the only new local commit awaiting push.
 3. ⚠ **Branch-protection: add the `Detection-data drift gate (SSOT ↔ generated)` required check** — STILL OPEN, human-only (Claude can't; D-01). Confirmed 4/4 required, not 5/5.
 
-Next action (phase work): **Phase 3.1 DISCUSSED (2026-07-21)** — context captured in `.planning/phases/03.1-app-ux-detection-makeover/03.1-CONTEXT.md`. **Next: `/gsd:plan-phase 3.1`** (optionally `/gsd:ui-phase 3.1` first — significant frontend UX: verdict-detail view, feedback form, in-app alert log).
+Next action (phase work): **Phase 3.1 PLANNED (2026-07-21)** — full GSD flow done (research → plan → plan-checker revision loop, VERIFICATION PASSED). **8 plans in 5 waves** in `.planning/phases/03.1-app-ux-detection-makeover/` (`03.1-01`…`03.1-08`). **Next: `/gsd:execute-phase 3.1`** — Wave 1 (`03.1-01`) ships the live crypto-FP fix first. Wave map: 1 crypto-damper+D-15 → 2 alert_floor → 3 should_alert+spam-tag → 4 [sender/intent · Android listener · PWA] parallel → 5 [recall pattern · feedback endpoint] parallel. 7 new req IDs (CORROB-01, NOTIF-01/02, SENDER-01, INTENT-01, RECALL-01, FEEDBACK-01). Plan-checker caught + fixed a real deep-link blocker (MainActivity.deliver double-wrap) before execution.
 - **Phase 3.1 (INSERTED)** — App UX & Detection-Context Makeover. Decisions locked: (A) alert-threshold policy = push only on danger + fitted `alert_floor` + non-spam family (spam categories never push; caution/spam logged quietly in-app; decision server-side); (B) notification fixes = warn-once-per-message dedup + stable per-conversation id + verdict-detail deep-link (content in intent); (C) first-cut big-picture = trusted-sender prior + intent(demand-vs-mention) + corroboration gate + a budget-gated "call-to-claim" recall pattern; (NEW) per-alert feedback capture → human-gated LEARN-01 queue (no auto-learn; Phase 7 automates). **C1 root-caused live:** the LinkedIn/Fireblocks email is SAFE on the full path, but the token `"crypto"` alone → DANGER 0.62 because `payment:crypto` (0.38) crosses the fitted `critical_weight` (0.37) critical floor (`orchestrator.py:65`) — a likely Phase-3 regression (0.40→0.37) the corpus couldn't catch. Corroboration gate + a crypto-mention hard-negative are the fix. **It is live in production** — sequence that plan early.
 - **Phase 4** — Compact ML Signal (CALIB-03/04): a calibrated, bounded, rule-corroborated ML head. This is where the noisy-OR score would become a probability (Platt/isotonic) — explicitly OUT of scope for Phase 3.
 
