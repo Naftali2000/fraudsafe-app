@@ -38,6 +38,18 @@ from ._generated.taxonomy import (
 # "does anything else already corroborate at the floor?" test in lockstep.
 from ._generated.calibration import CALIBRATION
 
+# Defensive per-request analysis bound (F2). The full multi-regex scan is roughly
+# O(n^2) in the input length: a single crafted 20 KB payload measured 2.5-12 s of
+# GIL-holding CPU, enough for one free-registered device to stall every other
+# request (the sync handlers share the interpreter). schema.MAX_CONTENT (20 KB)
+# still truncates client input, but real messages/notifications are tiny — the
+# longest legitimate case in the whole eval corpus is 415 chars — so the engine
+# truncates to a far tighter effective cap before scanning. This is TRUNCATE, not
+# reject (CLAUDE.md): a long paste is still scanned, just bounded. At 4 KB the
+# worst-case 20 KB adversarial input drops from ~9 s to well under 0.5 s while no
+# corpus/red-team case is affected (all are <=415 chars), so recall is unchanged.
+ENGINE_MAX_CONTENT = 4_000
+
 # ---- Compile once ---------------------------------------------------------
 _FAMILIES = [(f, [re.compile(p, re.I) for p in f["patterns"]]) for f in FAMILIES]
 _RAILS = {k: re.compile(v, re.I) for k, v in PAYMENT_RAILS.items()}
@@ -591,7 +603,10 @@ def _damp_false_positives(signals, text, rails, top_family, has_url,
 def analyze(text: str, channel: str = "text", sender: str | None = None,
             lang: str = "en", adaptive=None) -> dict:
     """Run all layers. Returns signals + classification metadata."""
-    text = text or ""
+    # Defensive DoS bound (F2): cap the text the O(n^2) regex scan sees. Truncate,
+    # never reject — a long paste is still analyzed, just bounded. No legitimate
+    # case is affected (corpus/red-team max is 415 chars << ENGINE_MAX_CONTENT).
+    text = (text or "")[:ENGINE_MAX_CONTENT]
     signals: list[Signal] = []
 
     # Anti-evasion: search patterns against BOTH the original and a de-obfuscated
