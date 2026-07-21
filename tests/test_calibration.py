@@ -19,6 +19,16 @@ not quietly break detection when they moved off the bootstrap:
     case's risk_level BEFORE (bootstrap 0.30/0.62/0.40) vs AFTER (the fitted thresholds)
     and asserts the diff is NON-REGRESSING: no scam that was flagged (caution/danger)
     becomes safe, and benign flips stay within the FPR budget.
+  • test_alert_floor_bound        — D-02: caution_t < alert_floor <= danger_t. The upper
+    bound is the safety guarantee (every danger is floored to confidence >= danger_t, so a
+    floor <= danger_t never drops one below the alert line).
+  • test_alert_floor_never_drops_a_critical — D-02: every CRITICAL_FAMILY corpus case gets
+    a Verdict with confidence >= alert_floor, so the notification gate (Plan 03's
+    should_alert) can NEVER silence a critical-family danger.
+  • test_alert_floor_non_identifiable — RESEARCH Pitfall 3: alert_floor is non-identifiable
+    at this corpus and honestly RETAINED = danger_t, with a wide feasible plateau of floors
+    that all keep 100% of critical dangers alerting. The spam tag (Plan 03) — not
+    alert_floor — is the operative suppressor this milestone.
 
 Dual-entry, plain-assert (no pytest dependency), mirroring tests/test_corpus.py: each
 check is an individually-invokable test_*() that raises on failure, and run() aggregates
@@ -91,6 +101,7 @@ def _scored() -> list[dict]:
                 "conf": round(conf, 3),
                 "max_weight": round(max((s.weight for s in v.signals), default=0.0), 3),
                 "risk_level": v.risk_level,
+                "confidence": v.confidence,          # post-floor Verdict.confidence (alert_floor gate)
             })
         _SCORED = rows
     return _SCORED
@@ -213,6 +224,88 @@ def test_behavioural_diff_non_regressing() -> None:
                 f"{flip_rate:.3f} exceed the {MAX_FPR} FPR budget")
 
 
+# ---- alert_floor (D-02): the notification-interrupt gate -------------------
+
+def _alert_retention(rows: list[dict], alert_floor: float) -> tuple[float, int]:
+    """Fraction of critical-family DANGERS whose serve-time confidence >= alert_floor.
+
+    should_alert (Plan 03) can only fire on a danger, so only critical-family dangers are
+    counted; their serve-time confidence is floored to >= danger_t (orchestrator.py:141-143).
+    Recomputed inline (not imported) to keep the test hermetic — mirrors the fitter's
+    tools.fit_calibration.alert_critical_retention."""
+    ct, dt, cw = (CALIBRATION["caution_t"], CALIBRATION["danger_t"], CALIBRATION["critical_weight"])
+    crit_dangers = [r for r in rows if r["critical"]
+                    and _level(r["conf"], r["max_weight"], ct, dt, cw) == "danger"]
+    if not crit_dangers:
+        return 1.0, 0
+    kept = sum(1 for r in crit_dangers if max(r["conf"], dt) >= alert_floor)
+    return kept / len(crit_dangers), len(crit_dangers)
+
+
+def _alert_plateau(rows: list[dict]) -> list[float]:
+    """Candidate alert_floors (midpoints between observed fused scores, plus danger_t) in
+    (caution_t, danger_t] that keep 100% of critical-family dangers above the line. A WIDE
+    plateau IS the non-identifiability proof — mirrors the fitter's
+    _report_alert_floor_plateau."""
+    ct, dt = CALIBRATION["caution_t"], CALIBRATION["danger_t"]
+    confs = sorted({r["conf"] for r in rows})
+    mids = [round((a + b) / 2, 4) for a, b in zip(confs, confs[1:])]
+    cands = sorted({c for c in mids if ct < c <= dt} | {dt})
+    return [c for c in cands if _alert_retention(rows, c)[0] >= 1.0]
+
+
+def test_alert_floor_bound() -> None:
+    """D-02 bound: caution_t < alert_floor <= danger_t. The upper bound (<= danger_t) is the
+    safety guarantee — every danger is floored to confidence >= danger_t, so a floor at/below
+    danger_t never drops one below the alert line; the lower bound keeps the gate inside the
+    danger tier."""
+    ct, af, dt = (CALIBRATION["caution_t"], CALIBRATION["alert_floor"], CALIBRATION["danger_t"])
+    assert 0.0 <= af <= 1.0, f"alert_floor {af} out of [0,1]"
+    assert ct < af <= dt, (
+        f"alert_floor {af} breaches its bound caution_t {ct} < alert_floor <= danger_t {dt} "
+        "(D-02) — it must sit in the danger tier and never above the danger floor")
+
+
+def test_alert_floor_never_drops_a_critical() -> None:
+    """D-02: the alert gate must NEVER suppress a critical-family danger. Every critical-family
+    corpus case scores danger (100% recall), so its Verdict.confidence is floored to
+    >= danger_t; with alert_floor <= danger_t, confidence >= alert_floor for ALL of them — so
+    Plan 03's should_alert can never silence a critical-family danger."""
+    rows = _scored()
+    af = CALIBRATION["alert_floor"]
+    crit = [r for r in rows if r["critical"]]
+    assert crit, "no critical-family cases in the corpus — the guard would be vacuous"
+    below = [r for r in crit if r["confidence"] < af]
+    assert not below, (
+        f"{len(below)}/{len(crit)} critical-family case(s) have Verdict.confidence < alert_floor "
+        f"({af}) — the alert gate could silence a real critical danger (D-02 violated)")
+    not_danger = [r for r in crit if r["risk_level"] != "danger"]
+    assert not not_danger, (
+        f"{len(not_danger)}/{len(crit)} critical-family case(s) did not score danger — a recall "
+        "gap that would leave a critical scam un-alerted regardless of the floor")
+    print(f"    alert_floor never-drops-a-critical: all {len(crit)} critical-family dangers have "
+          f"confidence >= alert_floor ({af})")
+
+
+def test_alert_floor_non_identifiable() -> None:
+    """RESEARCH Pitfall 3: alert_floor is NON-IDENTIFIABLE at this corpus — retained =
+    danger_t with a wide feasible plateau, exactly like danger_t. A plateau of floors in
+    (caution_t, danger_t] all keep 100% of critical-family dangers above the line, so the
+    corpus alone does not pick one value; the spam tag (Plan 03) — not alert_floor — is the
+    operative suppressor this milestone. Do NOT hand-pick a knife-edge value."""
+    af, dt = CALIBRATION["alert_floor"], CALIBRATION["danger_t"]
+    assert af == dt, (
+        f"alert_floor {af} is not retained = danger_t {dt} — a non-identifiable floor must be "
+        "retained at danger_t (top of the feasible plateau), never hand-picked (Pitfall 3)")
+    ok = _alert_plateau(_scored())
+    assert len(ok) >= 2 and max(ok) == dt, (
+        f"alert_floor plateau not wide (got {len(ok)} feasible floor(s), top "
+        f"{max(ok) if ok else None}) — a single identifiable value would contradict the "
+        "non-identifiability finding; the retained danger_t must sit at the plateau top")
+    print(f"    alert_floor non-identifiable: {len(ok)} feasible floors in ({min(ok)}, {max(ok)}] "
+          "all keep 100% critical dangers alerting; retained = danger_t (spam tag is the suppressor)")
+
+
 # ---- dual-entry runner (mirrors tests/test_corpus.py) ---------------------
 CHECKS = [
     ("no-shadow thresholds (CALIB-01)", test_no_shadow_thresholds),
@@ -220,6 +313,9 @@ CHECKS = [
     ("version stamping deterministic (CALIB-02)", test_version_stamping),
     ("fit-set budget (EN/HE FPR<=4%, critical-recall>=95%)", test_fit_set_budget),
     ("behavioural diff non-regressing (equivalence proof)", test_behavioural_diff_non_regressing),
+    ("alert_floor bound (caution_t < alert_floor <= danger_t, D-02)", test_alert_floor_bound),
+    ("alert_floor never drops a critical-family danger (D-02)", test_alert_floor_never_drops_a_critical),
+    ("alert_floor non-identifiable — retained = danger_t (Pitfall 3)", test_alert_floor_non_identifiable),
 ]
 
 
@@ -239,7 +335,8 @@ def run() -> int:
         return 1
     print(f"\nCalibration gates OK — {len(CHECKS)} checks "
           f"(caution_t={CALIBRATION['caution_t']}, danger_t={CALIBRATION['danger_t']}, "
-          f"critical_weight={CALIBRATION['critical_weight']}, model={MODEL_VERSION}).")
+          f"critical_weight={CALIBRATION['critical_weight']}, alert_floor={CALIBRATION['alert_floor']}, "
+          f"model={MODEL_VERSION}).")
     return 0
 
 
