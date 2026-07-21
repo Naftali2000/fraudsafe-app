@@ -159,14 +159,22 @@ def check_per_item_consent(fails: list[str]) -> None:
 
 def check_pii_scrub(fails: list[str]) -> None:
     dev = store.register_device("fb-scrub")
+    # PII in BOTH the message content AND the recipient-authored free-text note is
+    # scrubbed before persist (D-05.4 / HI-02); the scammer's URL artifact survives.
     _endpoint(dev, "scam",
               "Hi Sarah Cohen, your parcel is held: pay the fee at http://scam-scrub.tld now",
-              note="from my bank")
-    body = _last_for(dev["device_id"])["content"]
+              note="Hi David Levy, I recognise this sender")
+    rec = _last_for(dev["device_id"])
+    body = rec["content"]
     if "scam-scrub.tld" not in body:
         fails.append("PII scrub removed the scam URL artifact (scam-scrub.tld must survive)")
     if "Sarah Cohen" in body:
         fails.append("PII scrub left the recipient greeting name (Sarah Cohen) in the stored record")
+    note = (rec.get("user_assertion") or {}).get("note") or ""
+    if "David Levy" in note:
+        fails.append("PII scrub left a recipient name in the stored user_assertion note (HI-02)")
+    if "[name]" not in note:
+        fails.append("PII scrub did not run over the user_assertion note (expected [name] placeholder)")
 
 
 def check_no_adaptive_learning_calls(fails: list[str]) -> None:

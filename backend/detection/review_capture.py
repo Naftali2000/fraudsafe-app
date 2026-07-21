@@ -167,7 +167,16 @@ def enqueue(device_id: str, content: str, engine_verdict: dict,
     if user_assertion is not None:
         # The user's correction + optional note, kept DISTINCT from engine_suggestion
         # so the human reviewer weighs it as a strong (but still unconfirmed) signal.
-        record["user_assertion"] = user_assertion
+        # The free-text `note` is recipient-authored ("this is actually my bank, it's
+        # my niece Dana") — exactly the kind of sentence likely to carry a name, email
+        # or ID — so it runs through the SAME capture-time PII scrub as `content`
+        # BEFORE persist (HI-02, D-05.4). Without this the note lands verbatim in the
+        # encrypted queue, contradicting the module's own privacy promise. The
+        # scammer's artifacts (url/phone/wallet/handle) still survive the scrub.
+        ua = dict(user_assertion)
+        if ua.get("note"):
+            ua["note"] = scrub_recipient_pii(ua["note"])
+        record["user_assertion"] = ua
     return store.enqueue_review(record)
 
 
