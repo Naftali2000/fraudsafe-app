@@ -97,7 +97,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 **Goal**: Fix the trust-eroding issues surfaced in real beta use — the app should alert only for high-confidence fraud (not spam), never re-alert stale/duplicate notifications, deep-link a tapped alert to the right verdict, and weigh the *big picture* (sender, channel, intent) so legitimate messages with scam-adjacent words aren't flagged. Governed by the same FPR budget.
 **Depends on**: Phase 3 (needs the calibrated confidence + version stamp + the corpus/regression guards)
-**Requirements**: TBD (new notification-policy + sender-reputation IDs defined at plan time)
+**Requirements**: CORROB-01, NOTIF-01, NOTIF-02, SENDER-01, INTENT-01, FEEDBACK-01, RECALL-01
 **Intake**: `.planning/phases/03.1-app-ux-detection-makeover/INTAKE.md` (root-cause analysis of all 5 issues)
 **Success Criteria** (what must be TRUE):
 
@@ -107,7 +107,16 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. Legitimate messages carrying scam-adjacent keywords (recruiter/job emails, genuine finance) are not flagged — a payment rail alone does not alert without corroboration (sender/channel/intent weighed), holding the per-language FPR budget
   5. The real false-alarms captured in beta (the LinkedIn "payments analyst" case, reproduced from the actual message) are added as corpus regression guards
 
-**Plans**: TBD (run `/gsd:discuss-phase 3.1` after Phase 3 executes)
+**Plans**: 8 plans
+
+  - [ ] 03.1-01-PLAN.md — CORROB-01 rail-aware corroboration damper (live crypto-FP fix) + D-15 hard-negatives + re-fit [CORROB-01]
+  - [ ] 03.1-02-PLAN.md — Fitted, bounded, drift-gated alert_floor calibration output [NOTIF-01]
+  - [ ] 03.1-03-PLAN.md — Server should_alert output + spam-family tag (single-source alert policy) [NOTIF-01]
+  - [ ] 03.1-04-PLAN.md — Trusted-sender prior + demand-vs-mention intent (first-cut big-picture) [SENDER-01, INTENT-01]
+  - [ ] 03.1-05-PLAN.md — Android listener: MessagingStyle delta, dedup/stable-id, clear-on-remove, deep-link + should_alert gate [NOTIF-02]
+  - [ ] 03.1-06-PLAN.md — PWA verdict-detail view (window.__fsVerdict) + web-push parity [NOTIF-02]
+  - [ ] 03.1-07-PLAN.md — Budget-guarded "prize + call-to-claim number" recall pattern + recall guards [RECALL-01]
+  - [ ] 03.1-08-PLAN.md — POST /api/alert-feedback -> LEARN-01 queue + feedback control on the verdict-detail view [FEEDBACK-01]
 
 ### Phase 4: Compact ML Signal
 

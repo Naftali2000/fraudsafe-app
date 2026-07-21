@@ -31,6 +31,18 @@ Requirements for this milestone: the upgrade from working single-household demo 
 - [ ] **CALIB-04**: The ML signal is additive and bounded — a benign-looking message cannot be pushed to DANGER by the model alone without a corroborating explainable rule
 - [x] **CALIB-05**: The corpus reaches ≥500 labeled cases (EN+HE, per fraud family and channel) split by campaign/template family, with time-based and novelty holdout slices, and labels are human-confirmed (never derived solely from the current engine) — **COMPLETE 2026-07-21**: corpus at 560 (EN 496 / HE 64), leakage-safe campaign split + time/novelty holdouts (03-03), human-confirmed labels (never engine-derived); the 03-08 fit CONSUMES it (score→cluster→split→grid→select) and the per-language budget holds on the fit set with the time/novelty holdout built and reported (D-05: too coarse per family to gate)
 
+### App UX & Detection Context (NOTIF / SENDER / INTENT / CORROB / FEEDBACK / RECALL) — Phase 3.1 (INSERTED)
+
+Real beta-issue fixes: a notification-alert policy, Android listener correctness, a first-cut sender/channel/intent "big-picture" layer, per-alert feedback capture, and a measured recall pattern. Every detection change holds the standing per-language budget (EN & HE FPR ≤ 4%, critical-family recall ≥ 95%) — the budget is never a knob.
+
+- [ ] **CORROB-01**: A lone payment rail (e.g. `payment:crypto`) with no actionable hook, no fraud family, and no corroborating strong signal does not floor a verdict to danger; the confirmed live crypto false-positive (the LinkedIn/Fireblocks "crypto" fragment) scores SAFE, and legit crypto-mention benign hard-negatives are added as corpus regression guards — holding EN & HE FPR ≤ 4% and critical recall ≥ 95% (D-11, D-15)
+- [ ] **NOTIF-01**: The verdict carries a server-computed `should_alert` output — true only when `risk_level == danger` AND the message's family is not a spam category AND confidence ≥ a fitted, drift-gated, bounded `alert_floor` (≤ danger_t, so it can never drop a critical-family danger below the alert line); spam/caution is logged in-app, never pushed; clients obey this single server source instead of deciding from `risk_level` alone (D-01, D-02, D-03, D-04)
+- [ ] **NOTIF-02**: The Android notification listener analyzes only the new message (MessagingStyle delta, with the big-text fallback retained), warns once per app+conversation with a stable notification id, clears alert state on `onNotificationRemoved`, and deep-links a tapped alert to that specific verdict-detail view via the notification `PendingIntent` extras (no server lookup); the PWA mirrors the push for high-confidence fraud (D-05, D-06, D-07, D-08, D-04b)
+- [ ] **SENDER-01**: A first-cut trusted-sender prior damps content-keyword flags for known-legitimate senders/domains without ever reducing risk on a spoofable channel or un-flooring a critical signal, holding the per-language FPR budget (D-09)
+- [ ] **INTENT-01**: The engine distinguishes a message demanding money/action from one merely mentioning payment (a job posting), so a payment mention alone does not alert, holding the per-language FPR budget (D-10)
+- [ ] **FEEDBACK-01**: A per-alert "give feedback" control submits a verdict correction (+ optional note) to a NEW `POST /api/alert-feedback` that enqueues into the existing LEARN-01 encrypted, PII-scrubbed, human-gated review queue as a strong-but-human-confirmed suggestion; the submit tap is the per-item consent; `adaptive.py` is never touched and no submission auto-moves a weight or the corpus (D-13, D-14)
+- [ ] **RECALL-01**: A budget-guarded structural "unsolicited prize + call-to-claim number" pattern catches the measured Mendeley smishing misses; it ships only if EN & HE FPR ≤ 4% and critical recall ≥ 95% still hold, and the newly-caught cases are added as corpus recall guards (D-12)
+
 ### URL Threat Intelligence (URL)
 
 - [ ] **URL-01**: The engine integrates at least two obtainable live URL feeds (URLhaus + OpenPhish) plus Google Safe Browsing v5, refreshed by a background job into a local hashed cache
@@ -119,6 +131,13 @@ Which phases cover which requirements. Filled during roadmap creation.
 | CALIB-05 | Phase 3 | Complete |
 | CALIB-03 | Phase 4 | Pending |
 | CALIB-04 | Phase 4 | Pending |
+| CORROB-01 | Phase 3.1 | Pending |
+| NOTIF-01 | Phase 3.1 | Pending |
+| NOTIF-02 | Phase 3.1 | Pending |
+| SENDER-01 | Phase 3.1 | Pending |
+| INTENT-01 | Phase 3.1 | Pending |
+| FEEDBACK-01 | Phase 3.1 | Pending |
+| RECALL-01 | Phase 3.1 | Pending |
 | URL-01 | Phase 5 | Pending |
 | URL-02 | Phase 5 | Pending |
 | URL-03 | Phase 5 | Pending |
@@ -147,10 +166,10 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 **Coverage:**
 
-- v1 requirements: 40 total
-- Mapped to phases: 40 (100%)
+- v1 requirements: 47 total
+- Mapped to phases: 47 (100%)
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-07-19*
-*Last updated: 2026-07-21 — Phase 3 COMPLETE: CALIB-01 (thresholds fitted over the ≥500 corpus, versioned + drift-gated) and CALIB-05 (corpus 560, leakage-safe split, fit consumes it) closed by 03-08, joining CALIB-02 + LEARN-01. Phase 1 (GATE-01..04) + Phase 2 (DATA-01..06) already complete*
+*Last updated: 2026-07-21 — Phase 3.1 (INSERTED) requirements defined at plan time: CORROB-01, NOTIF-01, NOTIF-02, SENDER-01, INTENT-01, FEEDBACK-01, RECALL-01 (from the D-01..D-15 beta-issue decisions). Phase 3 COMPLETE: CALIB-01 + CALIB-05 closed by 03-08, joining CALIB-02 + LEARN-01. Phase 1 (GATE-01..04) + Phase 2 (DATA-01..06) already complete*
