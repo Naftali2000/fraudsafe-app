@@ -31,6 +31,7 @@ import time
 from pathlib import Path
 
 from ..schema import Signal
+from .. import security
 
 _DATA_DIR = Path(os.environ.get("FRAUDSAFE_DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
 _MODEL_FILE = _DATA_DIR / "adaptive_model.json"
@@ -98,19 +99,38 @@ class AdaptiveModel:
         self._load()
 
     # ---- persistence ----
+    # Encrypted at rest via the SAME Fernet cipher path as backend.store (F3): the
+    # model holds message-derived fragments (danger-scored samples, harvested
+    # vocab), so it must not sit in plaintext on the Render persistent disk like it
+    # used to. Mirrors store._read/_write exactly — a pre-existing plaintext
+    # adaptive_model.json is still read (legacy migration) and re-encrypted on the
+    # next _save, and if the `cryptography` package is unavailable the file degrades
+    # to plaintext instead of hard-failing (the documented reduced mode).
     def _load(self) -> None:
         try:
-            d = json.loads(_MODEL_FILE.read_text(encoding="utf-8"))
-            self.weights = d.get("weights", {})
-            self.pending = d.get("pending", {})
-            self.vocab = d.get("vocab", {})
-            self.benign_vocab = d.get("benign_vocab", {})
-            self.campaigns = d.get("campaigns", [])
-            self.reports_seen = d.get("reports_seen", 0)
-            self.false_positives = d.get("false_positives", 0)
-            self.messages_observed = d.get("messages_observed", 0)
-        except (FileNotFoundError, json.JSONDecodeError):
-            pass
+            raw = _MODEL_FILE.read_bytes()
+        except FileNotFoundError:
+            return
+        if not raw.strip():
+            return
+        d = None
+        try:
+            d = json.loads(security.decrypt(raw))       # encrypted (normal) path
+        except ValueError:
+            pass                                         # not encrypted (legacy) or crypto off
+        if d is None:
+            try:                                         # legacy plaintext — readable until next write
+                d = json.loads(raw)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                return
+        self.weights = d.get("weights", {})
+        self.pending = d.get("pending", {})
+        self.vocab = d.get("vocab", {})
+        self.benign_vocab = d.get("benign_vocab", {})
+        self.campaigns = d.get("campaigns", [])
+        self.reports_seen = d.get("reports_seen", 0)
+        self.false_positives = d.get("false_positives", 0)
+        self.messages_observed = d.get("messages_observed", 0)
 
     def _save(self) -> None:
         _DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -123,13 +143,14 @@ class AdaptiveModel:
             self.benign_vocab = dict(top)
         if len(self.pending) > 6000:
             self.pending = dict(list(self.pending.items())[-4000:])
-        _MODEL_FILE.write_text(json.dumps({
+        payload = json.dumps({
             "weights": self.weights, "pending": self.pending,
             "vocab": self.vocab, "benign_vocab": self.benign_vocab,
             "campaigns": self.campaigns[-100:],
             "reports_seen": self.reports_seen, "false_positives": self.false_positives,
             "messages_observed": self.messages_observed,
-        }, ensure_ascii=False), encoding="utf-8")
+        }, ensure_ascii=False).encode("utf-8")
+        _MODEL_FILE.write_bytes(security.encrypt(payload))   # Fernet at rest (F3); plaintext only in reduced mode
 
     # ---- learning ----
     def ingest_report(self, text: str, family: str | None = None) -> dict:
@@ -284,9 +305,14 @@ class AdaptiveModel:
 
     # ---- read-outs ----
     def active_campaigns(self, limit: int = 5) -> list[dict]:
+        # AGGREGATE-ONLY (F3): the raw 120-char message `sample` is deliberately NOT
+        # returned. This read-out feeds the unauthenticated /api/coverage display, and
+        # returning per-campaign message fragments there leaked (cross-device,
+        # un-scrubbed) the text of danger-scored messages other people received. Only
+        # non-content aggregates — id, family id, count, age — leave here.
         cs = sorted(self.campaigns, key=lambda c: (c["count"], c["last_seen"]), reverse=True)
         return [{"id": c["id"], "family": c.get("family"), "count": c["count"],
-                 "sample": c.get("sample", ""), "age_hours": round((time.time() - c["first_seen"]) / 3600, 1)}
+                 "age_hours": round((time.time() - c["first_seen"]) / 3600, 1)}
                 for c in cs[:limit]]
 
     def stats(self) -> dict:

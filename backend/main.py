@@ -375,8 +375,17 @@ def family_dismiss(req: AlertActionRequest, request: Request,
 
 # ---- public, non-personal endpoints --------------------------------------------
 @app.get("/api/coverage")
-def coverage():
-    """What the detection engine covers — families, era span, learning stats."""
+def coverage(request: Request):
+    """What the detection engine covers — families, era span, learning stats.
+
+    Public + non-personal by design, but AGGREGATE-ONLY and rate-limited (F3):
+    it returns counts, family ids and campaign ages only — never raw
+    message-derived text (active_campaigns() no longer emits the per-campaign
+    sample, and stats() is pure counts). Rate-limited per IP so an anonymous
+    caller can't hammer it."""
+    ip = request.client.host if request.client else "anon"
+    if not security.LIMITER.allow("coverage:" + ip):
+        raise HTTPException(status_code=429, detail="Too many requests — slow down.")
     from .detection import engine
     from .detection.adaptive import MODEL as ADAPTIVE
     return {"engine": engine.coverage(), "learning": ADAPTIVE.stats(),
