@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 03.1 plan 02 COMPLETE (NOTIF-01 partial) — alert_floor fitted, bounded, drift-gated
-last_updated: "2026-07-21T07:24:00.000Z"
+stopped_at: Phase 03.1 plan 03 COMPLETE — should_alert + spam tag wired; NOTIF-01 CLOSED (single-source alert policy)
+last_updated: "2026-07-21T07:50:55.541Z"
 last_activity: 2026-07-21
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 27
-  completed_plans: 21
+  completed_plans: 22
   percent: 27
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 03.1 (app-ux-detection-makeover) — EXECUTING
-Plan: 3 of 8
-Status: Ready to execute (03.1-02 alert_floor COMPLETE; next 03.1-03 should_alert + spam tag)
+Plan: 4 of 8
+Status: Ready to execute
 Last activity: 2026-07-21
 
-Progress: [████████░░] 78%
+Progress: [████████░░] 81%
 
 ## Resume Here
 
@@ -102,6 +102,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 3 P08 | ~1.5h | 3 tasks | 6 files |
 | Phase 03.1 P01 | ~35min | 2 tasks | 4 files |
 | Phase 03.1 P02 | ~14min | 2 tasks | 6 files |
+| Phase 03.1 P03 | ~15min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -157,6 +158,8 @@ Recent decisions affecting current work:
 - [Phase 03.1]: 03.1-01: the live crypto FP fix is a MEASURED narrowing of the D-11 damper to crypto-only. The RESEARCH six-rail bare-mention set regressed eval_harness (2 flag + 2 red-team misses) — the sub-0.37 rails (wire/p2p_app/prepaid/bank_details) never caused the danger-floor FP so dropping them only lost caution-level recall, and a lone gift_card is scam-prone (buy Google Play cards, send codes). crypto is the one topic word that appears benignly (crypto-firm job posts, Fireblocks/Base), so it is the only rail whose lone appearance is a false alarm. Narrowing was explicitly sanctioned by the plan; the budget was never loosened.
 - [Phase 03.1]: 03.1-01: the damper guard fires only when top_family is None, which STRUCTURALLY cannot touch a critical-family case (every critical scam matches a family -> top_family set; STATE 03-08 min critical signal 0.45 is a family signal, not a rail), so critical recall is untouched by construction and proven 100% EN+HE. The corroboration floor is read from CALIBRATION['critical_weight'] not hard-coded, so a future re-fit moves it in lockstep. Re-fit on the grown 563-case corpus left thresholds unchanged (0.29/0.62/0.37 — the 3 D-15 benigns score 0.0); only corpus_sha256/corpus_n changed and generated calibration.py is byte-identical.
 - [Phase 03.1]: 03.1-02: **alert_floor (D-02) is NON-IDENTIFIABLE at this corpus and RETAINED = danger_t (0.62), exactly like danger_t** — every DANGER verdict is floored to confidence >= danger_t (orchestrator.py:141-143), so any alert_floor <= danger_t keeps 100% of the 82 critical-family dangers (67 EN + 15 HE) above the alert line; _report_alert_floor_plateau proves a 31-value feasible plateau in (0.3055, 0.62]. The fit operates on the RAW fused confidence via score() (never the post-floor value), exempts CRITICAL_FAMILIES, and the bound alert_floor <= danger_t is MEASURED from data (min serve-time crit-danger conf = danger_t), not asserted — _select_alert_floor raises FitError if a critical danger would fall below the line (T-03.1-02a). The spam tag (Plan 03) is the operative suppressor this milestone; alert_floor becomes a live trim once Phase-4 makes non-critical danger separation identifiable. CAL_VERSION 2->3, MODEL_VERSION cal_v2_22d3fa9b->cal_v3_d473b041; schema additionalProperties:false forces alert_floor to be declared; eval_harness byte-identical (additive — orchestrator does not read it yet). NOTIF-01 stays PENDING (partial): alert_floor half only, should_alert compute + spam tag is 03.1-03 (honesty gate, same as CALIB-01/02/LEARN-01).
+- [Phase 03.1]: 03.1-03: NOTIF-01 CLOSED — should_alert = (danger AND family class != spam AND confidence >= alert_floor) computed server-side at all 3 verdict sites (blocked_verdict=>True); the guardian family-alert (store.add_log) gates on should_alert not risk_level==danger (D-04 single-source). Clients read verdict.should_alert instead of re-deciding. This is the designated closer (NOTIF-01 in 03.1-03 frontmatter only).
+- [Phase 03.1]: 03.1-03: the fraud/spam class tag is level-neutral by construction (eval_harness BYTE-IDENTICAL) — it mirrors risk_tier, which is excluded from the parity manifest, so parity.json/RULESET_VERSION correctly did NOT bump (a stronger level-neutrality proof than a bump). alert_floor clause is always-true for dangers (<= danger_t), so the spam tag is the operative suppressor until Phase 4. should_alert is additive/back-compat (old log entries load as False).
 
 ### Pending Todos
 
@@ -179,6 +182,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-21T07:24:00.000Z
-Stopped at: Phase 03.1 plan 02 COMPLETE (NOTIF-01 partial) — alert_floor fitted, bounded (<= danger_t), drift-gated; next 03.1-03 should_alert
+Last session: 2026-07-21T07:50:54.218Z
+Stopped at: Phase 03.1 plan 03 COMPLETE — should_alert + spam tag wired; NOTIF-01 CLOSED (single-source alert policy)
 Resume file: None

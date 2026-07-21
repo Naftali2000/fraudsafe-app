@@ -36,7 +36,7 @@ Requirements for this milestone: the upgrade from working single-household demo 
 Real beta-issue fixes: a notification-alert policy, Android listener correctness, a first-cut sender/channel/intent "big-picture" layer, per-alert feedback capture, and a measured recall pattern. Every detection change holds the standing per-language budget (EN & HE FPR ≤ 4%, critical-family recall ≥ 95%) — the budget is never a knob.
 
 - [x] **CORROB-01**: A lone payment rail (e.g. `payment:crypto`) with no actionable hook, no fraud family, and no corroborating strong signal does not floor a verdict to danger; the confirmed live crypto false-positive (the LinkedIn/Fireblocks "crypto" fragment) scores SAFE, and legit crypto-mention benign hard-negatives are added as corpus regression guards — holding EN & HE FPR ≤ 4% and critical recall ≥ 95% (D-11, D-15)
-- [ ] **NOTIF-01**: The verdict carries a server-computed `should_alert` output — true only when `risk_level == danger` AND the message's family is not a spam category AND confidence ≥ a fitted, drift-gated, bounded `alert_floor` (≤ danger_t, so it can never drop a critical-family danger below the alert line); spam/caution is logged in-app, never pushed; clients obey this single server source instead of deciding from `risk_level` alone (D-01, D-02, D-03, D-04)
+- [x] **NOTIF-01**: The verdict carries a server-computed `should_alert` output — true only when `risk_level == danger` AND the message's family is not a spam category AND confidence ≥ a fitted, drift-gated, bounded `alert_floor` (≤ danger_t, so it can never drop a critical-family danger below the alert line); spam/caution is logged in-app, never pushed; clients obey this single server source instead of deciding from `risk_level` alone (D-01, D-02, D-03, D-04)
 - [ ] **NOTIF-02**: The Android notification listener analyzes only the new message (MessagingStyle delta, with the big-text fallback retained), warns once per app+conversation with a stable notification id, clears alert state on `onNotificationRemoved`, and deep-links a tapped alert to that specific verdict-detail view via the notification `PendingIntent` extras (no server lookup); the PWA mirrors the push for high-confidence fraud (D-05, D-06, D-07, D-08, D-04b)
 - [ ] **SENDER-01**: A first-cut trusted-sender prior damps content-keyword flags for known-legitimate senders/domains without ever reducing risk on a spoofable channel or un-flooring a critical signal, holding the per-language FPR budget (D-09)
 - [ ] **INTENT-01**: The engine distinguishes a message demanding money/action from one merely mentioning payment (a job posting), so a payment mention alone does not alert, holding the per-language FPR budget (D-10)
@@ -132,7 +132,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | CALIB-03 | Phase 4 | Pending |
 | CALIB-04 | Phase 4 | Pending |
 | CORROB-01 | Phase 3.1 | Complete |
-| NOTIF-01 | Phase 3.1 | Pending |
+| NOTIF-01 | Phase 3.1 | Complete |
 | NOTIF-02 | Phase 3.1 | Pending |
 | SENDER-01 | Phase 3.1 | Pending |
 | INTENT-01 | Phase 3.1 | Pending |
