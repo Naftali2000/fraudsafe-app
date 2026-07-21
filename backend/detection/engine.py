@@ -403,21 +403,29 @@ def _damp_false_positives(signals, text, rails, top_family, has_url,
                 capped.append(s)
         signals = capped
 
-    # (d) A lone BARE-MENTION payment rail with no hook and no family is a
-    #     money-movement TOPIC, not a demand — the live D-11 crypto false positive.
-    #     The token "crypto" (payment:crypto 0.38) crosses the critical floor and
-    #     floors to danger on its own, so a LinkedIn/Fireblocks job digest or any
-    #     notification preview carrying it read DANGER with zero corroboration. Drop
-    #     the bare rail UNLESS something else already corroborates at the critical
-    #     floor — a matched family, a flagged URL, or a spoofed-brand sender. If such
-    #     a corroborator is present the verdict floors anyway (via _critical_present),
-    #     so this is a no-op on real scams and removes only the un-corroborated
-    #     lone-rail alarm. The verb-encoded rails (otp/remote_access/credential_harvest)
-    #     are NOT in the bare-mention set, so their critical recall is untouched.
-    #     Because adaptive:emerging (added AFTER this damper) reads only rails that
-    #     SURVIVED it, dropping the lone rail here also stops that heuristic re-firing
-    #     — which is what turns the bare "crypto" fragment from DANGER into SAFE.
-    if not hook and top_family is None:
+    # (d) DEMAND vs MENTION (D-10, generalizing the 03.1-01 D-11 crypto guard). A
+    #     bare-MENTION payment rail is a money-movement TOPIC, not a demand: the token
+    #     "crypto" (payment:crypto 0.38) crosses the critical floor and floors to danger
+    #     on its own, so a LinkedIn/Fireblocks job digest or a notification preview
+    #     carrying it read DANGER with zero corroboration. `_has_hook` is the DEMAND
+    #     proxy — with no demand hook AND nothing else corroborating at the critical
+    #     floor (a matched family, a flagged URL, or a spoofed-brand "untrusted-sender"
+    #     signal), a lone rail is a MENTION and must not escalate. A DEMAND (imperative +
+    #     rail/hook) is untouched, and a corroborated rail floors anyway via
+    #     _critical_present, so this removes only the un-corroborated lone-mention alarm.
+    #
+    #     GENERALIZED from D-11's "no family AT ALL" (top_family is None) to "no CRITICAL
+    #     corroboration": a bare crypto MENTION that merely rode along a WEAK, sub-critical
+    #     family/topic match — a recruiter post or a market newsletter naming a crypto
+    #     topic — is still a mention (D-10 payment-mention class). This is SAFE for
+    #     critical recall BY CONSTRUCTION: every CRITICAL_FAMILIES signal is >= 0.45 >=
+    #     critical_weight, so `corroborated` is always True for them and the drop never
+    #     fires on a critical case (proven by eval_harness per-language critical recall).
+    #     The rail set stays crypto-only (a wider set regressed — see _BARE_MENTION_RAILS);
+    #     "crypto" is the one topic word that appears benignly. Because adaptive:emerging
+    #     (added AFTER this damper) reads only rails that SURVIVED it, dropping the lone
+    #     rail here also stops that heuristic re-firing.
+    if not hook:
         bare = {"payment:" + r for r in rails} & _BARE_MENTION_RAILS
         crit_w = CALIBRATION["critical_weight"]
         corroborated = any(

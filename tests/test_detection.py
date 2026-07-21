@@ -205,6 +205,27 @@ def test_untrusted_domain_keeps_its_weak_content():
     assert "tactic:reward" in dets, "an untrusted sender must not receive the trust discount"
 
 
+def test_payment_mention_riding_a_weak_family_does_not_escalate():
+    """D-10 generalization: a bare crypto MENTION that merely rode along a WEAK, sub-
+    critical family match (a subscription notice naming 'crypto') is still a mention and
+    must NOT floor to danger on the lone rail. Under the old 'no family at all' guard the
+    crypto rail (0.38 >= critical_weight) floored this to danger; the demand-vs-mention
+    generalization ('no CRITICAL corroboration') drops the un-corroborated lone rail."""
+    v = analyze(AnalyzeRequest(channel="text",
+        content="Risk-free trial: cancel anytime within 14 days. We now also accept crypto "
+                "such as bitcoin for the subscription."))
+    assert v.risk_level == "safe", f"a weak-family crypto mention floored to {v.risk_level}"
+
+
+def test_critical_family_crypto_scam_still_floors_after_generalization():
+    """The generalization is critical-safe BY CONSTRUCTION: a critical-family signal is
+    >= 0.45 >= critical_weight, so it corroborates and the bare-rail drop never fires —
+    a wallet-drainer 'seed phrase' crypto scam still floors to danger."""
+    v = analyze(AnalyzeRequest(channel="text",
+        content="Your wallet needs validation. Enter your seed phrase to keep your crypto safe."))
+    assert v.risk_level == "danger", f"a corroborated critical crypto scam was damped to {v.risk_level}"
+
+
 # ---- Ranking determinism ----------------------------------------------------
 # Two families can score EXACTLY equal on the same message. Which one wins is a
 # real product decision — it picks the family name, the era and the recommended
