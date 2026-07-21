@@ -549,8 +549,11 @@ async function shieldStatus(){const s=Shield();if(!s)return null;try{return awai
 function initShieldEvents(){
   const s=Shield();if(!s)return;
   try{s.addListener("liveVerdict",v=>{
-    const m=CH[v.channel]||CH.text;
-    toast(`${v.risk==="danger"?"⚠":"◈"} ${t("liveWarn")}${v.app?" · "+v.app:""}`);
+    // Plan 05's upgraded emit carries the FULL verdict — open the same detail
+    // view a tapped Android alert opens (not just a toast). Fall back to the
+    // legacy toast when only the old payload (v.risk, no risk_level) is present.
+    if(v&&(v.risk_level||v.plain_explanation)){renderVerdictDetail(v);}
+    else toast(`${v&&v.risk==="danger"?"⚠":"◈"} ${t("liveWarn")}${v&&v.app?" · "+v.app:""}`);
   });}catch(e){}
 }
 
@@ -559,7 +562,7 @@ let tab="scan",scanType="text",lastImage=null,lastVerdict=null,lastContent="",al
 const CH={text:{ic:"💬",c:"var(--ch-text)"},email:{ic:"✉️",c:"var(--ch-email)"},url:{ic:"🔗",c:"var(--ch-url)"},
           call:{ic:"📞",c:"var(--ch-call)"},social:{ic:"📱",c:"var(--ch-social)"},image:{ic:"📸",c:"var(--ch-image)"}};
 const chChip=ch=>{const m=CH[ch]||CH.text;
-  return `<span class="chch" style="color:${m.c};border-color:${m.c}">${m.ic} ${t("ch_"+ch)}</span>`;};
+  return `<span class="chch" style="color:${m.c};border-color:${m.c}">${m.ic} ${esc(t("ch_"+ch))}</span>`;};
 
 /* ================= screens ================= */
 function heroCard(st){return `
@@ -1185,6 +1188,37 @@ async function runShared(text){
   c.value=text;
   runScan();
 }
+
+/* ================= verdict deep-link (tap an alert / live verdict) =========
+   Native code calls window.__fsVerdict(json) when the user TAPS an Android
+   alert: we render THAT specific verdict's detail view directly from the JSON
+   that rode in the intent — no server lookup, no re-scan (D-08 on-device
+   privacy). The same renderer opens the live in-app verdict. */
+async function renderVerdictDetail(v){
+  // Reuse the calm verdict renderer (verdictHTML) — the detail view IS that
+  // same risk / one-reason / one-action / trace, fed from a verdict object.
+  lastVerdict=v;lastContent=v.content_preview||"";
+  tab="scan";scanType=(v.channel&&CH[v.channel])?v.channel:"text";renderTabs();
+  await render();                                    // ensure #result exists on the scan screen
+  const res=document.getElementById("result");
+  if(!res)return;
+  res.innerHTML=verdictHTML(v);
+  res.scrollIntoView({behavior:REDUCED?"auto":"smooth",block:"start"});
+  if(navigator.vibrate&&!REDUCED)navigator.vibrate(
+    v.risk_level==="danger"?[80,60,80,60,160]:v.risk_level==="caution"?[60,40,60]:30);
+  if(voiceAuto)speakVerdict();
+}
+/* MainActivity.deliver evaluates this DIRECTLY (it does NOT wrap the arg in
+   __fsShare); the boolean it returns is ONLY the "WebView booted" probe signal
+   and is never fed back into a fresh scan. Accepts a JSON string or an object. */
+window.__fsVerdict=function(json){
+  try{
+    const v=(typeof json==="string")?JSON.parse(json):json;
+    if(!v||typeof v!=="object")return false;
+    renderVerdictDetail(v);       // render directly — never runScan/runShared/__fsShare, no POST /api/analyze
+    return true;
+  }catch(e){return false;}
+};
 
 /* ================= boot ================= */
 async function boot(){
