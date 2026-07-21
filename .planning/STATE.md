@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 03.1 plan 06 COMPLETE — PWA verdict-detail deep-link (window.__fsVerdict, D-08) + foreground should_alert push (D-04b); NOTIF-02 PWA half (Android listener = Plan 05, the closer)
-last_updated: "2026-07-21T08:49:52.010Z"
+stopped_at: Phase 03.1 plan 05 COMPLETE — Android listener MessagingStyle delta + conversation dedup/stable-id + onNotificationRemoved clear + PendingIntent-extras deep-link to window.__fsVerdict + should_alert push gate; debug APK builds. NOTIF-02 CLOSED (Android + PWA halves delivered); on-device smoke test is the end-of-phase human gate
+last_updated: "2026-07-21T09:10:55.128Z"
 last_activity: 2026-07-21
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 27
-  completed_plans: 24
+  completed_plans: 25
   percent: 27
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 03.1 (app-ux-detection-makeover) — EXECUTING
-Plan: 03.1-06 COMPLETE (5 of 8 plans done: 01–04 + 06; 05, 07, 08 remain)
-Status: Ready to execute — next: 03.1-05 (Android listener, NOTIF-02 closer)
+Plan: 03.1-05 COMPLETE (6 of 8 plans done: 01–06; 07, 08 remain)
+Status: Ready to execute — next: 03.1-07 (call-to-claim recall pattern)
 Last activity: 2026-07-21
 
-Progress: [█████████░] 89%
+Progress: [█████████░] 93%
 
 ## Resume Here
 
@@ -42,7 +42,7 @@ Progress: [█████████░] 89%
 2. ✅ **Push** — the 42 commits (Phase 3 + 3.1 intake + gsd-sdk/pip-audit) were ALREADY pushed before this session (HANDOFF's "unpushed" note was stale); verified `HEAD == origin/master == d968752`. The cryptography commit is the only new local commit awaiting push.
 3. ⚠ **Branch-protection: add the `Detection-data drift gate (SSOT ↔ generated)` required check** — STILL OPEN, human-only (Claude can't; D-01). Confirmed 4/4 required, not 5/5.
 
-Next action (phase work): **Phase 3.1 EXECUTING — 03.1-01..04 + 06 done (CORROB-01, alert_floor, should_alert/NOTIF-01, sender/intent, PWA verdict-detail deep-link + should_alert push).** **Next: `/gsd:execute-phase 3.1` → `03.1-05` Android listener (NOTIF-02 closer), then `03.1-07` call-to-claim recall, `03.1-08` alert-feedback endpoint.** Wave map: ✅1 crypto-damper+D-15 → ✅2 alert_floor → ✅3 should_alert+spam-tag → ✅4-detection [sender/intent] → ▶ 4-client [Android listener ← next · ✅PWA verdict-detail] → 5 [recall pattern · feedback endpoint]. 7 req IDs (CORROB-01 ✅, NOTIF-01 ✅, SENDER-01 ✅, INTENT-01 ✅, NOTIF-02, RECALL-01, FEEDBACK-01). **03.1-04 shipped D-09 (trusted-sender prior, exact-domain email damper) + D-10 (demand-vs-mention generalization) — all budgets held, re-fit thresholds byte-identical.**
+Next action (phase work): **Phase 3.1 EXECUTING — 03.1-01..06 done (CORROB-01, alert_floor, should_alert/NOTIF-01, sender/intent, PWA verdict-detail deep-link + should_alert push, Android listener/NOTIF-02).** **Next: `/gsd:execute-phase 3.1` → `03.1-07` call-to-claim recall, then `03.1-08` alert-feedback endpoint.** Wave map: ✅1 crypto-damper+D-15 → ✅2 alert_floor → ✅3 should_alert+spam-tag → ✅4-detection [sender/intent] → ✅4-client [✅Android listener · ✅PWA verdict-detail] → ▶ 5 [recall pattern ← next · feedback endpoint]. 7 req IDs (CORROB-01 ✅, NOTIF-01 ✅, SENDER-01 ✅, INTENT-01 ✅, NOTIF-02 ✅, RECALL-01, FEEDBACK-01). **03.1-05 CLOSED NOTIF-02: Android listener reads the MessagingStyle delta (fallback retained), dedups per conversation with a stable notif id, clears on onNotificationRemoved, deep-links the tapped verdict via PendingIntent extras to window.__fsVerdict (no server lookup), and pushes only on server should_alert; debug APK builds. On-device smoke test = end-of-phase human gate.**
 
 - **Phase 3.1 (INSERTED)** — App UX & Detection-Context Makeover. Decisions locked: (A) alert-threshold policy = push only on danger + fitted `alert_floor` + non-spam family (spam categories never push; caution/spam logged quietly in-app; decision server-side); (B) notification fixes = warn-once-per-message dedup + stable per-conversation id + verdict-detail deep-link (content in intent); (C) first-cut big-picture = trusted-sender prior + intent(demand-vs-mention) + corroboration gate + a budget-gated "call-to-claim" recall pattern; (NEW) per-alert feedback capture → human-gated LEARN-01 queue (no auto-learn; Phase 7 automates). **C1 root-caused live:** the LinkedIn/Fireblocks email is SAFE on the full path, but the token `"crypto"` alone → DANGER 0.62 because `payment:crypto` (0.38) crosses the fitted `critical_weight` (0.37) critical floor (`orchestrator.py:65`) — a likely Phase-3 regression (0.40→0.37) the corpus couldn't catch. Corroboration gate + a crypto-mention hard-negative are the fix. **It is live in production** — sequence that plan early.
 - **Phase 4** — Compact ML Signal (CALIB-03/04): a calibrated, bounded, rule-corroborated ML head. This is where the noisy-OR score would become a probability (Platt/isotonic) — explicitly OUT of scope for Phase 3.
@@ -104,6 +104,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 03.1 P02 | ~14min | 2 tasks | 6 files |
 | Phase 03.1 P03 | ~15min | 2 tasks | 9 files |
 | Phase 03.1 P04 | 40min | 3 tasks | 9 files |
+| Phase 03.1 P05 | ~10min | 3 tasks | 5 files |
 | Phase 03.1 P06 | ~20min | 2 tasks | 2 files |
 
 ## Accumulated Context
@@ -166,6 +167,8 @@ Recent decisions affecting current work:
 - [Phase 03.1]: 03.1-04: INTENT-01 CLOSED — demand-vs-mention (D-10) GENERALIZES the 03.1-01 crypto guard from "no family at all" (top_family is None) to "no CRITICAL corroboration": a bare crypto MENTION riding a WEAK sub-critical family (subscription/newsletter naming crypto) no longer floors to danger (PROVEN old=danger vs new=safe via a subscription_trap+crypto probe), while _has_hook stays the DEMAND proxy and every CRITICAL_FAMILIES signal (>= 0.45 >= critical_weight) corroborates so critical recall is untouched BY CONSTRUCTION. Rail set stays crypto-only (a wider set regressed, per 03.1-01). Single re-fit (563→567 cases): thresholds BYTE-IDENTICAL 0.29/0.62/0.37/0.62, only corpus_sha256/corpus_n move, generated calibration.py unchanged, fit --check clean. All budgets held (EN/HE FPR 0%, crit 100% [68/15], flag 100% [206], red-team 96.4% [27/28]).
 - [Phase 03.1]: 03.1-06: NOTIF-02 PWA HALF shipped (requirement stays PENDING) — `window.__fsVerdict(json)` renders a tapped-alert's verdict-detail view DIRECTLY via `verdictHTML` (no server lookup, no `runScan/runShared/__fsShare`, no `/api/analyze` — D-08; verified the only such tokens in the body are the comment forbidding them), and the `liveVerdict` listener opens the SAME view (legacy-toast fallback for the old 5-field emit). The boolean return is the native WebView-booted probe ONLY, never fed back into a scan. NOTIF-02 in REQUIREMENTS.md is a TWO-plan requirement — its Android-listener half (MessagingStyle delta / dedup / stable id / onNotificationRemoved / PendingIntent-extras deep-link, D-05/06/07/08) is `03.1-05`, which executes NEXT and is the closer; marking NOTIF-02 complete now would be a false status (honesty gate, same as NOTIF-01/CALIB-01/02/LEARN-01 partials).
 - [Phase 03.1]: 03.1-06: the PWA foreground `Notification` is gated on the SERVER `should_alert` single source (strict `=== true`) mirroring Android (D-04b) — spam/caution/safe NEVER push and the client never re-derives policy (T-03.1-06b). Feature-detected + permission-gated; permission requested on a click GESTURE at protection-enable (`toggleLive`/`grantNotifPost`), never on load. Background Web Push/VAPID is OUT of scope (in-app log is the floor). `sw.js` CACHE → `fraudsafe-v16`. Rule 2 security: `chChip` label `esc()`-hardened so `verdictHTML` is fully escape-based for the untrusted verdict JSON (T-03.1-06a). `localScan`'s `.40` offline floor left untouched (offline-phase anti-pattern).
+- [Phase 03.1]: 03.1-05: NOTIF-02 CLOSED (Android-listener half joins Plan 06's PWA half). `MsgNotificationListener` reads the NEW message via `NotificationCompat.MessagingStyle` (last message = the delta) with the `EXTRA_BIG_TEXT`/`EXTRA_TEXT`/`EXTRA_TEXT_LINES` fallback RETAINED (Pitfall 5); `Scanner` dedups per app+conversation via `CONV_HASH<convKey,contentHash>` keyed on `sbn.getKey()` (a stale updating notification no longer re-fires), with `clearConversation` called from `onNotificationRemoved` (gated on the monitored APPS list) to drop state + cancel the warning on read (D-05/06/07). The push is gated SOLELY on server `should_alert` replacing the caution-OR-danger heuristic (D-01/D-04); `alert()` uses a STABLE `notifId = convKey.hashCode()` as both notify-id (updates in place) and PendingIntent request code (fixes the request-code-0 collision, Pitfall 6) + `putExtra("fs_verdict", ...)` with `FLAG_UPDATE_CURRENT|FLAG_IMMUTABLE` (D-08). `MainActivity.deliver()` GENERALIZED to evaluate the full JS expression (no hardcoded `__fsShare` wrapper) so the tapped verdict routes DIRECTLY to `window.__fsVerdict` with no server lookup and no double-wrap re-scan (T-03.1-05e); `FraudSafeShield.emit(JSONObject)` forwards the full verdict on `liveVerdict`. Debug APK BUILDS. No new packages, no restricted permission re-added.
+- [Phase 03.1]: 03.1-05: three auto-fixed deviations — (Rule 3) `CallScreener.java:32` was a FIFTH `Scanner.scan` caller the plan's file list omitted; the arity change broke `assembleDebug` until a stable `convKey="call|<num>"` was threaded through. (Rule 1) `safe` verdicts stay SILENT rather than emitting — the plan's literal snippet emits for all `should_alert==false`, but Plan 06's `liveVerdict` opens the detail view for any full verdict, so emitting safe would navigate the open app on every benign message; implemented push-on-should_alert / emit-live-on-non-safe / silent-on-safe. (Rule 2) `onNotificationRemoved` gated on the monitored APPS list so FraudSafe's own notif-removal isn't misread as a chat-read. NOTIF-02 closure is on CODE DELIVERY; the on-device behavioral smoke test (repeat-alert fixed, tap opens the right verdict and it stays, spam doesn't push, state clears on read) is the pending END-OF-PHASE human gate (`human_verify_mode: end-of-phase`).
 
 ### Pending Todos
 
@@ -188,6 +191,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-21T08:49:51.996Z
-Stopped at: Phase 03.1 plan 06 COMPLETE — PWA verdict-detail deep-link (window.__fsVerdict, D-08) + foreground should_alert push (D-04b); NOTIF-02 PWA half (Android listener = Plan 05, the closer)
+Last session: 2026-07-21T09:10:55.115Z
+Stopped at: Phase 03.1 plan 05 COMPLETE — Android listener MessagingStyle delta + conversation dedup/stable-id + onNotificationRemoved clear + PendingIntent-extras deep-link to window.__fsVerdict + should_alert push gate; debug APK builds. NOTIF-02 CLOSED (Android + PWA halves); on-device smoke test = end-of-phase human gate
 Resume file: None
