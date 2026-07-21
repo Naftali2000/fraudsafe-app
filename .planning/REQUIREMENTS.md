@@ -41,7 +41,7 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 - [x] **SENDER-01**: A first-cut trusted-sender prior damps content-keyword flags for known-legitimate senders/domains without ever reducing risk on a spoofable channel or un-flooring a critical signal, holding the per-language FPR budget (D-09)
 - [x] **INTENT-01**: The engine distinguishes a message demanding money/action from one merely mentioning payment (a job posting), so a payment mention alone does not alert, holding the per-language FPR budget (D-10)
 - [ ] **FEEDBACK-01**: A per-alert "give feedback" control submits a verdict correction (+ optional note) to a NEW `POST /api/alert-feedback` that enqueues into the existing LEARN-01 encrypted, PII-scrubbed, human-gated review queue as a strong-but-human-confirmed suggestion; the submit tap is the per-item consent; `adaptive.py` is never touched and no submission auto-moves a weight or the corpus (D-13, D-14)
-- [ ] **RECALL-01**: A budget-guarded structural "unsolicited prize + call-to-claim number" pattern catches the measured Mendeley smishing misses; it ships only if EN & HE FPR ≤ 4% and critical recall ≥ 95% still hold, and the newly-caught cases are added as corpus recall guards (D-12)
+- [x] **RECALL-01**: A budget-guarded structural "unsolicited prize + call-to-claim number" pattern catches the measured Mendeley smishing misses; it ships only if EN & HE FPR ≤ 4% and critical recall ≥ 95% still hold, and the newly-caught cases are added as corpus recall guards (D-12)
 
 ### URL Threat Intelligence (URL)
 
@@ -137,7 +137,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | SENDER-01 | Phase 3.1 | Complete |
 | INTENT-01 | Phase 3.1 | Complete |
 | FEEDBACK-01 | Phase 3.1 | Pending |
-| RECALL-01 | Phase 3.1 | Pending |
+| RECALL-01 | Phase 3.1 | Complete |
 | URL-01 | Phase 5 | Pending |
 | URL-02 | Phase 5 | Pending |
 | URL-03 | Phase 5 | Pending |
