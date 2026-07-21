@@ -61,6 +61,23 @@ _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 # artifacts above, so this only ever fires on genuinely non-artifact numbers.
 _LONGNUM_RE = re.compile(r"\d[\d .\-]{9,}\d")
 
+# OTP / one-time-code redaction (F4). A 4-8 digit run is too SHORT for _LONGNUM_RE
+# (min_digits=13) so a bank/2FA code — the recipient's own secret, and exactly the
+# kind of message the notification listener forwards — used to survive into the
+# review queue verbatim. We redact a short standalone code ONLY when it sits next to
+# code/OTP/verification/password wording, so scam AMOUNTS ("pay $5000"), years and
+# reference numbers elsewhere keep their scam signal for the human reviewer, and the
+# protected scam artifacts (phone / URL / wallet / handle spans) are untouched — the
+# _redact overlap guard skips any digit run inside them.
+_OTP_CTX = (r"(?:one[\s-]*time|verif\w*|passcode|pass[\s-]?word|\bpin\b|\botp\b|"
+            r"2fa|two[\s-]*factor|authenticat\w*|security\s+code|access\s+code|"
+            r"confirmation\s+code|login\s+code|\bcode\b|"
+            r"קוד|סיסמ\w*|אימות|חד[\s-]*פעמי)")
+_OTP_GAP = r"[^\d\n]{0,16}"                       # keep it local — hugs natural OTP phrasing
+_OTP_CODE = r"(?<!\d)(\d{4,8})(?!\d)"             # a standalone 4-8 digit run (group 1)
+_OTP_AFTER_CTX = re.compile(_OTP_CTX + _OTP_GAP + _OTP_CODE, re.I)    # "code is 483920"
+_OTP_BEFORE_CTX = re.compile(_OTP_CODE + _OTP_GAP + _OTP_CTX, re.I)   # "483920 is your code"
+
 
 def _protected_spans(text: str) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
@@ -98,6 +115,10 @@ def scrub_recipient_pii(content: str) -> str:
     text = _redact(text, _GREETING_RE, "[name]", group=2)
     text = _redact(text, _EMAIL_RE, "[email]")
     text = _redact(text, _LONGNUM_RE, "[number]", min_digits=13)
+    # Short OTP/2FA codes next to code/verification wording (F4). Both directions,
+    # code group only; _redact skips any run overlapping a kept scam artifact.
+    text = _redact(text, _OTP_AFTER_CTX, "[code]", group=1)
+    text = _redact(text, _OTP_BEFORE_CTX, "[code]", group=1)
     return text
 
 

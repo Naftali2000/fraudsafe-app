@@ -132,6 +132,27 @@ def check_capture_time_pii_scrub(fails: list[str]) -> None:
         fails.append("capture-time scrub left recipient PII (David Levy) in the record")
 
 
+def check_otp_scrub(fails: list[str]) -> None:
+    # F4: a short OTP/2FA code is the recipient's own secret — the notification
+    # listener forwards exactly these messages — and must be redacted from the
+    # captured body, while the scammer's phone and URL (the detection signal)
+    # survive the SAME scrub. A 6-digit code is below _LONGNUM_RE's 13-digit floor,
+    # so before F4 it leaked into the review queue verbatim.
+    store.set_training_consent("dev_otp", True)
+    review_capture.enqueue(
+        "dev_otp",
+        "Your verification code is 483920. If this wasn't you, call 08-123-4567 "
+        "or visit http://secure-bank-verify.tld to secure your account.",
+        _SUGGEST, "text", "en")
+    body = _last_for("dev_otp")["content"]
+    if "483920" in body:
+        fails.append("6-digit OTP (483920) survived the capture scrub (F4)")
+    if "08-123-4567" not in body:
+        fails.append("F4 scrub wrongly removed the scam phone number (must survive as artifact)")
+    if "http://secure-bank-verify.tld" not in body:
+        fails.append("F4 scrub wrongly removed the scam URL (must survive as artifact)")
+
+
 # ---- runner ----------------------------------------------------------------
 CHECKS = [
     ("consented capture lands as pending", check_pending_lands_in_queue),
@@ -141,6 +162,7 @@ CHECKS = [
     ("rate-limit throttles a flood", check_rate_limit),
     ("engine verdict is a suggestion only", check_suggestion_only),
     ("capture-time PII scrub", check_capture_time_pii_scrub),
+    ("OTP/short-code scrub (F4)", check_otp_scrub),
 ]
 
 
@@ -199,6 +221,12 @@ def test_suggestion_only():
 def test_capture_time_pii_scrub():
     f: list[str] = []
     check_capture_time_pii_scrub(f)
+    assert f == []
+
+
+def test_otp_scrub():
+    f: list[str] = []
+    check_otp_scrub(f)
     assert f == []
 
 
