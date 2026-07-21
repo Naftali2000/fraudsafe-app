@@ -185,6 +185,12 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), geolocation=(), payment=()",
+    # HSTS (F7): once a browser has loaded the PWA over HTTPS, pin it to HTTPS for
+    # two years so a later http:// attempt is upgraded before any request leaves —
+    # closes the initial-downgrade window for the browser (PWA) path. Ignored over
+    # plain HTTP and by the native Android client (which has no HSTS store), so it
+    # is safe to send on every response; F1's client-side default protects the app.
+    "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
     # The PWA is a single inline-scripted file; everything else is same-origin.
     "Content-Security-Policy": ("default-src 'self'; script-src 'self' 'unsafe-inline'; "
                                 "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
