@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 3 COMPLETE (8/8) — 03-08 THE FIT. tools/fit_calibration.py (stdlib; imports orchestrator.score, never reimplements fusion) re-fit the operating point over the 560-case corpus by constrained max-margin operating-point selection: caution_t 0.30→0.29 (just above the benign ceiling 0.28), critical_weight 0.40→0.37 (max-separation midpoint between the strongest benign signal 0.28 and the weakest critical signal 0.45), danger_t RETAINED 0.62 — NON-IDENTIFIABLE because every critical-family case is floored by critical_weight (>=), so the floor carries 100% of critical recall and a plateau of 136 danger_t values scores identically. fusion_scale held 1.0. Budget holds per language (EN FPR 0/238, HE 0/35; crit 67/67 & 15/15; flag 205/205; red-team 96.4%; PASS); re-fit byte-identical (drift gate clean); behavioural-diff NON-REGRESSING (2 health_insurance scams caution→danger from the floor move, 0 scams unflagged). eval_harness --split holdout REPORT mode + tests/test_calibration.py added; CI folds fit_calibration --check + test_calibration into the drift job. CALIB-01 + CALIB-05 CLOSED. Commits 15e8f0d/97269d8/37f805a. Next: Phase 3.1 (app UX makeover) or Phase 4.
-last_updated: "2026-07-21T00:00:00.000Z"
-last_activity: 2026-07-21 — plan 03-08 COMPLETE (Phase 3 finale, THE FIT). The three fusion thresholds are now genuinely fitted, versioned, drift-gated data (CALIB-01) derived from the ≥500 leakage-safe corpus (CALIB-05). caution_t 0.30→0.29, critical_weight 0.40→0.37, danger_t retained 0.62 (non-identifiable under the critical floor — a real Phase-4 signal). eval_harness PASS with the fitted values; re-fit byte-identical; behavioural-diff non-regressing (2 cases stronger, 0 regressions); fail-loud on infeasible verified. Phase 3 done 8/8.
+stopped_at: "Phase 3 COMPLETE (8/8) — plan 03-08 THE FIT. Task 1 (15e8f0d): `tools/fit_calibration.py` (stdlib, imports `orchestrator.score`, fail-loud on infeasible) re-fit `calibration.yaml` v2 over the 560-case corpus by constrained max-margin operating-point selection — caution_t 0.30→0.29, critical_weight 0.40→0.37, danger_t RETAINED 0.62 (non-identifiable under the critical floor), fusion_scale held 1.0 — with real provenance + reported holdout, recompiled `_generated/calibration.py` (MODEL_VERSION cal_v2_22d3fa9b). Task 2 (97269d8): eval_harness `--split holdout` REPORT mode + `tests/test_calibration.py` (5 checks). Task 3 (37f805a): CI drift job folds `fit_calibration --check` + `test_calibration`. eval_harness PASS with the fitted values (EN FPR 0/238, HE 0/35; crit 67/67 & 15/15; flag 205/205; red-team 96.4%); re-fit byte-identical (drift clean); behavioural-diff non-regressing (2 health_insurance scams caution→danger, 0 regressions); fail-loud on infeasible verified. Full suite green. SUMMARY written (03-08-SUMMARY.md, Self-Check PASSED). CALIB-01 + CALIB-05 CLOSED. Phase 3 fully delivered."
+last_updated: "2026-07-21T06:37:11.389Z"
+last_activity: 2026-07-21 -- Phase 03.1 execution started
 progress:
   total_phases: 11
   completed_phases: 3
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 3 COMPLETE (8/8). 03-08 THE FIT closed the phase: the three fusion thresholds are now genuinely fitted, versioned, drift-gated data (CALIB-01) derived from the 560-case leakage-safe corpus (CALIB-05). A stdlib constrained max-margin operating-point search (sharing the runtime `orchestrator.score()` seam) picked caution_t 0.29 / critical_weight 0.37 and retained danger_t 0.62; the per-language budget holds and the re-fit is byte-identical. Phase 3 (Calibration & Corpus) is fully delivered — 3 of 11 phases done. Next: Phase 3.1 (app UX & detection-context makeover, INSERTED) or Phase 4 (Compact ML Signal).
+**Current focus:** Phase 03.1 — app-ux-detection-makeover
 
 ## Current Position
 
-Phase: 3 of 11 (Calibration & Corpus) — ✅ COMPLETE (8/8)
-Plan: 8 of 8 complete (03-01..03-08 done)
-Status: Phase 3 COMPLETE. 03-08 (THE FIT) across 3 tasks. Task 1 (15e8f0d): `tools/fit_calibration.py` — stdlib constrained max-margin operating-point fit that IMPORTS `orchestrator.score()` (never reimplements the noisy-OR fusion — fit/serve-skew defense), clusters+splits leakage-safe via `campaign_split`, fails LOUD (FitError, non-zero) on an infeasible budget. Re-fit `detection-data/calibration.yaml` v2: caution_t 0.30→0.29 (just above the benign fused-score ceiling 0.28), critical_weight 0.40→0.37 (max-separation midpoint between the strongest benign signal 0.28 and the weakest critical signal 0.45; robustness 0.05→0.08), danger_t RETAINED 0.62 (non-identifiable — see decisions), fusion_scale held 1.0; real provenance (corpus_sha256, n=560, method) + reported time/novelty holdout; recompiled `_generated/calibration.py` (MODEL_VERSION cal_v1→cal_v2). Task 2 (97269d8): eval_harness `--split holdout` REPORT mode + `tests/test_calibration.py` (no-shadow, drift determinism, version stamping, fit-set budget, behavioural diff). Task 3 (37f805a): folded `fit_calibration --check` + `test_calibration` into the CI detection-data-drift job. Budget holds per language (EN FPR 0/238, HE 0/35; crit 67/67 & 15/15; flag 205/205; red-team 96.4%; PASS); drift clean; behavioural-diff non-regressing (2 health_insurance scams caution→danger, 0 regressions). CALIB-01 + CALIB-05 CLOSED.
-Last activity: 2026-07-21 — plan 03-08 COMPLETE (Phase 3 finale). eval_harness PASS with the fitted values, re-fit byte-identical, behavioural-diff non-regressing, fail-loud verified, full suite green (test_detection 78/78, test_corpus, test_calibration 5/5, test_verdict_quality, test_compiler, test_schema_contracts, check_js_artifact)
+Phase: 03.1 (app-ux-detection-makeover) — EXECUTING
+Plan: 1 of 8
+Status: Executing Phase 03.1
+Last activity: 2026-07-21 -- Phase 03.1 execution started
 
 Progress: [████████] 8 of 8 Phase-3 plans complete. Phases 1–3 fully delivered (3 of 11 phases).
 
@@ -37,11 +37,13 @@ Progress: [████████] 8 of 8 Phase-3 plans complete. Phases 1–3
 **Full session handoff: `.planning/HANDOFF.md` (rewritten 2026-07-21 — read it first).**
 
 **⚠ Immediate open items before new phase work (HANDOFF §6, priority order):**
+
 1. ✅ **`cryptography` bump 48.0.1 → 49.0.0** — DONE 2026-07-21 (quick task `260721-1m0`). `requirements.txt` + `CLAUDE.md` + `.planning/codebase/STACK.md` bumped; full suite green under 49.0.0 (eval_harness PASS, test_capture_queue Fernet-at-rest ✓, audit_deps 0 vulns, raw `pip-audit -r requirements.txt` clean; abi3 wheel installs on local 3.14). **Pushed (14e4dc4); CI GREEN on Python 3.12 (run 29783414944, 39s).** Fully closed.
 2. ✅ **Push** — the 42 commits (Phase 3 + 3.1 intake + gsd-sdk/pip-audit) were ALREADY pushed before this session (HANDOFF's "unpushed" note was stale); verified `HEAD == origin/master == d968752`. The cryptography commit is the only new local commit awaiting push.
 3. ⚠ **Branch-protection: add the `Detection-data drift gate (SSOT ↔ generated)` required check** — STILL OPEN, human-only (Claude can't; D-01). Confirmed 4/4 required, not 5/5.
 
 Next action (phase work): **Phase 3.1 PLANNED (2026-07-21)** — full GSD flow done (research → plan → plan-checker revision loop, VERIFICATION PASSED). **8 plans in 5 waves** in `.planning/phases/03.1-app-ux-detection-makeover/` (`03.1-01`…`03.1-08`). **Next: `/gsd:execute-phase 3.1`** — Wave 1 (`03.1-01`) ships the live crypto-FP fix first. Wave map: 1 crypto-damper+D-15 → 2 alert_floor → 3 should_alert+spam-tag → 4 [sender/intent · Android listener · PWA] parallel → 5 [recall pattern · feedback endpoint] parallel. 7 new req IDs (CORROB-01, NOTIF-01/02, SENDER-01, INTENT-01, RECALL-01, FEEDBACK-01). Plan-checker caught + fixed a real deep-link blocker (MainActivity.deliver double-wrap) before execution.
+
 - **Phase 3.1 (INSERTED)** — App UX & Detection-Context Makeover. Decisions locked: (A) alert-threshold policy = push only on danger + fitted `alert_floor` + non-spam family (spam categories never push; caution/spam logged quietly in-app; decision server-side); (B) notification fixes = warn-once-per-message dedup + stable per-conversation id + verdict-detail deep-link (content in intent); (C) first-cut big-picture = trusted-sender prior + intent(demand-vs-mention) + corroboration gate + a budget-gated "call-to-claim" recall pattern; (NEW) per-alert feedback capture → human-gated LEARN-01 queue (no auto-learn; Phase 7 automates). **C1 root-caused live:** the LinkedIn/Fireblocks email is SAFE on the full path, but the token `"crypto"` alone → DANGER 0.62 because `payment:crypto` (0.38) crosses the fitted `critical_weight` (0.37) critical floor (`orchestrator.py:65`) — a likely Phase-3 regression (0.40→0.37) the corpus couldn't catch. Corroboration gate + a crypto-mention hard-negative are the fix. **It is live in production** — sequence that plan early.
 - **Phase 4** — Compact ML Signal (CALIB-03/04): a calibrated, bounded, rule-corroborated ML head. This is where the noisy-OR score would become a probability (Platt/isotonic) — explicitly OUT of scope for Phase 3.
 
