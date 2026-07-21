@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 03.1 plan 08 COMPLETE — a NEW adaptive-free POST /api/alert-feedback enqueues a per-alert verdict correction (+ optional note) into the LEARN-01 encrypted, PII-scrubbed, human-gated review queue as a strong-but-human-confirmed suggestion; the submit tap IS the per-item consent (D-14), so it captures even with the standing consent toggle off (DoS cap + PII scrub + human-gate all kept). suggest_readonly snapshots+restores the adaptive model (state + on-disk adaptive_model.json) around the orchestrator suggestion, neutralizing analyze()'s observe() self-learning back-door so the feedback path writes NO adaptive state — proven byte-identical THROUGH the real endpoint in test_alert_feedback. FEEDBACK-01 CLOSED; Phase 3.1 COMPLETE (8/8 plans, 7/7 requirements). Next: Phase 4 (Compact ML Signal) needs planning. Remaining 3.1 gate: end-of-phase interactive human smoke test.
-last_updated: "2026-07-21T10:20:00.000Z"
+stopped_at: Phase 03.1 plan 08 COMPLETE — a NEW adaptive-free POST /api/alert-feedback enqueues a per-alert verdict correction (+ optional note) into the LEARN-01 encrypted, PII-scrubbed, human-gated review queue as a strong-but-human-confirmed suggestion; the submit tap IS the per-item consent (D-14), so it captures even with the standing consent toggle off (DoS cap + PII scrub + human-gate all kept). suggest_readonly snapshots+restores the adaptive model (state + on-disk adaptive_model.json) around the orchestrator suggestion, neutralizing analyze()'s observe() self-learning back-door so the feedback path writes NO adaptive state — proven byte-identical THROUGH the real endpoint in test_alert_feedback. FEEDBACK-01 CLOSED; Phase 3.1 COMPLETE (8/8 plans, 7/7 requirements). Next: Phase 4 (Compact ML Signal) needs planning. Remaining 3.1 gate: end-of-phase interactive human smoke test. Code-review --fix cycle complete: 9/10 findings fixed (CR-01 adaptive-race eliminated via observe=False; HI-02 note PII-scrubbed; ME-01..05 + LO-01/02), all gates green (eval PASS, detection 95/95, drift clean, Android compiles); HI-01 DEFERRED as a product decision — retagging lottery_prize off class:spam would push benign prize/marketing to danger interrupts (needs pattern-split + corpus evidence, not a review fix).
+last_updated: "2026-07-21T11:05:00.000Z"
 last_activity: 2026-07-21
 progress:
   total_phases: 11
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 
 Phase: 03.1 (app-ux-detection-makeover) — COMPLETE (8/8 plans, 7/7 requirements)
 Plan: 03.1-08 COMPLETE (all plans done: 01–08). FEEDBACK-01 CLOSED — the phase closer.
-Status: Phase 3.1 code-complete — next: Phase 4 (Compact ML Signal) needs planning. Remaining 3.1 gate: the end-of-phase interactive human smoke test (human_verify_mode: end-of-phase)
+Status: Phase 3.1 code-complete + verified (12/12 automated truths) + code-review --fix applied (9/10 findings fixed, all gates green). Two OPEN items before the phase is fully signed off: (1) end-of-phase on-device human smoke test — 9 items in 03.1-HUMAN-UAT.md (human_verify_mode: end-of-phase); (2) HI-01 product decision — should lottery_prize keep class:spam (mutes should_alert) or be split into a fraud variant that alerts? See 03.1-REVIEW.md. Then: Phase 4 (Compact ML Signal) planning. NOTE: 41 commits local on master, not pushed.
 Last activity: 2026-07-21
 
 Progress: [██████████] 100%
