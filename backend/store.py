@@ -289,9 +289,22 @@ def family_view(device_id: str) -> dict | None:
 
     threats = []
     if is_head:
+        # ME-05: align the guardian "threats" feed with add_log()'s should_alert
+        # gate. A spam-tagged family (lottery_prize / premium_rate_smishing /
+        # prize_spin) is still DETECTED (its danger/caution risk_level is unchanged)
+        # but must never surface in the guardian's view — the same "the guardian is
+        # never seeing spam" intent the alerts queue already enforces. This feed stays
+        # intentionally BROADER than alerts (it still shows non-spam cautions, not just
+        # interrupt-worthy dangers); it just no longer leaks spam. fam_class comes from
+        # the same compiled SSOT the orchestrator reads; the import is lazy because
+        # store is imported before the detection package (avoids an import cycle).
+        from .detection._generated.taxonomy import FAMILY_BY_ID
         for e in log:
             v = e["verdict"]
-            if e.get("device_id") in member_ids and v["risk_level"] in ("danger", "caution"):
+            fam_class = (FAMILY_BY_ID.get(v.get("fraud_family")) or {}).get("class", "fraud")
+            if (e.get("device_id") in member_ids
+                    and v["risk_level"] in ("danger", "caution")
+                    and fam_class != "spam"):
                 threats.append({"member": names.get(e.get("device_id"), "?"),
                                 "risk": v["risk_level"], "channel": v["channel"],
                                 "family": v.get("fraud_family_name") or v.get("tactic") or "",
