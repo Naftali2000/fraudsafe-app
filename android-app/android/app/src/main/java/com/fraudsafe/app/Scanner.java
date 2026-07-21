@@ -37,6 +37,10 @@ import java.util.concurrent.Executors;
 final class Scanner {
 
     private static final String CH_ID = "fraudsafe_live";
+    // LO-01: a conversation's notification is identified by its STABLE string TAG
+    // (convKey), with this fixed numeric id — so two conversations can never collide
+    // on a single 32-bit hashCode notification slot and replace each other's warning.
+    private static final int NOTIF_ID = 1;
     private static final ExecutorService POOL = Executors.newFixedThreadPool(2);
     // D-05 dedup: one warning per app+conversation+content. A single updating/summary
     // notification (e.g. Telegram) keeps re-posting the SAME unread text — skip it when
@@ -103,7 +107,7 @@ final class Scanner {
         if (convKey == null) return;
         CONV_HASH.remove(convKey);
         try {
-            NotificationManagerCompat.from(ctx).cancel(convKey.hashCode());
+            NotificationManagerCompat.from(ctx).cancel(convKey, NOTIF_ID);   // LO-01: cancel by the same string tag
         } catch (Exception ignored) { }
     }
 
@@ -183,20 +187,26 @@ final class Scanner {
                 + (appLabel != null && !appLabel.isEmpty() ? " in " + appLabel : "");
         String bodyText = explain + (action != null && !action.isEmpty() ? "\n\n➤ " + action : "");
 
-        // D-06: a STABLE id per conversation so the warning updates in place (no
-        // stacking), and clearConversation() can cancel exactly this one on read.
-        int notifId = convKey.hashCode();
+        // LO-01 / D-06: the warning is keyed by the STABLE conversation string (convKey
+        // as the notification tag, see notify() below) with the fixed NOTIF_ID, so it
+        // still updates in place and clearConversation() cancels exactly this one —
+        // without collapsing the whole identity into one 32-bit convKey.hashCode() where
+        // two colliding conversations would silently overwrite each other's still-unread
+        // warning.
 
         // D-08: the FULL verdict rides in the intent extras with a UNIQUE request code
-        // (notifId) — fixing the request-code-0 collision (Pitfall 6) where every tap
-        // resolved to the latest extras. MainActivity hands it to window.__fsVerdict,
-        // which renders THAT verdict with no server lookup (on-device privacy).
+        // (reqCode) — fixing the request-code-0 collision (Pitfall 6) where every tap
+        // resolved to the latest extras. A hashCode collision on reqCode only mixes up
+        // tap extras (the full verdict is ALSO in the notification), never the visible
+        // warning. MainActivity hands the extra to window.__fsVerdict, which renders THAT
+        // verdict with no server lookup (on-device privacy).
+        int reqCode = convKey.hashCode();
         Intent open = new Intent(ctx, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         if (verdict != null) open.putExtra("fs_verdict", verdict.toString());
         int flags = PendingIntent.FLAG_UPDATE_CURRENT
                 | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-        PendingIntent pi = PendingIntent.getActivity(ctx, notifId, open, flags);
+        PendingIntent pi = PendingIntent.getActivity(ctx, reqCode, open, flags);
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CH_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
@@ -210,7 +220,7 @@ final class Scanner {
                 .setContentIntent(pi);
 
         try {
-            NotificationManagerCompat.from(ctx).notify(notifId, b.build());   // stable id → updates in place
+            NotificationManagerCompat.from(ctx).notify(convKey, NOTIF_ID, b.build());   // stable string tag → updates in place
         } catch (SecurityException ignored) { /* POST_NOTIFICATIONS not granted yet */ }
     }
 
