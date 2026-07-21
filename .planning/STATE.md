@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 03.1 plan 01 COMPLETE (CORROB-01) — live crypto FP fixed
-last_updated: "2026-07-21T07:05:41.191Z"
+stopped_at: Phase 03.1 plan 02 COMPLETE (NOTIF-01 partial) — alert_floor fitted, bounded, drift-gated
+last_updated: "2026-07-21T07:24:00.000Z"
 last_activity: 2026-07-21
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 27
-  completed_plans: 20
+  completed_plans: 21
   percent: 27
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 03.1 (app-ux-detection-makeover) — EXECUTING
-Plan: 2 of 8
-Status: Ready to execute
+Plan: 3 of 8
+Status: Ready to execute (03.1-02 alert_floor COMPLETE; next 03.1-03 should_alert + spam tag)
 Last activity: 2026-07-21
 
-Progress: [███████░░░] 74%
+Progress: [████████░░] 78%
 
 ## Resume Here
 
@@ -42,7 +42,7 @@ Progress: [███████░░░] 74%
 2. ✅ **Push** — the 42 commits (Phase 3 + 3.1 intake + gsd-sdk/pip-audit) were ALREADY pushed before this session (HANDOFF's "unpushed" note was stale); verified `HEAD == origin/master == d968752`. The cryptography commit is the only new local commit awaiting push.
 3. ⚠ **Branch-protection: add the `Detection-data drift gate (SSOT ↔ generated)` required check** — STILL OPEN, human-only (Claude can't; D-01). Confirmed 4/4 required, not 5/5.
 
-Next action (phase work): **Phase 3.1 PLANNED (2026-07-21)** — full GSD flow done (research → plan → plan-checker revision loop, VERIFICATION PASSED). **8 plans in 5 waves** in `.planning/phases/03.1-app-ux-detection-makeover/` (`03.1-01`…`03.1-08`). **Next: `/gsd:execute-phase 3.1`** — Wave 1 (`03.1-01`) ships the live crypto-FP fix first. Wave map: 1 crypto-damper+D-15 → 2 alert_floor → 3 should_alert+spam-tag → 4 [sender/intent · Android listener · PWA] parallel → 5 [recall pattern · feedback endpoint] parallel. 7 new req IDs (CORROB-01, NOTIF-01/02, SENDER-01, INTENT-01, RECALL-01, FEEDBACK-01). Plan-checker caught + fixed a real deep-link blocker (MainActivity.deliver double-wrap) before execution.
+Next action (phase work): **Phase 3.1 EXECUTING — Waves 1-2 done (03.1-01 CORROB-01 + 03.1-02 alert_floor).** **Next: `/gsd:execute-phase 3.1` → Wave 3 = `03.1-03`** (server `should_alert` output + spam-family tag; single-source alert policy — consumes `CALIBRATION['alert_floor']` shipped by 03.1-02). Wave map: ✅1 crypto-damper+D-15 → ✅2 alert_floor → **3 should_alert+spam-tag** → 4 [sender/intent · Android listener · PWA] parallel → 5 [recall pattern · feedback endpoint] parallel. 7 req IDs (CORROB-01 ✅, NOTIF-01 partial [alert_floor half done, should_alert = 03.1-03], NOTIF-02, SENDER-01, INTENT-01, RECALL-01, FEEDBACK-01). Plan-checker caught + fixed a real deep-link blocker (MainActivity.deliver double-wrap) before execution.
 
 - **Phase 3.1 (INSERTED)** — App UX & Detection-Context Makeover. Decisions locked: (A) alert-threshold policy = push only on danger + fitted `alert_floor` + non-spam family (spam categories never push; caution/spam logged quietly in-app; decision server-side); (B) notification fixes = warn-once-per-message dedup + stable per-conversation id + verdict-detail deep-link (content in intent); (C) first-cut big-picture = trusted-sender prior + intent(demand-vs-mention) + corroboration gate + a budget-gated "call-to-claim" recall pattern; (NEW) per-alert feedback capture → human-gated LEARN-01 queue (no auto-learn; Phase 7 automates). **C1 root-caused live:** the LinkedIn/Fireblocks email is SAFE on the full path, but the token `"crypto"` alone → DANGER 0.62 because `payment:crypto` (0.38) crosses the fitted `critical_weight` (0.37) critical floor (`orchestrator.py:65`) — a likely Phase-3 regression (0.40→0.37) the corpus couldn't catch. Corroboration gate + a crypto-mention hard-negative are the fix. **It is live in production** — sequence that plan early.
 - **Phase 4** — Compact ML Signal (CALIB-03/04): a calibrated, bounded, rule-corroborated ML head. This is where the noisy-OR score would become a probability (Platt/isotonic) — explicitly OUT of scope for Phase 3.
@@ -101,6 +101,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 3 P07 | ~55min | 3 tasks (1 human) | 5 files |
 | Phase 3 P08 | ~1.5h | 3 tasks | 6 files |
 | Phase 03.1 P01 | ~35min | 2 tasks | 4 files |
+| Phase 03.1 P02 | ~14min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -155,6 +156,7 @@ Recent decisions affecting current work:
 - [Phase 3]: 03-08: DETERMINISM for the drift gate — the fit runs `analyze()` over `all_cases()` with a fresh `FRAUDSAFE_DATA_DIR` + popped API key (adaptive starts empty, exactly as eval_harness runs), sorts every collection, rounds thresholds, uses round-trip repr floats, LF endings, and an AUTHORED `fit_date` constant (never a runtime timestamp). Re-running emits a byte-identical `calibration.yaml` (`--check`). CI folds `fit_calibration --check` (corpus→yaml) + `test_calibration` into the existing detection-data-drift job, closing the chain corpus→yaml→_generated/calibration.py; the four required status checks are unchanged.
 - [Phase 03.1]: 03.1-01: the live crypto FP fix is a MEASURED narrowing of the D-11 damper to crypto-only. The RESEARCH six-rail bare-mention set regressed eval_harness (2 flag + 2 red-team misses) — the sub-0.37 rails (wire/p2p_app/prepaid/bank_details) never caused the danger-floor FP so dropping them only lost caution-level recall, and a lone gift_card is scam-prone (buy Google Play cards, send codes). crypto is the one topic word that appears benignly (crypto-firm job posts, Fireblocks/Base), so it is the only rail whose lone appearance is a false alarm. Narrowing was explicitly sanctioned by the plan; the budget was never loosened.
 - [Phase 03.1]: 03.1-01: the damper guard fires only when top_family is None, which STRUCTURALLY cannot touch a critical-family case (every critical scam matches a family -> top_family set; STATE 03-08 min critical signal 0.45 is a family signal, not a rail), so critical recall is untouched by construction and proven 100% EN+HE. The corroboration floor is read from CALIBRATION['critical_weight'] not hard-coded, so a future re-fit moves it in lockstep. Re-fit on the grown 563-case corpus left thresholds unchanged (0.29/0.62/0.37 — the 3 D-15 benigns score 0.0); only corpus_sha256/corpus_n changed and generated calibration.py is byte-identical.
+- [Phase 03.1]: 03.1-02: **alert_floor (D-02) is NON-IDENTIFIABLE at this corpus and RETAINED = danger_t (0.62), exactly like danger_t** — every DANGER verdict is floored to confidence >= danger_t (orchestrator.py:141-143), so any alert_floor <= danger_t keeps 100% of the 82 critical-family dangers (67 EN + 15 HE) above the alert line; _report_alert_floor_plateau proves a 31-value feasible plateau in (0.3055, 0.62]. The fit operates on the RAW fused confidence via score() (never the post-floor value), exempts CRITICAL_FAMILIES, and the bound alert_floor <= danger_t is MEASURED from data (min serve-time crit-danger conf = danger_t), not asserted — _select_alert_floor raises FitError if a critical danger would fall below the line (T-03.1-02a). The spam tag (Plan 03) is the operative suppressor this milestone; alert_floor becomes a live trim once Phase-4 makes non-critical danger separation identifiable. CAL_VERSION 2->3, MODEL_VERSION cal_v2_22d3fa9b->cal_v3_d473b041; schema additionalProperties:false forces alert_floor to be declared; eval_harness byte-identical (additive — orchestrator does not read it yet). NOTIF-01 stays PENDING (partial): alert_floor half only, should_alert compute + spam tag is 03.1-03 (honesty gate, same as CALIB-01/02/LEARN-01).
 
 ### Pending Todos
 
@@ -177,6 +179,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-21T07:02:53.627Z
-Stopped at: Phase 03.1 plan 01 COMPLETE (CORROB-01) — live crypto FP fixed
+Last session: 2026-07-21T07:24:00.000Z
+Stopped at: Phase 03.1 plan 02 COMPLETE (NOTIF-01 partial) — alert_floor fitted, bounded (<= danger_t), drift-gated; next 03.1-03 should_alert
 Resume file: None
