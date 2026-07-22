@@ -154,7 +154,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 **Plans**: 7 plans
 
-  - [ ] 05-01-PLAN.md — SSOT foundation: fitted feed/RDAP calibration params + shared_hosts/high_trust_allowlist DATA lists [URL-03, URL-04]
+  - [x] 05-01-PLAN.md — SSOT foundation: fitted feed/RDAP calibration params + shared_hosts/high_trust_allowlist DATA lists [URL-03, URL-04] (foundation only — URL-03/04 consumed in 05-04/05-06/05-07)
   - [ ] 05-02-PLAN.md — Ed25519 signed-bundle machinery (sign/verify-before-swap/downgrade-refusal) + FEEDS singleton + keygen CLI [URL-02]
   - [ ] 05-03-PLAN.md — Per-feed license summaries in NOTICE + machine-checked license gate [URL-05]
   - [ ] 05-04-PLAN.md — feed_intel: sub-critical, freshness-decayed, capped/allowlisted feed-hit signal read from the in-memory cache (never-block) [URL-02, URL-03]
@@ -246,7 +246,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 2. Comprehensive Single-Source Fraud Knowledge Engine | 9/9 | Complete | 2026-07-20 |
 | 3. Calibration & Corpus | 8/8 | Complete | 2026-07-21 |
 | 4. Compact ML Signal | 6/6 | Complete   | 2026-07-22 |
-| 5. URL Threat Intelligence | 0/7 | Not started | - |
+| 5. URL Threat Intelligence | 1/7 | In Progress|  |
 | 6. LLM Tier Hardening | 0/TBD | Not started | - |
 | 7. Learning Loop & Community Feed | 0/TBD | Not started | - |
 | 8. Postgres Backend & Multi-User Isolation | 0/TBD | Not started | - |

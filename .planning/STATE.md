@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 5 context gathered — 4 decisions locked (D-01..08); ready to plan
-last_updated: "2026-07-22T14:50:40.717Z"
-last_activity: 2026-07-22 -- Phase 05 planning complete
+stopped_at: 05-01 complete — feed/RDAP calibration params + host DATA lists (SSOT foundation); next 05-02
+last_updated: "2026-07-22T15:40:00.000Z"
+last_activity: 2026-07-22 -- 05-01 complete (feed/RDAP SSOT foundation)
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 40
-  completed_plans: 33
+  completed_plans: 34
   percent: 45
 ---
 
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 5 — url threat intelligence
+**Current focus:** Phase 05 — url-threat-intelligence
 
 ## Current Position
 
-Phase: 5
-Plan: Not started
-Status: Ready to execute
-Last activity: 2026-07-22 -- Phase 05 planning complete
+Phase: 05 (url-threat-intelligence) — EXECUTING
+Plan: 2 of 7 (05-01 COMPLETE)
+Status: Executing Phase 05
+Last activity: 2026-07-22 -- 05-01 complete (feed/RDAP SSOT foundation)
 
-Progress: [██████████] Phase 4 COMPLETE — next: Phase 5 (URL Threat Intelligence)
+Progress: [█████░░░░░] Phase 5 IN PROGRESS — 05-01 done (1/7); next: 05-02 (Ed25519 signed-bundle machinery)
 
 ## Resume Here
 
@@ -120,6 +120,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 03.1 P07 | ~45min | 2 tasks | 4 files |
 | Phase 03.1 P08 | ~35min | 3 tasks | 6 files |
 | Phase 4 P01 | ~75min | 3 tasks (1 pre-approved checkpoint) | 8 files |
+| Phase 5 P01 | ~14min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -188,6 +189,10 @@ Recent decisions affecting current work:
 - [Phase 4]: 04-01: transformers 5.5.4 + optimum 2.2.0 were FORCED by the fail-closed CVE gate, not chosen freely. optimum 1.x's `onnxruntime` extra caps `transformers<4.54`, and EVERY transformers release in that window carries HIGH/CRITICAL advisories (fixed only in >=5.3.0/5.5.0 per OSV) — so no CVE-clean pin exists under optimum 1.x. optimum 2.2.0 drops that cap, and 5.5.4 is the EARLIEST transformers clearing every HIGH/CRITICAL/UNKNOWN. All 9 new pins verified 0-advisory on OSV (onnxruntime 1.27.0, onnxruntime-extensions 0.15.2, sentence-transformers 5.6.0, torch 2.13.0, transformers 5.5.4, scikit-learn 1.7.2, skl2onnx 1.20.0, onnxconverter-common 1.16.0, optimum[onnxruntime] 2.2.0).
 - [Phase 4]: 04-01: the dependency-audit gate audits BOTH tiers fail-closed via a two-invocation `_run_pip_audit` — requirements.txt with FULL transitive resolution (no coverage regression on the live path) + requirements-train.txt with `--no-deps` (the ==-pinned heavy stack covered against OSV WITHOUT installing torch or dragging its transitive CUDA tree into the merge gate, so a transitive UNKNOWN in a build-only dep can't block every merge). Deviation from the plan's single-invocation argv, justified: the literal form would false-block by co-resolving torch's tree. LIVE local audit can't build onnxruntime-extensions/torch wheels on this Win/3.14 box (platform limit, same lineage as the prior audit_deps local-env note — CI Linux 3.12 runs it for real); CVE-cleanliness proven locally via OSV through the real gate logic (`--from-json` exit 0).
 - [Phase 4]: 04-01: ml_cap/ml_weight bootstrap 0.0 = ZERO behaviour change (byte-equal, mirroring 03-01 — no fused ML until Plan 04). `fit_calibration.py` stays the SINGLE renderer: `run_fit` reads the committed ml values THROUGH (default 0.0 when absent) with an override seam (`ml_cap_override`/`ml_weight_override`) Plan 04 injects the fitted values through, so `--check` stays byte-exact and there is no second renderer. MODEL_VERSION rolled cal_v3_d473b041->cal_v4_8d6a5ef9 (version int + new fitted keys); RULESET_VERSION unchanged (taxonomy untouched). ml_weight bound widened to [0,8] (it is a SLOPE, w=min(ml_cap, ml_weight*p), may exceed 1); ml_cap stays [0,1] and < critical_weight (CALIB-04). CALIB-03 stays PENDING (honesty gate — this is the deps+SSOT foundation only; the classifier+fusion is 04-03..05, the fit is 04-04).
+- [Phase 05]: 05-01: the six Phase-5 feed/rdap params (feed_weight, feed_half_life_days, feed_max_age_days, feed_sharedhost_cap, rdap_weight, rdap_young_days) are AUTHORED PRINCIPLED BOUNDS, not corpus-fit and not read-through like ml_cap/ml_weight — the static corpus has no live-cache membership to fit against (RESEARCH Pitfall 4: a fit over all_cases() with 0 feed hits is vacuous), so they are set exactly as danger_t/alert_floor were RETAINED: by the design bound (feed_weight 0.33 / rdap_weight 0.25 < critical_weight 0.37, so a feed hit or young-domain age can never DANGER alone — URL-03/04) plus the freshness half-life (hl 10d, max 60d, sharedhost cap 0.5, young ≤ 30d). Because they are deterministic module constants, a fresh fit is BYTE-IDENTICAL (drift clean). Honesty: METHOD + comments say "additivity-verified only (empty-cache eval byte-identical), NOT corpus-budget-verified under live feed hits" — an unqualified "budget-verified" would overclaim. CAL_VERSION 5→6; MODEL_VERSION cal_v5_a94a629b→cal_v6_bf49c431; only the six keys + version + method + MODEL_VERSION moved (caution_t/danger_t/critical_weight/corpus_sha256 unchanged).
+- [Phase 05]: 05-01: shared_hosts (29 shortener/CDN/shared-host domains, seeded verbatim from url_intel.SHORTENERS) + high_trust_allowlist (10 major entity-owned domains) ship as DATA in indicators.yaml (never Python literals) so they reach the on-device JS engine too (D-07/DATA-05). _build_host_lists mirrors _build_brands (dup-reject via CompileError, lowercase, authored-order-preserved) and emits SHARED_HOSTS/HIGH_TRUST_ALLOWLIST to Python + JS + parity.json. Unlike brands, ORDER IS NOT BEHAVIOR here (a membership test, not a first-match-wins loop) — preserved only for a clean artifact diff. RULESET_VERSION rolled rs_cfa43515b170→rs_6e844ed5c852 (parity gained the two lists — the plan's expected + correct churn); MODEL_VERSION unchanged (calibration.yaml untouched by Task 2); eval_harness BYTE-IDENTICAL (the lists are not yet consumed).
+- [Phase 05]: 05-01: emit_calibration in compile_detection.py had to be extended to pass the six new fitted keys through to _generated/calibration.py (Rule 3 — the plan's Task-1 file list omitted compile_detection.py, but the acceptance-criteria import `C['feed_weight']` cannot be satisfied without it). Hard-access `fitted["feed_weight"]` mirrors ml_cap/ml_weight and is fail-loud-consistent: the schema `required` (validated before emit) guarantees presence, so a missing key fails the compile with a clear schema error rather than a KeyError. compile_detection.py is in the plan frontmatter's files_modified, so this is inside the plan's overall file set.
+- [Phase 05]: 05-01: URL-03 and URL-04 left PENDING (foundation half only) — this plan adds the calibration params + host lists as versioned, schema-validated, drift-gated SSOT DATA, but NOTHING CONSUMES them yet (eval byte-identical). URL-03's feed-hit signal is 05-04 (feed_intel) + 05-07 (integration); URL-04's young-domain signal is 05-06 (rdap_intel) + 05-07. Marking either complete now would be a false status (honesty gate — same as CALIB-01/02, LEARN-01, NOTIF-01/02 partials). The downstream feed layer imports these from _generated/calibration.py and asserts feed_weight < critical_weight at import.
 
 ### Pending Todos
 
@@ -210,6 +215,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-22T11:48:47.655Z
-Stopped at: Phase 5 context gathered — 4 decisions locked (D-01..08); ready to plan
-Resume file: .planning/phases/05-url-threat-intelligence/05-CONTEXT.md
+Last session: 2026-07-22T15:40:00.000Z
+Stopped at: 05-01 complete — feed/RDAP calibration params (v6, drift clean) + shared_hosts/high_trust_allowlist DATA lists (reach the JS engine). URL-03/04 stay PENDING (foundation only; consumed in 05-04/05-06/05-07). Next: 05-02 (Ed25519 signed-bundle machinery).
+Resume file: .planning/phases/05-url-threat-intelligence/05-02-PLAN.md
