@@ -74,3 +74,84 @@ the ground-truth label, and no synthetic or model-derived row is admitted. Every
 committed case carries an allowlisted `provenance` (`dataset:mendeley`,
 `dataset:uci`, `curated`, ...); no case is ever tagged with an engine-derived
 label. See tests/corpus.py (ALLOWED_PROVENANCE) and tools/ingest_dataset.py.
+
+
+URL Threat-Intelligence Feed Licenses (Phase 5, URL-05)
+=======================================================
+
+Phase 5 adds a live URL threat-intelligence layer (URL-01..05). Under the same
+for-profit licensing discipline that dropped SpamShield + Nazario above (D-08),
+FraudSafe BUNDLES only a feed whose license clearly permits caching AND
+redistribution, and every INTEGRATED feed carries the documented license summary
+below (URL-05). The machine-check tests/test_feed_licenses.py fails the build if
+an integrated feed's summary is missing or missing its cache / redistribution /
+attribution terms. Terms below are cited from
+.planning/phases/05-url-threat-intelligence/05-RESEARCH.md §Licensing Analysis.
+
+<!-- FEED-LICENSE:URLhaus:START -->
+URLhaus (abuse.ch)
+------------------
+   Source:        https://urlhaus.abuse.ch/  (API: https://urlhaus.abuse.ch/api/)
+   Data license:  CC0 1.0 (public-domain dedication). The URL blocklist DATA is
+                  CC0, which places no copyright restriction on reuse.
+   Redistribution: PERMITTED — because the data is CC0 it is redistributable, so
+                  URLhaus URL hashes are BUNDLED into FraudSafe's Ed25519-signed
+                  local cache. Consumers read FraudSafe's signed bundle and never
+                  fetch abuse.ch directly.
+   Fetch / auth:  abuse.ch now mandates a free Auth-Key for the fetch endpoints
+                  (env var URLHAUS_AUTH_KEY); for commercial/for-profit fetch
+                  volume access "may require a paid subscription". Confirming that
+                  FraudSafe's server-side fetch volume qualifies for the free
+                  fair-use tier is an OPS follow-up — it does NOT affect the CC0
+                  redistribution right the bundle relies on.
+   Attribution:   URL threat data courtesy of abuse.ch / URLhaus
+                  (https://urlhaus.abuse.ch/).
+<!-- FEED-LICENSE:URLhaus:END -->
+
+<!-- FEED-LICENSE:Google Web Risk:START -->
+Google Web Risk (Update API)
+----------------------------
+   Source:        https://cloud.google.com/web-risk  (Update API: threatLists.computeDiff)
+   Data license:  Google-owned threat data, governed by the Google Cloud terms of
+                  service. It is NOT openly licensed.
+   Redistribution: NOT redistributed. Google's data is never copied into
+                  FraudSafe's redistributable bundle. Web Risk is integrated only
+                  as an opt-in cached LIVE-QUERY signal: the background job keeps a
+                  LOCAL hash-prefix database via the Update API and the verdict path
+                  matches locally. This is the D-01 "integrate but do NOT bundle"
+                  role, via the commercial-safe provider.
+   Commercial:    The Web Risk Update API is free and unlimited and is licensed for
+                  COMMERCIAL use — the for-profit-safe replacement for Google Safe
+                  Browsing. It requires an opt-in Google Cloud API key; when the key
+                  is absent or over quota the signal degrades gracefully (no Web Risk
+                  contribution) and never blocks a verdict (D-02).
+   Attribution:   Web Risk data provided by Google; used under and with attribution
+                  per the Google Cloud / Web Risk terms of service.
+<!-- FEED-LICENSE:Google Web Risk:END -->
+
+Dropped / swapped on for-profit licensing grounds (D-08)
+--------------------------------------------------------
+The same for-profit gate that dropped SpamShield + Nazario above re-shaped the
+Phase-5 feed set. Two feeds named in early planning are deliberately NOT integrated
+(they appear here only, never as an integrated feed above):
+
+ - OpenPhish (community feed) — DROPPED. Its Terms of Use forbid BOTH commercial
+   use ("not to use any part of the Services for any commercial purposes without
+   the prior written consent of OpenPhish") AND redistribution ("not to license,
+   sell, rent, lease, transfer, assign, distribute, display, disclose, create
+   derivative works or otherwise make all or any portion of the information ...
+   available to any third party"). FraudSafe is a for-profit product, so OpenPhish
+   fails the D-08 gate on both counts — the same class as SpamShield/Nazario.
+   URL-01's ">=2 obtainable feeds" is still met by URLhaus + Google Web Risk.
+
+ - Google Safe Browsing (v5) — SWAPPED to Google Web Risk. "The Safe Browsing API
+   is for non-commercial use only", so it is non-compliant for a for-profit
+   product. Google Web Risk is the drop-in COMMERCIAL equivalent (Update API, free
+   and unlimited, with a local hash-prefix DB) and is the integrated Google signal
+   documented above; Safe Browsing itself is NOT integrated.
+
+Sources: urlhaus.abuse.ch/api/ (URLhaus CC0 data + Auth-Key), cloud.google.com/web-risk
+(Web Risk Update API, free + commercial), developers.google.com/safe-browsing/reference
+(Safe Browsing "for non-commercial use only"), openphish.com/terms (OpenPhish
+community Terms of Use). Full per-feed analysis: 05-RESEARCH.md §Licensing Analysis
+(URL-05, D-08).
