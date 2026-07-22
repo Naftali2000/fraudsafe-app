@@ -10,6 +10,7 @@ through the consent-based family endpoints.
 """
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 import time
@@ -45,7 +46,7 @@ from .schema import (
     FamilyCreateRequest, FamilyJoinRequest, FamilyBlockRequest, AlertActionRequest,
 )
 from .detection import orchestrator, review_capture
-from . import store, security
+from . import store, security, redis_client
 from .feeds import FEEDS, bundle as feed_bundle, refresh as feed_refresh
 
 app = FastAPI(title="FraudSafe", version="3.0.0")
@@ -447,6 +448,47 @@ def coverage(request: Request):
     from .detection.adaptive import MODEL as ADAPTIVE
     return {"engine": engine.coverage(), "learning": ADAPTIVE.stats(),
             "campaigns": ADAPTIVE.active_campaigns()}
+
+
+# ---- admin ops metrics (LLM tier cost + escalation rate, D-07/LLM-04) -----------
+@app.get("/api/metrics")
+def metrics(request: Request, x_metrics_token: str | None = Header(None)):
+    """Cumulative LLM cost + escalation-rate from the Redis counters — HONEST or nothing.
+
+    Rate-limited per IP exactly like /api/coverage, then ADMIN-GATED: spend + traffic
+    economics are sensitive, so it is guarded by a constant-time compare against
+    FRAUDSAFE_METRICS_TOKEN. An UNSET token OR a mismatch both return 404 — hiding the
+    endpoint's very existence from the public (fail closed), rather than a 401 that would
+    confirm it is there. Honest by construction (the D-07 honesty gate, mirroring
+    health()'s honest-unknown age_hours): when the metrics store is down — get_redis()
+    None or a read that raises — it returns available:false with a reason, NEVER a
+    fabricated 0. Numerator/denominator are the metrics:escalated / metrics:analyzed
+    counters the governor + orchestrator keep; escalation_rate is 0.0 until any traffic."""
+    ip = request.client.host if request.client else "anon"
+    if not security.LIMITER.allow("metrics:" + ip):
+        raise HTTPException(status_code=429, detail="Too many requests — slow down.")
+    # Fail closed on an unset token (endpoint effectively invisible until an operator sets
+    # it) AND on any mismatch; hmac.compare_digest is constant-time (reuses the
+    # security.token_matches idiom). 404, not 401 — do not confirm the endpoint exists.
+    admin = os.environ.get("FRAUDSAFE_METRICS_TOKEN")
+    if not admin or not hmac.compare_digest(x_metrics_token or "", admin):
+        raise HTTPException(status_code=404, detail="Not found.")
+    r = redis_client.get_redis()
+    if r is None:
+        # Honest "unknown" — the metrics store is unconfigured/unreachable. Never a fake 0.
+        return {"available": False, "reason": "metrics store unavailable"}
+    try:
+        analyzed = int(r.get("metrics:analyzed") or 0)
+        escalated = int(r.get("metrics:escalated") or 0)
+        cost = float(r.get("metrics:cost_usd") or 0.0)
+    except Exception:
+        # A read error is also an honest unavailable — never fabricate counters.
+        return {"available": False, "reason": "metrics store unavailable"}
+    return {"available": True,
+            "analyzed": analyzed,
+            "escalated": escalated,
+            "escalation_rate": round(escalated / analyzed, 4) if analyzed else 0.0,
+            "cost_usd_cumulative": round(cost, 4)}
 
 
 # ---- signed threat-feed bundle (served same-origin for verify-before-swap, D-03) ----
