@@ -24,3 +24,23 @@ services:
         sync: false           # optional cloud AI key — set in the Render dashboard
       - key: FRAUDSAFE_CLOUD_AI
         value: "0"            # privacy: cloud AI OFF by default; set to "1" to opt in (needs the key)
+      # ---- Phase 6 LLM-tier governance (opt-in-off by default; needs FRAUDSAFE_CLOUD_AI=1 + key) ----
+      - key: REDIS_URL
+        fromService:
+          name: fraudsafe-kv
+          property: connectionString   # internal redis://red-xxxx:6379, injected on blueprint deploy (D-01)
+      - key: FRAUDSAFE_METRICS_TOKEN
+        generateValue: true   # gates the admin GET /api/metrics (Plan 06-05); unset -> endpoint 404s
+      - key: FRAUDSAFE_LLM_DAILY_CAP
+        value: "50"           # D-02 per-device daily LLM-call cap; tune here without a redeploy
+
+  # Render Key Value (Redis-compatible, Valkey 8) — the request cache + per-device budget + cost/
+  # escalation metrics store (LLM-01/LLM-02). FREE tier = 25MB with NO persistence: the budget/metrics
+  # counters self-heal via TTL + UTC-date keys, a deliberate accepted tradeoff (06-RESEARCH Pitfall 5).
+  # When REDIS_URL is unreachable or unset the app fails CLOSED to the offline verdict, never blocking
+  # the live path (D-01/D-08); cloud AI stays OFF by default regardless.
+  - name: fraudsafe-kv
+    type: keyvalue                 # Render's managed Redis/Valkey (deprecated blueprint alias: redis)
+    plan: free                     # small free cache tier (25MB, no persistence)
+    maxmemoryPolicy: allkeys-lru   # cache-oriented; budget/metrics keys carry TTLs (Pitfall 5)
+    ipAllowList: []                # REQUIRED key; empty = internal-only (same-region), no public exposure (V9)
