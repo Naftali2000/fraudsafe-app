@@ -81,11 +81,11 @@ if hasattr(sys.stdout, "reconfigure"):                          # UTF-8 console 
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 import numpy as np                                             # noqa: E402
-import onnx                                                    # noqa: E402
-from onnx import TensorProto, helper as H, numpy_helper as NH  # noqa: E402
-from onnx import compose                                       # noqa: E402
 import onnxruntime as ort                                      # noqa: E402
-from onnxruntime_extensions import gen_processing_models, get_library_path  # noqa: E402
+from onnxruntime_extensions import get_library_path            # noqa: E402  runtime custom-op lib
+# onnx / gen_processing_models / skl2onnx / transformers / sklearn are BUILD-ONLY and imported
+# LAZILY inside the build functions, so `--check` (inference + cap-fit) runs on the LEAN deps
+# (onnxruntime + onnxruntime-extensions + the SSOT tooling) without the heavy train stack.
 
 from backend.detection.engine import ENGINE_MAX_CONTENT        # noqa: E402  the shared truncation
 from tools.campaign_split import campaigns, split, DEFAULT_SEED  # noqa: E402  leakage-safe split
@@ -144,6 +144,9 @@ def build_embedder_graph(model_dir: Path) -> onnx.ModelProto:
     runtime serves -- the structural fit/serve-skew guard (only the "query: " prefix + 4,000-char
     truncation stay as shared Python constants, applied identically at train and serve).
     """
+    import onnx
+    from onnx import TensorProto, helper as H, numpy_helper as NH, compose
+    from onnxruntime_extensions import gen_processing_models
     spm = model_dir / "sentencepiece.bpe.model"
     embed_path = model_dir / "onnx" / "model_qint8_avx512_vnni.onnx"   # MIT int8/avx512-vnni
 
@@ -332,6 +335,8 @@ def head_to_onnx(head) -> onnx.ModelProto:
 
 def fold_head(embedder: onnx.ModelProto, head_onnx: onnx.ModelProto) -> onnx.ModelProto:
     """Merge the calibrated head onto the embedder graph -> the bundled text -> P(scam) artifact."""
+    import onnx
+    from onnx import compose
     head_onnx.ir_version = embedder.ir_version
     emb_out = embedder.graph.output[0].name       # pl_emb
     final = compose.merge_models(embedder, head_onnx, io_map=[(emb_out, "emb")], prefix2="hd_")
@@ -415,12 +420,256 @@ def tfidf_holdout_scores(data: dict) -> np.ndarray:
     return pipe.predict_proba(hold_texts)[:, 1]
 
 
+# ---- Plan 04-04: fit the bounded ml_cap/ml_weight fusion contribution -------
+# ml_cap is the max FUSED weight the ml:scam_prob signal may contribute; ml_weight is the
+# P(scam)->contribution slope. Representation (an ONSET HINGE, not a bare linear slope):
+#     w = min(ml_cap, ml_weight * max(0, p - ML_ONSET))          ml_weight = ml_cap / (1 - ML_ONSET)
+# so the model contributes NOTHING until it is highly confident (p > ML_ONSET) and reaches the
+# full cap at p = 1. WHY the onset is load-bearing (empirically necessary, not decoration): the
+# fitted caution_t sits right at the benign fused-score ceiling (fit_calibration's finding — zero
+# headroom), so a BARE linear slope w = ml_weight*p contributes to benign that already sit near
+# that ceiling and noisy-OR tips ~6% of EN holdout benign over caution -> the FPR budget is
+# breached at EVERY cap and NO cap is feasible. The onset gates the signal to the high-P region
+# (>0.85) where NO benign hard-negative in the leakage-safe holdout scores, so the additive
+# signal cannot flip a near-ceiling benign, while confident scams still reach the cap. ML_ONSET
+# is a shared code constant (like PREFIX / MAX_CHARS) that ml_signal.py applies byte-identically
+# at serve; the one FITTED degree of freedom is ml_cap (largest cap holding both invariants).
+ML_ONSET = 0.85       # P(scam) below which the model contributes 0 (above the benign holdout ceiling)
+CAP_STEP = 0.005      # cap-grid resolution over [caution_t, critical_weight)
+import hashlib        # noqa: E402
+
+
+def _ml_weight(cap: float) -> float:
+    """The slope that makes p=1 reach the cap through the onset hinge: cap / (1 - ML_ONSET)."""
+    return round(cap / (1.0 - ML_ONSET), 4)
+
+
+def _ml_fused_weight(p: float, cap: float, ml_weight: float) -> float:
+    """The bounded fused weight for a P(scam): the onset hinge, clipped to [0, cap]. This IS the
+    formula ml_signal.py applies at serve (shared, so train and serve cannot skew)."""
+    return min(cap, max(0.0, ml_weight * (p - ML_ONSET)))
+
+
+def _reset_engine_state() -> None:
+    """Reset the in-process adaptive/conversation singletons to a PRISTINE state so a subsequent
+    analyze() pass fits from an empty engine -- the determinism fit_calibration relies on. analyze()
+    TEACHES the adaptive layer (adaptive.evaluate mutates MODEL; verified: a 2nd pass shifts ~100/589
+    scores), so without this reset the cap-fit pass would pollute the threshold re-fit and caution_t
+    would drift (0.29 -> 0.445). A fresh FRAUDSAFE_DATA_DIR guarantees AdaptiveModel loads empty
+    (no persisted file), and rebinding orchestrator's module globals makes analyze() use the new
+    singletons (Python resolves globals at call time)."""
+    import backend.detection.adaptive as adaptive
+    import backend.detection.conversation as conversation
+    import backend.detection.orchestrator as orch
+    # adaptive._DATA_DIR / _MODEL_FILE are captured at IMPORT time (adaptive.py:36-37), and
+    # analyze() PERSISTS the learned model there once enough promotions accumulate -- so a bare
+    # AdaptiveModel() would reload that polluted file. Rebind the module paths to a fresh empty
+    # dir FIRST, then reinstantiate: _load() finds no file -> a truly empty model.
+    d = Path(tempfile.mkdtemp(prefix="fraudsafe-train-ml-"))
+    os.environ["FRAUDSAFE_DATA_DIR"] = str(d)
+    adaptive._DATA_DIR = d
+    adaptive._MODEL_FILE = d / "adaptive_model.json"
+    orch.ADAPTIVE = adaptive.AdaptiveModel()
+    orch.CONVO = conversation.ConversationTracker()
+
+
+def _folded_session(model_path: Path) -> ort.InferenceSession:
+    so = ort.SessionOptions()
+    so.register_custom_ops_library(get_library_path())
+    so.intra_op_num_threads = 1
+    return ort.InferenceSession(str(model_path), sess_options=so, providers=["CPUExecutionProvider"])
+
+
+def _scam_prob_one(session: ort.InferenceSession, text: str) -> float:
+    s = PREFIX + (text or "")[:MAX_CHARS]
+    return float(session.run(None, {"text": np.array([s])})[-1][0][1])
+
+
+def _cap_rows(model_path: Path) -> tuple[list, dict]:
+    """Per corpus case: rule signals + fused conf-without (via the SHARED orchestrator seam,
+    never re-derived) + P(scam) from the COMMITTED artifact (onnxruntime-only, no heavy stack).
+    Returns (rows, CALIBRATION). Deterministic: analyze() runs offline on a fresh data dir and
+    onnxruntime inference is deterministic on CPU -- so the cap re-fit is byte-stable for --check."""
+    from backend.detection._generated.calibration import CALIBRATION
+
+    _reset_engine_state()                       # pristine adaptive layer -> deterministic conf_without
+    import backend.detection.orchestrator as orch
+    from backend.schema import AnalyzeRequest
+    analyze, score = orch.analyze, orch.score
+
+    cases = list(all_cases())
+    campaign_ids = campaigns(cases)
+    sp = split(cases, campaign_ids, seed=SEED)
+    holdout = set(sp["time_holdout"]) | set(sp["novelty_holdout"])
+    sess = _folded_session(model_path)
+
+    rows = []
+    for i, c in enumerate(cases):
+        v = analyze(AnalyzeRequest(channel=c["channel"], content=c["text"], sender=c["sender"]))
+        conf0, crit0 = score(v.signals)
+        rows.append({
+            "lang": c["lang"] if c["lang"] in ("en", "he") else "en",
+            "label": c["label"],
+            "signals": list(v.signals),
+            "conf_without": conf0,
+            "crit_rule": crit0,                 # any RULE signal >= critical_weight
+            "p": _scam_prob_one(sess, c["text"]),
+            "in_holdout": i in holdout,
+        })
+    return rows, CALIBRATION
+
+
+def _cap_feasible(rows: list, cap: float, cal: dict) -> tuple[bool, dict]:
+    """A cap is feasible iff (a) EN & HE benign FPR <= 4% on the leakage-safe holdout AND (b) ZERO
+    model-alone-DANGER across the full corpus. Both are computed through orchestrator.score() with
+    the candidate ml:scam_prob Signal appended (fit/serve-skew defense). model-alone-DANGER = a case
+    whose verdict is DANGER via ml only: no rule >= critical_weight AND conf-with >= danger_t while
+    conf-without < danger_t (removing ml drops it below DANGER)."""
+    from backend.schema import Signal
+    from backend.detection.orchestrator import score
+    ml_weight = _ml_weight(cap)
+    danger_t, caution_t = cal["danger_t"], cal["caution_t"]
+    benign_flagged = {"en": 0, "he": 0}
+    benign_n = {"en": 0, "he": 0}
+    model_alone = 0
+    for r in rows:
+        w = _ml_fused_weight(r["p"], cap, ml_weight)
+        conf_with, _crit_with = score(r["signals"] + [Signal(detector="ml:scam_prob", weight=w,
+                                                             text_en="", text_he="")])
+        danger_with = r["crit_rule"] or conf_with >= danger_t
+        if not r["crit_rule"] and danger_with and r["conf_without"] < danger_t:
+            model_alone += 1                    # ml alone tipped it into DANGER (CALIB-04 violation)
+        if r["label"] == "benign":
+            benign_n[r["lang"]] += 1
+            if conf_with >= caution_t or r["crit_rule"]:   # flagged (caution or danger) on the holdout
+                if r["in_holdout"]:
+                    benign_flagged[r["lang"]] += 1
+    # only holdout benign count toward the per-language FPR (the leakage-safe budget)
+    hold_benign = {lang: sum(1 for r in rows if r["label"] == "benign" and r["lang"] == lang
+                             and r["in_holdout"]) for lang in ("en", "he")}
+    fpr = {lang: (benign_flagged[lang] / hold_benign[lang]) if hold_benign[lang] else 0.0
+           for lang in ("en", "he")}
+    ok = (fpr["en"] <= EQUAL_FPR and fpr["he"] <= EQUAL_FPR and model_alone == 0)
+    return ok, {"fpr_en": fpr["en"], "fpr_he": fpr["he"], "model_alone_danger": model_alone,
+                "hold_benign_en": hold_benign["en"], "hold_benign_he": hold_benign["he"]}
+
+
+def fit_cap(model_path: Path, verbose: bool = False) -> dict:
+    """Fit ml_cap = the LARGEST cap in [caution_t, critical_weight) holding BOTH the per-language
+    holdout FPR budget AND zero model-alone-DANGER; ml_weight = ml_cap / P_FULL. Fail closed
+    (FitError) if no cap holds both invariants -- neither is ever loosened (fix the corpus/model)."""
+    rows, cal = _cap_rows(model_path)
+    lo, hi = cal["caution_t"], cal["critical_weight"]
+    # candidate caps: caution_t .. just below critical_weight (strictly < the DANGER floor)
+    caps = []
+    c = round(lo, 4)
+    while c < hi - 1e-9:
+        caps.append(round(c, 4))
+        c += CAP_STEP
+    feasible = []
+    for cap in caps:
+        ok, diag = _cap_feasible(rows, cap, cal)
+        if verbose:
+            print(f"  cap={cap:.4f} fpr_en={diag['fpr_en']:.3f} fpr_he={diag['fpr_he']:.3f} "
+                  f"model_alone={diag['model_alone_danger']} -> {'OK' if ok else 'x'}")
+        if ok:
+            feasible.append((cap, diag))
+    if not feasible:
+        raise FitError(
+            "INFEASIBLE: no ml_cap in [caution_t, critical_weight) holds EN & HE holdout FPR <= 4% "
+            "AND zero model-alone-DANGER. The FPR budget and the CALIB-04 DANGER bound are hard "
+            "constraints and are NEVER loosened -- fix the corpus/model (audit the benign "
+            "hard-negatives or the P(scam) calibration), then re-fit.")
+    ml_cap, diag = max(feasible, key=lambda t: t[0])     # LARGEST feasible cap (most recall headroom)
+    ml_weight = _ml_weight(ml_cap)
+    assert ml_cap < cal["critical_weight"], "ml_cap must stay below the critical floor (CALIB-04)"
+    return {"ml_cap": round(ml_cap, 4), "ml_weight": ml_weight, "ml_onset": ML_ONSET,
+            "critical_weight": cal["critical_weight"], "caution_t": cal["caution_t"],
+            "danger_t": cal["danger_t"], "n_feasible_caps": len(feasible), **diag}
+
+
+def _render_calibration(ml_cap: float, ml_weight: float, model_sha256: str) -> str:
+    """Render calibration.yaml THROUGH fit_calibration's SINGLE renderer (the Plan-01 override
+    seam) -- no second writer, so a fresh `fit_calibration.py --check` stays byte-identical."""
+    import tools.fit_calibration as fc
+    _reset_engine_state()                       # run_fit re-fits thresholds via analyze(); it MUST
+    text, _report = fc.run_fit(ml_cap_override=ml_cap,   # start pristine (as standalone does) or
+                               ml_weight_override=ml_weight,  # caution_t drifts off the committed value
+                               model_sha256_override=model_sha256)
+    return text
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def emit_and_compile(model_path: Path, verbose: bool = True) -> dict:
+    """Fit the cap -> inject ml_cap/ml_weight/model_sha256 through fit_calibration's renderer ->
+    write calibration.yaml -> recompile _generated/calibration.py (MODEL_VERSION auto-rolls)."""
+    import tools.fit_calibration as fc
+    import tools.compile_detection as compile_detection
+    cap = fit_cap(model_path, verbose=verbose)
+    sha = _sha256(model_path)
+    text = _render_calibration(cap["ml_cap"], cap["ml_weight"], sha)
+    fc.CAL_YAML.write_bytes(text.encode("utf-8"))
+    if verbose:
+        print(f"fitted ml_cap={cap['ml_cap']} ml_weight={cap['ml_weight']} "
+              f"(< critical_weight {cap['critical_weight']}); model_sha256={sha[:12]}...")
+        print(f"  wrote {fc.CAL_YAML.relative_to(ROOT)}; recompiling generated artifact...")
+    rc = compile_detection.main([])
+    if rc != 0:
+        raise FitError(f"compile_detection failed (rc={rc}) after emitting the fitted ml_cap.")
+    return {**cap, "model_sha256": sha}
+
+
+def check() -> int:
+    """--check: re-fit the DETERMINISTIC cap against the COMMITTED .onnx + corpus, re-render
+    calibration.yaml through fit_calibration's renderer, byte-compare; and hash-verify the .onnx
+    against provenance.model_sha256. Writes nothing. Returns 1 on any drift (mirrors
+    fit_calibration.py --check). Runs on the LEAN deps (onnxruntime + SSOT tooling), never the
+    heavy train stack -- it does inference, not training."""
+    import tools.fit_calibration as fc
+    if not MODEL_OUT.exists():
+        print(f"DRIFT: bundled artifact missing: {MODEL_OUT} (git-LFS not pulled?)", file=sys.stderr)
+        return 1
+    sha = _sha256(MODEL_OUT)
+    committed = yaml_safe_provenance_sha()
+    if committed != sha:
+        print("DRIFT: backend/detection/_models/ml_signal.int8.onnx sha256 != "
+              "provenance.model_sha256 (swapped/corrupt binary, or LFS pointer not resolved).",
+              file=sys.stderr)
+        print(f"  committed={committed}  actual={sha}", file=sys.stderr)
+        return 1
+    cap = fit_cap(MODEL_OUT)
+    rendered = _render_calibration(cap["ml_cap"], cap["ml_weight"], sha).encode("utf-8")
+    current = fc.CAL_YAML.read_bytes() if fc.CAL_YAML.exists() else b""
+    if current != rendered:
+        print("DRIFT: a fresh compact-ML cap fit does not match the committed calibration.yaml.",
+              file=sys.stderr)
+        print("Re-run `py tools/train_ml_signal.py` and commit the result.", file=sys.stderr)
+        return 1
+    print(f"compact-ML cap fit is byte-identical to a fresh fit and the .onnx hash matches "
+          f"(drift clean). ml_cap={cap['ml_cap']} < critical_weight={cap['critical_weight']}.")
+    return 0
+
+
+def yaml_safe_provenance_sha() -> str | None:
+    import tools.fit_calibration as fc
+    import yaml as _yaml
+    try:
+        doc = _yaml.safe_load(fc.CAL_YAML.read_text(encoding="utf-8")) or {}
+        return (doc.get("provenance", {}) or {}).get("model_sha256")
+    except (OSError, ValueError):
+        return None
+
+
 # ---- driver ----------------------------------------------------------------
 
 def build(verbose: bool = True) -> dict:
     """Assemble data -> build int8 embedder graph -> embed (train==serve) -> fit head -> fold ->
     write the bundled artifact -> compute metrics -> FAIL CLOSED on the calibration/ablation budget
     -> write train_metrics.json. Returns the metrics dict."""
+    import onnx
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
     MODEL_OUT.parent.mkdir(parents=True, exist_ok=True)
 
@@ -516,6 +765,12 @@ def build(verbose: bool = True) -> dict:
     _write_metrics(metrics)
     if verbose:
         print(f"wrote {METRICS_OUT.relative_to(ROOT)}")
+
+    # Plan 04-04: fit the bounded ml_cap/ml_weight against THIS committed artifact + emit through
+    # fit_calibration's single renderer + recompile (MODEL_VERSION auto-rolls). Fail-closed inside.
+    cap = emit_and_compile(MODEL_OUT, verbose=verbose)
+    metrics["ml_cap"] = cap["ml_cap"]
+    metrics["ml_weight"] = cap["ml_weight"]
     return metrics
 
 
@@ -527,13 +782,20 @@ def _write_metrics(metrics: dict) -> None:
 
 
 def main(argv: list[str]) -> int:
-    argparse.ArgumentParser(
+    parser = argparse.ArgumentParser(
         description="Build the compact-ML scam classifier artifact + train-time honesty metrics "
-                    "(Plan 04-03).").parse_args(argv)
+                    "(04-03) and fit + drift-gate the bounded ml_cap/ml_weight (04-04).")
+    parser.add_argument("--check", action="store_true",
+                        help="re-fit the DETERMINISTIC cap against the COMMITTED .onnx + corpus, "
+                             "byte-compare calibration.yaml, and hash-verify the binary; writes "
+                             "nothing, non-zero exit on drift (lean deps: onnxruntime + SSOT tooling)")
+    args = parser.parse_args(argv)
     try:
+        if args.check:
+            return check()
         build()
     except FitError as exc:
-        print("\ncompact-ML build FAILED -- the honesty budget was NOT loosened.\n", file=sys.stderr)
+        print("\ncompact-ML build FAILED -- the honesty/fit budget was NOT loosened.\n", file=sys.stderr)
         print(str(exc), file=sys.stderr)
         return 2
     return 0

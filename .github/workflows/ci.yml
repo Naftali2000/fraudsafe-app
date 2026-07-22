@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          lfs: true   # pull the bundled compact-ML .onnx (git-LFS) so the fused engine is exercised
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -35,6 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          lfs: true   # pull the bundled compact-ML .onnx (git-LFS) so the fused ml is measured
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -89,6 +93,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          lfs: true   # pull the bundled compact-ML .onnx (git-LFS) for the hash-verify + cap re-fit
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -139,6 +145,18 @@ jobs:
         run: |
           python tools/fit_calibration.py --check
           git diff --exit-code -- detection-data/calibration.yaml
+
+      # Phase-4 compact-ML gate — folded in here (extend the drift job, don't add a new one).
+      # train_ml_signal.py --check runs INFERENCE, not training, so it needs only the lean runtime
+      # deps already installed above (onnxruntime + onnxruntime-extensions from requirements.txt) +
+      # the SSOT tooling — NEVER the heavy train stack (torch/sklearn/transformers). It closes the
+      # chain corpus -> committed .onnx -> ml_cap/ml_weight -> _generated/calibration.py: (a) it
+      # hash-verifies the LFS-pulled ml_signal.int8.onnx against provenance.model_sha256 (a swapped
+      # or LFS-unresolved binary is a red build), and (b) it re-fits the DETERMINISTIC bounded cap
+      # against that committed .onnx + corpus and byte-compares calibration.yaml through the SAME
+      # renderer fit_calibration uses, so a hand-edited cap or an un-re-fit corpus change fails too.
+      - name: Re-fit the compact-ML cap + hash-verify the bundled .onnx (drift gate)
+        run: python tools/train_ml_signal.py --check
 
       - name: Calibration gate tests (no-shadow, versions, fit-set budget, behavioural diff)
         run: python tests/test_calibration.py

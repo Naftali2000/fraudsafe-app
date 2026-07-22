@@ -106,7 +106,8 @@ LANGS = ("en", "he")
 # ---- fit configuration (fixed for reproducibility) ------------------------
 SEED = DEFAULT_SEED         # 20260720 — the leakage-safe split's fold seed
 FIT_DATE = "2026-07-21"     # authored constant, NOT a runtime timestamp (Pitfall 2)
-CAL_VERSION = 4             # bump on every re-fit -> feeds MODEL_VERSION (D-09); v4 adds ml_cap/ml_weight
+CAL_VERSION = 5             # bump on every re-fit -> feeds MODEL_VERSION (D-09); v5 = Plan-04 fitted
+                            # ml_cap/ml_weight (replacing the v4 bootstrap 0.0) + provenance.model_sha256
 PRECISION = 4              # thresholds rounded to this many decimals (byte-stability)
 
 # danger_t is NON-IDENTIFIABLE under the critical-weight floor (see module docstring):
@@ -519,7 +520,12 @@ def emit_yaml(sel: dict, sha: str, corpus_n: int, hold: dict) -> str:
         f"  seed: {SEED}\n"
         f"  method: \"{METHOD}\"\n"
         f"  fit_date: \"{FIT_DATE}\"\n"
-        "\n"
+        # model_sha256 (Phase 4, v5+, OPTIONAL) hash-pins the bundled compact-ML .onnx to this
+        # calibration. Fixed position (after fit_date); OMITTED when absent so the pre-Plan-04
+        # bootstrap file round-trips byte-identically. The int8 export is not bit-reproducible, so
+        # the binary is drift-gated by HASH (train_ml_signal.py --check), not by re-training in CI.
+        + (f"  model_sha256: \"{sel['model_sha256']}\"\n" if sel.get("model_sha256") else "")
+        + "\n"
         "# INTERNAL ONLY — never user-facing (D-12). Measured on the reserved time+novelty\n"
         "# holdout (REPORTED, not gated — per-family recall at n=560 is too coarse to gate).\n"
         "holdout_metrics:\n"
@@ -530,31 +536,35 @@ def emit_yaml(sel: dict, sha: str, corpus_n: int, hold: dict) -> str:
 
 # ---- driver ----------------------------------------------------------------
 
-def _read_committed_ml() -> tuple[float, float]:
-    """Read the committed fitted ml_cap/ml_weight from calibration.yaml (the SSOT), or
-    (0.0, 0.0) when the file or the keys are absent — the bootstrap-safe read that keeps a
-    fresh `--check` byte-identical (the renderer passes the committed values straight
-    through). The Plan-04 trainer overrides this via run_fit(ml_cap_override=..., ...) to
-    inject the FITTED values through the SAME renderer — one renderer, one version."""
+def _read_committed_ml() -> tuple[float, float, str | None]:
+    """Read the committed fitted ml_cap/ml_weight + provenance.model_sha256 from calibration.yaml
+    (the SSOT), or (0.0, 0.0, None) when the file or the keys are absent — the bootstrap-safe read
+    that keeps a fresh `--check` byte-identical (the renderer passes the committed values straight
+    through). The Plan-04 trainer overrides these via run_fit(ml_cap_override=..., ...,
+    model_sha256_override=...) to inject the FITTED values through the SAME renderer — one
+    renderer, one version."""
     try:
         doc = yaml.safe_load(CAL_YAML.read_text(encoding="utf-8")) or {}
         fitted = doc.get("fitted", {}) or {}
-        return float(fitted.get("ml_cap", 0.0)), float(fitted.get("ml_weight", 0.0))
+        prov = doc.get("provenance", {}) or {}
+        return (float(fitted.get("ml_cap", 0.0)), float(fitted.get("ml_weight", 0.0)),
+                prov.get("model_sha256"))
     except (OSError, ValueError, yaml.YAMLError):
-        return 0.0, 0.0
+        return 0.0, 0.0, None
 
 
 def run_fit(ml_cap_override: float | None = None,
-            ml_weight_override: float | None = None) -> tuple[str, dict]:
+            ml_weight_override: float | None = None,
+            model_sha256_override: str | None = None) -> tuple[str, dict]:
     """Score -> cluster -> split -> grid -> select -> render. Returns (yaml_text, report)
     WITHOUT writing anything (so --check can compare in memory). Raises FitError if
     infeasible.
 
-    ml_cap_override / ml_weight_override (Phase 4): when None (the default — what `--check`
-    and the bootstrap use) the compact-ML cap/slope are READ THROUGH from the committed
-    calibration.yaml (0.0 when absent), so a fresh fit is byte-identical. The Plan-04
-    trainer passes the FITTED values here so the SAME renderer emits them — no second
-    renderer, no duplicated fitted block."""
+    ml_cap_override / ml_weight_override / model_sha256_override (Phase 4): when None (the default
+    — what `--check` and the bootstrap use) the compact-ML cap/slope + the artifact hash are READ
+    THROUGH from the committed calibration.yaml (0.0 / omitted when absent), so a fresh fit is
+    byte-identical. The Plan-04 trainer passes the FITTED values here so the SAME renderer emits
+    them — no second renderer, no duplicated fitted block."""
     cases = list(all_cases())
     rows = _scored_rows(cases)
 
@@ -575,11 +585,12 @@ def run_fit(ml_cap_override: float | None = None,
     # ml_cap/ml_weight (Phase 4 compact-ML signal): read-through from the committed SSOT
     # (default 0.0 = no fused ML, the byte-equal bootstrap) unless the Plan-04 trainer
     # injects the fitted values via the override params. Rendered through this SAME emitter.
-    committed_cap, committed_weight = _read_committed_ml()
+    committed_cap, committed_weight, committed_sha = _read_committed_ml()
     sel["ml_cap"] = round(
         float(committed_cap if ml_cap_override is None else ml_cap_override), PRECISION)
     sel["ml_weight"] = round(
         float(committed_weight if ml_weight_override is None else ml_weight_override), PRECISION)
+    sel["model_sha256"] = committed_sha if model_sha256_override is None else model_sha256_override
 
     sha = corpus_sha256(cases)
     hold = holdout_metrics(rows, holdout_idx, sel["caution_t"], sel["danger_t"], sel["critical_weight"])
