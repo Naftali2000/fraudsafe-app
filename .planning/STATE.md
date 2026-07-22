@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 06-01 — redis/purgatory pinned post-checkpoint (runtime-tier audit clean)
-last_updated: "2026-07-22T21:25:26.905Z"
-last_activity: 2026-07-23 -- 06-01 complete (redis + purgatory pinned)
+stopped_at: "Completed 06-02-PLAN.md — LLM call seam hardened in llm_intent.py (Anthropic client timeout=3.0/max_retries=0, usage-returning _raw_call, breaker-hooked + usage-exposing adjudicate). Next: 06-03."
+last_updated: "2026-07-22T21:45:52Z"
+last_activity: 2026-07-22 -- 06-02 complete (LLM call seam hardened)
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 45
-  completed_plans: 41
+  completed_plans: 42
   percent: 55
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 06 (llm-tier-hardening) — EXECUTING
-Plan: 2 of 5
-Status: Ready to execute 06-02
-Last activity: 2026-07-23 -- 06-01 complete (redis + purgatory pinned post-checkpoint)
+Plan: 3 of 5
+Status: Ready to execute 06-03
+Last activity: 2026-07-22 -- 06-02 complete (LLM call seam hardened)
 
-Progress: [██████░░░░] 55% (6/11 phases) — Phases 1-5 COMPLETE (40 plans, full suite green). Phase 6 (LLM Tier Hardening) EXECUTING: 06-01 done — redis==8.0.1 + purgatory==3.0.1 pinned in the runtime tier after the human-approved package-legitimacy checkpoint, runtime-tier pip-audit clean (1/5 plans). [NOTE: the gsd-sdk state.update-progress bar reports a plan-based 41/45=91%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 55%.]
+Progress: [██████░░░░] 55% (6/11 phases) — Phases 1-5 COMPLETE (40 plans). Phase 6 (LLM Tier Hardening) EXECUTING: 06-01 (redis+purgatory pinned) + 06-02 (LLM call seam hardened) done, 2/5 plans. [NOTE: the gsd-sdk update-progress bar reports a plan-based 42/45≈93%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 55%.]
 
 ## Resume Here
 
@@ -210,6 +210,8 @@ Recent decisions affecting current work:
 - [Phase 6]: 06-01: redis==8.0.1 (D-01 Redis store) + purgatory==3.0.1 (D-05 circuit breaker) pinned in the RUNTIME tier of requirements.txt ONLY after the human-approved Task-1 blocking package-legitimacy checkpoint (never auto-approved — gate=blocking-human, the Phase-5 whodap precedent verbatim): slopcheck scan --pkg pypi redis/purgatory -> [OK] (no SLOP/SUS), pip-audit -> no known vulnerabilities, both pure-Python py3-none-any wheels (no native build / no postinstall script), 0 OSV advisories (2026-07-22). redis governs backend/redis_client.py (request cache / per-device budget / metrics — LLM-01/02/04); purgatory governs backend/detection/llm_governor.py SYNC circuit breaker (LLM-03/D-05). Optional extras (redis's hiredis/PyJWT/otel; purgatory's redis shared-state backend) deliberately NOT requested, so the net-new audit surface is exactly these two pure-Python packages.
 - [Phase 6]: 06-01: LLM-01/LLM-03 left PENDING (honesty gate, same lineage as 05-06 whodap/URL-04) — 06-01 pins the dependency SUBSTRATE only; nothing imports redis/purgatory at serve time yet. LLM-01 (Redis request cache) closes in 06-03 (fail-fast get_redis + Render Key Value wiring) + 06-04 (governance wrapper); LLM-03 (circuit breaker) closes in 06-04; request-path wiring is 06-05. Marking either complete now would be a false status; REQUIREMENTS.md keeps both Phase 6 | Pending.
 - [Phase 6]: 06-01: audit_deps.py exits 1 LOCALLY only on the PRE-EXISTING Phase-4 train-tier onnxruntime-extensions==0.15.2 (no py3.14 Windows wheel — STATE 04-01/05-06 platform limit), NOT redis/purgatory: the runtime tier is CLEAN (py -m pip_audit -r requirements.txt -> No known vulnerabilities found, EXIT 0). Out of scope per the SCOPE BOUNDARY (train tier + gate both untouched); CI Linux 3.12 resolves the train tier and runs the full fail-closed GATE-04 green. Logged to phase-06 deferred-items.md.
+- [Phase 6]: 06-02: hard-timed the Anthropic client — `anthropic.Anthropic(api_key=key, timeout=3.0, max_retries=0)` (D-05, Pitfall 2). The SDK default is a 10-minute timeout with 2 automatic retries, which would blow the ~3s never-block live-verdict budget many times over and hang the worker; now a slow/failing call raises within ~3s and the engine falls to the offline verdict. `_raw_call` is kept as the single RAISING seam (so 06-04's breaker can COUNT real failures — never move error-swallowing into it) and now returns the `(text, input_tokens, output_tokens)` tuple so the governor can price the call honestly (LLM-04).
+- [Phase 6]: 06-02: `adjudicate` routes `_raw_call` through a swappable CALL-TIME breaker hook — `from . import llm_governor; raw = llm_governor._call_breakered(client, model, prompt)` — and degrades to a direct `_raw_call` on `ImportError`/`AttributeError` (NO module-level import: llm_governor imports llm_intent → would be circular). It normalizes BOTH the `(text,in,out)` tuple and a legacy bare-STRING return (the sanctioned `test_prompt_injection_wrapping` mock) and exposes `adj['usage']` with None counts = honest-unknown cost. The outer `try/except Exception → {"used": False}` stays (catches a breaker-open/timeout raise → offline). Regression: eval_harness BYTE-IDENTICAL (sha256 unchanged; LLM opt-in-off in the harness), test_detection 96/96, test_verdict_quality pass, NEW test_llm_intent_hardening 5/5 (RED→GREEN). **LLM-03 + LLM-04 stay PENDING (honesty gate, same lineage as 06-01):** this plan hardens the SEAM only — the purgatory breaker singleton + `_call_breakered` engage at serve time in 06-04, and the cost/escalation metric EMISSION (`/api/metrics`, Redis counters) lands in 06-04/06-05. Nothing consumes the usage or the breaker hook at serve time yet, so marking either complete now would be a false status. REQUIREMENTS.md keeps both Phase 6 | Pending.
 
 ### Pending Todos
 
@@ -232,6 +234,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-22T21:25:26.887Z
-Stopped at: Completed 06-01-PLAN.md — redis==8.0.1 + purgatory==3.0.1 pinned in the runtime tier post-checkpoint; runtime-tier pip-audit clean. Next: 06-02.
-Resume file: .planning/phases/06-llm-tier-hardening/06-02-PLAN.md
+Last session: 2026-07-22T21:45:52Z
+Stopped at: Completed 06-02-PLAN.md — LLM call seam hardened (client timeout=3.0/max_retries=0, usage-returning _raw_call, breaker-hooked + usage-exposing adjudicate); eval_harness byte-identical, test_detection 96/96, test_llm_intent_hardening 5/5. Next: 06-03.
+Resume file: None
