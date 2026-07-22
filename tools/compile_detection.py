@@ -488,6 +488,36 @@ def _build_brands(doc: dict) -> dict[str, list[str]]:
     return out
 
 
+def _build_host_lists(doc: dict) -> dict[str, list[str]]:
+    """The two host DATA lists — the shared-host cap set + the high-trust allowlist
+    (D-07, Phase 5 URL threat-intelligence).
+
+    Modeled on _build_brands: read the authored sequence, reject a duplicate (dead
+    weight in a membership check that also hides a typo), lowercase every entry (a host
+    compare is case-insensitive; the schema pattern already forbids uppercase, so this
+    is the defensive backstop), and preserve authored order so the emit is deterministic.
+    UNLIKE the brand lists, order is NOT behavior here — feed_intel.py reads these as
+    membership sets, to CAP a hit whose registrable domain is a shortener/CDN/shared host
+    (feed_sharedhost_cap) and to SUPPRESS a hit on a major trusted domain (URL-03) — but
+    authored order still gives a clean artifact diff. Both are DATA: they compile to
+    Python + JS + parity so the on-device engine caps/suppresses exactly as the server
+    does, never a Python-only literal (DATA-05).
+    """
+    out: dict[str, list[str]] = {}
+    for key in ("shared_hosts", "high_trust_allowlist"):
+        names = [str(h).lower() for h in (doc.get(key) or [])]
+        seen: set[str] = set()
+        for name in names:
+            if name in seen:
+                raise CompileError(
+                    f"indicators.yaml {key}: duplicate host {name!r} — a duplicate is dead "
+                    "weight in a membership check and hides a typo"
+                )
+            seen.add(name)
+        out[key] = names
+    return out
+
+
 # ---- model -----------------------------------------------------------------
 
 def build_model() -> dict:
@@ -641,6 +671,7 @@ def build_model() -> dict:
         "tactics": out_tactics,
         "indicators": out_indicators,
         "brands": _build_brands(indicators),
+        "host_lists": _build_host_lists(indicators),
         "normalize": _build_normalize(normalize),
         "calibration": calibration,
     }
@@ -850,6 +881,14 @@ def emit_python(model: dict) -> str:
     out.append("# signal's weight from 0.6 to 0.5. Edit detection-data/indicators.yaml.")
     out.append("SENDER_BRANDS = %s\n" % _pyval(model["brands"]["sender"]))
     out.append("URL_BRANDS = %s\n" % _pyval(model["brands"]["url"]))
+    out.append("# ---- host DATA lists (D-07, Phase 5 URL threat-intelligence) --------------")
+    out.append("# feed_intel.py reads these to bound a feed-cache hit BEFORE it becomes a Signal")
+    out.append("# (URL-03): SHARED_HOSTS discounts a hit on a shortener/CDN/shared host by")
+    out.append("# feed_sharedhost_cap; HIGH_TRUST_ALLOWLIST suppresses a hit on a major trusted")
+    out.append("# domain entirely. DATA so the on-device JS engine caps/suppresses the same way")
+    out.append("# (DATA-05) — edit detection-data/indicators.yaml, never this file.")
+    out.append("SHARED_HOSTS = %s\n" % _pyval(model["host_lists"]["shared_hosts"]))
+    out.append("HIGH_TRUST_ALLOWLIST = %s\n" % _pyval(model["host_lists"]["high_trust_allowlist"]))
     out.append("# ---- anti-evasion normalization (detection-data/normalize.yaml) ----------")
     out.append("# Keys are escaped codepoints on purpose — a table of look-alike characters")
     out.append("# written with literal look-alikes cannot be reviewed.")
@@ -1047,6 +1086,13 @@ def emit_js(model: dict) -> str:
     lines.append("  const SENDER_BRANDS = %s;" % _jsval(model["brands"]["sender"], 1))
     lines.append("  const URL_BRANDS = %s;" % _jsval(model["brands"]["url"], 1))
     lines.append("")
+    lines.append("  // Host DATA lists (D-07, Phase 5): SHARED_HOSTS caps a feed hit on a")
+    lines.append("  // shortener/CDN/shared host; HIGH_TRUST_ALLOWLIST suppresses one on a major")
+    lines.append("  // trusted domain. DATA so the on-device engine caps/suppresses like the server.")
+    lines.append("  const SHARED_HOSTS = %s;" % _jsval(model["host_lists"]["shared_hosts"], 1))
+    lines.append("  const HIGH_TRUST_ALLOWLIST = %s;"
+                 % _jsval(model["host_lists"]["high_trust_allowlist"], 1))
+    lines.append("")
     norm = model["normalize"]
     lines.append("  // Anti-evasion tables, compiled from the SAME detection-data/normalize.yaml")
     lines.append("  // the Python normalizer uses (DATA-05). Keys are escaped codepoints so an")
@@ -1077,7 +1123,8 @@ def emit_js(model: dict) -> str:
     lines.append("")
     lines.append("  return deepFreeze({ SOURCE_VERSIONS, FAMILIES, FAMILY_BY_ID, PAYMENT_RAILS,")
     lines.append("    RAIL_WEIGHT, RAIL_TEXT, INDICATORS, TACTIC_SIGNALS, TACTIC_META,")
-    lines.append("    SENDER_BRANDS, URL_BRANDS, NORMALIZE, CATEGORIES });")
+    lines.append("    SENDER_BRANDS, URL_BRANDS, SHARED_HOSTS, HIGH_TRUST_ALLOWLIST,")
+    lines.append("    NORMALIZE, CATEGORIES });")
     lines.append("})();")
     lines.append("")
     lines.append("if (typeof module !== \"undefined\" && module.exports) {")
@@ -1165,6 +1212,11 @@ def emit_parity(model: dict) -> str:
         # in the same order the Python artifact does — a set comparison would miss
         # exactly the re-ordering that changes a signal's weight.
         "brands": model["brands"],
+        # Host DATA lists (D-07, Phase 5). Carried so the artifact drift gate covers the
+        # shared-host cap + high-trust allowlist too: a host the server discounts/suppresses
+        # and the phone does not is a detection divergence, not metadata. Order preserved
+        # (authored), though unlike brands it is not behavior — a membership test, not a loop.
+        "host_lists": model["host_lists"],
         # Full tables, not just sizes: this is what makes DATA-05 provable rather
         # than assumed. The Node check asserts taxonomy.js matches these, the
         # Python test asserts taxonomy.py does, so "both engines de-obfuscate

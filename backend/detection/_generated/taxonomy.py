@@ -2645,6 +2645,57 @@ URL_BRANDS = [
     'isracard'
 ]
 
+# ---- host DATA lists (D-07, Phase 5 URL threat-intelligence) --------------
+# feed_intel.py reads these to bound a feed-cache hit BEFORE it becomes a Signal
+# (URL-03): SHARED_HOSTS discounts a hit on a shortener/CDN/shared host by
+# feed_sharedhost_cap; HIGH_TRUST_ALLOWLIST suppresses a hit on a major trusted
+# domain entirely. DATA so the on-device JS engine caps/suppresses the same way
+# (DATA-05) — edit detection-data/indicators.yaml, never this file.
+SHARED_HOSTS = [
+    'bit.ly',
+    'tinyurl.com',
+    't.co',
+    'goo.gl',
+    'ow.ly',
+    'is.gd',
+    'buff.ly',
+    'rebrand.ly',
+    'cutt.ly',
+    'shorturl.at',
+    'tiny.cc',
+    'rb.gy',
+    'pages.dev',
+    'web.app',
+    'firebaseapp.com',
+    'github.io',
+    'blogspot.com',
+    'wordpress.com',
+    'weebly.com',
+    'netlify.app',
+    'vercel.app',
+    'herokuapp.com',
+    'glitch.me',
+    'repl.co',
+    'ngrok.io',
+    'sites.google.com',
+    'storage.googleapis.com',
+    's3.amazonaws.com',
+    'azurewebsites.net'
+]
+
+HIGH_TRUST_ALLOWLIST = [
+    'google.com',
+    'microsoft.com',
+    'apple.com',
+    'amazon.com',
+    'paypal.com',
+    'facebook.com',
+    'cloudflare.com',
+    'github.com',
+    'wikipedia.org',
+    'gov.il'
+]
+
 # ---- anti-evasion normalization (detection-data/normalize.yaml) ----------
 # Keys are escaped codepoints on purpose — a table of look-alike characters
 # written with literal look-alikes cannot be reviewed.

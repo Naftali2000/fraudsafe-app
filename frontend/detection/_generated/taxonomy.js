@@ -1603,6 +1603,53 @@ const FRAUDSAFE_TAXONOMY = (function () {
     "isracard"
   ];
 
+  // Host DATA lists (D-07, Phase 5): SHARED_HOSTS caps a feed hit on a
+  // shortener/CDN/shared host; HIGH_TRUST_ALLOWLIST suppresses one on a major
+  // trusted domain. DATA so the on-device engine caps/suppresses like the server.
+  const SHARED_HOSTS = [
+    "bit.ly",
+    "tinyurl.com",
+    "t.co",
+    "goo.gl",
+    "ow.ly",
+    "is.gd",
+    "buff.ly",
+    "rebrand.ly",
+    "cutt.ly",
+    "shorturl.at",
+    "tiny.cc",
+    "rb.gy",
+    "pages.dev",
+    "web.app",
+    "firebaseapp.com",
+    "github.io",
+    "blogspot.com",
+    "wordpress.com",
+    "weebly.com",
+    "netlify.app",
+    "vercel.app",
+    "herokuapp.com",
+    "glitch.me",
+    "repl.co",
+    "ngrok.io",
+    "sites.google.com",
+    "storage.googleapis.com",
+    "s3.amazonaws.com",
+    "azurewebsites.net"
+  ];
+  const HIGH_TRUST_ALLOWLIST = [
+    "google.com",
+    "microsoft.com",
+    "apple.com",
+    "amazon.com",
+    "paypal.com",
+    "facebook.com",
+    "cloudflare.com",
+    "github.com",
+    "wikipedia.org",
+    "gov.il"
+  ];
+
   // Anti-evasion tables, compiled from the SAME detection-data/normalize.yaml
   // the Python normalizer uses (DATA-05). Keys are escaped codepoints so an
   // invisible or look-alike character cannot hide in this file.
@@ -1643,7 +1690,8 @@ const FRAUDSAFE_TAXONOMY = (function () {
 
   return deepFreeze({ SOURCE_VERSIONS, FAMILIES, FAMILY_BY_ID, PAYMENT_RAILS,
     RAIL_WEIGHT, RAIL_TEXT, INDICATORS, TACTIC_SIGNALS, TACTIC_META,
-    SENDER_BRANDS, URL_BRANDS, NORMALIZE, CATEGORIES });
+    SENDER_BRANDS, URL_BRANDS, SHARED_HOSTS, HIGH_TRUST_ALLOWLIST,
+    NORMALIZE, CATEGORIES });
 })();
 
 if (typeof module !== "undefined" && module.exports) {

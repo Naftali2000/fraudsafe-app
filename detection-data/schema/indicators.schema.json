@@ -13,7 +13,9 @@
       "minItems": 1,
       "items": { "$ref": "#/$defs/indicator" }
     },
-    "brands": { "$ref": "#/$defs/brands" }
+    "brands": { "$ref": "#/$defs/brands" },
+    "shared_hosts": { "$ref": "#/$defs/hostList" },
+    "high_trust_allowlist": { "$ref": "#/$defs/hostList" }
   },
   "$defs": {
     "brands": {
@@ -31,6 +33,12 @@
       "minItems": 1,
       "description": "Ordered, lowercase, alphanumeric brand tokens. Uniqueness within a list is enforced at compile time.",
       "items": { "type": "string", "pattern": "^[a-z0-9]+$" }
+    },
+    "hostList": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Lowercase registrable-domain strings (dots + hyphens allowed, unlike the alphanumeric brand tokens). Backs shared_hosts (the D-07 shortener/CDN/shared-host cap list) and high_trust_allowlist (feed hits suppressed entirely, URL-03). OPTIONAL at the top level like brands; uniqueness within a list is enforced at compile time.",
+      "items": { "type": "string", "pattern": "^[a-z0-9.-]+$" }
     },
     "bilingual": {
       "type": "object",

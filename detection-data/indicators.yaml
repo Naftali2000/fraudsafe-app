@@ -373,3 +373,71 @@ brands:
     # and calendar.com. discount is excluded here too: it is 8 characters, so it
     # would take the SUBSTRING path and flag discount-shoes.com.
     - isracard
+
+
+# ---- host DATA lists (D-07, Phase 5 URL threat-intelligence) -----------------
+# Two membership lists the live-feed layer (feed_intel.py, 05-04) reads to bound a
+# feed-cache hit BEFORE it becomes a Signal, so URL-03 holds by construction. Both
+# are DATA, not Python literals: they compile to SHARED_HOSTS / HIGH_TRUST_ALLOWLIST
+# in Python AND the on-device JS engine (+ parity.json), so the phone caps/suppresses
+# a hit exactly as the server does — a Python-only list would be a scam the server
+# discounts and the phone does not (DATA-05). Compared to `brands` above, order is NOT
+# behavior here (a membership test, not a first-match-wins loop); they are kept in
+# authored order only for a clean, deterministic artifact diff. Entries are lowercase
+# registrable domains (the schema forbids uppercase; the compiler lowercases as a
+# backstop). A duplicate is a hard compile failure (dead weight that hides a typo).
+
+# shared_hosts — shortener / CDN / shared-hosting registrable domains. A feed hit whose
+# registrable domain is on this list is DISCOUNTED by feed_sharedhost_cap (0.5), so a
+# hit on a domain thousands of unrelated sites share can never DANGER alone (D-07). The
+# first block is url_intel.SHORTENERS verbatim (one source of truth for "this is a
+# shortener"); the rest are the common free-hosting / object-store / tunnelling domains
+# a phishing kit is parked on.
+shared_hosts:
+  - bit.ly
+  - tinyurl.com
+  - t.co
+  - goo.gl
+  - ow.ly
+  - is.gd
+  - buff.ly
+  - rebrand.ly
+  - cutt.ly
+  - shorturl.at
+  - tiny.cc
+  - rb.gy
+  - pages.dev
+  - web.app
+  - firebaseapp.com
+  - github.io
+  - blogspot.com
+  - wordpress.com
+  - weebly.com
+  - netlify.app
+  - vercel.app
+  - herokuapp.com
+  - glitch.me
+  - repl.co
+  - ngrok.io
+  - sites.google.com
+  - storage.googleapis.com
+  - s3.amazonaws.com
+  - azurewebsites.net
+
+# high_trust_allowlist — a conservative set of major, entity-owned registrable domains
+# where a feed hit is SUPPRESSED ENTIRELY (URL-03): a false/poisoned feed entry naming
+# one of these must never flag a message on its own. Deliberately small and high-
+# confidence — only domains a well-known entity provably owns (adding a domain a scammer
+# could register would let a real threat be suppressed). gov.il carries the Israeli-
+# authority case the offline layer already trusts (il_official_domain trusted_suffixes).
+high_trust_allowlist:
+  - google.com
+  - microsoft.com
+  - apple.com
+  - amazon.com
+  - paypal.com
+  - facebook.com
+  - cloudflare.com
+  - github.com
+  - wikipedia.org
+  - gov.il
