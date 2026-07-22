@@ -41,11 +41,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
+import time
 from datetime import datetime, timezone
 
 from . import llm_intent, normalize
 from .. import redis_client
+
+_LOG = logging.getLogger("fraudsafe.llm")
 
 # ---- guarded optional runtime import: the purgatory circuit breaker (Task 3 uses these) ---------
 # Mirrors the security.py / ml_signal.py / rdap_intel.py guarded-import idiom: if purgatory is not
@@ -66,6 +70,27 @@ PROMPT_VERSION = hashlib.sha256(llm_intent.SYSTEM.encode()).hexdigest()[:12]
 _CACHE_PREFIX = "llm:adj:v1:"      # versioned namespace so a future format change is a clean cut-over
 _CACHE_TTL = 24 * 3600            # D-03: 24h request-cache TTL
 _BUDGET_TTL = 172800             # ~48h so a UTC-date-keyed budget counter self-evicts a day after it rolls
+
+# ---- circuit breaker singleton (D-05, Claude's discretion) --------------------------------------
+# The LLM tier is a BONUS second opinion, so bias toward opening FAST: 5 consecutive failures open the
+# circuit for a 30s cooldown, then a half-open probe (a handful of timeouts in a row means the API is
+# unhealthy — stop paying the ~3s tax on every worried user). Built once at import (the _client / MODEL
+# singleton discipline) and IN-MEMORY on purpose (SyncInMemoryUnitOfWork) so the breaker stays
+# independent of Redis health — it guards the ANTHROPIC API, not Redis. None when purgatory is absent.
+_BREAKER = (
+    SyncCircuitBreakerFactory(default_threshold=5, default_ttl=30)
+    if SyncCircuitBreakerFactory is not None else None
+)
+_BREAKER_NAME = "llm-adjudicate"
+
+# ---- per-model price table (LLM-04) -------------------------------------------------------------
+# Per-token USD [CITED platform.claude.com pricing 2026-07]: Haiku 4.5 $1/$5, Sonnet 4.6 $3/$15 per
+# MTok. An UNKNOWN model prices to None (honest — never a fabricated number). Cost is INFORMATIONAL
+# (the budget is a call-count, D-02), so a stale price mis-reports cost but never mis-gates a call.
+_PRICE = {
+    "claude-haiku-4-5-20251001": (1.0 / 1e6, 5.0 / 1e6),
+    "claude-sonnet-4-6":         (3.0 / 1e6, 15.0 / 1e6),
+}
 
 
 def _daily_cap() -> int:
@@ -122,6 +147,41 @@ def _best_effort_escalated(r) -> None:
         pass
 
 
+def _cost_usd(model: str, in_tok, out_tok):
+    """Real per-call USD cost = tokens x per-model price, or None for an unknown model or missing token
+    counts (the honesty gate — never fabricate a price for a model we hold no rate for)."""
+    price = _PRICE.get(model)
+    if price is None or in_tok is None or out_tok is None:
+        return None
+    return round(in_tok * price[0] + out_tok * price[1], 6)
+
+
+# ---- circuit-broken call (D-05, Pitfall 3) ------------------------------------------------------
+def _call_breakered(client, model: str, prompt: str):
+    """Breaker-wrapped llm_intent._raw_call — the RAISING seam (Pitfall 3: NEVER wrap adjudicate,
+    which swallows exceptions so the breaker would never count a failure). llm_intent.adjudicate calls
+    THIS (its Plan-02 guarded hook) so the breaker engages automatically once this module exists.
+
+      - purgatory absent -> a direct _raw_call (graceful degrade; no breaker available).
+      - An OPEN circuit raises OpenedState on entry WITHOUT running _raw_call; we translate it into a
+        plain RuntimeError so adjudicate's `except Exception` reliably engages the offline fallback.
+        (OpenedState is an Exception subclass on purgatory 3.0.1 — introspected — so `except Exception`
+        would already catch it; translating is version-robust belt-and-suspenders: were OpenedState ever
+        a bare BaseException, an untranslated raise would escape adjudicate and break the never-block
+        invariant D-08.)
+      - An APITimeoutError / APIError raised INSIDE the block is COUNTED by the breaker and propagates
+        UNCHANGED (adjudicate catches it) — we must NOT swallow it here, or the breaker learns nothing
+        and never opens (Pitfall 3: the breaker must SEE _raw_call's failures).
+    """
+    if SyncCircuitBreakerFactory is None or _BREAKER is None:
+        return llm_intent._raw_call(client, model, prompt)     # degrade: no breaker installed
+    try:
+        with _BREAKER.get_breaker(_BREAKER_NAME):
+            return llm_intent._raw_call(client, model, prompt)
+    except OpenedState as exc:
+        raise RuntimeError("llm-adjudicate circuit open") from exc
+
+
 # ---- the governance entry point -----------------------------------------------------------------
 def governed_adjudicate(text, channel, engine_result, lang: str = "en", device_id=None) -> dict:
     """Cache -> budget -> call -> record around llm_intent.adjudicate.
@@ -158,20 +218,23 @@ def governed_adjudicate(text, channel, engine_result, lang: str = "en", device_i
     if used_today >= _daily_cap():
         return {"used": False}                            # over budget -> degrade to rules/ML (D-02)
 
-    # (3) CALL (D-05): adjudicate routes _raw_call through _call_breakered (Task 3 wires the breaker);
-    #     an open circuit / timeout is swallowed by adjudicate into {"used": False}.
+    # (3) CALL (D-05): adjudicate routes _raw_call through _call_breakered (the breaker wrap); an open
+    #     circuit or a ~3s timeout is swallowed by adjudicate into {"used": False} -> offline.
+    t0 = time.monotonic()
     adj = llm_intent.adjudicate(text, channel, engine_result, lang)
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
 
     # (4) RECORD — only on a REAL used=true call; a failure is NEVER cached (Pitfall 4).
     if adj.get("used"):
-        _record(r, key, adj, device_id)
+        _record(r, key, adj, device_id, elapsed_ms)
     return adj
 
 
-def _record(r, key: str, adj: dict, device_id: str) -> None:
-    """Persist a successful adjudication: SETEX the 24h cache (successes ONLY — Pitfall 4) and INCR the
-    per-device daily budget (only a real call decrements it; ~48h TTL on first write). All Redis writes
-    are best-effort so a store hiccup can never block or break the verdict path."""
+def _record(r, key: str, adj: dict, device_id: str, elapsed_ms: int) -> None:
+    """Persist a successful adjudication and emit honest metrics: SETEX the 24h cache (successes ONLY —
+    Pitfall 4), INCR the per-device daily budget (only a real call decrements it; ~48h TTL on first
+    write), compute the REAL per-model cost from usage, and log a structured per-call line. All Redis
+    writes are best-effort so a store hiccup can never block or break the verdict path (D-07/D-08)."""
     bkey = _budget_key(device_id)
     try:
         r.setex(key, _CACHE_TTL, json.dumps(adj))         # cache ONLY a real success
@@ -183,6 +246,17 @@ def _record(r, key: str, adj: dict, device_id: str) -> None:
             r.expire(bkey, _BUDGET_TTL)                   # first write of the UTC day -> self-evicting TTL
     except Exception:
         pass
-    # TODO(Task 3): compute _cost_usd(adj) from usage, emit the structured per-call log (no raw text),
-    # and INCRBYFLOAT metrics:cost_usd. For now record the escalation (a real call IS an escalation).
-    _best_effort_escalated(r)
+    # Honest cost from REAL usage (LLM-04). The structured log is the greppable source of truth and
+    # carries model/tokens/cost/device only — NEVER the raw message text (V7 PII scrub, D-07).
+    usage = adj.get("usage") or {}
+    in_tok, out_tok = usage.get("input_tokens"), usage.get("output_tokens")
+    cost = _cost_usd(adj.get("model"), in_tok, out_tok)
+    _LOG.info(
+        "llm_adjudicate model=%s in_tok=%s out_tok=%s cost_usd=%s cache=miss device=%s ms=%s",
+        adj.get("model"), in_tok, out_tok, cost, device_id, elapsed_ms,
+    )
+    try:
+        r.incr("metrics:escalated")                       # a real used=true call is an escalation (D-07)
+        r.incrbyfloat("metrics:cost_usd", cost or 0.0)    # cumulative real cost (0.0 for an unknown model)
+    except Exception:
+        pass
