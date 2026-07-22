@@ -159,7 +159,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [x] 05-03-PLAN.md — Per-feed license summaries in NOTICE + machine-checked license gate [URL-05]
   - [x] 05-04-PLAN.md — feed_intel: sub-critical, freshness-decayed, capped/allowlisted feed-hit signal read from the in-memory cache (never-block) [URL-02, URL-03]
   - [x] 05-05-PLAN.md — Background refresh daemon: URLhaus fetch + Web Risk local prefix DB + build/sign/verify/swap [URL-01] (refresh mechanism only — URL-01 goes live at 05-07 when the daemon is started at startup + the real key is re-pinned; 11/11 tests, off-path so eval_harness byte-identical)
-  - [ ] 05-06-PLAN.md — RDAP domain-age (whodap, gated by a package-legitimacy checkpoint): cached, timed, graceful [URL-04]
+  - [x] 05-06-PLAN.md — RDAP domain-age (whodap, gated by a package-legitimacy checkpoint): rdap_intel.py — cached_signal (cache-only hot read), warm (off-path hard-timed lookup, except WhodapError -> [] covers .il/.io/.de + rate-limit + timeout), maybe_warm (default-ON deduped fire-and-forget, suppressed only by FRAUDSAFE_RDAP_DISABLED); sub-critical asserted at import [URL-04] (signal module only — URL-04 goes live at 05-07 engine fusion; whodap==0.1.16 pinned post-checkpoint, runtime-tier audit clean; test_rdap_intel 7/7, off-path so eval_harness byte-identical)
   - [ ] 05-07-PLAN.md — Integration wiring: engine fusion + refresh startup + signed-bundle serve + health staleness [URL-01, URL-02, URL-03, URL-04]
 
 ### Phase 6: LLM Tier Hardening
