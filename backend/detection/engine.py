@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 
 from ..schema import Signal
-from . import url_intel, normalize, ml_signal
+from . import url_intel, normalize, ml_signal, feed_intel, rdap_intel
 from .fraud_taxonomy import FAMILIES, PAYMENT_RAILS, TACTIC_SIGNALS, FAMILY_BY_ID
 # The rail weights, the rail evidence sentences and the sender brand list are
 # DATA, so they live in the SSOT (detection-data/indicators.yaml) with the rail
@@ -704,6 +704,28 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
     # the ML can neither raise the verdict nor add evidence, so running it is wasted latency.
     if not any(s.weight >= CALIBRATION["critical_weight"] for s in signals):
         signals += ml_signal.signal(text)
+
+    # 6d. Threat-feed + RDAP domain-age fusion (Phase 5, URL-03/URL-04) — the live
+    # wiring of the feed layer, beside ml_signal and on the SAME truncated `text` the
+    # rules scanned. Both layers are CACHE-ONLY, sub-critical, and NEVER touch the
+    # network or a file on this path (URL-02 never-block; each degrades to []):
+    #   • feed_intel.signal(text) reads the in-memory FEEDS singleton (URLhaus hashes
+    #     + Web Risk prefixes) — O(1) reads, [] on an empty/stale cache. Run
+    #     UNCONDITIONALLY (unlike the ml cost-skip): a feed hit adds a URL-specific
+    #     reason even when a rule already floors DANGER, and it is far cheaper than ML.
+    #   • rdap_intel.cached_signal(host) is a pure read of the in-process RDAP cache
+    #     per URL host; rdap_intel.maybe_warm(host) schedules the actual lookup OFF the
+    #     request path (default-on in production so URL-04 fires; a no-op under
+    #     FRAUDSAFE_RDAP_DISABLED, which the offline harnesses set). No orchestrator
+    #     floor change is needed: feed_weight/rdap_weight < critical_weight is asserted
+    #     at import in each module, so a lone (or multiple) feed/rdap hit can never
+    #     DANGER alone — it stays a corroboration-needing CAUTION (URL-03/D-05).
+    signals += feed_intel.signal(text)
+    for host in {url_intel._host(u) for u in url_intel.find_urls(text)}:
+        if not host:
+            continue
+        signals += rdap_intel.cached_signal(host)
+        rdap_intel.maybe_warm(host)
 
     # 7. Adaptive learned indicators + novelty
     novelty = 0.0

@@ -26,6 +26,9 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 # orchestrator, and this is the sanctioned test-isolation seam (FRAUDSAFE_DATA_DIR).
 os.environ.setdefault("FRAUDSAFE_DATA_DIR", tempfile.mkdtemp(prefix="fraudsafe-vq-"))
 os.environ.pop("ANTHROPIC_API_KEY", None)
+# Offline harness: suppress the default-on RDAP warm so no network/threads fire (read
+# at call time, mirroring FRAUDSAFE_ML_DISABLED). rdap_intel stays cache-only -> [].
+os.environ.setdefault("FRAUDSAFE_RDAP_DISABLED", "1")
 
 from backend import i18n                                   # noqa: E402
 from backend.detection.fraud_taxonomy import FAMILIES      # noqa: E402

@@ -22,6 +22,11 @@ from pathlib import Path
 
 os.environ["FRAUDSAFE_DATA_DIR"] = tempfile.mkdtemp(prefix="fraudsafe-eval-")
 os.environ.pop("ANTHROPIC_API_KEY", None)
+# This offline harness does no network: suppress the default-on RDAP warm so the run
+# stays deterministic and byte-identical (RDAP is live by default in production; the
+# gate is read at call time, mirroring FRAUDSAFE_ML_DISABLED). rdap_intel.maybe_warm
+# is then a no-op and cached_signal reads an empty cache -> [] (URL-04 additive).
+os.environ.setdefault("FRAUDSAFE_RDAP_DISABLED", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 

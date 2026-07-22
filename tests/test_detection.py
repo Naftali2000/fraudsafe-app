@@ -17,6 +17,9 @@ from pathlib import Path
 # accidental API key turns these into live LLM calls.
 os.environ["FRAUDSAFE_DATA_DIR"] = tempfile.mkdtemp(prefix="fraudsafe-test-")
 os.environ.pop("ANTHROPIC_API_KEY", None)
+# Offline harness: suppress the default-on RDAP warm so no network/threads fire (read
+# at call time, mirroring FRAUDSAFE_ML_DISABLED). rdap_intel stays cache-only -> [].
+os.environ.setdefault("FRAUDSAFE_RDAP_DISABLED", "1")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
