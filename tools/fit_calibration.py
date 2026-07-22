@@ -106,8 +106,9 @@ LANGS = ("en", "he")
 # ---- fit configuration (fixed for reproducibility) ------------------------
 SEED = DEFAULT_SEED         # 20260720 — the leakage-safe split's fold seed
 FIT_DATE = "2026-07-21"     # authored constant, NOT a runtime timestamp (Pitfall 2)
-CAL_VERSION = 5             # bump on every re-fit -> feeds MODEL_VERSION (D-09); v5 = Plan-04 fitted
-                            # ml_cap/ml_weight (replacing the v4 bootstrap 0.0) + provenance.model_sha256
+CAL_VERSION = 6             # bump on every re-fit -> feeds MODEL_VERSION (D-09); v6 = Phase-5
+                            # feed/rdap principled-bound params (feed_weight, feed_half_life_days,
+                            # feed_max_age_days, feed_sharedhost_cap, rdap_weight, rdap_young_days)
 PRECISION = 4              # thresholds rounded to this many decimals (byte-stability)
 
 # danger_t is NON-IDENTIFIABLE under the critical-weight floor (see module docstring):
@@ -129,10 +130,37 @@ RETAINED_DANGER_T = 0.62
 # Pitfall 3 / Code Examples 3. The bound <= danger_t is a HARD constraint (fail LOUD).
 RETAINED_ALERT_FLOOR = RETAINED_DANGER_T   # == danger_t by construction (the D-02 bound)
 
+# ---- Phase 5 feed/RDAP params (PRINCIPLED BOUNDS, not corpus-fit) ----------
+# These six are NOT identifiable from the static corpus: tests/corpus.py is message
+# text with no live feed-cache membership, so there is nothing to fit feed_weight or
+# the decay curve against (RESEARCH Pitfall 4 — a fit over all_cases() with 0 feed hits
+# is vacuous). They are set exactly as danger_t/alert_floor were retained: by the DESIGN
+# bound (feed/rdap weights < critical_weight) and the feed's own freshness half-life,
+# then additivity-verified — the empty-cache eval is byte-identical (a hit is additive,
+# not yet consumed). They are AUTHORED here (not read-through like ml_cap/ml_weight),
+# so a fresh fit is byte-identical and the drift gate stays green. Emitted under fitted:
+# because they are versioned, schema-validated, drift-gated SSOT data — never hand-tuned
+# code constants (D-06). The downstream feed layer (05-04) imports them from
+# _generated/calibration.py and asserts feed_weight < critical_weight at import (URL-03).
+FEED_WEIGHT = 0.33          # < critical_weight (0.37): a lone fresh feed hit = CAUTION, never
+                            # DANGER alone (URL-03). Mirrors ml_cap/struct:prize_call_to_claim (0.33).
+FEED_HALF_LIFE_DAYS = 10.0  # D-06 exponential half-life ~1-2 weeks: weight halves every 10 days.
+FEED_MAX_AGE_DAYS = 60.0    # D-06 drop the hit past ~30-90 days (60 = mid-range); > half-life.
+FEED_SHAREDHOST_CAP = 0.5   # D-07 shortener/CDN/shared-host discount — halves the hit so it sits
+                            # below caution alone (a high_trust_allowlist domain suppresses entirely).
+RDAP_WEIGHT = 0.25          # < critical_weight: a young-domain age is a sub-critical corroborator
+                            # (URL-04), never an unaided DANGER.
+RDAP_YOUNG_DAYS = 30.0      # URL-04 threshold: a domain registered within 30 days counts as young.
+
 METHOD = ("grouped-kfold leakage-safe split + constrained max-margin operating-point "
           "selection; caution_t and critical_weight fitted to the corpus, danger_t and "
           "alert_floor retained (both non-identifiable — danger_t under the critical-weight "
-          "floor, alert_floor under the danger-confidence floor, bounded <= danger_t)")
+          "floor, alert_floor under the danger-confidence floor, bounded <= danger_t); the "
+          "six Phase-5 feed/rdap params are PRINCIPLED BOUNDS (feed/rdap weights < "
+          "critical_weight), non-identifiable from the static corpus (no live-cache "
+          "membership) and additivity-verified only — the empty-cache eval is byte-identical "
+          "— explicitly NOT corpus-budget-verified under live feed hits (no labeled feed-hit "
+          "corpus; the danger_t/alert_floor precedent)")
 
 CAL_YAML = ROOT / "detection-data" / "calibration.yaml"
 
@@ -482,6 +510,16 @@ def emit_yaml(sel: dict, sha: str, corpus_n: int, hold: dict) -> str:
         "# ml_weight is the P(scam)->contribution slope. BOOTSTRAP 0.0 (no fused ML, zero\n"
         "# behaviour change) until the Plan-04 fit replaces them THROUGH this same renderer.\n"
         "#\n"
+        "# feed_weight / feed_half_life_days / feed_max_age_days / feed_sharedhost_cap /\n"
+        "# rdap_weight / rdap_young_days (Phase 5 URL threat-intelligence, added v6) bound the\n"
+        "# live-feed + RDAP signals. They are PRINCIPLED BOUNDS, not corpus-fit: the static\n"
+        "# corpus has no live-cache membership to fit against (the danger_t/alert_floor\n"
+        "# precedent), so feed_weight/rdap_weight are authored < critical_weight (a feed hit or a\n"
+        "# young-domain age can never DANGER alone — URL-03/04) and the *_days/cap set the D-06\n"
+        "# freshness decay + D-07 shared-host discount. Additivity-verified only (the empty-cache\n"
+        "# eval is byte-identical — the signals are not yet consumed), explicitly NOT corpus-\n"
+        "# budget-verified under live feed hits (no labeled feed-hit corpus exists).\n"
+        "#\n"
         "# Contract: detection-data/schema/calibration.schema.json\n"
         f"version: {CAL_VERSION}\n"
         "\n"
@@ -498,6 +536,15 @@ def emit_yaml(sel: dict, sha: str, corpus_n: int, hold: dict) -> str:
         f"  alert_floor: {_f(sel['alert_floor'])}\n"
         f"  ml_cap: {_f(sel['ml_cap'])}\n"
         f"  ml_weight: {_f(sel['ml_weight'])}\n"
+        "  # Phase 5 feed/RDAP params (URL-03/04, D-06/D-07): PRINCIPLED BOUNDS (feed/rdap\n"
+        "  # weights < critical_weight), additivity-verified (empty-cache eval byte-identical),\n"
+        "  # NOT corpus-budget-verified under live feed hits — the danger_t/alert_floor precedent.\n"
+        f"  feed_weight: {_f(sel['feed_weight'])}\n"
+        f"  feed_half_life_days: {_f(sel['feed_half_life_days'])}\n"
+        f"  feed_max_age_days: {_f(sel['feed_max_age_days'])}\n"
+        f"  feed_sharedhost_cap: {_f(sel['feed_sharedhost_cap'])}\n"
+        f"  rdap_weight: {_f(sel['rdap_weight'])}\n"
+        f"  rdap_young_days: {_f(sel['rdap_young_days'])}\n"
         "\n"
         "# Versioned here so it is fit-able later WITHOUT a schema change; only fusion_scale\n"
         "# is truly held this milestone (satisfies CALIB-01's fusion-weights clause without\n"
@@ -605,6 +652,17 @@ def run_fit(ml_cap_override: float | None = None,
         float(committed_weight if ml_weight_override is None else ml_weight_override), PRECISION)
     sel["model_sha256"] = committed_sha if model_sha256_override is None else model_sha256_override
 
+    # feed/rdap params (Phase 5): AUTHORED principled bounds, not corpus-fit and not
+    # read-through — they are deterministic module constants, so a fresh fit is
+    # byte-identical (the drift gate stays green). feed_weight/rdap_weight < critical_weight
+    # is what URL-03/04 rely on; the downstream feed layer asserts it at import.
+    sel["feed_weight"] = round(FEED_WEIGHT, PRECISION)
+    sel["feed_half_life_days"] = round(FEED_HALF_LIFE_DAYS, PRECISION)
+    sel["feed_max_age_days"] = round(FEED_MAX_AGE_DAYS, PRECISION)
+    sel["feed_sharedhost_cap"] = round(FEED_SHAREDHOST_CAP, PRECISION)
+    sel["rdap_weight"] = round(RDAP_WEIGHT, PRECISION)
+    sel["rdap_young_days"] = round(RDAP_YOUNG_DAYS, PRECISION)
+
     sha = corpus_sha256(cases)
     hold = holdout_metrics(rows, holdout_idx, sel["caution_t"], sel["danger_t"], sel["critical_weight"])
     text = emit_yaml(sel, sha, len(cases), hold)
@@ -634,6 +692,11 @@ def _print_report(rep: dict) -> None:
     print(f"    ml_cap          = {rep['ml_cap']}   (NEW v4) — compact-ML fusion bound (bootstrap "
           f"0.0 = no fused ML until Plan 04; ml_cap < critical_weight)")
     print(f"    ml_weight       = {rep['ml_weight']}   (NEW v4) — P(scam)->contribution slope (bootstrap 0.0)")
+    print(f"    feed_weight     = {rep['feed_weight']}   (NEW v6) — principled bound < critical_weight "
+          f"(hl {rep['feed_half_life_days']}d / max {rep['feed_max_age_days']}d / sharedhost cap "
+          f"{rep['feed_sharedhost_cap']})")
+    print(f"    rdap_weight     = {rep['rdap_weight']}   (NEW v6) — young-domain corroborator "
+          f"< critical_weight (young <= {rep['rdap_young_days']}d)")
     print(f"  budget margin   = {rep['max_margin']}  (ceiling 0.09; plateau size {rep['plateau_size']})")
     dlo, dhi, dn = rep["danger_plateau"]
     print(f"  danger_t plateau: {dn} candidate values in ({dlo}, {dhi}] all score identically "

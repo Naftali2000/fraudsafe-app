@@ -33,8 +33,18 @@
 # ml_weight is the P(scam)->contribution slope. BOOTSTRAP 0.0 (no fused ML, zero
 # behaviour change) until the Plan-04 fit replaces them THROUGH this same renderer.
 #
+# feed_weight / feed_half_life_days / feed_max_age_days / feed_sharedhost_cap /
+# rdap_weight / rdap_young_days (Phase 5 URL threat-intelligence, added v6) bound the
+# live-feed + RDAP signals. They are PRINCIPLED BOUNDS, not corpus-fit: the static
+# corpus has no live-cache membership to fit against (the danger_t/alert_floor
+# precedent), so feed_weight/rdap_weight are authored < critical_weight (a feed hit or a
+# young-domain age can never DANGER alone — URL-03/04) and the *_days/cap set the D-06
+# freshness decay + D-07 shared-host discount. Additivity-verified only (the empty-cache
+# eval is byte-identical — the signals are not yet consumed), explicitly NOT corpus-
+# budget-verified under live feed hits (no labeled feed-hit corpus exists).
+#
 # Contract: detection-data/schema/calibration.schema.json
-version: 5
+version: 6
 
 # Decision thresholds (D-07) + the alert gate (D-02). caution_t/danger_t are the
 # risk-tier cutpoints; critical_weight is the single-signal danger floor; alert_floor
@@ -49,6 +59,15 @@ fitted:
   alert_floor: 0.62
   ml_cap: 0.33
   ml_weight: 8.0
+  # Phase 5 feed/RDAP params (URL-03/04, D-06/D-07): PRINCIPLED BOUNDS (feed/rdap
+  # weights < critical_weight), additivity-verified (empty-cache eval byte-identical),
+  # NOT corpus-budget-verified under live feed hits — the danger_t/alert_floor precedent.
+  feed_weight: 0.33
+  feed_half_life_days: 10.0
+  feed_max_age_days: 60.0
+  feed_sharedhost_cap: 0.5
+  rdap_weight: 0.25
+  rdap_young_days: 30.0
 
 # Versioned here so it is fit-able later WITHOUT a schema change; only fusion_scale
 # is truly held this milestone (satisfies CALIB-01's fusion-weights clause without
@@ -69,7 +88,7 @@ provenance:
   corpus_sha256: "e43afcb96271c69f67c29d7d3747897c0aaf7ef58e3735663952349688b6cf6f"
   corpus_n: 589
   seed: 20260720
-  method: "grouped-kfold leakage-safe split + constrained max-margin operating-point selection; caution_t and critical_weight fitted to the corpus, danger_t and alert_floor retained (both non-identifiable — danger_t under the critical-weight floor, alert_floor under the danger-confidence floor, bounded <= danger_t)"
+  method: "grouped-kfold leakage-safe split + constrained max-margin operating-point selection; caution_t and critical_weight fitted to the corpus, danger_t and alert_floor retained (both non-identifiable — danger_t under the critical-weight floor, alert_floor under the danger-confidence floor, bounded <= danger_t); the six Phase-5 feed/rdap params are PRINCIPLED BOUNDS (feed/rdap weights < critical_weight), non-identifiable from the static corpus (no live-cache membership) and additivity-verified only — the empty-cache eval is byte-identical — explicitly NOT corpus-budget-verified under live feed hits (no labeled feed-hit corpus; the danger_t/alert_floor precedent)"
   fit_date: "2026-07-21"
   model_sha256: "6a3da561aa009be074d452872b8e66a940173e2d061abafd43780d82762e811e"
 

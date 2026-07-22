@@ -1219,6 +1219,19 @@ def emit_calibration(cal: dict, parity_bytes: bytes) -> str:
         # the fitted-dict hash below).
         "ml_cap": float(fitted["ml_cap"]),
         "ml_weight": float(fitted["ml_weight"]),
+        # Phase 5 (URL-03/04, D-05/06/07): the live-feed + RDAP bounds. feed_intel.py
+        # (05-04) reads feed_weight/feed_half_life_days/feed_max_age_days/feed_sharedhost_cap
+        # and rdap_intel.py reads rdap_weight/rdap_young_days. feed_weight and rdap_weight
+        # are kept < critical_weight (asserted at import), so a feed hit or a young-domain
+        # age can never DANGER alone (URL-03/04). Principled bounds — non-identifiable from
+        # the static corpus; the *_days values are durations (freshness half-life, drop-after
+        # max age, RDAP young threshold), the cap discounts a shortener/CDN/shared-host hit.
+        "feed_weight": float(fitted["feed_weight"]),
+        "feed_half_life_days": float(fitted["feed_half_life_days"]),
+        "feed_max_age_days": float(fitted["feed_max_age_days"]),
+        "feed_sharedhost_cap": float(fitted["feed_sharedhost_cap"]),
+        "rdap_weight": float(fitted["rdap_weight"]),
+        "rdap_young_days": float(fitted["rdap_young_days"]),
     }
     ruleset_version = "rs_" + hashlib.sha256(parity_bytes).hexdigest()[:12]
     canonical = json.dumps(
