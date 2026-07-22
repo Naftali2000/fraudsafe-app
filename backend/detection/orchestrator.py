@@ -96,7 +96,7 @@ def _should_escalate(engine_conf: float, result: dict) -> bool:
     return False
 
 
-def analyze(req: AnalyzeRequest, observe: bool = True) -> Verdict:
+def analyze(req: AnalyzeRequest, observe: bool = True, device_id: str | None = None) -> Verdict:
     text = req.content or ""
 
     # Layers 1–7: the state-of-the-art engine (taxonomy of ~35 fraud families
@@ -119,9 +119,32 @@ def analyze(req: AnalyzeRequest, observe: bool = True) -> Verdict:
     engine_conf = _fuse_confidence(signals)
 
     # Layer 8: LLM adjudication — only for the hard cases (hybrid escalation).
+    #
+    # The whole cloud tier lives INSIDE cloud_ai_enabled() (D-08): the pure-offline
+    # verdict path makes no Redis round-trip and never imports the governor/breaker
+    # machinery. device_id is the SERVER-issued budget identity threaded from /api/analyze;
+    # None (the eval harness + the review-suggestion analyze() calls) makes the governor
+    # fail closed, so the tier stays inert and eval_harness stays byte-identical (Pitfall 6).
     adj = {"used": False}
-    if cloud_ai_enabled() and _should_escalate(engine_conf, result):
-        adj = llm_intent.adjudicate(text, req.channel, result, req.lang)
+    if cloud_ai_enabled():
+        # metrics:analyzed is the escalation-rate DENOMINATOR (LLM-04, D-07): every
+        # cloud-eligible analysis, best-effort INCR'd ONLY here. A call-time import + a
+        # total try/except means a metrics write can NEVER raise or block the verdict
+        # (D-08) — and there is no Redis touch at all when cloud is off.
+        try:
+            from .. import redis_client
+            r = redis_client.get_redis()
+            if r is not None:
+                r.incr("metrics:analyzed")
+        except Exception:
+            pass
+        if _should_escalate(engine_conf, result):
+            # Swap the direct llm_intent.adjudicate for the governed wrapper (cache ->
+            # budget -> breaker-wrapped call -> honest metrics, Plan 06-04). Everything
+            # below the swap (fusion, the LLM-cannot-clear-a-critical floor, should_alert)
+            # is UNCHANGED and also bounds a poisoned cache hit.
+            from . import llm_governor
+            adj = llm_governor.governed_adjudicate(text, req.channel, result, req.lang, device_id)
     used_llm = bool(adj.get("used"))
     if used_llm:
         signals += llm_intent.to_signals(adj, req.lang)

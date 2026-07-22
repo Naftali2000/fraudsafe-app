@@ -174,7 +174,10 @@ def analyze(req: AnalyzeRequest, request: Request,
     dev = _auth(request, x_device_id, x_device_token)
     # Known attacker? Instant verdict — the shield already learned this one.
     hit = store.blocked_match(dev["id"], req.sender, req.content or "")
-    verdict = orchestrator.blocked_verdict(req, hit) if hit else orchestrator.analyze(req)
+    # Thread the SERVER-issued device id (never request free-text) as the LLM budget
+    # identity (LLM-02): this is the ONE analyze() call that may bill a device. The
+    # background review-suggestion calls below deliberately pass none (Pitfall 6).
+    verdict = orchestrator.blocked_verdict(req, hit) if hit else orchestrator.analyze(req, device_id=dev["id"])
     store.add_log(verdict, dev["id"])
     return verdict.model_dump()
 
@@ -241,6 +244,9 @@ def report(req: ReportRequest, request: Request,
     # queue and moves NO adaptive weight — the ingest_report call above is left
     # exactly as-is (D-06).
     if req.content and store.has_training_consent(dev["id"]):
+        # No billing identity on a background suggestion (Pitfall 6): passing no device_id
+        # makes the governor fail closed, so this /api/report capture never burns the
+        # user's daily LLM budget — it stays on the offline engine.
         suggestion = orchestrator.analyze(AnalyzeRequest(channel="text", content=req.content))
         review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(), "text", "en")
     return {"ok": True, "report": record, "campaign": campaign and campaign.get("id")}
@@ -263,6 +269,9 @@ def feedback(req: FeedbackRequest, request: Request,
     # hard-negative is as valuable to the corpus as a confirmed scam — the human
     # reviewer, not the engine, decides the label (CALIB-05).
     if req.content and store.has_training_consent(dev["id"]):
+        # No billing identity on a background suggestion (Pitfall 6): passing no device_id
+        # makes the governor fail closed, so this /api/feedback capture never burns the
+        # user's daily LLM budget — it stays on the offline engine.
         suggestion = orchestrator.analyze(AnalyzeRequest(channel="text", content=req.content))
         review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(), "text", "en")
     return {"ok": True}
@@ -291,6 +300,9 @@ def contribute(req: ContributeRequest, request: Request,
     dev = _auth(request, x_device_id, x_device_token)
     if not security.CAPTURE_LIMITER.allow(dev["id"]):
         raise HTTPException(status_code=429, detail="Too many contributions — slow down.")
+    # No billing identity on a background suggestion (Pitfall 6): passing no device_id
+    # makes the governor fail closed, so this /api/contribute capture never burns the
+    # user's daily LLM budget — it stays on the offline engine.
     suggestion = orchestrator.analyze(
         AnalyzeRequest(channel=req.channel, content=req.content, lang=req.lang))
     # rate_limit=False: the CAPTURE_LIMITER pre-check above already consumed one hit
