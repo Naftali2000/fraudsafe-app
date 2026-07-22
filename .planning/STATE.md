@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: 05-01 complete — feed/RDAP calibration params + host DATA lists (SSOT foundation); next 05-02
-last_updated: "2026-07-22T15:40:00.000Z"
-last_activity: 2026-07-22 -- 05-01 complete (feed/RDAP SSOT foundation)
+stopped_at: 05-02 complete — Ed25519 signed-bundle machinery (sign/verify-before-swap + version-monotonic downgrade refusal) + FEEDS singleton + keygen CLI; URL-02 PENDING (machinery only; consumed 05-04/05-05/05-07); next 05-03
+last_updated: "2026-07-22T16:00:00.000Z"
+last_activity: 2026-07-22 -- 05-02 complete (Ed25519 signed-bundle machinery + FEEDS singleton)
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 40
-  completed_plans: 34
+  completed_plans: 35
   percent: 45
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 05 (url-threat-intelligence) — EXECUTING
-Plan: 2 of 7 (05-01 COMPLETE)
+Plan: 3 of 7 (05-02 COMPLETE)
 Status: Executing Phase 05
-Last activity: 2026-07-22 -- 05-01 complete (feed/RDAP SSOT foundation)
+Last activity: 2026-07-22 -- 05-02 complete (Ed25519 signed-bundle machinery + FEEDS singleton)
 
-Progress: [█████░░░░░] Phase 5 IN PROGRESS — 05-01 done (1/7); next: 05-02 (Ed25519 signed-bundle machinery)
+Progress: [█████░░░░░] Phase 5 IN PROGRESS — 05-02 done (2/7); next: 05-03 (per-feed license summaries + machine-checked license gate)
 
 ## Resume Here
 
@@ -121,6 +121,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 03.1 P08 | ~35min | 3 tasks | 6 files |
 | Phase 4 P01 | ~75min | 3 tasks (1 pre-approved checkpoint) | 8 files |
 | Phase 5 P01 | ~14min | 2 tasks | 10 files |
+| Phase 5 P02 | ~20min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -193,6 +194,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-01: shared_hosts (29 shortener/CDN/shared-host domains, seeded verbatim from url_intel.SHORTENERS) + high_trust_allowlist (10 major entity-owned domains) ship as DATA in indicators.yaml (never Python literals) so they reach the on-device JS engine too (D-07/DATA-05). _build_host_lists mirrors _build_brands (dup-reject via CompileError, lowercase, authored-order-preserved) and emits SHARED_HOSTS/HIGH_TRUST_ALLOWLIST to Python + JS + parity.json. Unlike brands, ORDER IS NOT BEHAVIOR here (a membership test, not a first-match-wins loop) — preserved only for a clean artifact diff. RULESET_VERSION rolled rs_cfa43515b170→rs_6e844ed5c852 (parity gained the two lists — the plan's expected + correct churn); MODEL_VERSION unchanged (calibration.yaml untouched by Task 2); eval_harness BYTE-IDENTICAL (the lists are not yet consumed).
 - [Phase 05]: 05-01: emit_calibration in compile_detection.py had to be extended to pass the six new fitted keys through to _generated/calibration.py (Rule 3 — the plan's Task-1 file list omitted compile_detection.py, but the acceptance-criteria import `C['feed_weight']` cannot be satisfied without it). Hard-access `fitted["feed_weight"]` mirrors ml_cap/ml_weight and is fail-loud-consistent: the schema `required` (validated before emit) guarantees presence, so a missing key fails the compile with a clear schema error rather than a KeyError. compile_detection.py is in the plan frontmatter's files_modified, so this is inside the plan's overall file set.
 - [Phase 05]: 05-01: URL-03 and URL-04 left PENDING (foundation half only) — this plan adds the calibration params + host lists as versioned, schema-validated, drift-gated SSOT DATA, but NOTHING CONSUMES them yet (eval byte-identical). URL-03's feed-hit signal is 05-04 (feed_intel) + 05-07 (integration); URL-04's young-domain signal is 05-06 (rdap_intel) + 05-07. Marking either complete now would be a false status (honesty gate — same as CALIB-01/02, LEARN-01, NOTIF-01/02 partials). The downstream feed layer imports these from _generated/calibration.py and asserts feed_weight < critical_weight at import.
+- [Phase 05]: 05-02: URL-02 stays PENDING — this plan is the MACHINERY half (Ed25519 detached-sig-over-canonical-bytes sign/verify-before-swap, version-monotonic downgrade refusal, atomic os.replace publish, the FEEDS swap-by-reference singleton, a placeholder-pin sentinel + is_pin_configured(), and the feed_keys keygen CLI), unit-proven 6/6 (sign/verify round-trip, tamper→None + last-good kept, downgrade/replay refused, swap-shape, pin-unconfigured-by-default, write round-trip). Nothing signs a real bundle (05-05), verifies-before-swap in the live app or re-pins the real key (05-07), or reads FEEDS on the verdict path (05-04) yet, and the pin is the placeholder — so marking URL-02 complete would be a false status (honesty gate, mirroring 05-01's URL-03/04; the ROADMAP assigns URL-02 to BOTH 05-02 and 05-07, closing at 05-07). NO new crypto dep (D-04 — cryptography's Ed25519, raw-32-byte keys base64'd; the guarded import mirrors security.py so verify_and_load returns None crypto-absent, never raises). PINNED_PUBKEY_B64 ships == PLACEHOLDER_PUBKEY_B64 (32 zero bytes, base64), so while un-repinned verify_and_load rejects every real bundle — surfaced LOUDLY as feeds:"unconfigured" via is_pin_configured() (05-07 health), never a silent empty-cache-forever no-op (T-05-10). verify_and_load is TOTAL: 64 MiB length-bound (T-05-07 DoS) → verify raw signed bytes → defensive parse; InvalidSignature/parse/oversize → None (keep last-good, T-05-01). FEEDS.swap builds cache/frozenset locals first then assigns each field by reference (atomic in CPython) — all-or-nothing, no lock on the read path. Purely additive: eval_harness BYTE-IDENTICAL (RESULT PASS), test_detection 96/96, test_feed_bundle 6/6 — nothing wired into the engine/orchestrator/verdict path yet.
 
 ### Pending Todos
 
@@ -215,6 +217,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-22T15:40:00.000Z
-Stopped at: 05-01 complete — feed/RDAP calibration params (v6, drift clean) + shared_hosts/high_trust_allowlist DATA lists (reach the JS engine). URL-03/04 stay PENDING (foundation only; consumed in 05-04/05-06/05-07). Next: 05-02 (Ed25519 signed-bundle machinery).
-Resume file: .planning/phases/05-url-threat-intelligence/05-02-PLAN.md
+Last session: 2026-07-22T16:00:00.000Z
+Stopped at: 05-02 complete — Ed25519 signed-bundle machinery (detached sig over canonical bytes, verify-before-swap + version-monotonic downgrade refusal, atomic os.replace publish), the FEEDS swap-by-reference singleton, a placeholder-pin sentinel + is_pin_configured(), and the feed_keys keygen CLI. No new crypto dep (D-04); tamper + rollback unit-proven rejected (6/6). URL-02 stays PENDING (machinery only; consumed in 05-04 read / 05-05 sign+publish / 05-07 verify-before-swap + re-pin + health). Next: 05-03 (per-feed license summaries + machine-checked license gate).
+Resume file: .planning/phases/05-url-threat-intelligence/05-03-PLAN.md
