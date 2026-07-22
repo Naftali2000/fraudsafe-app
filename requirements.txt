@@ -42,6 +42,34 @@ onnxruntime==1.27.0
 # Covered by the fail-closed pip-audit gate (tests/audit_deps.py, GATE-04).
 whodap==0.1.16
 
+# Render Key Value (Redis) client (Phase 6, LLM-01/02/04). redis is THE official Redis/Valkey client
+# (github.com/redis/redis-py, Redis Inc.), RESP3 by default, pure-Python with ZERO required runtime
+# deps — the hiredis C-parser, PyJWT, and OpenTelemetry are optional extras we deliberately do NOT
+# request, so no native code enters the wheel. It powers backend/redis_client.py: the request cache,
+# the per-device LLM budget, and the metrics counters that keep the cloud tier bounded and auditable.
+# redis and purgatory (below) are the ONLY two new runtime deps this phase adds. Pinned 8.0.1
+# (Requires-Python >=3.10). HUMAN-VERIFIED behind THIS plan's (06-01) blocking package-legitimacy
+# checkpoint (Task 1, never auto-approvable — the Phase-5 whodap precedent): slopcheck
+# `scan --pkg pypi redis` -> [OK] (no SLOP/SUS); pip-audit -> no known vulnerabilities; wheel is
+# pure-Python (redis-8.0.1-py3-none-any.whl, no native build, no postinstall script); 0 OSV
+# advisories (2026-07-22); official Redis Inc. source. Covered by the fail-closed pip-audit gate
+# (tests/audit_deps.py, GATE-04).
+redis==8.0.1
+
+# Cloud-LLM-tier circuit breaker (Phase 6, LLM-03 / D-05). purgatory is a small, pure-Python
+# circuit-breaker library (github.com/mardiros/purgatory, Guillaume Gauvrit, MIT) that ships BOTH a
+# Sync and an Async factory — this phase uses the SYNC SyncCircuitBreakerFactory to match the
+# plain-`def` FastAPI handlers. Its only optional dep is redis (a shared-state backend we do NOT use
+# now — the breaker runs in-process), so that extra is NOT requested. It powers
+# backend/detection/llm_governor.py: it trips the Anthropic call OPEN after repeated failures so a
+# flaky or slow upstream never blocks the live /api/analyze path (the latency promise). Pinned 3.0.1
+# (Requires-Python >=3.9). HUMAN-VERIFIED behind THIS plan's (06-01) blocking package-legitimacy
+# checkpoint (Task 1, never auto-approvable): slopcheck `scan --pkg pypi purgatory` -> [OK] (no
+# SLOP/SUS); pip-audit -> no known vulnerabilities; wheel is pure-Python
+# (purgatory-3.0.1-py3-none-any.whl, no native build, no postinstall script); 0 OSV advisories
+# (2026-07-22); MIT source. Covered by the fail-closed pip-audit gate (tests/audit_deps.py, GATE-04).
+purgatory==3.0.1
+
 # ---- build / CI-time only — NOT imported by the runtime request path --------
 # The detection-data SSOT compiler (tools/compile_detection.py, Phase 2) parses
 # the hand-authored detection-data/*.yaml with PyYAML (D-03) and validates it
