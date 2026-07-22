@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 6 context gathered — 8 decisions locked (D-01..08)
-last_updated: "2026-07-22T20:41:42.882Z"
-last_activity: 2026-07-22 -- Phase 06 planning complete
+stopped_at: Completed 06-01 — redis/purgatory pinned post-checkpoint (runtime-tier audit clean)
+last_updated: "2026-07-22T21:25:26.905Z"
+last_activity: 2026-07-23 -- 06-01 complete (redis + purgatory pinned)
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 45
-  completed_plans: 40
+  completed_plans: 41
   percent: 55
 ---
 
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 05 — url-threat-intelligence
+**Current focus:** Phase 06 — llm-tier-hardening
 
 ## Current Position
 
-Phase: 05 (url-threat-intelligence) — EXECUTING
-Plan: 7 of 7 complete (05-07 Task 3 pubkey re-pin DEFERRED to deploy — user-approved)
-Status: Ready to execute
-Last activity: 2026-07-22 -- Phase 06 planning complete
+Phase: 06 (llm-tier-hardening) — EXECUTING
+Plan: 2 of 5
+Status: Ready to execute 06-02
+Last activity: 2026-07-23 -- 06-01 complete (redis + purgatory pinned post-checkpoint)
 
-Progress: [██████████] Phase 5 CODE-COMPLETE — all 7 plans shipped, full suite green, eval_harness byte-identical (EN FPR 2.0% / HE 2.9%, critical 100%). Feed + RDAP signals fused live into engine.analyze (cache-only, never-block); refresh daemon + signed-bundle serve + /api/health feed-staleness wired. Verification: human_needed. URL-03/04/05 COMPLETE. URL-01/02 are code-complete but DEPLOY-GATED — need 3 free Render secrets + the one-line pubkey re-pin (docs/DEPLOY-FEEDS.md, 05-HUMAN-UAT.md); /api/health honestly reports feeds:"unconfigured" until then. The 05-07 Task-3 re-pin was DEFERRED to deploy (user-approved).
+Progress: [██████░░░░] 55% (6/11 phases) — Phases 1-5 COMPLETE (40 plans, full suite green). Phase 6 (LLM Tier Hardening) EXECUTING: 06-01 done — redis==8.0.1 + purgatory==3.0.1 pinned in the runtime tier after the human-approved package-legitimacy checkpoint, runtime-tier pip-audit clean (1/5 plans). [NOTE: the gsd-sdk state.update-progress bar reports a plan-based 41/45=91%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 55%.]
 
 ## Resume Here
 
@@ -127,6 +127,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 5 P04 | ~20min | 2 tasks | 2 files |
 | Phase 5 P05 | ~25min | 3 tasks | 2 files |
 | Phase 5 P06 | ~35min | 2 tasks (1 pre-approved checkpoint) | 3 files |
+| Phase 6 P01 | ~20min | 2 tasks (1 pre-approved checkpoint) | 1 file |
 
 ## Accumulated Context
 
@@ -206,6 +207,9 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-05: the refresh job REUSES feed_intel._url_hash to build the URLhaus cache (NOT a re-derived url_intel+hashlib canonicalization as the plan's Task-2 prose loosely worded) so build-key == verdict-path lookup-key BY CONSTRUCTION — the load-bearing 05-04 contract + this plan's objective; re-deriving would risk silent drift that breaks every cache hit. refresh_once() gates on FEED_SIGNING_KEY, then _fetch_urlhaus (Auth-Key CSV -> defensive parse skipping comment/blank/short/junk-URL rows -> {hash: dateadded_ts} -> prune > feed_max_age_days -> MAX_ENTRIES cap); an empty/failed fetch SKIPS the build (keep last-good — never swap an empty bundle that would WIPE the cache, Pitfall 5). One _get chokepoint IS the SSRF/DoS trust boundary: HTTPS-only + ALLOWED_FETCH_HOSTS (urlhaus-api/datalake.abuse.ch, webrisk.googleapis.com) refused BEFORE any I/O + redirects-off + hard timeout + 64 MiB stream cap; a user-supplied URL is never fetched. In production load_and_swap returns False (05-02 placeholder pin) so nothing swaps until the 05-07 re-pin — BY DESIGN, not a bug.
 - [Phase 05]: 05-05: the Web Risk local 4-byte prefix DB via computeDiff is opt-in (WEBRISK_API_KEY) and OFF every hot path — RESET replaces the set; DIFF removes by index into the SORTED prefix list (Web Risk's on-the-wire order) then adds additions (applying removals faithfully IS the freshness mechanism that justifies feed_intel's D-06 Web-Risk-age-0 scoring); maxDiffEntries/maxDatabaseEntries DoS caps + the saved versionToken are sent, and token+recommendedNextDiff+prefixes persist to plain-JSON webrisk_state.json under DATA_DIR (public prefixes + a token, not user data -> no Fernet coupling). hashes.search is NEVER called (grep-clean: the only two _get targets are the URLhaus export + computeDiff; a local prefix match is sub-critical so a rare 4-byte collision costs at most a corroboration-needing CAUTION — Pitfall 6). URL-01 left PENDING (honesty gate): daemon NOT started at import + placeholder pin, so the feed is not live at serve time until 05-07 starts the daemon + re-pins the real key. test_feed_refresh 11/11 (all network mocked — no real HTTP); off-path so eval_harness byte-identical, test_detection 96/96, feed_bundle 6/6, feed_intel 5/5.
 - [Phase 05]: 05-06: rdap_intel.py is the URL-04 domain-age signal built as an OFF-CRITICAL-PATH cached corroborator (the llm_intent off-path twin + ml_signal weight discipline). Three isolated seams: cached_signal(host) is a CACHE-ONLY hot read — no network, no thread, no side effect (grep-proven: the tokens whodap/httpx appear ONLY inside _lookup, where httpx is even a lazy import); warm(host) is the TOTAL, hard-timed off-path lookup via the isolated _lookup seam; maybe_warm(host) is the DEFAULT-ON, deduped, fire-and-forget scheduler via the isolated _spawn seam. maybe_warm is a no-op ONLY when FRAUDSAFE_RDAP_DISABLED=='1' read AT CALL TIME (mirrors ml_signal.py:121's FRAUDSAFE_ML_DISABLED default-ON/explicit-disable shape) — so it warms LIVE in prod (URL-04 actually fires) yet the offline harness stays byte-identical by SETTING the flag. `.il`/`.io`/`.de` have NO RDAP server (Pitfall 2, the COMMON Israeli case): `except whodap.errors.WhodapError -> None` inside _lookup + a TOTAL warm on top = no-signal-AND-no-raise. Sub-critical DOUBLY enforced: `assert _RDAP_WEIGHT(0.25) < CALIBRATION['critical_weight'](0.37)` AT IMPORT (mirrors ml_signal.py:87-90) + orchestrator._critical_present floors DANGER only on >= critical_weight; proven THROUGH orchestrator.score (lone rdap signal fuses to 0.25 < danger_t 0.62, not critical). whodap==0.1.16 landed in the RUNTIME tier ONLY after the human-approved Task-1 legitimacy checkpoint (never auto-approved — gate=blocking-human): slopcheck scan --pkg pypi whodap -> [OK] (no SLOP/SUS), pip-audit -> no known vulns, pure-Python ~16 KB MIT wheel (no native binaries / no build/postinstall scripts), only dep httpx>=0.28.1 already satisfied via anthropic. RDAP_TIMEOUT(4s)/_CACHE_TTL(24h) are OPERATIONAL module constants, not fusion weights (only rdap_weight/rdap_young_days are CALIBRATION keys). test_rdap_intel 7/7 (young .xyz fires, old->[], .il no-signal-no-raise, timeout->[], sub-critical via score, maybe_warm default-ON via mocked _spawn, inert under FRAUDSAFE_RDAP_DISABLED=1 — all _lookup/_spawn mocked, no real network/threads); eval_harness PASS byte-identical (engine untouched — rdap wired at 05-07). URL-04 left PENDING (honesty gate, same lineage as 05-01 URL-03/04 / 05-02 URL-02 / 05-04 module / 05-05 URL-01): the module is unit-proven but nothing consumes it at serve time until the 05-07 engine fusion, so it is not yet observable in a verdict. `audit_deps.py` fails LOCALLY only on the PRE-EXISTING Phase-4 train-tier onnxruntime-extensions==0.15.2 (no py3.14 Windows wheel — STATE 04-01 platform limit), NOT whodap: the runtime-tier audit is CLEAN (whodap -> vulns [], EXIT 0); logged to deferred-items.md; CI Linux 3.12 runs the gate green.
+- [Phase 6]: 06-01: redis==8.0.1 (D-01 Redis store) + purgatory==3.0.1 (D-05 circuit breaker) pinned in the RUNTIME tier of requirements.txt ONLY after the human-approved Task-1 blocking package-legitimacy checkpoint (never auto-approved — gate=blocking-human, the Phase-5 whodap precedent verbatim): slopcheck scan --pkg pypi redis/purgatory -> [OK] (no SLOP/SUS), pip-audit -> no known vulnerabilities, both pure-Python py3-none-any wheels (no native build / no postinstall script), 0 OSV advisories (2026-07-22). redis governs backend/redis_client.py (request cache / per-device budget / metrics — LLM-01/02/04); purgatory governs backend/detection/llm_governor.py SYNC circuit breaker (LLM-03/D-05). Optional extras (redis's hiredis/PyJWT/otel; purgatory's redis shared-state backend) deliberately NOT requested, so the net-new audit surface is exactly these two pure-Python packages.
+- [Phase 6]: 06-01: LLM-01/LLM-03 left PENDING (honesty gate, same lineage as 05-06 whodap/URL-04) — 06-01 pins the dependency SUBSTRATE only; nothing imports redis/purgatory at serve time yet. LLM-01 (Redis request cache) closes in 06-03 (fail-fast get_redis + Render Key Value wiring) + 06-04 (governance wrapper); LLM-03 (circuit breaker) closes in 06-04; request-path wiring is 06-05. Marking either complete now would be a false status; REQUIREMENTS.md keeps both Phase 6 | Pending.
+- [Phase 6]: 06-01: audit_deps.py exits 1 LOCALLY only on the PRE-EXISTING Phase-4 train-tier onnxruntime-extensions==0.15.2 (no py3.14 Windows wheel — STATE 04-01/05-06 platform limit), NOT redis/purgatory: the runtime tier is CLEAN (py -m pip_audit -r requirements.txt -> No known vulnerabilities found, EXIT 0). Out of scope per the SCOPE BOUNDARY (train tier + gate both untouched); CI Linux 3.12 resolves the train tier and runs the full fail-closed GATE-04 green. Logged to phase-06 deferred-items.md.
 
 ### Pending Todos
 
@@ -228,6 +232,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-22T19:37:41.256Z
-Stopped at: Phase 6 context gathered — 8 decisions locked (D-01..08)
-Resume file: .planning/phases/06-llm-tier-hardening/06-CONTEXT.md
+Last session: 2026-07-22T21:25:26.887Z
+Stopped at: Completed 06-01-PLAN.md — redis==8.0.1 + purgatory==3.0.1 pinned in the runtime tier post-checkpoint; runtime-tier pip-audit clean. Next: 06-02.
+Resume file: .planning/phases/06-llm-tier-hardening/06-02-PLAN.md
