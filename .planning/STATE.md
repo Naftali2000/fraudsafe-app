@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready_to_plan
-stopped_at: Phase 04 complete (6/6) — ready to discuss Phase 5
-last_updated: 2026-07-22T11:13:02.355Z
-last_activity: 2026-07-21
+status: planning
+stopped_at: Phase 5 context gathered — 4 decisions locked (D-01..08); ready to plan
+last_updated: "2026-07-22T11:48:47.669Z"
+last_activity: 2026-07-22
 progress:
   total_phases: 11
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 33
   completed_plans: 33
-  percent: 36
+  percent: 45
 ---
 
 # Project State
@@ -210,6 +210,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-21T23:57:30.230Z
-Stopped at: Phase 04 Plan 01 COMPLETE — two-tier ML deps (lean onnxruntime+onnxruntime-extensions in requirements.txt; heavy train stack quarantined in NEW requirements-train.txt) audited fail-closed on OSV covering BOTH files, and the calibration SSOT extended with ml_cap/ml_weight (schema+compiler+fit_calibration renderer) machine-emitted at bootstrap 0.0 (byte-equal — no fused ML yet). All gates green: eval_harness byte-identical (EN/HE FPR 0%, crit 100% [68/15], flag 219/219, red-team 96.4% [27/28]); fit_calibration --check drift-clean; test_calibration/test_compiler/test_schema_contracts pass; MODEL_VERSION cal_v3_d473b041->cal_v4_8d6a5ef9. CALIB-03 stays PENDING (foundation only — classifier+fusion is 04-03..05, fit is 04-04).
-Resume file: .planning/phases/04-compact-ml-signal/04-02-PLAN.md (next: external training-data curation — Mendeley recall-gap + public phishing, human-confirmed/attributed/TRAINING-ONLY)
+Last session: 2026-07-22T11:48:47.655Z
+Stopped at: Phase 5 context gathered — 4 decisions locked (D-01..08); ready to plan
+Resume file: .planning/phases/05-url-threat-intelligence/05-CONTEXT.md
