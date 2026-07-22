@@ -53,9 +53,9 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 
 ### LLM Tier Hardening (LLM)
 
-- [ ] **LLM-01**: Identical/near-identical adjudications are served from a Redis request cache keyed on `(normalized_text, model, prompt_version)`
+- [x] **LLM-01**: Identical/near-identical adjudications are served from a Redis request cache keyed on `(normalized_text, model, prompt_version)`
 - [ ] **LLM-02**: A per-device daily budget gates LLM invocation; over budget, the engine degrades gracefully to the rules/ML verdict
-- [ ] **LLM-03**: Every LLM call has a hard timeout and is wrapped in an async circuit breaker (`purgatory`); an open circuit or timeout falls straight to the offline engine and never blocks the live verdict
+- [x] **LLM-03**: Every LLM call has a hard timeout and is wrapped in an async circuit breaker (`purgatory`); an open circuit or timeout falls straight to the offline engine and never blocks the live verdict
 - [ ] **LLM-04**: Cost and escalation-rate (fraction of messages hitting the LLM) metrics are emitted
 
 ### Learning Loop & Community Feed (LEARN)
@@ -143,9 +143,9 @@ Which phases cover which requirements. Filled during roadmap creation.
 | URL-03 | Phase 5 | Complete |
 | URL-04 | Phase 5 | Complete |
 | URL-05 | Phase 5 | Complete |
-| LLM-01 | Phase 6 | Pending |
+| LLM-01 | Phase 6 | Complete |
 | LLM-02 | Phase 6 | Pending |
-| LLM-03 | Phase 6 | Pending |
+| LLM-03 | Phase 6 | Complete |
 | LLM-04 | Phase 6 | Pending |
 | LEARN-01 | Phase 3 | Complete |
 | LEARN-02 | Phase 7 | Pending |

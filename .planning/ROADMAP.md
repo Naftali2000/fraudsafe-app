@@ -179,7 +179,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [x] 06-01-PLAN.md — Package-legitimacy gate + pin redis==8.0.1 / purgatory==3.0.1 (Wave 1)
   - [x] 06-02-PLAN.md — LLM call-seam hardening: 3s timeout + max_retries=0, usage return, breaker hook (Wave 1)
   - [x] 06-03-PLAN.md — Fail-fast get_redis() client + Render Key Value wiring (Wave 1)
-  - [ ] 06-04-PLAN.md — Governance wrapper: cache -> budget -> circuit-breaker -> cost/escalation metrics (Wave 2)
+  - [x] 06-04-PLAN.md — Governance wrapper: cache -> budget -> circuit-breaker -> cost/escalation metrics (Wave 2)
   - [ ] 06-05-PLAN.md — Request-path wiring (device_id, governed_adjudicate) + admin GET /api/metrics (Wave 3)
 
 ### Phase 7: Learning Loop & Community Feed
@@ -253,7 +253,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 3. Calibration & Corpus | 8/8 | Complete | 2026-07-21 |
 | 4. Compact ML Signal | 6/6 | Complete   | 2026-07-22 |
 | 5. URL Threat Intelligence | 7/7 | Complete   | 2026-07-22 |
-| 6. LLM Tier Hardening | 2/5 | In Progress|  |
+| 6. LLM Tier Hardening | 4/5 | In Progress|  |
 | 7. Learning Loop & Community Feed | 0/TBD | Not started | - |
 | 8. Postgres Backend & Multi-User Isolation | 0/TBD | Not started | - |
 | 9. Stateless API Tier & Ops | 0/TBD | Not started | - |
