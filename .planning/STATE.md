@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 04 (compact-ml-signal) — EXECUTING
-Plan: 2 of 6
-Status: Ready to execute
-Last activity: 2026-07-21
+Plan: 2 of 6 complete — Wave 1 DONE
+Status: Wave 1 complete (04-01 two-tier deps + ml_cap/ml_weight SSOT bootstrap; 04-02 305-record training-only external set). Wave 2 next: 04-03 (train the int8 ONNX embedding classifier).
+Last activity: 2026-07-22 -- Phase 4 Wave 1 executed (both checkpoints approved)
 
 Progress: [█████████░] 85%
 
