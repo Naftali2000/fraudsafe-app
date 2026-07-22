@@ -20,7 +20,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine (completed 2026-07-22)
 - [x] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
  (completed 2026-07-22)
-- [ ] **Phase 6: LLM Tier Hardening** - Cached, budgeted, timed, circuit-broken cloud adjudication that never blocks a verdict
+- [x] **Phase 6: LLM Tier Hardening** - Cached, budgeted, timed, circuit-broken cloud adjudication that never blocks a verdict
 - [ ] **Phase 7: Learning Loop & Community Feed** - Human-gated, poisoning-resistant learning and honest k-anonymous aggregates
 - [ ] **Phase 8: Postgres Backend & Multi-User Isolation** - JSON store swapped for Postgres behind store.py, migrated safely, tenant-scoped
 - [ ] **Phase 9: Stateless API Tier & Ops** - Singletons moved to Redis, structured logging, health/ready probes for horizontal scale
@@ -180,7 +180,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [x] 06-02-PLAN.md — LLM call-seam hardening: 3s timeout + max_retries=0, usage return, breaker hook (Wave 1)
   - [x] 06-03-PLAN.md — Fail-fast get_redis() client + Render Key Value wiring (Wave 1)
   - [x] 06-04-PLAN.md — Governance wrapper: cache -> budget -> circuit-breaker -> cost/escalation metrics (Wave 2)
-  - [ ] 06-05-PLAN.md — Request-path wiring (device_id, governed_adjudicate) + admin GET /api/metrics (Wave 3)
+  - [x] 06-05-PLAN.md — Request-path wiring (device_id, governed_adjudicate) + admin GET /api/metrics (Wave 3) [LLM-02, LLM-04]
 
 ### Phase 7: Learning Loop & Community Feed
 
@@ -253,7 +253,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 3. Calibration & Corpus | 8/8 | Complete | 2026-07-21 |
 | 4. Compact ML Signal | 6/6 | Complete   | 2026-07-22 |
 | 5. URL Threat Intelligence | 7/7 | Complete   | 2026-07-22 |
-| 6. LLM Tier Hardening | 4/5 | In Progress|  |
+| 6. LLM Tier Hardening | 5/5 | Complete   | 2026-07-22 |
 | 7. Learning Loop & Community Feed | 0/TBD | Not started | - |
 | 8. Postgres Backend & Multi-User Isolation | 0/TBD | Not started | - |
 | 9. Stateless API Tier & Ops | 0/TBD | Not started | - |

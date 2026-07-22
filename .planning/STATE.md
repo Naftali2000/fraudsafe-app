@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Completed 06-04-PLAN.md — backend/detection/llm_governor.py governance centerpiece: governed_adjudicate = cache → budget → breaker-wrapped adjudicate → honest metrics, TOTAL never-block (every non-used exit → {used:false} → offline). Salted/prompt-versioned 24h global cache (D-03/D-06, free hits D-04), UTC-date per-device budget fail-closed (D-01/D-02), purgatory breaker wraps the RAISING _raw_call not adjudicate (Pitfall 3, OpenedState→RuntimeError), real _cost_usd or None (LLM-04). TDD test_llm_governance 9/9, test_detection 96/96, eval_harness byte-identical, verdict_quality OK. LLM-01+LLM-03 CLOSED; LLM-02+LLM-04 stay pending for 06-05 wiring. Next: 06-05 (orchestrator swap + /api/metrics)."
-last_updated: "2026-07-22T22:36:16.000Z"
-last_activity: 2026-07-22 -- 06-04 complete (llm_governor governance wrapper + Wave-0 suite; LLM-01/LLM-03 closed)
+stopped_at: "Completed 06-05-PLAN.md — the FINAL Phase-6 plan: wired llm_governor into the live orchestrator.analyze() escalation branch and CLOSED the tier. analyze(req, observe=True, device_id=None) now runs the whole cloud tier INSIDE cloud_ai_enabled(): a best-effort metrics:analyzed INCR (escalation-rate denominator, LLM-04) then the swap from llm_intent.adjudicate to llm_governor.governed_adjudicate(..., device_id). /api/analyze threads the SERVER-issued dev['id']; report/feedback/contribute background suggestions pass NO device_id so they fail closed and never bill a user's budget (LLM-02, Pitfall 6). New rate-limited + admin-gated (constant-time hmac.compare_digest vs FRAUDSAFE_METRICS_TOKEN, 404 when unset/mismatch) + HONEST (available:false when Redis down, never a fabricated 0) GET /api/metrics (D-07). Fusion / LLM-cannot-clear-a-critical floor / CALIB-04 / should_alert UNCHANGED; eval_harness BYTE-IDENTICAL. TDD test_llm_governance 10/10, test_detection 96/96, verdict_quality OK, compile_detection + fit_calibration --check green. LLM-02 + LLM-04 CLOSED → all four LLM-0x done → Phase 6 COMPLETE (5/5 plans). Next: /gsd:verify-work 06, then deploy (Render Key Value REDIS_URL + FRAUDSAFE_CLOUD_AI=1 + ANTHROPIC_API_KEY + FRAUDSAFE_METRICS_TOKEN)."
+last_updated: "2026-07-22T22:55:47.000Z"
+last_activity: 2026-07-22 -- 06-05 complete (governor wired into orchestrator.analyze + device_id threading + honest GET /api/metrics; LLM-02/LLM-04 closed; Phase 6 COMPLETE 5/5)
 progress:
   total_phases: 11
-  completed_phases: 6
+  completed_phases: 7
   total_plans: 45
-  completed_plans: 44
-  percent: 55
+  completed_plans: 45
+  percent: 64
 ---
 
 # Project State
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 
 ## Current Position
 
-Phase: 06 (llm-tier-hardening) — EXECUTING
-Plan: 5 of 5
-Status: Ready to execute 06-05
-Last activity: 2026-07-22 -- 06-04 complete (llm_governor governance wrapper + Wave-0 suite; LLM-01/LLM-03 closed)
+Phase: 06 (llm-tier-hardening) — COMPLETE (all 5 plans + all 4 LLM-0x requirements closed; /gsd:verify-work 06 is the remaining gate)
+Plan: 5 of 5 (all complete)
+Status: Phase 6 COMPLETE — next is /gsd:verify-work 06
+Last activity: 2026-07-22 -- 06-05 complete (governor wired into orchestrator.analyze + device_id threading + honest GET /api/metrics; LLM-02/LLM-04 closed; Phase 6 COMPLETE 5/5)
 
-Progress: [██████░░░░] 55% (6/11 phases) — Phases 1-5 COMPLETE (40 plans). Phase 6 (LLM Tier Hardening) EXECUTING: 06-01 (redis+purgatory pinned) + 06-02 (LLM call seam hardened) + 06-03 (fail-fast get_redis seam + Render Key Value wiring) + 06-04 (llm_governor governance wrapper: cache/budget/breaker/cost, LLM-01+LLM-03 closed) done, 4/5 plans. Only 06-05 (orchestrator swap threading device_id + rate-limited /api/metrics; closes LLM-02+LLM-04) remains. [NOTE: the gsd-sdk update-progress bar reports a plan-based 44/45≈98%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 55%.]
+Progress: [███████░░░] 64% (7/11 phases) — Phases 1-5 COMPLETE (40 plans). Phase 6 (LLM Tier Hardening) COMPLETE (5/5 plans): 06-01 (redis+purgatory pinned) + 06-02 (LLM call seam hardened) + 06-03 (fail-fast get_redis seam + Render Key Value wiring) + 06-04 (llm_governor governance wrapper: cache/budget/breaker/cost, LLM-01+LLM-03 closed) + 06-05 (governor wired into the LIVE orchestrator.analyze escalation branch + device_id threading + honest admin GET /api/metrics; LLM-02+LLM-04 closed). All four LLM-0x requirements CLOSED. [NOTE: the gsd-sdk update-progress bar reports a plan-based 45/45≈100%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 64% (7/11 phases). Remaining gate for Phase 6: /gsd:verify-work 06; then Phase 7.]
 
 ## Resume Here
 
@@ -130,6 +130,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 6 P01 | ~20min | 2 tasks (1 pre-approved checkpoint) | 1 file |
 | Phase 6 P03 | ~5min | 2 tasks (TDD RED→GREEN + config) | 3 files |
 | Phase 6 P04 | ~40min | 3 tasks (TDD RED→GREEN×2) | 2 files |
+| Phase 6 P05 | ~20min | 2 tasks (T1 wiring feat; T2 TDD RED→GREEN) | 3 files |
 
 ## Accumulated Context
 
@@ -138,6 +139,9 @@ Full context handoff: `.planning/HANDOFF.md`
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
+- [Phase 6]: 06-05: the ENTIRE cloud tier lives inside `if cloud_ai_enabled():` in orchestrator.analyze — the best-effort `metrics:analyzed` INCR (escalation-rate denominator) AND the `governed_adjudicate` swap. The pure-offline path makes NO Redis round-trip and never imports the governor/breaker machinery, so a cloud-off box (eval harness) is byte-identical (D-08). `redis_client`/`llm_governor` are call-time imports for exactly this reason.
+- [Phase 6]: 06-05: budget identity is the SERVER-issued `dev["id"]` threaded ONLY into the /api/analyze `analyze()` call; the report/feedback/contribute background review-suggestion `analyze()` calls pass NO device_id, so `governed_adjudicate` fails closed and a background suggestion can never burn a user's daily LLM budget (LLM-02, Pitfall 6, 06-RESEARCH Open Question 3). Enforced by `grep "device_id=dev" backend/main.py` showing it on the /api/analyze line only.
+- [Phase 6]: 06-05: GET /api/metrics is admin-gated by a constant-time `hmac.compare_digest` vs `FRAUDSAFE_METRICS_TOKEN` and returns 404 (not 401) when the token is unset OR mismatches — hiding the endpoint's existence rather than confirming it (D-07). When Redis is down (get_redis None or a read raises) it returns `available:false` with a reason, NEVER a fabricated 0 (the honesty gate, mirroring health()'s honest-unknown age_hours).
 - Roadmap: Eval-gate sequenced FIRST (Phase 1) — the FPR safety net currently runs manually; every risky change this milestone depends on it as merge-blocking CI.
 - Roadmap: Build order is data → logic → packaging (SSOT → calibration/ML → feeds → LLM → learning → backend → offline), per research dependency chain.
 - Roadmap: CALIB split into Calibration & Corpus (P3) then Compact ML Signal (P4); BACKEND split into Postgres & Isolation (P8) then Stateless Ops (P9) for tighter, harness-verifiable phase goals.
@@ -239,6 +243,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-22T22:36:16.000Z
+Last session: 2026-07-22T22:55:47.000Z
 Stopped at: Completed 06-04-PLAN.md — backend/detection/llm_governor.py governance wrapper (governed_adjudicate: cache → budget → breaker-wrapped adjudicate → honest cost/escalation metrics; TOTAL never-block) + Wave-0 suite tests/test_llm_governance.py (9/9, FakeRedis + _raw_call mock). Breaker wraps the RAISING _raw_call not adjudicate (Pitfall 3), OpenedState→RuntimeError; real _cost_usd or None (LLM-04). test_detection 96/96, eval_harness byte-identical, test_verdict_quality OK. LLM-01+LLM-03 closed; LLM-02+LLM-04 pending 06-05. Next: 06-05 (orchestrator swap threading device_id + rate-limited /api/metrics).
 Resume file: None
