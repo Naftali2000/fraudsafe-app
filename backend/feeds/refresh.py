@@ -1,0 +1,279 @@
+"""FraudSafe background feed-refresh job — the URL-01 fetch/normalize/sign/swap loop (Phase 5).
+
+This is the ONLY place threat feeds are fetched, and it runs entirely OFF the verdict path. A daemon
+thread wakes on a fixed cadence, pulls the two obtainable feeds, normalizes them into a hashed cache,
+builds an Ed25519-signed versioned bundle, verifies it, and atomically swaps it into the in-memory
+`FEEDS` singleton that the verdict path reads (D-03, RESEARCH Pattern 3). A verdict NEVER triggers a
+fetch, reads a file, or verifies a signature — the worst case a slow/absent/rate-limited feed can
+cause is a stale last-good cache, never a slow or broken verdict.
+
+THE TWO FEEDS (D-01):
+  • URLhaus (abuse.ch, CC0 — the bundled feed). We fetch the Auth-Key-gated CSV export, canonicalize
+    each URL with `feed_intel._url_hash` (the SAME hasher the verdict path looks up with, so the build
+    key == the lookup key — the load-bearing 05-04 contract), map hash -> `dateadded` unix ts, prune
+    entries older than the fitted `feed_max_age_days`, and put the result in the signed bundle.
+  • Google Web Risk (the cached live-query signal, NOT redistributed). We maintain a LOCAL 4-byte
+    hash-prefix DB via the free `threatLists.computeDiff` Update API (`_update_webrisk`) and carry the
+    prefixes in the bundle. A full-hash `hashes.search` confirmation is NEVER on any hot path (a local
+    prefix match is a sub-critical signal — feed_intel — so a rare 4-byte collision costs at most a
+    corroboration-needing CAUTION, Pitfall 6).
+
+OPT-IN + GRACEFUL DEGRADATION (D-02, Pitfall 5). Every external dependency is opt-in via an env secret
+and degrades to "no update, keep last-good", mirroring the cloud-AI tier (`llm_intent._client()` -> None):
+  • FEED_SIGNING_KEY absent  -> we cannot sign, so refresh_once() returns without swapping.
+  • URLHAUS_AUTH_KEY absent / rate-limited -> skip the URLhaus fetch; keep the last-good bundle.
+  • WEBRISK_API_KEY absent    -> skip the Web Risk update; keep the current prefix set.
+A malformed key, a network error, or a hostile/oversized response is caught and turns into the same
+"keep last-good" outcome — the daemon loop is wrapped so it can never crash (T-05-06/07).
+
+SSRF + DoS BOUNDS (T-05-04 / T-05-06). `_get` fetches ONLY the fixed, allow-listed hosts in
+`ALLOWED_FETCH_HOSTS`, is HTTPS-only, disables redirects (so a response cannot bounce us off-allowlist),
+enforces a hard timeout, and streams with a `MAX_DOWNLOAD_BYTES` cap. The URLhaus parse is bounded by
+`MAX_ENTRIES`, the Web Risk diff by `maxDatabaseEntries`/`maxDiffEntries`. A user-supplied URL is NEVER
+fetched server-side. Secrets are sent as headers / query params, never logged, never on the data disk.
+
+NOT STARTED AT IMPORT. Importing this module starts nothing — `start_refresh_daemon()` is called by the
+server startup wiring in 05-07, and the eval harness never imports it. Importing with no env keys does
+no network at all.
+"""
+from __future__ import annotations
+
+import base64
+import csv
+import json
+import os
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+
+# ---- guarded optional HTTP client (degrade, never crash the app) ------------
+# httpx is present via `anthropic`, but guard the import like security.py's crypto guard so a stripped
+# environment still imports this module and simply does no fetching (opt-in skip).
+try:
+    import httpx
+    _HAVE_HTTPX = True
+except ImportError:  # pragma: no cover - exercised only where httpx is absent
+    httpx = None
+    _HAVE_HTTPX = False
+
+from . import FEEDS
+from . import bundle
+from ..detection import feed_intel                       # reuse _url_hash: build key == verdict lookup key
+from ..detection._generated.calibration import CALIBRATION
+
+# ---- data dir (the FRAUDSAFE_DATA_DIR seam, mirrors store.py) ----------------
+# Same env var store.py uses (Render mounts a persistent disk at /var/data). The signed bundle and the
+# small Web Risk state file live here. Read as a module global so tests can point it at a tempdir.
+DATA_DIR = Path(os.environ.get("FRAUDSAFE_DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
+
+# ---- fetch allow-list + transport bounds (SSRF / DoS — T-05-04 / T-05-06) ----
+# The ONLY hosts this job may ever contact. A host outside this set is refused before any request is
+# issued (SSRF guard); a user-supplied URL is never fetched server-side.
+ALLOWED_FETCH_HOSTS = frozenset({
+    "urlhaus-api.abuse.ch",     # URLhaus API / exports
+    "datalake.abuse.ch",        # URLhaus bulk datalake exports
+    "webrisk.googleapis.com",   # Google Web Risk Update API
+})
+MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024   # 64 MiB hard stream cap — refuse a giant/looping download (DoS)
+MAX_ENTRIES = 500_000                   # URLhaus cache entry cap — bound memory even on a hostile dump
+HTTP_TIMEOUT = 30.0                     # hard per-request timeout (s); a hung feed never blocks the loop
+REFRESH_SECONDS = 6 * 3600             # daemon cadence — 6 h; the store.py time.sleep idiom, no scheduler
+
+# ---- URLhaus export (A5 — verify path + CSV columns against a live sample at build time) ----
+# abuse.ch mandates a per-request Auth-Key (sent as a header, kept out of URLs/logs — T-05-08). CSV cols:
+# id,dateadded,url,url_status,last_online,threat,tags,urlhaus_link,reporter.
+_URLHAUS_EXPORT_URL = "https://urlhaus-api.abuse.ch/v2/files/exports/recent.csv"
+_MAX_AGE_DAYS = CALIBRATION["feed_max_age_days"]         # prune URLhaus entries older than this (D-06 bound)
+
+# ---- Web Risk Update API (opt-in; local hash-prefix DB) ----------------------
+_WEBRISK_DIFF_URL = "https://webrisk.googleapis.com/v1/threatLists:computeDiff"
+_WEBRISK_THREAT_TYPE = "SOCIAL_ENGINEERING"              # the phishing list; MALWARE/UNWANTED are separate
+_WEBRISK_PREFIX_LEN = 4                                  # 4-byte prefixes — matches feed_intel._webrisk_prefix
+WEBRISK_MAX_DIFF_ENTRIES = 1 << 20                      # 1,048,576 — bound a single diff (DoS)
+WEBRISK_MAX_DB_ENTRIES = 1 << 20                        # 1,048,576 — bound the whole local DB (DoS)
+_WEBRISK_STATE_FILE = "webrisk_state.json"              # persists versionToken + prefixes across cycles
+
+
+# ---- SSRF/DoS-bounded HTTPS GET ---------------------------------------------
+def _get(url: str, *, params: dict | None = None, headers: dict | None = None) -> str | None:
+    """Fetch `url` as text, or return None on ANY refusal/failure (keep last-good). The trust boundary
+    for every outbound request: HTTPS-only, host must be in ALLOWED_FETCH_HOSTS (SSRF), redirects off,
+    a hard timeout, and a MAX_DOWNLOAD_BYTES stream cap (DoS). Refused requests never touch the wire."""
+    if not _HAVE_HTTPX:
+        return None
+    parts = urlsplit(url)
+    if parts.scheme != "https":                          # HTTPS-only — no cleartext feed fetch (V9)
+        return None
+    if (parts.hostname or "") not in ALLOWED_FETCH_HOSTS:  # SSRF guard (T-05-04) — refuse before any I/O
+        return None
+    try:
+        with httpx.stream("GET", url, params=params, headers=headers,
+                          timeout=HTTP_TIMEOUT, follow_redirects=False) as r:
+            r.raise_for_status()                         # 4xx/5xx (e.g. a 429 throttle) -> keep last-good
+            total = 0
+            chunks: list[bytes] = []
+            for chunk in r.iter_bytes():
+                total += len(chunk)
+                if total > MAX_DOWNLOAD_BYTES:            # DoS stream cap — abort a runaway download
+                    return None
+                chunks.append(chunk)
+            return b"".join(chunks).decode("utf-8", errors="replace")
+    except Exception:
+        return None                                      # network/timeout/parse error -> keep last-good
+
+
+# ---- URLhaus fetch + defensive CSV parse + prune ----------------------------
+def _parse_dateadded(s: str) -> float | None:
+    """Parse a URLhaus `dateadded` (UTC) to a unix ts, or None if unparseable (row is then skipped)."""
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
+        try:
+            return datetime.strptime(s.strip(), fmt).replace(tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_urlhaus_csv(text: str) -> dict[str, float]:
+    """Parse the URLhaus CSV into {feed_intel._url_hash(url): dateadded_ts}, DEFENSIVELY: comment (`#`),
+    blank, short, and junk-URL rows are skipped and never raise; the result is bounded by MAX_ENTRIES.
+
+    The hash is `feed_intel._url_hash` (NOT a re-implementation) so the build key equals the verdict-path
+    lookup key — the load-bearing 05-04 contract. A non-host / junk URL hashes to "" and is dropped."""
+    out: dict[str, float] = {}
+    if not text:
+        return out
+    rows = [ln for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+    for row in csv.reader(rows):
+        if len(out) >= MAX_ENTRIES:                      # entry cap read at call time (DoS bound)
+            break
+        if len(row) < 3:                                 # need at least id,dateadded,url
+            continue
+        ts = _parse_dateadded(row[1])
+        if ts is None:
+            continue
+        h = feed_intel._url_hash(row[2].strip())
+        if not h:                                        # junk / non-host URL -> skip
+            continue
+        out[h] = ts
+    return out
+
+
+def _prune_stale(entries: dict[str, float]) -> dict[str, float]:
+    """Drop URLhaus entries older than `feed_max_age_days` — bounds the cache size and matches the
+    verdict-path decay (past max-age a hit already contributes 0, so a stale entry is dead weight)."""
+    cutoff = time.time() - _MAX_AGE_DAYS * 86400.0
+    return {h: ts for h, ts in entries.items() if ts >= cutoff}
+
+
+def _fetch_urlhaus() -> dict[str, float] | None:
+    """Fetch + parse + prune the URLhaus export, or None to SKIP (keep last-good). None is returned when
+    the Auth-Key is absent (opt-in), the fetch fails/throttles, or the parse yields nothing (never wipe
+    the cache with an empty bundle) — the Pitfall-5 graceful-degradation contract."""
+    key = os.environ.get("URLHAUS_AUTH_KEY")
+    if not key:
+        return None                                      # opt-in: no Auth-Key -> skip (keep last-good)
+    text = _get(_URLHAUS_EXPORT_URL, headers={"Auth-Key": key})
+    if text is None:
+        return None                                      # fetch failed / rate-limited -> keep last-good
+    pruned = _prune_stale(_parse_urlhaus_csv(text))
+    return pruned or None                                # empty parse -> skip (do not wipe last-good)
+
+
+# ---- Web Risk local hash-prefix DB (opt-in) — completed in Task 3 -----------
+def _webrisk_state_path() -> Path:
+    return DATA_DIR / _WEBRISK_STATE_FILE
+
+
+def _read_webrisk_state() -> dict:
+    """Load the persisted {versionToken, recommendedNextDiff, prefixes:[b64]} or {} — defensive read."""
+    p = _webrisk_state_path()
+    try:
+        if not p.exists():
+            return {}
+        data = json.loads(p.read_text("utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _write_webrisk_state(token: str, next_diff: str, prefixes) -> None:
+    """Persist the versionToken + recommendedNextDiff + prefixes atomically (best-effort). Plain JSON —
+    these are public threat-list prefixes, not user data, so no Fernet-at-rest is needed."""
+    payload = {
+        "versionToken": token,
+        "recommendedNextDiff": next_diff,
+        "prefixes": sorted(base64.b64encode(p).decode() for p in prefixes),
+    }
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        p = _webrisk_state_path()
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(json.dumps(payload), "utf-8")
+        os.replace(tmp, p)                               # atomic (mirrors bundle._atomic_write)
+    except Exception:
+        pass                                             # best-effort — a failed persist just re-fetches
+
+
+def _update_webrisk(prev_token: str, prev_prefixes: frozenset) -> tuple[frozenset, str]:
+    """Maintain the local Web Risk 4-byte prefix DB via computeDiff. Task 3 fills this in; until then it
+    keeps the current prefix set unchanged (Web Risk is opt-in and degrades to no-update — D-02)."""
+    return prev_prefixes, prev_token
+
+
+# ---- build + sign + verify-swap ---------------------------------------------
+def _build_bundle(url_hashes: dict[str, float], webrisk_prefixes: list[str]) -> dict:
+    """Assemble the versioned bundle dict (version = FEEDS.version + 1 so the swap is monotonic)."""
+    return {
+        "version": FEEDS.version + 1,
+        "built_at": time.time(),
+        "url_hashes": url_hashes,
+        "webrisk_prefixes": webrisk_prefixes,
+    }
+
+
+def refresh_once() -> bool:
+    """One refresh cycle: fetch URLhaus + update Web Risk -> build -> sign -> atomic write -> verify-swap.
+    Returns True iff a newer verified bundle was swapped into FEEDS. Returns False (FEEDS untouched) on
+    any missing key / fetch failure / signing error — the whole thing degrades, never raises."""
+    sk_b64 = os.environ.get("FEED_SIGNING_KEY")
+    if not sk_b64:
+        return False                                     # no signing key -> keep last-good (T-05-08)
+    url_hashes = _fetch_urlhaus()
+    if url_hashes is None:
+        return False                                     # URLhaus unavailable -> keep last-good (never wipe)
+    state = _read_webrisk_state()
+    prev_prefixes = frozenset(base64.b64decode(p) for p in state.get("prefixes", []))
+    prefixes, _token = _update_webrisk(state.get("versionToken", ""), prev_prefixes)
+    webrisk_b64 = sorted(base64.b64encode(p).decode() for p in prefixes)
+    new_bundle = _build_bundle(url_hashes, webrisk_b64)
+    try:
+        sig = bundle.sign_bundle(new_bundle, sk_b64)
+    except Exception:
+        return False                                     # malformed signing key -> keep last-good (no crash)
+    try:
+        bundle.write_bundle(new_bundle, sig, DATA_DIR)   # atomic publish so 05-07 can serve it same-origin
+    except Exception:
+        pass                                             # a publish failure still allows the in-memory swap
+    # verify-before-swap. In production the pin is a placeholder until the 05-07 re-pin, so this returns
+    # False (keep last-good) BY DESIGN; a matching pin (tests / post-re-pin) swaps the newer bundle in.
+    return bundle.load_and_swap(bundle.canonical(new_bundle), sig)
+
+
+# ---- daemon (NOT started at import — 05-07 wires startup) -------------------
+def _loop() -> None:
+    while True:
+        try:
+            refresh_once()
+        except Exception:
+            pass                                         # never crash the loop (T-05-06/07); retry next cycle
+        time.sleep(REFRESH_SECONDS)
+
+
+def start_refresh_daemon() -> threading.Thread:
+    """Start the background refresh loop as a daemon thread and return it. Called by the 05-07 server
+    startup wiring — NEVER at import, and never on a request path."""
+    t = threading.Thread(target=_loop, name="fraudsafe-feed-refresh", daemon=True)
+    t.start()
+    return t
