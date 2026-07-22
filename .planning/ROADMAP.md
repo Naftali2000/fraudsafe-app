@@ -178,7 +178,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 5 plans in 3 waves
   - [x] 06-01-PLAN.md — Package-legitimacy gate + pin redis==8.0.1 / purgatory==3.0.1 (Wave 1)
   - [x] 06-02-PLAN.md — LLM call-seam hardening: 3s timeout + max_retries=0, usage return, breaker hook (Wave 1)
-  - [ ] 06-03-PLAN.md — Fail-fast get_redis() client + Render Key Value wiring (Wave 1)
+  - [x] 06-03-PLAN.md — Fail-fast get_redis() client + Render Key Value wiring (Wave 1)
   - [ ] 06-04-PLAN.md — Governance wrapper: cache -> budget -> circuit-breaker -> cost/escalation metrics (Wave 2)
   - [ ] 06-05-PLAN.md — Request-path wiring (device_id, governed_adjudicate) + admin GET /api/metrics (Wave 3)
 

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Completed 06-02-PLAN.md — LLM call seam hardened in llm_intent.py (Anthropic client timeout=3.0/max_retries=0, usage-returning _raw_call, breaker-hooked + usage-exposing adjudicate). Next: 06-03."
-last_updated: "2026-07-22T21:45:52Z"
-last_activity: 2026-07-22 -- 06-02 complete (LLM call seam hardened)
+stopped_at: "Completed 06-03-PLAN.md — fail-fast get_redis() Redis seam (backend/redis_client.py: one pooled client, 0.3s connect/read timeouts + zero retries, None when REDIS_URL unset → callers fail closed to offline) + render.yaml Render Key Value wiring (fraudsafe-kv keyvalue + REDIS_URL fromService). test_redis_client 3/3, test_detection 96/96, eval_harness byte-identical, test_verdict_quality green. Next: 06-04 (governance wrapper)."
+last_updated: "2026-07-22T22:02:28.470Z"
+last_activity: 2026-07-22 -- 06-03 complete (fail-fast get_redis seam + Render Key Value wiring)
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 45
-  completed_plans: 42
+  completed_plans: 43
   percent: 55
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 06 (llm-tier-hardening) — EXECUTING
-Plan: 3 of 5
-Status: Ready to execute 06-03
-Last activity: 2026-07-22 -- 06-02 complete (LLM call seam hardened)
+Plan: 4 of 5
+Status: Ready to execute 06-04
+Last activity: 2026-07-22 -- 06-03 complete (fail-fast get_redis seam + Render Key Value wiring)
 
-Progress: [██████░░░░] 55% (6/11 phases) — Phases 1-5 COMPLETE (40 plans). Phase 6 (LLM Tier Hardening) EXECUTING: 06-01 (redis+purgatory pinned) + 06-02 (LLM call seam hardened) done, 2/5 plans. [NOTE: the gsd-sdk update-progress bar reports a plan-based 42/45≈93%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 55%.]
+Progress: [██████░░░░] 55% (6/11 phases) — Phases 1-5 COMPLETE (40 plans). Phase 6 (LLM Tier Hardening) EXECUTING: 06-01 (redis+purgatory pinned) + 06-02 (LLM call seam hardened) + 06-03 (fail-fast get_redis seam + Render Key Value wiring) done, 3/5 plans. [NOTE: the gsd-sdk update-progress bar reports a plan-based 43/45≈95%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 55%.]
 
 ## Resume Here
 
@@ -128,6 +128,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 5 P05 | ~25min | 3 tasks | 2 files |
 | Phase 5 P06 | ~35min | 2 tasks (1 pre-approved checkpoint) | 3 files |
 | Phase 6 P01 | ~20min | 2 tasks (1 pre-approved checkpoint) | 1 file |
+| Phase 6 P03 | ~5min | 2 tasks (TDD RED→GREEN + config) | 3 files |
 
 ## Accumulated Context
 
@@ -212,6 +213,8 @@ Recent decisions affecting current work:
 - [Phase 6]: 06-01: audit_deps.py exits 1 LOCALLY only on the PRE-EXISTING Phase-4 train-tier onnxruntime-extensions==0.15.2 (no py3.14 Windows wheel — STATE 04-01/05-06 platform limit), NOT redis/purgatory: the runtime tier is CLEAN (py -m pip_audit -r requirements.txt -> No known vulnerabilities found, EXIT 0). Out of scope per the SCOPE BOUNDARY (train tier + gate both untouched); CI Linux 3.12 resolves the train tier and runs the full fail-closed GATE-04 green. Logged to phase-06 deferred-items.md.
 - [Phase 6]: 06-02: hard-timed the Anthropic client — `anthropic.Anthropic(api_key=key, timeout=3.0, max_retries=0)` (D-05, Pitfall 2). The SDK default is a 10-minute timeout with 2 automatic retries, which would blow the ~3s never-block live-verdict budget many times over and hang the worker; now a slow/failing call raises within ~3s and the engine falls to the offline verdict. `_raw_call` is kept as the single RAISING seam (so 06-04's breaker can COUNT real failures — never move error-swallowing into it) and now returns the `(text, input_tokens, output_tokens)` tuple so the governor can price the call honestly (LLM-04).
 - [Phase 6]: 06-02: `adjudicate` routes `_raw_call` through a swappable CALL-TIME breaker hook — `from . import llm_governor; raw = llm_governor._call_breakered(client, model, prompt)` — and degrades to a direct `_raw_call` on `ImportError`/`AttributeError` (NO module-level import: llm_governor imports llm_intent → would be circular). It normalizes BOTH the `(text,in,out)` tuple and a legacy bare-STRING return (the sanctioned `test_prompt_injection_wrapping` mock) and exposes `adj['usage']` with None counts = honest-unknown cost. The outer `try/except Exception → {"used": False}` stays (catches a breaker-open/timeout raise → offline). Regression: eval_harness BYTE-IDENTICAL (sha256 unchanged; LLM opt-in-off in the harness), test_detection 96/96, test_verdict_quality pass, NEW test_llm_intent_hardening 5/5 (RED→GREEN). **LLM-03 + LLM-04 stay PENDING (honesty gate, same lineage as 06-01):** this plan hardens the SEAM only — the purgatory breaker singleton + `_call_breakered` engage at serve time in 06-04, and the cost/escalation metric EMISSION (`/api/metrics`, Redis counters) lands in 06-04/06-05. Nothing consumes the usage or the breaker hook at serve time yet, so marking either complete now would be a false status. REQUIREMENTS.md keeps both Phase 6 | Pending.
+- [Phase 6]: 06-03: `backend/redis_client.py` is the shared fail-fast Redis seam — one pooled `get_redis() -> Redis | None` built via `Redis.from_url(url, socket_connect_timeout=0.3, socket_timeout=0.3, retry=Retry(NoBackoff(), retries=0), health_check_interval=0, max_connections=16, decode_responses=True)`. The load-bearing find (06-RESEARCH Pitfall 1): redis-py 8.0 DEFAULTS to a 5s socket timeout + a 10-retry/backoff `retry`, which would HANG the never-block live verdict for many seconds on an unreachable Redis; the 0.3s timeouts + zero-retry `Retry` make an outage surface in ~0.3s → callers fail CLOSED to the offline verdict (D-01/D-08). None when REDIS_URL unset, MEMOIZED via `_tried` so a missing URL is probed at most once (no per-request re-read); guarded `from redis import Redis` degrades to None if redis is absent. Deliberately SHARED so Phase 9 (BACKEND-04) reuses it for the rate-limiter/cache (directly discharges the STATE cross-phase Redis-reuse blocker). test_redis_client 3/3 (TDD RED→GREEN: unset→None, memoized-miss no re-probe, fail-fast kwargs asserted via a mocked Redis/Retry/NoBackoff — no live Redis / no network).
+- [Phase 6]: 06-03: render.yaml provisions a sibling `fraudsafe-kv` `type: keyvalue` service (plan free, `maxmemoryPolicy: allkeys-lru`, `ipAllowList: []` internal-only — V9) and injects `REDIS_URL` on the web service via `fromService.property: connectionString`; the existing web/disk/health-check config is untouched (asserted). Free KV = 25MB with NO persistence, so budget/metrics counters self-heal via TTL + UTC-date keys — a deliberate accepted tradeoff (Pitfall 5). Optional `FRAUDSAFE_METRICS_TOKEN` (generateValue, gates the 06-05 `/api/metrics`) + `FRAUDSAFE_LLM_DAILY_CAP` value "50" (D-02) added mirroring the existing generateValue/value idioms. The live Render blueprint-schema reconfirm of the `plan` name + `ipAllowList` key (06-RESEARCH Tertiary) is a DEPLOY-time human step (same posture as 05-07's deferred feed-key re-pin) — the YAML parses and carries every required key today. **LLM-01 + LLM-02 stay PENDING (honesty gate, same lineage as 06-01/06-02):** 06-03 ships only the connection SEAM + KV provisioning; the actual request cache (LLM-01) and per-device budget gate (LLM-02) are the 06-04 governor / 06-05 wiring. Nothing reads or writes the cache/budget at serve time yet (eval_harness BYTE-IDENTICAL — get_redis returns None with no REDIS_URL, tier inert), so marking either complete now would be a false status. REQUIREMENTS.md keeps both Phase 6 | Pending.
 
 ### Pending Todos
 
@@ -234,6 +237,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-22T21:45:52Z
-Stopped at: Completed 06-02-PLAN.md — LLM call seam hardened (client timeout=3.0/max_retries=0, usage-returning _raw_call, breaker-hooked + usage-exposing adjudicate); eval_harness byte-identical, test_detection 96/96, test_llm_intent_hardening 5/5. Next: 06-03.
+Last session: 2026-07-22T22:02:28.456Z
+Stopped at: Completed 06-03-PLAN.md — fail-fast get_redis() Redis seam (backend/redis_client.py) + render.yaml Render Key Value wiring (fraudsafe-kv + REDIS_URL fromService); test_redis_client 3/3, test_detection 96/96, eval_harness byte-identical, test_verdict_quality green. Next: 06-04 (governance wrapper).
 Resume file: None
