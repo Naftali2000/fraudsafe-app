@@ -4,7 +4,7 @@ Proves the load-bearing properties of the governance wrapper directly, so a regr
 independent of any live Redis or network. Every test injects an in-memory ``FakeRedis`` through the
 ``llm_governor._redis`` seam and mocks ``llm_intent._raw_call`` (the sanctioned mock-seam idiom,
 CLAUDE.md Naming) — NO real Redis server, NO network, NO new test dependency (the repo deliberately
-keeps `fakeredis`/pytest out of requirements). The nine behaviors (VALIDATION Per-Task map):
+keeps `fakeredis`/pytest out of requirements). The ten behaviors (VALIDATION Per-Task map):
 
   (1) cache_hit_is_free            — a 2nd identical + an obfuscated variant (for_matching collapses)
                                      call the API ONCE; repeats are served free with a hit marker and
@@ -20,7 +20,12 @@ keeps `fakeredis`/pytest out of requirements). The nine behaviors (VALIDATION Pe
   (8) timeout_falls_offline        — a single APITimeoutError yields {"used": False}, no raise escapes (D-05).
   (9) cost_from_usage              — _cost_usd prices a known model from usage; unknown/None -> None (LLM-04).
 
-Run:  py tests/test_llm_governance.py                          (all nine)
+  (10) metrics_endpoint_honest    — GET /api/metrics is rate-limited (429 on deny) + admin-gated (404 when
+                                     FRAUDSAFE_METRICS_TOKEN is unset OR the header mismatches, constant-time)
+                                     and HONEST: real analyzed/escalated/escalation_rate/cost when Redis is up,
+                                     available:false (never a fabricated 0) when it is down (D-07/LLM-04).
+
+Run:  py tests/test_llm_governance.py                          (all ten)
       py tests/test_llm_governance.py cache budget             (only tests whose name contains a given
                                                                 substring — a task can gate its slice)
 """
@@ -361,6 +366,90 @@ def test_cost_from_usage():
         "an unknown model must price to None (honest — never a fabricated cost)"
     assert gov._cost_usd("claude-haiku-4-5-20251001", None, None) is None, \
         "missing token counts must price to None (honest unknown, never a fabricated 0)"
+
+
+def test_metrics_endpoint_honest():
+    """LLM-04/D-07: GET /api/metrics is rate-limited, admin-gated, and HONEST.
+
+    Exercises the route function DIRECTLY (no live server) with a FakeRedis injected through the
+    redis_client.get_redis seam main.py reads. With FRAUDSAFE_METRICS_TOKEN set and a matching
+    X-Metrics-Token it returns available:true with the real counters and escalation_rate =
+    round(escalated/analyzed, 4). An UNSET token OR a wrong/missing header 404s (hide existence,
+    fail closed — constant-time hmac.compare_digest). A down store (get_redis() None or a read that
+    raises) returns available:false with a reason — NEVER a fabricated 0 (the honesty gate). A denied
+    rate-limiter returns 429. No new dependency: reuses the module's FakeRedis/ErrorRedis doubles."""
+    from backend import main                            # local import: loads the FastAPI app once, offline
+    from fastapi import HTTPException
+
+    class _Client:
+        host = "203.0.113.7"
+
+    class _Req:                                         # the minimal request the route reads (request.client.host)
+        client = _Client()
+
+    orig_token = os.environ.get("FRAUDSAFE_METRICS_TOKEN")
+    orig_get_redis = main.redis_client.get_redis
+    orig_allow = main.security.LIMITER.allow
+    try:
+        # (1) available:true — a matching token + a FakeRedis carrying the real counters.
+        fake = FakeRedis()
+        fake.kv["metrics:analyzed"] = "40"             # decode_responses=True → str in/str out
+        fake.kv["metrics:escalated"] = "10"
+        fake.kv["metrics:cost_usd"] = "0.1234"
+        main.redis_client.get_redis = lambda: fake
+        os.environ["FRAUDSAFE_METRICS_TOKEN"] = "s3cret-admin"
+        out = main.metrics(_Req(), x_metrics_token="s3cret-admin")
+        assert out.get("available") is True, f"a matching token + live Redis must be available, got {out!r}"
+        assert out["analyzed"] == 40 and out["escalated"] == 10, \
+            f"the counters must be the real values, got {out!r}"
+        assert out["escalation_rate"] == round(10 / 40, 4), \
+            f"escalation_rate must be round(escalated/analyzed, 4), got {out!r}"
+        assert out["cost_usd_cumulative"] == 0.1234, f"cost must be the real cumulative figure, got {out!r}"
+
+        # (2) UNSET token → 404 (never expose spend/traffic; hide the endpoint's existence).
+        os.environ.pop("FRAUDSAFE_METRICS_TOKEN", None)
+        try:
+            main.metrics(_Req(), x_metrics_token="s3cret-admin")
+            assert False, "an UNSET FRAUDSAFE_METRICS_TOKEN must 404 (fail closed, hide existence)"
+        except HTTPException as e:
+            assert e.status_code == 404, f"unset token must 404, got {e.status_code}"
+
+        # (3) WRONG / MISSING header → 404 (constant-time mismatch, never a crash on None).
+        os.environ["FRAUDSAFE_METRICS_TOKEN"] = "s3cret-admin"
+        for bad in ("wrong-token", None):
+            try:
+                main.metrics(_Req(), x_metrics_token=bad)
+                assert False, f"a {bad!r} X-Metrics-Token must 404"
+            except HTTPException as e:
+                assert e.status_code == 404, f"token {bad!r} must 404, got {e.status_code}"
+
+        # (4) Redis DOWN (get_redis None) → available:false, NEVER a fabricated 0 (D-07 honesty).
+        main.redis_client.get_redis = lambda: None
+        out = main.metrics(_Req(), x_metrics_token="s3cret-admin")
+        assert out.get("available") is False and "reason" in out, \
+            f"a down metrics store must report available:false with a reason, got {out!r}"
+        assert "analyzed" not in out, "an unavailable store must NOT fabricate a 0 analyzed count"
+
+        # (4b) a store whose read RAISES also degrades to available:false (never a crash / fake 0).
+        main.redis_client.get_redis = lambda: ErrorRedis()
+        out = main.metrics(_Req(), x_metrics_token="s3cret-admin")
+        assert out.get("available") is False, f"a Redis read error must report available:false, got {out!r}"
+
+        # (5) a DENIED rate-limiter → 429 (rate-limited like /api/coverage).
+        main.redis_client.get_redis = lambda: fake
+        main.security.LIMITER.allow = lambda key: False
+        try:
+            main.metrics(_Req(), x_metrics_token="s3cret-admin")
+            assert False, "a denied rate limiter must 429"
+        except HTTPException as e:
+            assert e.status_code == 429, f"a denied limiter must 429, got {e.status_code}"
+    finally:
+        main.redis_client.get_redis = orig_get_redis
+        main.security.LIMITER.allow = orig_allow
+        if orig_token is None:
+            os.environ.pop("FRAUDSAFE_METRICS_TOKEN", None)
+        else:
+            os.environ["FRAUDSAFE_METRICS_TOKEN"] = orig_token
 
 
 if __name__ == "__main__":
