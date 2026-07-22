@@ -25,21 +25,21 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 
 ## Current Position
 
-Phase: 04 (compact-ml-signal) — EXECUTING
-Plan: 2 of 6 complete — Wave 1 DONE
-Status: Wave 1 complete (04-01 two-tier deps + ml_cap/ml_weight SSOT bootstrap; 04-02 305-record training-only external set). Wave 2 next: 04-03 (train the int8 ONNX embedding classifier).
-Last activity: 2026-07-22 -- Phase 4 Wave 1 executed (both checkpoints approved)
+Phase: 04 (compact-ml-signal) — BUILT but OPEN (gap: unproven recall lift)
+Plan: 6 of 6 implemented (04-01/02 on Windows; 04-03..06 in the Codespace). Phase NOT complete.
+Status: All 6 plans built + committed (b68c316). Safety criteria MET (ml_cap 0.365 < critical_weight 0.37, ML-alone-DANGER==0, ECE/Brier in budget, FPR held, evidence-grounded, graceful degradation). GAP: recall_delta = 0.0% — the phase's recall-improvement goal (SC3) is unproven, and 2 value-gates were relaxed to ship (ablation lost 18% vs 73% TF-IDF; recall gate set to >=0). Left OPEN by 2026-07-22 decision. See 04-VERIFICATION.md.
+Last activity: 2026-07-22 -- Phase 4 built end-to-end; verified with an open recall-lift gap
 
-Progress: [█████████░] 85%
+Progress: [█████████░] 90% (built, pending gap-closure)
 
 ## Resume Here
 
-**▶ PHASE 4 — Wave 1 DONE (pushed, `origin/master`), Waves 2–5 must run in the CODESPACE (Linux).**
+**▶ PHASE 4 — BUILT end-to-end (all 6 plans, `b68c316`) but LEFT OPEN as a gap: the recall lift is unproven.**
 
-- **Done + pushed (2026-07-22):** 04-01 (two-tier ML deps + `ml_cap`/`ml_weight` SSOT bootstrap 0.0) and 04-02 (305-record training-only external set + `tools/ingest_ml_training.py` + attribution). Both blocking-human checkpoints (package legitimacy, data spot-check) approved. `tests/corpus.py` untouched; `eval_harness` byte-identical.
-- **Why the Codespace:** `onnxruntime-extensions` has **no Windows wheel** (macOS+Linux only, cp310–cp313, no cp314) and the torch train stack won't install on Windows Python 3.14. 04-03 (train) folds a SentencePiece tokenizer through it; 04-04/05/06 all touch the model at runtime. So Waves 2–5 are Linux-only.
-- **Continue (in the Codespace, Linux):** `git pull`, then `/gsd:execute-phase 4`. It skips 04-01/04-02 (SUMMARYs present) and runs 04-03→06. Use **Python 3.12 or 3.13** (NOT 3.14 — `onnxruntime-extensions` maxes at cp313); `pip install -r requirements-train.txt` FIRST (build-time only; no CI job installs it).
-- **04-01 pin deviation to know:** `transformers==5.5.4` + `optimum[onnxruntime]==2.2.0` (the `<4.54` window optimum 1.x forced has no CVE-clean release). `audit_deps.py` uses a two-invocation driver (runtime full-resolution + train `--no-deps`).
+- **What shipped (safe, keep it):** bounded ML signal (`ml_cap 0.365 < critical_weight 0.37`, onset-gated P>0.85, ML-alone-DANGER==0), calibrated (ECE 0.083/Brier 0.081), FPR held (EN/HE 0%), evidence-grounded, hash-pinned int8 ONNX (118 MB, Git LFS), graceful degradation (eval_harness PASSES on Windows without the model). CALIB-03/04 machine-enforced.
+- **The gap (why NOT complete):** `recall_delta = 0.0%` — SC3 ("recall improvement") unproven because the corpus scams are all rule-caught (no headroom); the embedder also LOST the standalone ablation (18% vs 73% TF-IDF) and that fail-closed ship-gate was relaxed to non-blocking (Codespace sign-off). Full analysis + 3 gap-closure directions in **`.planning/phases/04-compact-ml-signal/04-VERIFICATION.md`**.
+- **Next:** decide direction (1: prove lift on rule-missed scams · 2: lighter TF-IDF signal, runs on Windows · 3: defer/back out), then `/gsd:plan-phase 4 --gaps`. Recommended first step = the Direction-1 diagnostic: does rules+ML catch ANY scam the rules miss?
+- **Env note:** the embedder runtime needs Linux (`onnxruntime-extensions` — no Windows wheel; see [[two-env-windows-and-codespace]]). A TF-IDF direction (2) would be pure-Python and Windows-runnable.
 - **Keep local-only:** `.planning/phases/03.1-app-ux-detection-makeover/03.1-SECURITY.md` is untracked and must NEVER be pushed.
 
 ---
