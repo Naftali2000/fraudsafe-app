@@ -58,6 +58,13 @@ their email-channel coverage is deferred to the beta-captured corpus instead.
              the leakage-safe holdout stays sourced exclusively from tests/corpus.py.
              Includes the 84 recall-gap smishing rows 03-07 deliberately held back.
 
+   Also:     detection-data/ml/rule_missed_testset.jsonl — 99 smishing the offline
+             RULES miss (scored SAFE rules-only), TEST-ONLY, de-duplicated against BOTH
+             tests/corpus.py and the training set (exact + near-dup), PII-scrubbed. Same
+             CC BY 4.0 Mendeley source + ground-truth label; used only to measure whether
+             an ML signal lifts rule-missed scams (Phase 4 gap-closure, Step 1). Never in
+             training or the eval corpus.
+
 
 Provenance & honesty (CALIB-05 / D-01 / D-04)
 ---------------------------------------------
