@@ -5,8 +5,9 @@ red build independent of the eval harness:
 
   (1) BOUNDED (CALIB-04)          — _ML_CAP < critical_weight (import assert) AND a lone ml:scam_prob,
                                      even at the max cap, fuses below DANGER -> at most CAUTION.
-  (2) EMPTY EVIDENCE (GATE-03)    — the Signal carries text_en == text_he == "" and never appears in
-                                     Verdict.evidence; a co-fired RULE token is present (non-vacuous).
+  (2) GENERIC REASON (GATE-03)    — the Signal carries a plain-language, bilingual reason (NEVER a
+                                     raw score or "ml:" jargon), so a scam the rules miss stays
+                                     explainable; a co-fired RULE token still leads on rule-caught cases.
   (3) GRACEFUL DEGRADATION (D-04) — a missing/corrupt .onnx and a forced NaN/exception both drop to
                                      [] and analyze() still returns a full rules-only verdict.
   (4) PROBABILITY-VALIDITY        — a NaN / inf / >1 head output is dropped to [] (the MLScore gate).
@@ -53,17 +54,22 @@ def test_bounded_no_model_alone_danger():
         f"a lone ml:scam_prob at the cap fused to {conf} >= danger_t — it could floor DANGER alone"
 
 
-def test_empty_evidence_gate03():
-    """(2) ml:scam_prob carries EMPTY evidence and never reaches Verdict.evidence; a rule token
-    co-fires on the same scam verdict (so the test can't pass by the verdict being empty)."""
+def test_generic_reason_gate03():
+    """(2) ml:scam_prob carries a GENERIC plain-language reason (non-empty — that is how a scam the
+    rules miss stays explainable) but NEVER a raw score or "ml:" jargon; and on a rule-caught verdict
+    a rule token is present and no ml jargon leaks into Verdict.evidence (non-vacuous)."""
     sigs = ml_signal.signal("you won a prize, call 09050001234 now to claim your reward")
+    assert sigs, "the probe scam should fire ml:scam_prob"
     for s in sigs:
-        assert s.detector == "ml:scam_prob" and s.text_en == "" and s.text_he == "", \
-            "ml:scam_prob must emit empty evidence (GATE-03)"
+        assert s.detector == "ml:scam_prob"
+        assert s.text_en and s.text_he, "ml:scam_prob must carry a generic plain-language reason (GATE-03)"
+        for t in (s.text_en, s.text_he):
+            assert "ml:" not in t and "scam_prob" not in t and not any(c.isdigit() for c in t), \
+                "no ml jargon or raw score may appear in the reason"
     v = analyze(AnalyzeRequest(channel="text",
                                content="URGENT: pay a release fee to receive your lottery prize now"))
-    assert v.risk_level in ("caution", "danger"), "the probe scam should be flagged by rules"
-    assert any(e.strip() for e in v.evidence), "a rule evidence token must be present (non-vacuous)"
+    assert v.risk_level in ("caution", "danger"), "the probe scam should be flagged"
+    assert any(e.strip() for e in v.evidence), "a human-readable evidence token must be present (non-vacuous)"
     assert all("ml:scam_prob" not in e and "scam_prob" not in e for e in v.evidence), \
         "no ml jargon/score may reach Verdict.evidence"
 

@@ -14,6 +14,7 @@ savings. Run:  py tests/eval_harness.py   (offline, deterministic, CI-safe)
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import tempfile
@@ -218,6 +219,22 @@ def run() -> int:
     ml_alone_danger = [i for i in range(len(_cases))
                        if rules_ml[i] == "danger" and rules_only[i] != "danger"]
 
+    # (4) RULE-MISSED LIFT (Phase 4 gap-closure — the REAL value gate, Success Criterion 3): the eval
+    #     corpus can't show a lift because the rules already flag every corpus scam (recall_delta is a
+    #     structural 0). So measure on the curated set of real smishing the RULES MISS
+    #     (detection-data/ml/rule_missed_testset.jsonl — every case is rules-only SAFE by construction
+    #     and leakage-safe vs corpus+training). The ml MUST lift a meaningful number of them to a
+    #     warning (CAUTION+) — this is what proves the ml earns its keep, machine-enforced on every PR.
+    MIN_RULE_MISSED_LIFT = 20                # fitted live ~69/99; a floor with margin (never loosen up)
+    _rm_path = Path(__file__).resolve().parent.parent / "detection-data" / "ml" / "rule_missed_testset.jsonl"
+    rule_missed_lift = rule_missed_n = 0
+    if _rm_path.exists():
+        _reset_adaptive()
+        _rm = [json.loads(l)["text"] for l in _rm_path.open(encoding="utf-8") if l.strip()]
+        rule_missed_n = len(_rm)
+        rule_missed_lift = sum(1 for t in _rm
+                               if analyze(AnalyzeRequest(channel="text", content=t)).risk_level != "safe")
+
     print("=" * 60)
     print("  FraudSafe evaluation")
     print("=" * 60)
@@ -234,6 +251,7 @@ def run() -> int:
     print(f"  Red-team (evasions+arcs):     {redteam_score:6.1%}   (budget >= {MIN_REDTEAM:.0%})  [{ev_hit + arc_hit}/{ev_total + arc_total}]")
     print(f"  ML recall-delta (holdout):    {recall_delta:+6.1%}   (budget >= 0; rules+ML vs rules-only, {len(_hold_scam)} holdout scams)")
     print(f"  ML-alone-DANGER (corpus):     {len(ml_alone_danger):>6}   (budget == 0 — CALIB-04: model never floors DANGER alone)")
+    print(f"  ML rule-missed lift:          {rule_missed_lift:>4}/{rule_missed_n}   (budget >= {MIN_RULE_MISSED_LIFT}; scams the RULES miss, lifted to CAUTION+ by rules+ML)")
     print("-" * 60)
     print(f"  Critical-family danger recall  (EN gated; HE {'gated' if he_gated else 'report-only'}):")
     for l, name in (("en", "EN"), ("he", "HE")):
@@ -262,7 +280,8 @@ def run() -> int:
     ok = (not en_fails and not he_fails
           and recall_caution >= MIN_RECALL_CAUTION and redteam_score >= MIN_REDTEAM
           and not evidence_violations
-          and recall_delta >= 0.0 and not ml_alone_danger)
+          and recall_delta >= 0.0 and not ml_alone_danger
+          and rule_missed_lift >= MIN_RULE_MISSED_LIFT)
     reasons = []
     if en_fails:
         reasons.append("EN " + "/".join(en_fails))

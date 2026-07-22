@@ -1637,11 +1637,28 @@ def test_prize_call_to_claim_misses_are_flagged():
 def test_prize_call_to_claim_benign_twins_stay_safe():
     """The matched hard negatives — a legit 'call to claim your refund', a solicited
     'competition you entered', a 'no action needed' draw, loyalty/reward balances —
-    each carries only ONE half of the conjunction and MUST stay SAFE (FPR budget)."""
+    each carries only ONE half of the conjunction, so the RULES damper keeps them SAFE.
+
+    Two-layer contract (Phase 4 gap-closure): (a) rules-only, every twin stays SAFE (the damper is
+    intact); (b) with the compact-ML layer live, a scam-SHAPED twin may pick up a within-budget
+    CAUTION (its FPR is budgeted by eval_harness), but the ml-alone-DANGER clamp guarantees it is
+    NEVER a false DANGER — the guard that actually matters for a vulnerable user."""
+    import os
+    _prev = os.environ.get("FRAUDSAFE_ML_DISABLED")
     for t in _PRIZE_CALL_BENIGN_TWINS:
+        os.environ["FRAUDSAFE_ML_DISABLED"] = "1"           # (a) the RULES conjunction damper, isolated
+        try:
+            rv = analyze(AnalyzeRequest(channel="text", content=t)).risk_level
+        finally:
+            if _prev is None:
+                os.environ.pop("FRAUDSAFE_ML_DISABLED", None)
+            else:
+                os.environ["FRAUDSAFE_ML_DISABLED"] = _prev
+        assert rv == "safe", f"the RULES damper must keep the benign twin SAFE, got {rv}: {t[:60]!r}"
+        # (b) rules+ML: a within-budget CAUTION is allowed; a false DANGER is NOT (the clamp)
         v = analyze(AnalyzeRequest(channel="text", content=t))
-        assert v.risk_level == "safe", \
-            f"benign prize/refund twin must stay safe, got {v.risk_level}: {t[:60]!r}"
+        assert v.risk_level != "danger", \
+            f"benign twin must never be a false DANGER, got danger: {t[:60]!r}"
 
 
 def test_prize_call_to_claim_requires_both_halves():

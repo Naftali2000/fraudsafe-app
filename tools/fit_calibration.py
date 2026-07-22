@@ -565,8 +565,21 @@ def run_fit(ml_cap_override: float | None = None,
     THROUGH from the committed calibration.yaml (0.0 / omitted when absent), so a fresh fit is
     byte-identical. The Plan-04 trainer passes the FITTED values here so the SAME renderer emits
     them — no second renderer, no duplicated fitted block."""
-    cases = list(all_cases())
-    rows = _scored_rows(cases)
+    # The calibration thresholds are a RULES-ONLY operating point — the compact-ML signal is a
+    # SEPARATE additive layer with its own fitted bound (ml_cap/ml_weight/onset). Score the corpus
+    # with the ML disabled so a more-active classifier (e.g. the word-TF-IDF signal at a low onset)
+    # cannot shift caution_t/critical_weight. The --check drift gate re-fits through this same path,
+    # so disabling here keeps the committed thresholds and a fresh re-fit byte-identical.
+    _ml_prev = os.environ.get("FRAUDSAFE_ML_DISABLED")
+    os.environ["FRAUDSAFE_ML_DISABLED"] = "1"
+    try:
+        cases = list(all_cases())
+        rows = _scored_rows(cases)
+    finally:
+        if _ml_prev is None:
+            os.environ.pop("FRAUDSAFE_ML_DISABLED", None)
+        else:
+            os.environ["FRAUDSAFE_ML_DISABLED"] = _ml_prev
 
     campaign_ids = campaigns(cases)                    # leakage-safe clustering (CALIB-05)
     sp = split(cases, campaign_ids, seed=SEED)          # whole-campaign fit/holdout split

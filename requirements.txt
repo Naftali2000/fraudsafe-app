@@ -14,19 +14,18 @@ anthropic==0.112.0
 # it installs on CI Python 3.12 and local 3.14 alike.
 cryptography==49.0.0
 
-# Compact-ML runtime signal (Phase 4, CALIB-03). onnxruntime runs the bundled,
-# offline ONNX scam classifier in-process on the /api/analyze path; onnxruntime-
-# extensions supplies the in-graph SentencePiece tokenizer custom-ops so the request
-# path needs NO Python model/tokenizer libraries at all. The heavy train-time build
-# stack (embedder + calibrated head + ONNX export) is quarantined in
-# requirements-train.txt, installed ONLY by the Plan-03 trainer — NEVER by a CI job,
-# so none of the five CI gates pays that install. These two are the ONLY new runtime
-# deps this phase adds. Pinned 1.27.0 / 0.15.2 (latest, Jul 2026); both clear the
-# fail-closed pip-audit gate (0 known advisories on OSV). Human-verified as the
-# canonical Microsoft ONNX Runtime projects (onnxruntime.ai). Portable for Phase 10
-# on-device (the same .onnx runs on onnxruntime-mobile / onnxruntime-web).
+# Compact-ML runtime signal (Phase 4, CALIB-03/04). onnxruntime runs the bundled, offline
+# word-TF-IDF scam classifier (backend/detection/_models/ml_signal_tfidf.onnx — a TfidfVectorizer +
+# calibrated LogisticRegression exported by skl2onnx into ONE graph of PLAIN ai.onnx ops) in-process
+# on the /api/analyze path. NO onnxruntime-extensions, NO SentencePiece, no Python model/tokenizer
+# libraries at serve — a ~250 KB artifact on lean onnxruntime, cross-platform (Windows + Linux). The
+# heavy train-time build stack is quarantined in requirements-train.txt, installed ONLY by the
+# trainer — NEVER by a CI job. This is the ONLY new runtime dep this phase adds. Pinned 1.27.0
+# (latest, Jul 2026); clears the fail-closed pip-audit gate (0 advisories on OSV). Human-verified
+# canonical (Microsoft, onnxruntime.ai). Portable to Phase 10 on-device (onnxruntime-mobile / -web).
+# (The 118 MB e5 embedder — ml_signal.int8.onnx — is retained as a sidelined alternative; its
+# onnxruntime-extensions + heavy stack live in requirements-train.txt, not here.)
 onnxruntime==1.27.0
-onnxruntime-extensions==0.15.2
 
 # ---- build / CI-time only — NOT imported by the runtime request path --------
 # The detection-data SSOT compiler (tools/compile_detection.py, Phase 2) parses

@@ -47,8 +47,8 @@ fitted:
   danger_t: 0.62
   critical_weight: 0.37
   alert_floor: 0.62
-  ml_cap: 0.365
-  ml_weight: 2.4333
+  ml_cap: 0.33
+  ml_weight: 8.0
 
 # Versioned here so it is fit-able later WITHOUT a schema change; only fusion_scale
 # is truly held this milestone (satisfies CALIB-01's fusion-weights clause without
@@ -71,7 +71,7 @@ provenance:
   seed: 20260720
   method: "grouped-kfold leakage-safe split + constrained max-margin operating-point selection; caution_t and critical_weight fitted to the corpus, danger_t and alert_floor retained (both non-identifiable — danger_t under the critical-weight floor, alert_floor under the danger-confidence floor, bounded <= danger_t)"
   fit_date: "2026-07-21"
-  model_sha256: "9dd4cc2f76291873b7eb2facea50a35592c2a31f97f015c840bd4e50f0541de8"
+  model_sha256: "6a3da561aa009be074d452872b8e66a940173e2d061abafd43780d82762e811e"
 
 # INTERNAL ONLY — never user-facing (D-12). Measured on the reserved time+novelty
 # holdout (REPORTED, not gated — per-family recall at n=560 is too coarse to gate).

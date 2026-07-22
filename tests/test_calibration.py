@@ -91,19 +91,32 @@ def _scored() -> list[dict]:
     eval_harness so the adaptive/conversation state evolves identically). Cached."""
     global _SCORED
     if _SCORED is None:
-        rows = []
-        for c in all_cases():
-            v = analyze(AnalyzeRequest(channel=c["channel"], content=c["text"], sender=c["sender"]))
-            conf, _critical = score(v.signals)              # shared fusion seam, not re-derived
-            rows.append({
-                "label": c["label"], "critical": c["critical"],
-                "lang": c["lang"] if c["lang"] in LANGS else "en",
-                "conf": round(conf, 3),
-                "max_weight": round(max((s.weight for s in v.signals), default=0.0), 3),
-                "risk_level": v.risk_level,
-                "confidence": v.confidence,          # post-floor Verdict.confidence (alert_floor gate)
-            })
-        _SCORED = rows
+        # The behavioural diff proves the RULES calibration (thresholds) is behaviour-safe; the
+        # compact-ML signal is a SEPARATE additive layer whose FPR is budgeted by eval_harness and
+        # whose bound is proven by test_ml_signal. Score RULES-ONLY here so the offline `_level`
+        # mapping reproduces the live verdict (the ml signal + the ml-alone-DANGER clamp would
+        # otherwise skew it) — this test is the calibration's job, not the ML layer's.
+        _prev_ml = os.environ.get("FRAUDSAFE_ML_DISABLED")
+        os.environ["FRAUDSAFE_ML_DISABLED"] = "1"
+        try:
+            rows = []
+            for c in all_cases():
+                v = analyze(AnalyzeRequest(channel=c["channel"], content=c["text"], sender=c["sender"]))
+                conf, _critical = score(v.signals)              # shared fusion seam, not re-derived
+                rows.append({
+                    "label": c["label"], "critical": c["critical"],
+                    "lang": c["lang"] if c["lang"] in LANGS else "en",
+                    "conf": round(conf, 3),
+                    "max_weight": round(max((s.weight for s in v.signals), default=0.0), 3),
+                    "risk_level": v.risk_level,
+                    "confidence": v.confidence,          # post-floor Verdict.confidence (alert_floor gate)
+                })
+            _SCORED = rows
+        finally:
+            if _prev_ml is None:
+                os.environ.pop("FRAUDSAFE_ML_DISABLED", None)
+            else:
+                os.environ["FRAUDSAFE_ML_DISABLED"] = _prev_ml
     return _SCORED
 
 

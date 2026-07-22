@@ -51,3 +51,9 @@ skl2onnx==1.20.0
 # supplies the `onnx` package that backs onnxruntime.quantization.quantize_dynamic
 # (int8 embedder export) and torch.onnx graph serialization at build time.
 onnxconverter-common==1.16.0
+# In-graph SentencePiece tokenizer custom-ops — TRAIN-TIME ONLY now. The live word-TF-IDF signal
+# runs on plain onnxruntime (no extensions); this is needed solely to BUILD/run the SIDELINED e5
+# embedder (tools/train_ml_signal.py + ml_signal.int8.onnx), kept as an alternative. Moved here from
+# requirements.txt in the Phase-4 gap-closure — it is no longer a runtime dependency. (No Windows
+# wheel; installs on the Linux/macOS train box only — the runtime path never imports it.)
+onnxruntime-extensions==0.15.2

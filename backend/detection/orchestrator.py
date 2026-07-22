@@ -145,6 +145,22 @@ def analyze(req: AnalyzeRequest, observe: bool = True) -> Verdict:
         level = "danger"
         confidence = max(confidence, CALIBRATION["danger_t"])
 
+    # CALIB-04 structural guard (Phase 4 gap-closure): the compact-ML signal
+    # `ml:scam_prob` may lift a message to CAUTION but must NEVER be the SOLE cause of a
+    # DANGER verdict — a DANGER reason has to be rule-backed (evidence-grounding, GATE-03;
+    # the ml signal carries empty evidence). If the verdict is DANGER, no critical rule
+    # fired, and removing the ml signal drops the fused confidence below danger_t, then the
+    # model alone tipped it — downgrade to CAUTION. This enforces the invariant
+    # STRUCTURALLY for any model/input (stronger than the per-corpus cap fit, which a more
+    # confident classifier can defeat on a single near-danger case), and it can only
+    # DOWNGRADE severity, so it can never introduce a false positive. Skipped when the LLM
+    # adjudicated (its confirmation governs that path; the ml-alone concern is moot).
+    if level == "danger" and not critical and not used_llm:
+        rules_conf, _ = score([s for s in signals if s.detector != "ml:scam_prob"])
+        if rules_conf < CALIBRATION["danger_t"]:
+            level = "caution"
+            confidence = min(confidence, CALIBRATION["danger_t"] - 1e-6)  # strong CAUTION, not DANGER
+
     # Family: prefer a concrete family the LLM named, else the engine's.
     llm_family = adj.get("verdict_family") if used_llm else None
     if llm_family in (None, "other", "legitimate"):
