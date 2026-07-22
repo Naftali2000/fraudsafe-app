@@ -45,7 +45,7 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 
 ### URL Threat Intelligence (URL)
 
-- [ ] **URL-01**: The engine integrates at least two obtainable live URL feeds (URLhaus + OpenPhish) plus Google Safe Browsing v5, refreshed by a background job into a local hashed cache
+- [ ] **URL-01**: The engine integrates at least two obtainable live URL feeds — URLhaus (bundled) + Google Web Risk (cached live-query) — refreshed by a background job into a local hashed cache (feed set revised 2026-07-22 per Phase-5 CONTEXT D-01/D-08: OpenPhish dropped and Safe Browsing swapped to Web Risk on for-profit licensing grounds; the ≥two-feeds requirement is met by URLhaus + Web Risk)
 - [ ] **URL-02**: Feeds ship as Ed25519-signed, versioned bundles that the client verifies before swap-in; the verdict path reads the local cache and never blocks on a live feed fetch
 - [ ] **URL-03**: A feed hit is one weighted signal with freshness decay and a high-trust-domain allowlist; a feed hit alone on a shortener/CDN/shared host never yields DANGER
 - [ ] **URL-04**: RDAP domain-age lookup (via `whodap`) contributes a signal, cached and off the live critical path with a timeout and graceful fallback

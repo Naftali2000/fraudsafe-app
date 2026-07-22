@@ -146,13 +146,21 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Requirements**: URL-01, URL-02, URL-03, URL-04, URL-05
 **Success Criteria** (what must be TRUE):
 
-  1. The engine integrates URLhaus + OpenPhish plus Google Safe Browsing v5, refreshed by a background job into a local hashed cache; the verdict path reads the cache and never blocks on a live fetch
+  1. The engine integrates URLhaus (bundled) plus Google Web Risk (cached live-query) — refreshed by a background job into a local hashed cache; the verdict path reads the cache and never blocks on a live fetch (feed set revised 2026-07-22 per CONTEXT D-01/D-08: OpenPhish dropped, Safe Browsing swapped to Web Risk on for-profit licensing grounds)
   2. Feeds ship as Ed25519-signed, versioned bundles that the client verifies before swap-in
   3. A feed hit is one weighted signal with freshness decay and a high-trust allowlist; a feed hit alone on a shortener/CDN/shared host never yields DANGER
   4. RDAP domain-age lookup (`whodap`) contributes a cached, timed signal off the live critical path with graceful fallback
   5. Each integrated feed has a documented license summary in the repo confirming caching/redistribution/attribution terms
 
-**Plans**: TBD
+**Plans**: 7 plans
+
+  - [ ] 05-01-PLAN.md — SSOT foundation: fitted feed/RDAP calibration params + shared_hosts/high_trust_allowlist DATA lists [URL-03, URL-04]
+  - [ ] 05-02-PLAN.md — Ed25519 signed-bundle machinery (sign/verify-before-swap/downgrade-refusal) + FEEDS singleton + keygen CLI [URL-02]
+  - [ ] 05-03-PLAN.md — Per-feed license summaries in NOTICE + machine-checked license gate [URL-05]
+  - [ ] 05-04-PLAN.md — feed_intel: sub-critical, freshness-decayed, capped/allowlisted feed-hit signal read from the in-memory cache (never-block) [URL-02, URL-03]
+  - [ ] 05-05-PLAN.md — Background refresh daemon: URLhaus fetch + Web Risk local prefix DB + build/sign/verify/swap [URL-01]
+  - [ ] 05-06-PLAN.md — RDAP domain-age (whodap, gated by a package-legitimacy checkpoint): cached, timed, graceful [URL-04]
+  - [ ] 05-07-PLAN.md — Integration wiring: engine fusion + refresh startup + signed-bundle serve + health staleness [URL-01, URL-02, URL-03, URL-04]
 
 ### Phase 6: LLM Tier Hardening
 
@@ -238,7 +246,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 2. Comprehensive Single-Source Fraud Knowledge Engine | 9/9 | Complete | 2026-07-20 |
 | 3. Calibration & Corpus | 8/8 | Complete | 2026-07-21 |
 | 4. Compact ML Signal | 6/6 | Complete   | 2026-07-22 |
-| 5. URL Threat Intelligence | 0/TBD | Not started | - |
+| 5. URL Threat Intelligence | 0/7 | Not started | - |
 | 6. LLM Tier Hardening | 0/TBD | Not started | - |
 | 7. Learning Loop & Community Feed | 0/TBD | Not started | - |
 | 8. Postgres Backend & Multi-User Isolation | 0/TBD | Not started | - |

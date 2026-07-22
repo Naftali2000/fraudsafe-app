@@ -412,22 +412,29 @@ def _first_registration_event(resp) -> "datetime | None":
 
 ## Open Questions
 
-1. **OpenPhish: drop, defer, or license?**
+> **All four resolved 2026-07-22** — Q1/Q2 by the CONTEXT feed revision (commit `f79b8a6`), Q3 as an
+> ops follow-up, Q4 at plan time. Retained with their resolutions for provenance.
+
+1. **OpenPhish: drop, defer, or license?** **(RESOLVED — DROPPED)**
    - Known: community Terms forbid commercial use + redistribution (quoted).
    - Unclear: whether the user will pursue a written OpenPhish commercial license, substitute another feed, or accept URLhaus + Web Risk as the two feeds.
    - Recommendation: **default to drop/defer**; URL-01 is still satisfied by URLhaus + Web Risk. Surface in discuss-phase.
+   - **Resolution:** the CONTEXT revision (D-01/D-08) **DROPPED OpenPhish** on for-profit licensing grounds; URL-01 is met by URLhaus (bundled) + Web Risk (live-query). Recorded in `NOTICE` (05-03).
 
-2. **Safe Browsing v5 → Web Risk swap approved?**
+2. **Safe Browsing v5 → Web Risk swap approved?** **(RESOLVED — SWAPPED to Web Risk)**
    - Known: SB is non-commercial-only; Web Risk Update API is free + commercial-OK + local-DB (better never-block).
    - Recommendation: **swap to Web Risk**, keep D-02's opt-in-key + graceful-degrade shape unchanged.
+   - **Resolution:** the CONTEXT revision (D-01) **swapped Safe Browsing → Google Web Risk**; D-02's opt-in-key + graceful-degrade shape is unchanged. Recorded in `NOTICE` (05-03).
 
-3. **URLhaus commercial fair-use boundary.**
+3. **URLhaus commercial fair-use boundary.** **(RESOLVED — ops follow-up, not a blocker)**
    - Known: CC0 data + free Auth-Key, but "commercial/for-profit needs *may require* a paid subscription."
    - Recommendation: confirm the server-side fetch volume against abuse.ch fair-use before launch; the *redistribution* right (CC0) is unaffected either way.
+   - **Resolution:** the free-tier fetch-volume confirmation is an **ops/business follow-up**, tracked as the `URLHAUS_AUTH_KEY` user-setup in 05-03/05-05; the CC0 **redistribution** right (the bundle-eligibility gate) is unaffected either way, so this does not block the phase.
 
-4. **Feed-hit lookup granularity: exact-URL vs registrable-host.**
+4. **Feed-hit lookup granularity: exact-URL vs registrable-host.** **(RESOLVED — exact-URL-only this phase)**
    - URLhaus lists specific URLs; matching only the exact URL misses the campaign, matching the whole host over-flags shared hosts.
    - Recommendation: hash both; the **host-level** hit gets the shared-host cap / allowlist treatment (D-07), the **exact-URL** hit gets full (still sub-critical) weight.
+   - **Resolution:** this phase hashes the **exact canonical URL only** (URLhaus lists exact URLs, so exact-match is the correct primary behavior). Registrable-host cache hashing (the "hash both" campaign-catch) is a **deliberate deferred simplification** — the host/registrable values are still computed, but used **only** for the D-07 shared-host cap + high-trust allowlist, not as a second cache key. Documented in 05-04's `feed_intel` docstring; a future phase may add the registrable-host hash if campaign-level catching is wanted.
 
 ## Environment Availability
 

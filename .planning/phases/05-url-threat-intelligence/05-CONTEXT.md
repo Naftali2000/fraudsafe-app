@@ -25,7 +25,7 @@ domain-age; per-feed license documentation. **Out of scope:** the full offline o
 ## Implementation Decisions
 
 ### Feed rollout & integration
-- **D-01 (revised 2026-07-22):** **Bundle URLhaus only** (CC0) into the Ed25519-signed local cache.
+- **D-01:** *(revised 2026-07-22)* **Bundle URLhaus only** (CC0) into the Ed25519-signed local cache.
   **Integrate Google Web Risk's Update API as a SEPARATE cached, off-critical-path signal backed by a
   local hash-prefix DB — NOT redistributed in the bundle.** **OpenPhish is DROPPED** — its community
   Terms forbid *both* commercial use and redistribution, and FraudSafe is for-profit (the same D-08
@@ -34,7 +34,7 @@ domain-age; per-feed license documentation. **Out of scope:** the full offline o
   *Why Web Risk, not Safe Browsing:* Google Safe Browsing is licensed "for non-commercial use only";
   **Google Web Risk** is its commercial-safe equivalent with a **free, unlimited Update API** and a local
   hash-prefix database that fits the never-block contract better than a live lookup.
-- **D-02 (revised 2026-07-22):** Web Risk needs a Google Cloud API key → treat it like the cloud-AI tier:
+- **D-02:** *(revised 2026-07-22)* Web Risk needs a Google Cloud API key → treat it like the cloud-AI tier:
   **opt-in**, and when the key is absent / over quota / errored, the engine **degrades gracefully** (no
   Web Risk signal) and never blocks the verdict. (Unchanged in shape from the original SB opt-in +
   graceful-degrade decision — only the provider changed.)
