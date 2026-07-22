@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: "Phase 05 CODE-COMPLETE (7/7 plans). 05-07 Task 3 (pubkey re-pin) was DEFERRED to deploy (user-approved); verification human_needed for the URL-01/02 deploy activation (docs/DEPLOY-FEEDS.md). T1 (commit 1d4d41e): engine.analyze now fuses feed_intel.signal(text) beside ml_signal (unconditional O(1) cache read) and reads rdap_intel.cached_signal per URL host + calls maybe_warm (default-on, off-path, deduped) -- both cache-only, sub-critical (feed_weight/rdap_weight < critical_weight asserted at import), never network/file on the request path; the offline harnesses (eval_harness/test_detection/test_verdict_quality) set FRAUDSAFE_RDAP_DISABLED so eval_harness stays BYTE-IDENTICAL (empty cache -> feed []; disabled -> rdap [], no warm). T2 (commit df17ff6): main.py starts the refresh daemon at module load (opt-in/graceful -- boots with NO feed keys, warns when the pin is the placeholder), serves GET /api/feed-bundle + /api/feed-bundle.sig same-origin (rate-limited via security.LIMITER, 404 when absent), and adds a /api/health feeds sub-status (version/built_at/age_hours/status) that reports 'unconfigured' while PINNED_PUBKEY_B64 is the placeholder (overrides staleness, T-05-10). Verified: eval byte-identical, test_detection 96/96, test_verdict_quality OK, feed_intel 5/5, rdap_intel 7/7, fit_calibration --check clean; feed:urlhaus + rdap:young_domain proven live THROUGH the engine; backend.main boots keyless + both routes 404-when-absent. PINNED_PUBKEY_B64 LEFT as the placeholder and bundle.py UNTOUCHED (Task 3 not done). NEXT: Task 3 blocking-human re-pin needs the human to gen the Ed25519 keypair (py tools/feed_keys.py gen), set FEED_SIGNING_KEY (base64 private) in Render, and re-pin bundle.PINNED_PUBKEY_B64 to the matching base64 public key so is_pin_configured() flips True -- see 05-07-PLAN.md Task 3 <how-to-verify>."
-last_updated: "2026-07-22T21:45:00.000Z"
+status: verifying
+stopped_at: Phase 6 context gathered — 8 decisions locked (D-01..08)
+last_updated: "2026-07-22T19:37:41.274Z"
 last_activity: 2026-07-22
 progress:
   total_phases: 11
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 40
-  completed_plans: 39
-  percent: 45
+  completed_plans: 40
+  percent: 55
 ---
 
 # Project State
@@ -228,6 +228,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-22T21:45:00.000Z
-Stopped at: 05-07 Tasks 1-2 DONE (engine fusion -- feed_intel + rdap_intel fused into engine.analyze, commit 1d4d41e; main.py refresh-daemon startup + /api/feed-bundle(.sig) serve + /api/health feeds staleness, commit df17ff6). Task 3 (re-pin PINNED_PUBKEY_B64 to the real Ed25519 public key + set FEED_SIGNING_KEY in Render) was DEFERRED to deploy (user-approved) -- 05-07 CLOSED code-complete, ROADMAP shows 7/7; verification human_needed for the URL-01/02 deploy activation (docs/DEPLOY-FEEDS.md). eval_harness byte-identical, test_detection 96/96, test_verdict_quality OK, feed_intel 5/5, rdap_intel 7/7, fit_calibration --check clean; feed:urlhaus + rdap:young_domain proven live through the engine; backend.main boots keyless, both feed-bundle routes 404-when-absent. PINNED_PUBKEY_B64 LEFT as placeholder (/api/health feeds:"unconfigured"), bundle.py UNTOUCHED. Resume: 05-07-PLAN.md Task 3 <how-to-verify> -- py tools/feed_keys.py gen -> set FEED_SIGNING_KEY (base64 private) in Render -> re-pin bundle.PINNED_PUBKEY_B64 to the matching base64 public key -> assert is_pin_configured().
-Resume file: .planning/phases/05-url-threat-intelligence/05-07-PLAN.md
+Last session: 2026-07-22T19:37:41.256Z
+Stopped at: Phase 6 context gathered — 8 decisions locked (D-01..08)
+Resume file: .planning/phases/06-llm-tier-hardening/06-CONTEXT.md
