@@ -10,7 +10,9 @@ through the consent-based family endpoints.
 """
 from __future__ import annotations
 
+import logging
 import os
+import time
 from pathlib import Path
 
 
@@ -44,10 +46,20 @@ from .schema import (
 )
 from .detection import orchestrator, review_capture
 from . import store, security
+from .feeds import FEEDS, bundle as feed_bundle, refresh as feed_refresh
 
 app = FastAPI(title="FraudSafe", version="3.0.0")
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+_log = logging.getLogger(__name__)
+
+# A feed bundle older than this many hours is reported "stale" in /api/health. The
+# refresh daemon runs every 6 h (refresh.REFRESH_SECONDS), so 24 h is ~4 missed
+# cycles in a row — a clear "the refresh loop is not keeping the feed fresh" signal
+# rather than a single transient miss. Overridden by "unconfigured": an un-repinned
+# placeholder pin can never look merely stale (see health()).
+FEED_STALE_AFTER_HOURS = 24
 
 # The Android app (Capacitor) serves its UI from the device and calls this API
 # cross-origin. Auth is header-token based (no cookies), so these local-shell
@@ -123,6 +135,21 @@ def health(x_device_id: str | None = Header(None), x_device_token: str | None = 
     from .detection.orchestrator import cloud_ai_enabled
     dev = store.verify_device(x_device_id or "", x_device_token or "") if x_device_id else None
     cloud = cloud_ai_enabled()
+    # Feed bundle staleness + placeholder-pin flag (Phase 5). Status is computed in a
+    # strict precedence that mirrors security.encryption_status()'s degraded reporting:
+    # an un-repinned placeholder pin is "unconfigured" and OVERRIDES version/staleness
+    # (it must never look healthy), then no-bundle-yet is "loading", then an over-age
+    # bundle is "stale", else "ok". age_hours is None until a bundle exists (honest).
+    built_at = FEEDS.built_at
+    age_hours = round((time.time() - built_at) / 3600.0, 1) if built_at else None
+    if not feed_bundle.is_pin_configured():
+        feed_status = "unconfigured"
+    elif built_at == 0:
+        feed_status = "loading"
+    elif age_hours is not None and age_hours > FEED_STALE_AFTER_HOURS:
+        feed_status = "stale"
+    else:
+        feed_status = "ok"
     return {"status": "ok",
             # cloud AI is only truly on when a key is present AND consent is given
             "llm_enabled": bool(os.environ.get("ANTHROPIC_API_KEY")) and cloud,
@@ -131,7 +158,13 @@ def health(x_device_id: str | None = Header(None), x_device_token: str | None = 
             "security": {"data_at_rest": security.encryption_status(),
                          "key_source": security.key_source(),
                          "cloud_ai_optin": cloud,
-                         "auth": "device-token", "rate_limited": True}}
+                         "auth": "device-token", "rate_limited": True},
+            # Threat-feed bundle status: version + build time + honest age + a status
+            # string. feeds:"unconfigured" is the LOUD flag that PINNED_PUBKEY_B64 is
+            # still the placeholder — a forgotten 05-07 re-pin is a degraded status,
+            # never a silent empty-cache-forever no-op (T-05-10).
+            "feeds": {"version": FEEDS.version, "built_at": built_at,
+                      "age_hours": age_hours, "status": feed_status}}
 
 
 # ---- analysis ---------------------------------------------------------------
@@ -404,6 +437,35 @@ def coverage(request: Request):
             "campaigns": ADAPTIVE.active_campaigns()}
 
 
+# ---- signed threat-feed bundle (served same-origin for verify-before-swap, D-03) ----
+# Public + non-personal (the bundle is already-signed public feed data, not user
+# data), but rate-limited per IP like /api/coverage and 404 until a bundle is built.
+# The RAW signed bytes are served so a consumer (the Phase-10 on-device engine, an
+# external verifier) can re-check the detached Ed25519 signature over the EXACT
+# canonical bytes before swapping the bundle in (T-05-01). DATA_DIR is the feeds
+# package's own dir — the same path the refresh job publishes to.
+@app.get("/api/feed-bundle")
+def feed_bundle_json(request: Request):
+    ip = request.client.host if request.client else "anon"
+    if not security.LIMITER.allow("feed-bundle:" + ip):
+        raise HTTPException(status_code=429, detail="Too many requests — slow down.")
+    path = feed_refresh.DATA_DIR / feed_bundle.BUNDLE_FILE
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="No feed bundle available yet.")
+    return FileResponse(path, media_type="application/json")
+
+
+@app.get("/api/feed-bundle.sig")
+def feed_bundle_signature(request: Request):
+    ip = request.client.host if request.client else "anon"
+    if not security.LIMITER.allow("feed-bundle-sig:" + ip):
+        raise HTTPException(status_code=429, detail="Too many requests — slow down.")
+    path = feed_refresh.DATA_DIR / feed_bundle.SIG_FILE
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="No feed bundle signature available yet.")
+    return FileResponse(path, media_type="application/octet-stream")
+
+
 # Community threat radar — anonymized, aggregated "campaigns spiking now".
 # In production this is fed by the Community Threat Intel service; here it's a
 # representative, locale-aware feed for the demo.
@@ -447,3 +509,33 @@ def service_worker():
 
 if FRONTEND_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
+
+
+# ---- background threat-feed refresh (Phase 5, URL-01) — module-load side effect ----
+# Start the refresh daemon once, the same way _load_dotenv() runs at import and
+# security.LIMITER is built at module load. OPT-IN + GRACEFUL: with no
+# FEED_SIGNING_KEY / URLHAUS_AUTH_KEY refresh_once() returns before any network I/O
+# and keeps the last-good bundle, so the server ALWAYS boots (D-02). The thread is a
+# daemon, so it never blocks process exit.
+_feed_daemon_started = False
+
+
+def _start_feeds() -> None:
+    """Start the feed-refresh daemon once. If the verifier pin is still the shipped
+    placeholder, warn loudly at startup (mirrors security.py's degraded reporting) —
+    /api/health then reports feeds:"unconfigured" until the 05-07 re-pin installs the
+    real public key. A start hiccup is swallowed so it can never stop the app booting."""
+    global _feed_daemon_started
+    if _feed_daemon_started:
+        return
+    _feed_daemon_started = True
+    if not feed_bundle.is_pin_configured():
+        _log.warning("feed bundle verifier pin is the shipped placeholder; /api/health "
+                     "reports feeds:'unconfigured' until the 05-07 re-pin installs the real key")
+    try:
+        feed_refresh.start_refresh_daemon()
+    except Exception:              # a daemon-start hiccup must never stop the app booting
+        _log.exception("feed refresh daemon failed to start; continuing without live feeds")
+
+
+_start_feeds()
