@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 
 from ..schema import Signal
-from . import url_intel, normalize
+from . import url_intel, normalize, ml_signal
 from .fraud_taxonomy import FAMILIES, PAYMENT_RAILS, TACTIC_SIGNALS, FAMILY_BY_ID
 # The rail weights, the rail evidence sentences and the sender brand list are
 # DATA, so they live in the SSOT (detection-data/indicators.yaml) with the rail
@@ -695,6 +695,15 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
     # + sender are threaded through for the D-09 trusted-sender prior (damper (e)).
     signals = _damp_false_positives(signals, text, rails, top_family, has_url,
                                     channel=channel, sender=sender)
+
+    # 6c. Compact-ML signal (Phase 4, CALIB-03/04) — a bounded, empty-evidence ml:scam_prob fused
+    # AFTER the benign dampers, on the SAME ENGINE_MAX_CONTENT-truncated `text` the rules scanned
+    # (truncation-chain parity). ml_signal.signal() is TOTAL — it returns [] on any load/inference
+    # failure or an absent onnxruntime (its imports are guarded), so this cannot make analyze()
+    # raise (D-04, never block). Cost-skip: if a rule already floors DANGER (>= critical_weight),
+    # the ML can neither raise the verdict nor add evidence, so running it is wasted latency.
+    if not any(s.weight >= CALIBRATION["critical_weight"] for s in signals):
+        signals += ml_signal.signal(text)
 
     # 7. Adaptive learned indicators + novelty
     novelty = 0.0
