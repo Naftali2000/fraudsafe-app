@@ -23,21 +23,31 @@ sentence-transformers==5.6.0
 # Tensor backend the embedder trains/exports on (train-time only; serve inference is
 # pure ONNX Runtime on CPU, no torch on the request path).
 torch==2.13.0
-# HF model + tokenizer library the embedder loads. Pinned 5.5.4: every release in the
-# `<4.54` window that optimum 1.x's onnxruntime extra allowed carries HIGH/CRITICAL
-# advisories (fixed only in >=5.3.0 / 5.5.0), so the export path uses optimum 2.x
-# (below) which lifts that cap, and 5.5.4 is the EARLIEST release clearing every
-# HIGH/CRITICAL/UNKNOWN advisory on the pip-audit gate.
+# HF model + tokenizer library the embedder loads. Pinned 5.5.4: it is the EARLIEST
+# release clearing every HIGH/CRITICAL/UNKNOWN advisory on the pip-audit/OSV gate (the
+# whole `<4.58` window carries 8-11 HIGH advisories; the fixes land only in >=5.3.0 /
+# 5.5.0). This CVE-clean floor is INCOMPATIBLE with the `optimum` ONNX-export path:
+# every `optimum-onnx` release (optimum 2.x's onnxruntime extra) caps `transformers
+# <4.58.0`, so optimum + a CVE-clean transformers cannot co-install. optimum is therefore
+# DROPPED; CONTEXT D-03 grants Claude discretion over "ONNX export mechanics", and the
+# embedder used is the model author's OWN MIT-licensed, pre-exported int8/avx512-vnni ONNX
+# (intfloat/multilingual-e5-small onnx/model_qint8_avx512_vnni.onnx — the exact artifact
+# AutoQuantizationConfig.avx512_vnni would have produced). The SentencePiece tokenizer is
+# folded via onnxruntime_extensions.gen_processing_models (reading the spm model through the
+# slow XLMRobertaTokenizer, whose ids are byte-identical to the fast one, since the
+# transformers-5.x tokenizer wrapper is unsupported by that helper), and pooling + L2-normalize
+# + the head are stitched on with onnx.compose. transformers here supplies only that tokenizer
+# + the HF hub fetch; torch / sentence-transformers stay pinned as the canonical SBERT stack
+# (CVE-clean, co-installable) though the artifact build no longer imports them on its critical
+# path. Result: a CVE-clean, installable train stack with an identical bundled-artifact contract
+# (folded tokenizer + int8 embedder + calibrated head -> P(scam) in [0,1]).
 transformers==5.5.4
 # Calibrated logistic head: LogisticRegression + CalibratedClassifierCV(sigmoid) —
 # the probability-valid P(scam) output (CALIB-03).
 scikit-learn==1.7.2
 # sklearn head -> ONNX converter (emits the plain [N,2] float tensor, zipmap off).
 skl2onnx==1.20.0
-# ONNX helper types shared by the converters (dtype / quantization helpers).
+# ONNX helper types shared by the converters (dtype / quantization helpers). Also
+# supplies the `onnx` package that backs onnxruntime.quantization.quantize_dynamic
+# (int8 embedder export) and torch.onnx graph serialization at build time.
 onnxconverter-common==1.16.0
-# Embedder -> ONNX export + int8 dynamic quantization. Pinned 2.2.0: the 2.x line
-# DROPS the `transformers<4.54` cap the 1.x onnxruntime extra imposed (that window has
-# no CVE-clean transformers). The onnxruntime extra pulls optimum-onnx at train time —
-# Plan 03 pins that when it builds the trainer.
-optimum[onnxruntime]==2.2.0

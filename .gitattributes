@@ -13,3 +13,4 @@ tools/*.py               text eol=lf
 tools/*.mjs              text eol=lf
 backend/detection/_generated/**   text eol=lf
 frontend/detection/_generated/**  text eol=lf
+backend/detection/_models/*.onnx filter=lfs diff=lfs merge=lfs -text

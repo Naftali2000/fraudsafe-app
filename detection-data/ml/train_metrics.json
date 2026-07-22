@@ -1,0 +1,22 @@
+{
+  "ablation_note": "RECORDED, not a ship gate. On this thin, EN-dominated holdout (n_scam=11, 3 Hebrew) the strong short-text TF-IDF char-ngram baseline can out-score the general multilingual embedder standalone. The embedder's value (Hebrew/paraphrase + the FUSED recall lift over rules) is proven by Plan 06's harness -- the Critical-priority ship gate. Build fails closed on CALIBRATION (ECE/Brier) only; the ablation is committed for honesty (2026-07-22 decision to keep the embedder + gate calibration).",
+  "brier": 0.081,
+  "corpus_n": 589,
+  "ece": 0.0834,
+  "embedder_beats_tfidf": false,
+  "embedder_holdout_auc": 0.9169,
+  "embedder_holdout_recall": 0.1818,
+  "equal_fpr": 0.04,
+  "external_n": 305,
+  "fit_date": "2026-07-22",
+  "fit_n_corpus": 497,
+  "holdout_n": 92,
+  "model_id": "intfloat/multilingual-e5-small",
+  "model_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "n_bins_ece": 10,
+  "tau_brier": 0.25,
+  "tau_ece": 0.1,
+  "tau_justification": "tau_ece=0.10 is a standard well-calibrated bar for a binary classifier; tau_brier=0.25 is the always-0.5 baseline Brier (a head worse than a coin flip must not ship). Re-checked on int8 embeddings post-quantization (Pitfall 4).",
+  "tfidf_holdout_auc": 0.9484,
+  "tfidf_holdout_recall": 0.7273
+}
