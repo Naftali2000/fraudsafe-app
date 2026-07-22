@@ -27,6 +27,21 @@ cryptography==49.0.0
 # onnxruntime-extensions + heavy stack live in requirements-train.txt, not here.)
 onnxruntime==1.27.0
 
+# RDAP domain-age signal (Phase 5, URL-04). whodap is a thin, pure-Python wrapper over the IANA RDAP
+# bootstrap (which RDAP server serves which TLD), the response traversal, and the error taxonomy —
+# exactly the "Don't-Hand-Roll" trap, so we take the library instead of reimplementing the bootstrap.
+# It powers backend/detection/rdap_intel.py, which contributes a bounded, SUB-CRITICAL
+# rdap:young_domain corroborator OFF the critical path (cached hot read, hard-timed off-path warm,
+# graceful WhodapError -> [] fallback — .il/.io/.de have no RDAP server, the common case here). This
+# is the ONLY new runtime dep this phase adds; its one runtime requirement, httpx>=0.28.1, is ALREADY
+# satisfied transitively via anthropic==0.112.0 (no new HTTP stack). Pinned 0.1.16 (latest on PyPI,
+# Requires-Python >=3.10,<4). HUMAN-VERIFIED behind the Plan 05-06 package-legitimacy checkpoint
+# (Task 1, blocking, never auto-approvable): slopcheck `scan --pkg pypi whodap` -> [OK] (no SLOP/SUS);
+# pip-audit -> no known vulnerabilities; wheel is pure-Python (~16 KB, only .py files, no native
+# binaries, no build/postinstall scripts); MIT, author Joseph Obarzanek (github.com/pogzyb/whodap).
+# Covered by the fail-closed pip-audit gate (tests/audit_deps.py, GATE-04).
+whodap==0.1.16
+
 # ---- build / CI-time only — NOT imported by the runtime request path --------
 # The detection-data SSOT compiler (tools/compile_detection.py, Phase 2) parses
 # the hand-authored detection-data/*.yaml with PyYAML (D-03) and validates it
