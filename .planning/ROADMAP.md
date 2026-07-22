@@ -17,7 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Comprehensive Single-Source Fraud Knowledge Engine** - One schema-validated, exhaustively-researched fraud dataset (every known scam family, EN+HE) compiled to Python + JS at build time, killing drift
 - [x] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights, a leakage-safe ≥500-case corpus, and a human-gated beta-capture pipeline (LEARN-01 foundation)
 - [x] **Phase 3.1: App UX & Detection-Context Makeover** (INSERTED 2026-07-20) - Alert-threshold notification policy, notification-listener bug fixes (stuck/repeat alert, deep-link), and first-cut sender/channel/intent "big-picture" detection — from real beta issues. All 8 plans + 7 requirements delivered; end-of-phase interactive human smoke test is the remaining gate (`human_verify_mode: end-of-phase`)
-- [ ] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine
+- [x] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine (completed 2026-07-22)
 - [ ] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
 - [ ] **Phase 6: LLM Tier Hardening** - Cached, budgeted, timed, circuit-broken cloud adjudication that never blocks a verdict
 - [ ] **Phase 7: Learning Loop & Community Feed** - Human-gated, poisoning-resistant learning and honest k-anonymous aggregates
@@ -134,10 +134,10 @@ Decimal phases appear between their surrounding integers in numeric order.
 
   - [x] 04-01-PLAN.md — Two-tier ML deps (lean onnxruntime runtime + build-only train stack) + package-legitimacy gate + calibration schema/compiler extension (ml_weight/ml_cap) + bootstrap [CALIB-03]
   - [x] 04-02-PLAN.md — External training-data curation (Mendeley recall-gap + public phishing): human-confirmed, attributed, TRAINING-ONLY, leakage-safe [CALIB-03]
-  - [ ] 04-03-PLAN.md — tools/train_ml_signal.py: embed (e5-small) -> sigmoid-calibrated head -> bundled int8 ONNX artifact + train-time ECE/Brier + TF-IDF ablation gates [CALIB-03]
-  - [ ] 04-04-PLAN.md — Fit bounded ml_cap/ml_weight (< critical_weight) on the leakage-safe holdout + emit SSOT + hash-pin the .onnx + CI drift gate [CALIB-03, CALIB-04]
-  - [ ] 04-05-PLAN.md — Runtime ml_signal.py (singleton ORT, empty evidence, graceful [], validity gate) + engine fusion insertion + orchestrator verify [CALIB-03, CALIB-04]
-  - [ ] 04-06-PLAN.md — eval_harness ML gates (recall lift + per-language FPR fused + ML-alone-DANGER == 0) + test_ml_signal fault-injection + import-isolation [CALIB-03, CALIB-04]
+  - [x] 04-03-PLAN.md — tools/train_ml_signal.py: embed (e5-small) -> sigmoid-calibrated head -> bundled int8 ONNX artifact + train-time ECE/Brier + TF-IDF ablation gates [CALIB-03]
+  - [x] 04-04-PLAN.md — Fit bounded ml_cap/ml_weight (< critical_weight) on the leakage-safe holdout + emit SSOT + hash-pin the .onnx + CI drift gate [CALIB-03, CALIB-04]
+  - [x] 04-05-PLAN.md — Runtime ml_signal.py (singleton ORT, empty evidence, graceful [], validity gate) + engine fusion insertion + orchestrator verify [CALIB-03, CALIB-04]
+  - [x] 04-06-PLAN.md — eval_harness ML gates (recall lift + per-language FPR fused + ML-alone-DANGER == 0) + test_ml_signal fault-injection + import-isolation [CALIB-03, CALIB-04]
 
 ### Phase 5: URL Threat Intelligence
 
@@ -237,7 +237,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 1. CI Eval-Gate Enforcement | 2/2 | Complete | 2026-07-20 |
 | 2. Comprehensive Single-Source Fraud Knowledge Engine | 9/9 | Complete | 2026-07-20 |
 | 3. Calibration & Corpus | 8/8 | Complete | 2026-07-21 |
-| 4. Compact ML Signal | 2/6 | In Progress|  |
+| 4. Compact ML Signal | 6/6 | Complete   | 2026-07-22 |
 | 5. URL Threat Intelligence | 0/TBD | Not started | - |
 | 6. LLM Tier Hardening | 0/TBD | Not started | - |
 | 7. Learning Loop & Community Feed | 0/TBD | Not started | - |

@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: "Phase 04 Plan 01 COMPLETE — two-tier ML deps (lean onnxruntime+onnxruntime-extensions in requirements.txt; heavy train stack quarantined in NEW requirements-train.txt) audited fail-closed on OSV covering BOTH files, and the calibration SSOT extended with ml_cap/ml_weight (schema+compiler+fit_calibration renderer) machine-emitted at bootstrap 0.0 (byte-equal — no fused ML yet). All gates green: eval_harness byte-identical (EN/HE FPR 0%, crit 100% [68/15], flag 219/219, red-team 96.4% [27/28]); fit_calibration --check drift-clean; test_calibration/test_compiler/test_schema_contracts pass; MODEL_VERSION cal_v3_d473b041->cal_v4_8d6a5ef9. CALIB-03 stays PENDING (foundation only — classifier+fusion is 04-03..05, fit is 04-04)."
-last_updated: "2026-07-22T00:06:00.995Z"
+status: ready_to_plan
+stopped_at: Phase 04 complete (6/6) — ready to discuss Phase 5
+last_updated: 2026-07-22T11:13:02.355Z
 last_activity: 2026-07-21
 progress:
   total_phases: 11
   completed_phases: 4
   total_plans: 33
-  completed_plans: 28
+  completed_plans: 33
   percent: 36
 ---
 
@@ -21,25 +21,25 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 04 — compact-ml-signal
+**Current focus:** Phase 5 — url threat intelligence
 
 ## Current Position
 
-Phase: 04 (compact-ml-signal) — BUILT but OPEN (gap: unproven recall lift)
-Plan: 6 of 6 implemented (04-01/02 on Windows; 04-03..06 in the Codespace). Phase NOT complete.
-Status: All 6 plans built + committed (b68c316). Safety criteria MET (ml_cap 0.365 < critical_weight 0.37, ML-alone-DANGER==0, ECE/Brier in budget, FPR held, evidence-grounded, graceful degradation). GAP: recall_delta = 0.0% — the phase's recall-improvement goal (SC3) is unproven, and 2 value-gates were relaxed to ship (ablation lost 18% vs 73% TF-IDF; recall gate set to >=0). Left OPEN by 2026-07-22 decision. See 04-VERIFICATION.md.
-Last activity: 2026-07-22 -- Phase 4 built end-to-end; verified with an open recall-lift gap
+Phase: 5
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-07-22
 
-Progress: [█████████░] 90% (built, pending gap-closure)
+Progress: [██████████] Phase 4 COMPLETE — next: Phase 5 (URL Threat Intelligence)
 
 ## Resume Here
 
-**▶ PHASE 4 — BUILT end-to-end (all 6 plans, `b68c316`) but LEFT OPEN as a gap: the recall lift is unproven.**
+**▶ PHASE 4 COMPLETE — the recall-lift gap is CLOSED; word-TF-IDF signal live (`bfc891c`).**
 
-- **What shipped (safe, keep it):** bounded ML signal (`ml_cap 0.365 < critical_weight 0.37`, onset-gated P>0.85, ML-alone-DANGER==0), calibrated (ECE 0.083/Brier 0.081), FPR held (EN/HE 0%), evidence-grounded, hash-pinned int8 ONNX (118 MB, Git LFS), graceful degradation (eval_harness PASSES on Windows without the model). CALIB-03/04 machine-enforced.
-- **The gap (why NOT complete):** `recall_delta = 0.0%` — SC3 ("recall improvement") unproven because the corpus scams are all rule-caught (no headroom); the embedder also LOST the standalone ablation (18% vs 73% TF-IDF) and that fail-closed ship-gate was relaxed to non-blocking (Codespace sign-off). Full analysis + 3 gap-closure directions in **`.planning/phases/04-compact-ml-signal/04-VERIFICATION.md`**.
-- **Next:** decide direction (1: prove lift on rule-missed scams · 2: lighter TF-IDF signal, runs on Windows · 3: defer/back out), then `/gsd:plan-phase 4 --gaps`. Recommended first step = the Direction-1 diagnostic: does rules+ML catch ANY scam the rules miss?
-- **Env note:** the embedder runtime needs Linux (`onnxruntime-extensions` — no Windows wheel; see [[two-env-windows-and-codespace]]). A TF-IDF direction (2) would be pure-Python and Windows-runnable.
+- **What shipped:** a word-**TF-IDF** scam signal (`ml_signal_tfidf.onnx`, ~250 KB, plain onnxruntime — NO onnxruntime-extensions, cross-platform, runs on Windows) that lifts **69/99 rule-missed scams** to CAUTION+ through the live engine while EN/HE FPR stay **2.0%/2.9%** (budget ≤4%). Bounded (`ml_cap 0.33 < critical_weight 0.37`, onset 0.62) + an orchestrator **CALIB-04 clamp** (ml-only DANGER → CAUTION). A generic bilingual plain-language reason keeps it explainable (GATE-03; SC4 evolved — reasons are plain-language/no-score, not only rule tokens). All gates green; the rule-missed lift is now a permanent merge-blocking harness gate. The 118 MB e5 embedder is **sidelined** (kept as an alternative; its extensions/heavy stack moved to requirements-train.txt).
+- **How it was closed:** measured lift on the RIGHT population (scams the rules miss, `rule_missed_testset.jsonl`), let data pick the lighter model, structural clamp for CALIB-04, generic reason for GATE-03, and a rules-only calibration fit so the ML can't couple the thresholds. Full record: **`.planning/phases/04-compact-ml-signal/04-VERIFICATION.md`** (status: passed).
+- **Next:** `/gsd:discuss-phase 5` (URL Threat Intelligence) — or `/gsd:plan-phase 5`.
+- **Open items (unchanged):** the drift-gate required-check on GitHub branch protection (human-only, D-01); the Phase-3.1 on-device smoke test.
 - **Keep local-only:** `.planning/phases/03.1-app-ux-detection-makeover/03.1-SECURITY.md` is untracked and must NEVER be pushed.
 
 ---
@@ -83,7 +83,7 @@ Full context handoff: `.planning/HANDOFF.md`
 
 **Velocity:**
 
-- Total plans completed: 18 (Phase 1: 2, Phase 2: 9, Phase 3: 7)
+- Total plans completed: 24 (Phase 1: 2, Phase 2: 9, Phase 3: 7)
 - Average duration: ~1.7h per plan (measured over the plans that recorded one)
 - Total execution time: not tracked for 02-01..02-05; 02-06 1h, 02-07 2h, 02-08 2.5h, 02-09 ~1.4h
 
@@ -92,6 +92,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 2 | 9 | ≥6.9h recorded | ~1.7h |
+| 04 | 6 | - | - |
 
 **Recent Trend:**
 
