@@ -34,6 +34,16 @@ Progress: [█████████░] 85%
 
 ## Resume Here
 
+**▶ PHASE 4 — Wave 1 DONE (pushed, `origin/master`), Waves 2–5 must run in the CODESPACE (Linux).**
+
+- **Done + pushed (2026-07-22):** 04-01 (two-tier ML deps + `ml_cap`/`ml_weight` SSOT bootstrap 0.0) and 04-02 (305-record training-only external set + `tools/ingest_ml_training.py` + attribution). Both blocking-human checkpoints (package legitimacy, data spot-check) approved. `tests/corpus.py` untouched; `eval_harness` byte-identical.
+- **Why the Codespace:** `onnxruntime-extensions` has **no Windows wheel** (macOS+Linux only, cp310–cp313, no cp314) and the torch train stack won't install on Windows Python 3.14. 04-03 (train) folds a SentencePiece tokenizer through it; 04-04/05/06 all touch the model at runtime. So Waves 2–5 are Linux-only.
+- **Continue (in the Codespace, Linux):** `git pull`, then `/gsd:execute-phase 4`. It skips 04-01/04-02 (SUMMARYs present) and runs 04-03→06. Use **Python 3.12 or 3.13** (NOT 3.14 — `onnxruntime-extensions` maxes at cp313); `pip install -r requirements-train.txt` FIRST (build-time only; no CI job installs it).
+- **04-01 pin deviation to know:** `transformers==5.5.4` + `optimum[onnxruntime]==2.2.0` (the `<4.54` window optimum 1.x forced has no CVE-clean release). `audit_deps.py` uses a two-invocation driver (runtime full-resolution + train `--no-deps`).
+- **Keep local-only:** `.planning/phases/03.1-app-ux-detection-makeover/03.1-SECURITY.md` is untracked and must NEVER be pushed.
+
+---
+
 **Full session handoff: `.planning/HANDOFF.md` (rewritten 2026-07-21 — read it first).**
 
 **⚠ Immediate open items before new phase work (HANDOFF §6, priority order):**
