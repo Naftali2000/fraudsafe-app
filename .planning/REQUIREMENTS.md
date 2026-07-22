@@ -47,8 +47,8 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 
 - [ ] **URL-01**: The engine integrates at least two obtainable live URL feeds — URLhaus (bundled) + Google Web Risk (cached live-query) — refreshed by a background job into a local hashed cache (feed set revised 2026-07-22 per Phase-5 CONTEXT D-01/D-08: OpenPhish dropped and Safe Browsing swapped to Web Risk on for-profit licensing grounds; the ≥two-feeds requirement is met by URLhaus + Web Risk)
 - [ ] **URL-02**: Feeds ship as Ed25519-signed, versioned bundles that the client verifies before swap-in; the verdict path reads the local cache and never blocks on a live feed fetch
-- [ ] **URL-03**: A feed hit is one weighted signal with freshness decay and a high-trust-domain allowlist; a feed hit alone on a shortener/CDN/shared host never yields DANGER
-- [ ] **URL-04**: RDAP domain-age lookup (via `whodap`) contributes a signal, cached and off the live critical path with a timeout and graceful fallback
+- [x] **URL-03**: A feed hit is one weighted signal with freshness decay and a high-trust-domain allowlist; a feed hit alone on a shortener/CDN/shared host never yields DANGER
+- [x] **URL-04**: RDAP domain-age lookup (via `whodap`) contributes a signal, cached and off the live critical path with a timeout and graceful fallback
 - [x] **URL-05**: Each integrated feed has a documented license summary in the repo confirming caching/redistribution/attribution terms for the on-device bundle use case
 
 ### LLM Tier Hardening (LLM)
@@ -140,8 +140,8 @@ Which phases cover which requirements. Filled during roadmap creation.
 | RECALL-01 | Phase 3.1 | Complete |
 | URL-01 | Phase 5 | Pending |
 | URL-02 | Phase 5 | Pending |
-| URL-03 | Phase 5 | Pending |
-| URL-04 | Phase 5 | Pending |
+| URL-03 | Phase 5 | Complete |
+| URL-04 | Phase 5 | Complete |
 | URL-05 | Phase 5 | Complete |
 | LLM-01 | Phase 6 | Pending |
 | LLM-02 | Phase 6 | Pending |

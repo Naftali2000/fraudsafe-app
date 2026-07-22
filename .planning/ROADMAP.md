@@ -18,7 +18,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights, a leakage-safe ≥500-case corpus, and a human-gated beta-capture pipeline (LEARN-01 foundation)
 - [x] **Phase 3.1: App UX & Detection-Context Makeover** (INSERTED 2026-07-20) - Alert-threshold notification policy, notification-listener bug fixes (stuck/repeat alert, deep-link), and first-cut sender/channel/intent "big-picture" detection — from real beta issues. All 8 plans + 7 requirements delivered; end-of-phase interactive human smoke test is the remaining gate (`human_verify_mode: end-of-phase`)
 - [x] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine (completed 2026-07-22)
-- [ ] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
+- [x] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals (completed 2026-07-22)
 - [ ] **Phase 6: LLM Tier Hardening** - Cached, budgeted, timed, circuit-broken cloud adjudication that never blocks a verdict
 - [ ] **Phase 7: Learning Loop & Community Feed** - Human-gated, poisoning-resistant learning and honest k-anonymous aggregates
 - [ ] **Phase 8: Postgres Backend & Multi-User Isolation** - JSON store swapped for Postgres behind store.py, migrated safely, tenant-scoped
@@ -160,7 +160,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   - [x] 05-04-PLAN.md — feed_intel: sub-critical, freshness-decayed, capped/allowlisted feed-hit signal read from the in-memory cache (never-block) [URL-02, URL-03]
   - [x] 05-05-PLAN.md — Background refresh daemon: URLhaus fetch + Web Risk local prefix DB + build/sign/verify/swap [URL-01] (refresh mechanism only — URL-01 goes live at 05-07 when the daemon is started at startup + the real key is re-pinned; 11/11 tests, off-path so eval_harness byte-identical)
   - [x] 05-06-PLAN.md — RDAP domain-age (whodap, gated by a package-legitimacy checkpoint): rdap_intel.py — cached_signal (cache-only hot read), warm (off-path hard-timed lookup, except WhodapError -> [] covers .il/.io/.de + rate-limit + timeout), maybe_warm (default-ON deduped fire-and-forget, suppressed only by FRAUDSAFE_RDAP_DISABLED); sub-critical asserted at import [URL-04] (signal module only — URL-04 goes live at 05-07 engine fusion; whodap==0.1.16 pinned post-checkpoint, runtime-tier audit clean; test_rdap_intel 7/7, off-path so eval_harness byte-identical)
-  - [ ] 05-07-PLAN.md — Integration wiring: engine fusion + refresh startup + signed-bundle serve + health staleness [URL-01, URL-02, URL-03, URL-04]
+  - [x] 05-07-PLAN.md — Integration wiring: engine fusion + refresh startup + signed-bundle serve + health staleness [URL-01, URL-02, URL-03, URL-04]
 
 ### Phase 6: LLM Tier Hardening
 
@@ -246,7 +246,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 2. Comprehensive Single-Source Fraud Knowledge Engine | 9/9 | Complete | 2026-07-20 |
 | 3. Calibration & Corpus | 8/8 | Complete | 2026-07-21 |
 | 4. Compact ML Signal | 6/6 | Complete   | 2026-07-22 |
-| 5. URL Threat Intelligence | 5/7 | In Progress|  |
+| 5. URL Threat Intelligence | 7/7 | Complete   | 2026-07-22 |
 | 6. LLM Tier Hardening | 0/TBD | Not started | - |
 | 7. Learning Loop & Community Feed | 0/TBD | Not started | - |
 | 8. Postgres Backend & Multi-User Isolation | 0/TBD | Not started | - |

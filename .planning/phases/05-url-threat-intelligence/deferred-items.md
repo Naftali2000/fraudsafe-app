@@ -12,3 +12,15 @@ executor scope boundary), logged here for later triage.
 - The 05-06 acceptance for `whodap` — "in requirements.txt, no HIGH/CRITICAL/UNKNOWN" — is satisfied
   by the CLEAN runtime-tier audit; the non-zero exit is solely the pre-existing train-tier local-env
   limitation above. No action taken on the train tier (out of scope, not caused by this plan).
+
+## 05-07 — Ed25519 pubkey re-pin + feed API keys (deploy-config)
+
+**Deferred:** 2026-07-22, user-approved at the 05-07 Task-3 blocking-human checkpoint.
+**What:** Activating the signed feed bundle is a deploy-time step — set three free Render secrets
+(`FEED_SIGNING_KEY`, `URLHAUS_AUTH_KEY`, `WEBRISK_API_KEY`) and re-pin `bundle.PINNED_PUBKEY_B64` to the
+public half of the `FEED_SIGNING_KEY` keypair. Until then `/api/health` reports `feeds:"unconfigured"`
+(loud, not silent) and the FPR budget is byte-identical.
+**Why deferred:** the re-pin in isolation activates nothing (the feeds also need the two API keys), so it
+batches with the deploy-config. All three keys are free.
+**How to close:** follow `docs/DEPLOY-FEEDS.md`. Closes URL-01 (feed integration live) + URL-02
+(verify-before-swap live).
