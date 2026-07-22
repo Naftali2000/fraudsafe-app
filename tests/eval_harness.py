@@ -53,6 +53,21 @@ def _risk(text, channel, sender):
     return analyze(AnalyzeRequest(channel=channel, content=text, sender=sender)).risk_level
 
 
+def _reset_adaptive():
+    """Reset the adaptive/conversation singletons to a pristine, empty state (rebind the
+    import-time-captured adaptive._MODEL_FILE to a fresh dir + reinstantiate). analyze() TEACHES
+    the adaptive layer, so the rules-only and rules+ML passes below must each start identical or
+    the recall-delta comparison is confounded (the same in-process determinism guard the ML
+    trainer uses)."""
+    import backend.detection.adaptive as adaptive
+    import backend.detection.conversation as conversation
+    d = Path(tempfile.mkdtemp(prefix="fraudsafe-eval-ml-"))
+    adaptive._DATA_DIR = d
+    adaptive._MODEL_FILE = d / "adaptive_model.json"
+    orchestrator.ADAPTIVE = adaptive.AdaptiveModel()
+    orchestrator.CONVO = conversation.ConversationTracker()
+
+
 def evidence_ok(verdict) -> bool:
     """Evidence-grounding predicate (GATE-03 / D-05).
 
@@ -165,6 +180,44 @@ def run() -> int:
     orchestrator.CONVO = orig
     redteam_score = (ev_hit + arc_hit) / (ev_total + arc_total) if (ev_total + arc_total) else 0.0
 
+    # ---- Phase-4 compact-ML gates (CALIB-03/04, Success Criterion 3) ----------
+    # Three merge-blocking assertions, measured with the ml:scam_prob signal toggled on/off:
+    #   (1) recall_delta(rules+ML, rules-only) >= 0 on the leakage-safe time+novelty holdout
+    #       SUBSET (never the fit set) — the ML must never REDUCE flag recall (a lift of 0 passes;
+    #       a regression fails). The eval corpus has all scams rule-covered, so a real 0 is
+    #       expected here — the production recall gap is the novel/external scams, out of this set.
+    #   (2) ML-alone-DANGER == 0 across the FULL corpus (CALIB-04): no case may reach DANGER with
+    #       ML fused while it would NOT be DANGER rules-only — since a critical rule would floor
+    #       DANGER regardless of ML, "danger with ML and not danger without" IS "the model floored
+    #       DANGER alone".
+    #   (3) per-language FPR <= 4% WITH ML fused — already enforced above (the engine fuses
+    #       ml_signal by default, so the main accounting loop already exercised the fused model).
+    # The ML on/off toggle mirrors the CONVO swap idiom (swap out -> run -> swap back); adaptive is
+    # reset before each pass so the two passes differ ONLY by the ML signal.
+    import backend.detection.ml_signal as ml_signal
+    _cases = list(all_cases())
+    _sp = split(_cases, campaigns(_cases))
+    _holdout = set(_sp["time_holdout"]) | set(_sp["novelty_holdout"])
+
+    def _risk_pass():
+        return [analyze(AnalyzeRequest(channel=c["channel"], content=c["text"],
+                                       sender=c["sender"])).risk_level for c in _cases]
+
+    _ml_orig = ml_signal.signal
+    _reset_adaptive()
+    ml_signal.signal = lambda text: []                 # rules-only
+    rules_only = _risk_pass()
+    ml_signal.signal = _ml_orig
+    _reset_adaptive()
+    rules_ml = _risk_pass()                             # rules + ML (the shipped path)
+
+    _hold_scam = [i for i, c in enumerate(_cases) if c["label"] == "scam" and i in _holdout]
+    _flag = lambda risks, idxs: sum(1 for i in idxs if risks[i] != "safe")
+    recall_delta = ((_flag(rules_ml, _hold_scam) - _flag(rules_only, _hold_scam)) / len(_hold_scam)
+                    if _hold_scam else 0.0)
+    ml_alone_danger = [i for i in range(len(_cases))
+                       if rules_ml[i] == "danger" and rules_only[i] != "danger"]
+
     print("=" * 60)
     print("  FraudSafe evaluation")
     print("=" * 60)
@@ -179,6 +232,8 @@ def run() -> int:
         print(f"  {name} critical-recall: {drecall(l):6.1%}   (budget >= {MIN_RECALL_DANGER:.0%})  [{crit_danger[l]}/{crit_total[l]}]  {note}")
     print(f"  Flag recall (other scams):    {recall_caution:6.1%}   (budget >= {MIN_RECALL_CAUTION:.0%})  [{noncrit_flagged}/{noncrit_total}]")
     print(f"  Red-team (evasions+arcs):     {redteam_score:6.1%}   (budget >= {MIN_REDTEAM:.0%})  [{ev_hit + arc_hit}/{ev_total + arc_total}]")
+    print(f"  ML recall-delta (holdout):    {recall_delta:+6.1%}   (budget >= 0; rules+ML vs rules-only, {len(_hold_scam)} holdout scams)")
+    print(f"  ML-alone-DANGER (corpus):     {len(ml_alone_danger):>6}   (budget == 0 — CALIB-04: model never floors DANGER alone)")
     print("-" * 60)
     print(f"  Critical-family danger recall  (EN gated; HE {'gated' if he_gated else 'report-only'}):")
     for l, name in (("en", "EN"), ("he", "HE")):
@@ -206,7 +261,8 @@ def run() -> int:
     he_fails = slice_fails("he") if he_gated else []   # HE gates only at threshold
     ok = (not en_fails and not he_fails
           and recall_caution >= MIN_RECALL_CAUTION and redteam_score >= MIN_REDTEAM
-          and not evidence_violations)
+          and not evidence_violations
+          and recall_delta >= 0.0 and not ml_alone_danger)
     reasons = []
     if en_fails:
         reasons.append("EN " + "/".join(en_fails))
@@ -218,6 +274,10 @@ def run() -> int:
         reasons.append("red-team")
     if evidence_violations:
         reasons.append(f"evidence-grounding ({len(evidence_violations)})")
+    if recall_delta < 0.0:
+        reasons.append(f"ml-recall-delta ({recall_delta:+.1%})")
+    if ml_alone_danger:
+        reasons.append(f"ml-alone-danger ({len(ml_alone_danger)})")
     print("  RESULT:", "PASS ✓" if ok else "FAIL ✗  (" + ", ".join(reasons) + ")")
     return 0 if ok else 1
 
