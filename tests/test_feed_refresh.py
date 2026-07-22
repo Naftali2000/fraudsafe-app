@@ -296,6 +296,49 @@ def test_refresh_once_success():
 
 
 # =============================================================================
+# (5b) end-to-end: Web Risk prefixes swap all the way into FEEDS.webrisk_prefixes
+# =============================================================================
+def test_refresh_once_populates_webrisk_into_feeds():
+    """A full refresh_once with URLhaus + a Web Risk RESET mocked swaps the prefixes all the way into
+    FEEDS.webrisk_prefixes (build -> sign -> verify -> swap) alongside the URLhaus cache — one bundle."""
+    saved = _save_keys()
+    snap = _snapshot_feeds()
+    orig_get = refresh._get
+    orig_dir = refresh.DATA_DIR
+    da = _da(1)
+    url = "https://evil-wr.example/x"
+    pa, pb = b"\x10\x20\x30\x40", b"\x50\x60\x70\x80"
+    try:
+        _fresh_data_dir()
+        _reset_feeds()
+        _pin_test_key()
+        os.environ["FEED_SIGNING_KEY"] = _SK_B64
+        os.environ["URLHAUS_AUTH_KEY"] = "test-auth-key"
+        os.environ["WEBRISK_API_KEY"] = "test-webrisk-key"
+        csv_text = _csv_fixture([(url, da)])
+
+        def _mock_get(u, **kw):
+            host = u.split("/")[2] if "//" in u else ""
+            if host == "webrisk.googleapis.com":
+                return _reset_response([pa, pb], token="wr-1")
+            if host in ("urlhaus-api.abuse.ch", "datalake.abuse.ch"):
+                return csv_text
+            return None
+
+        refresh._get = _mock_get
+        assert refresh.refresh_once() is True, "a fully-mocked refresh with a matching pin must swap"
+        assert pa in FEEDS.webrisk_prefixes and pb in FEEDS.webrisk_prefixes, \
+            "the Web Risk RESET prefixes must swap into the verdict-path FEEDS.webrisk_prefixes"
+        assert feed_intel._url_hash(url) in FEEDS.cache, "URLhaus + Web Risk co-populate one signed bundle"
+    finally:
+        refresh._get = orig_get
+        refresh.DATA_DIR = orig_dir
+        _unpin()
+        _restore_feeds(snap)
+        _restore_keys(saved)
+
+
+# =============================================================================
 # (6) Web Risk RESET replaces the local prefix set
 # =============================================================================
 def test_webrisk_reset_replaces():

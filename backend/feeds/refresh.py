@@ -181,7 +181,7 @@ def _fetch_urlhaus() -> dict[str, float] | None:
     return pruned or None                                # empty parse -> skip (do not wipe last-good)
 
 
-# ---- Web Risk local hash-prefix DB (opt-in) — completed in Task 3 -----------
+# ---- Web Risk local hash-prefix DB via computeDiff (opt-in, off every hot path) ----
 def _webrisk_state_path() -> Path:
     return DATA_DIR / _WEBRISK_STATE_FILE
 
@@ -216,10 +216,76 @@ def _write_webrisk_state(token: str, next_diff: str, prefixes) -> None:
         pass                                             # best-effort — a failed persist just re-fetches
 
 
+def _decode_raw_hashes(additions: dict | None) -> set[bytes]:
+    """Decode a computeDiff `additions` block into a set of 4-byte prefixes. Only prefixSize == 4 is
+    kept (matches feed_intel._webrisk_prefix); any other size is ignored defensively."""
+    out: set[bytes] = set()
+    if not isinstance(additions, dict):
+        return out
+    for rh in additions.get("rawHashes", []) or []:
+        try:
+            if int(rh.get("prefixSize", 0)) != _WEBRISK_PREFIX_LEN:
+                continue
+            blob = base64.b64decode(rh.get("rawHashes", "") or "")
+        except Exception:
+            continue                                     # a malformed additions block -> skip, never raise
+        for i in range(0, len(blob) - _WEBRISK_PREFIX_LEN + 1, _WEBRISK_PREFIX_LEN):
+            out.add(blob[i:i + _WEBRISK_PREFIX_LEN])
+    return out
+
+
+def _apply_webrisk_diff(resp: dict, prev_prefixes: frozenset) -> frozenset:
+    """Apply a computeDiff response to the previous prefix set. RESET replaces the set with its
+    additions; DIFF removes the entries at `removals.rawIndices.indices` (indices into the SORTED prefix
+    list — Web Risk's on-the-wire ordering) then adds the additions. Applying removals FAITHFULLY is the
+    freshness mechanism (Google expires stale entries via removals, which is why feed_intel scores a
+    PRESENT Web Risk prefix at age 0 / full weight — the documented D-06 divergence). Bounded by
+    WEBRISK_MAX_DB_ENTRIES (DoS)."""
+    additions = _decode_raw_hashes(resp.get("additions"))
+    if str(resp.get("responseType", "")).upper() == "RESET":
+        new_set = additions                              # RESET -> the additions ARE the whole new DB
+    else:                                                # DIFF (the default) — remove-by-index, then add
+        cur = sorted(prev_prefixes)                      # lexicographic byte order == Web Risk's ordering
+        drop = set(resp.get("removals", {}).get("rawIndices", {}).get("indices", []) or [])
+        kept = [p for i, p in enumerate(cur) if i not in drop]
+        new_set = set(kept) | additions
+    if len(new_set) > WEBRISK_MAX_DB_ENTRIES:            # DoS bound — refuse an over-large local DB
+        return prev_prefixes
+    return frozenset(new_set)
+
+
 def _update_webrisk(prev_token: str, prev_prefixes: frozenset) -> tuple[frozenset, str]:
-    """Maintain the local Web Risk 4-byte prefix DB via computeDiff. Task 3 fills this in; until then it
-    keeps the current prefix set unchanged (Web Risk is opt-in and degrades to no-update — D-02)."""
-    return prev_prefixes, prev_token
+    """Maintain the local Web Risk 4-byte prefix DB via the free `threatLists.computeDiff` Update API
+    (opt-in, D-02). Returns (new_prefixes, new_token); on a missing key or ANY error returns
+    (prev_prefixes, prev_token) unchanged (graceful). A RESET replaces the set, a DIFF applies
+    additions/removals; the newVersionToken + recommendedNextDiff + prefixes are persisted under DATA_DIR
+    so the next cycle resumes the diff. NEVER calls `hashes.search` — a full-hash confirmation stays off
+    every hot path (a local 4-byte prefix match is a sub-critical feed_intel signal — Pitfall 6)."""
+    key = os.environ.get("WEBRISK_API_KEY")
+    if not key:
+        return prev_prefixes, prev_token                 # opt-in: no key -> keep current set (D-02)
+    params = {
+        "threatType": _WEBRISK_THREAT_TYPE,
+        "constraints.maxDiffEntries": WEBRISK_MAX_DIFF_ENTRIES,     # DoS: bound a single diff
+        "constraints.maxDatabaseEntries": WEBRISK_MAX_DB_ENTRIES,   # DoS: bound the whole local DB
+        "key": key,
+    }
+    if prev_token:
+        params["versionToken"] = prev_token              # resume from the saved token (freshness via removals)
+    raw = _get(_WEBRISK_DIFF_URL, params=params)
+    if raw is None:
+        return prev_prefixes, prev_token                 # fetch failed / throttled -> keep current set
+    try:
+        resp = json.loads(raw)
+        if not isinstance(resp, dict):
+            return prev_prefixes, prev_token
+        new_prefixes = _apply_webrisk_diff(resp, prev_prefixes)
+        new_token = str(resp.get("newVersionToken", prev_token) or prev_token)
+        next_diff = str(resp.get("recommendedNextDiff", "") or "")
+        _write_webrisk_state(new_token, next_diff, new_prefixes)
+        return new_prefixes, new_token
+    except Exception:
+        return prev_prefixes, prev_token                 # any parse error -> keep current set (graceful)
 
 
 # ---- build + sign + verify-swap ---------------------------------------------
