@@ -132,7 +132,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 **Plans**: 6 plans
 
-  - [ ] 04-01-PLAN.md — Two-tier ML deps (lean onnxruntime runtime + build-only train stack) + package-legitimacy gate + calibration schema/compiler extension (ml_weight/ml_cap) + bootstrap [CALIB-03]
+  - [x] 04-01-PLAN.md — Two-tier ML deps (lean onnxruntime runtime + build-only train stack) + package-legitimacy gate + calibration schema/compiler extension (ml_weight/ml_cap) + bootstrap [CALIB-03]
   - [ ] 04-02-PLAN.md — External training-data curation (Mendeley recall-gap + public phishing): human-confirmed, attributed, TRAINING-ONLY, leakage-safe [CALIB-03]
   - [ ] 04-03-PLAN.md — tools/train_ml_signal.py: embed (e5-small) -> sigmoid-calibrated head -> bundled int8 ONNX artifact + train-time ECE/Brier + TF-IDF ablation gates [CALIB-03]
   - [ ] 04-04-PLAN.md — Fit bounded ml_cap/ml_weight (< critical_weight) on the leakage-safe holdout + emit SSOT + hash-pin the .onnx + CI drift gate [CALIB-03, CALIB-04]
@@ -237,7 +237,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 1. CI Eval-Gate Enforcement | 2/2 | Complete | 2026-07-20 |
 | 2. Comprehensive Single-Source Fraud Knowledge Engine | 9/9 | Complete | 2026-07-20 |
 | 3. Calibration & Corpus | 8/8 | Complete | 2026-07-21 |
-| 4. Compact ML Signal | 0/6 | Planned | - |
+| 4. Compact ML Signal | 1/6 | In Progress|  |
 | 5. URL Threat Intelligence | 0/TBD | Not started | - |
 | 6. LLM Tier Hardening | 0/TBD | Not started | - |
 | 7. Learning Loop & Community Feed | 0/TBD | Not started | - |

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 4 (Compact ML Signal) context gathered — 4 decisions locked (D-01..04), ready for planning
-last_updated: "2026-07-21T21:41:53.364Z"
-last_activity: 2026-07-21 -- Phase 4 planning complete
+stopped_at: "Phase 04 Plan 01 COMPLETE — two-tier ML deps (lean onnxruntime+onnxruntime-extensions in requirements.txt; heavy train stack quarantined in NEW requirements-train.txt) audited fail-closed on OSV covering BOTH files, and the calibration SSOT extended with ml_cap/ml_weight (schema+compiler+fit_calibration renderer) machine-emitted at bootstrap 0.0 (byte-equal — no fused ML yet). All gates green: eval_harness byte-identical (EN/HE FPR 0%, crit 100% [68/15], flag 219/219, red-team 96.4% [27/28]); fit_calibration --check drift-clean; test_calibration/test_compiler/test_schema_contracts pass; MODEL_VERSION cal_v3_d473b041->cal_v4_8d6a5ef9. CALIB-03 stays PENDING (foundation only — classifier+fusion is 04-03..05, fit is 04-04)."
+last_updated: "2026-07-22T00:06:00.995Z"
+last_activity: 2026-07-21
 progress:
   total_phases: 11
   completed_phases: 4
   total_plans: 33
-  completed_plans: 27
+  completed_plans: 28
   percent: 36
 ---
 
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-19)
 
 **Core value:** A frightened person facing a convincing scam gets an instant, correct, plain-language verdict they trust — under a defended false-positive budget (FPR ≤ 4%, per language) that cannot regress.
-**Current focus:** Phase 03.1 — app-ux-detection-makeover
+**Current focus:** Phase 04 — compact-ml-signal
 
 ## Current Position
 
-Phase: 03.1 (app-ux-detection-makeover) — COMPLETE (8/8 plans, 7/7 requirements)
-Plan: 03.1-08 COMPLETE (all plans done: 01–08). FEEDBACK-01 CLOSED — the phase closer.
+Phase: 04 (compact-ml-signal) — EXECUTING
+Plan: 2 of 6
 Status: Ready to execute
-Last activity: 2026-07-21 -- Phase 4 planning complete
+Last activity: 2026-07-21
 
-Progress: [██████████] 100%
+Progress: [█████████░] 85%
 
 ## Resume Here
 
@@ -108,6 +108,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 03.1 P06 | ~20min | 2 tasks | 2 files |
 | Phase 03.1 P07 | ~45min | 2 tasks | 4 files |
 | Phase 03.1 P08 | ~35min | 3 tasks | 6 files |
+| Phase 4 P01 | ~75min | 3 tasks (1 pre-approved checkpoint) | 8 files |
 
 ## Accumulated Context
 
@@ -173,6 +174,9 @@ Recent decisions affecting current work:
 - [Phase 03.1]: 03.1-05: three auto-fixed deviations — (Rule 3) `CallScreener.java:32` was a FIFTH `Scanner.scan` caller the plan's file list omitted; the arity change broke `assembleDebug` until a stable `convKey="call|<num>"` was threaded through. (Rule 1) `safe` verdicts stay SILENT rather than emitting — the plan's literal snippet emits for all `should_alert==false`, but Plan 06's `liveVerdict` opens the detail view for any full verdict, so emitting safe would navigate the open app on every benign message; implemented push-on-should_alert / emit-live-on-non-safe / silent-on-safe. (Rule 2) `onNotificationRemoved` gated on the monitored APPS list so FraudSafe's own notif-removal isn't misread as a chat-read. NOTIF-02 closure is on CODE DELIVERY; the on-device behavioral smoke test (repeat-alert fixed, tap opens the right verdict and it stays, spam doesn't push, state clears on read) is the pending END-OF-PHASE human gate (`human_verify_mode: end-of-phase`).
 - [Phase 03.1]: 03.1-07: RECALL-01 CLOSED — `struct:prize_call_to_claim` is a budget-guarded structural CONJUNCTION in `engine._structural_signals` (an unsolicited prize/winner/award/voucher/cash theme AND a call/text-to-CLAIM number: premium "call 09xx", "text WORD to 8xxxx", "claim code", "cost 150ppm", freefone), BOTH halves required so a bare "prize" or a bare "call us" cannot fire — exactly the `struct:money_urgency` idiom. Weight 0.33 < `critical_weight` (asserted at import) so a lone conjunction lifts to CAUTION, never an unaided DANGER (a corroborating recall flag, not a critical family). It reads STRUCTURE not memorized text: catches 26 of the 260 measured Mendeley smishing misses (INTAKE C3) and 0 of 4844 Mendeley HAM rows (a real-world FP proxy). The refund benign twin surfaced a PRE-EXISTING `refund_overpay` FP (`refund … order` over-match, 0.42 floors to danger); fixed GENERALLY (Rule 1, the plan's Task-2 verify hardcodes it SAFE) with a hookless-MENTION damper `_damp_false_positives (c2)` — `refund_overpay` is a remote-access/bank-login scam, so with no hook and neither the remote_access nor bank_details rail the lone family signal is dropped (a login/install/rail DEMAND or a flagged URL is untouched; no corpus scam is labelled `refund_overpay`). PREFERRED the structural approach — the taxonomy-broadening ALTERNATIVE (premium_rate_smishing/lottery_prize patterns) was NOT needed, so taxonomy.yaml/compile/_generated/taxonomy.py stayed untouched (no parity/RULESET_VERSION churn). 10 attributed Mendeley recall guards (dataset:mendeley, CC BY 4.0, never engine-derived — CALIB-05) + 6 half-a-conjunction benign twins added; re-fit threshold-BYTE-IDENTICAL (567→583, only corpus_sha256/corpus_n move, `_generated/calibration.py` unchanged, MODEL_VERSION cal_v3_d473b041 held); all budgets held (EN FPR 0/249, HE 0/35, critical 100% [68/15], flag 216/216 up from 206, red-team 96.4%); drift gate + `fit_calibration --check` clean. The caught families are class=spam, so these score danger/caution but should_alert=False (detected+logged, not pushed) — this plan is RECALL, separate from the alert decision.
 - [Phase 03.1]: 03.1-08: FEEDBACK-01 CLOSED — a NEW adaptive-free `POST /api/alert-feedback` (DISTINCT from `/api/feedback`, which moves adaptive weights via `ingest_feedback`) enqueues a user's per-alert verdict correction (+ optional note) into the LEARN-01 encrypted, PII-scrubbed, human-gated review queue as a strong-but-human-confirmed suggestion via `review_capture.enqueue(user_assertion=...)`; the explicit submit tap IS the per-item consent (D-14), bypassing ONLY the standing `has_training_consent` gate while keeping `CAPTURE_LIMITER` + `scrub_recipient_pii` + the human-review gate. **The load-bearing find (Rule 2 fix):** the plan's literal 'compute a suggestion via `orchestrator.analyze()`' would BREACH its own 'writes NO adaptive state' invariant, because `analyze()` unconditionally calls `ADAPTIVE.observe()` (orchestrator.py:191-194) — every call does `messages_observed++` and `_save()`s `adaptive_model.json`, and on a confident danger (exactly what a 'this was a real scam' correction produces) it REINFORCES the message's indicators via `OBSERVE_RATE`, i.e. a user's feedback would auto-move a production weight (the precise D-14 poisoning vector). `review_capture.suggest_readonly` snapshots the 8 persisted adaptive fields + the on-disk file under the model lock, runs `analyze()`, restores both in a `finally` — the endpoint writes NO adaptive state and `adaptive.py` is git-diff-empty. Proven byte-identical THROUGH the real endpoint in `test_alert_feedback` (5/5), with a non-vacuity guard (a bare `analyze()` IS shown to move observe state) — a stronger proof than 03-02's enqueue-direct snapshot. Bilingual give-feedback control added to `verdictHTML` on ALL risk levels (a wrongly-SAFE miss is the most valuable correction); the note is schema-sanitized/capped (max 2000) but NOT PII-scrubbed (deliberate user free-text in the encrypted review-only queue). `enqueue` stays backward-compatible (user_assertion defaults None; test_capture_queue 7/7 unchanged). sw.js CACHE v16→v17. No detection-signal change: eval_harness PASS (byte-identical budgets), test_detection 95/95, test_verdict_quality pass.
+- [Phase 4]: 04-01: transformers 5.5.4 + optimum 2.2.0 were FORCED by the fail-closed CVE gate, not chosen freely. optimum 1.x's `onnxruntime` extra caps `transformers<4.54`, and EVERY transformers release in that window carries HIGH/CRITICAL advisories (fixed only in >=5.3.0/5.5.0 per OSV) — so no CVE-clean pin exists under optimum 1.x. optimum 2.2.0 drops that cap, and 5.5.4 is the EARLIEST transformers clearing every HIGH/CRITICAL/UNKNOWN. All 9 new pins verified 0-advisory on OSV (onnxruntime 1.27.0, onnxruntime-extensions 0.15.2, sentence-transformers 5.6.0, torch 2.13.0, transformers 5.5.4, scikit-learn 1.7.2, skl2onnx 1.20.0, onnxconverter-common 1.16.0, optimum[onnxruntime] 2.2.0).
+- [Phase 4]: 04-01: the dependency-audit gate audits BOTH tiers fail-closed via a two-invocation `_run_pip_audit` — requirements.txt with FULL transitive resolution (no coverage regression on the live path) + requirements-train.txt with `--no-deps` (the ==-pinned heavy stack covered against OSV WITHOUT installing torch or dragging its transitive CUDA tree into the merge gate, so a transitive UNKNOWN in a build-only dep can't block every merge). Deviation from the plan's single-invocation argv, justified: the literal form would false-block by co-resolving torch's tree. LIVE local audit can't build onnxruntime-extensions/torch wheels on this Win/3.14 box (platform limit, same lineage as the prior audit_deps local-env note — CI Linux 3.12 runs it for real); CVE-cleanliness proven locally via OSV through the real gate logic (`--from-json` exit 0).
+- [Phase 4]: 04-01: ml_cap/ml_weight bootstrap 0.0 = ZERO behaviour change (byte-equal, mirroring 03-01 — no fused ML until Plan 04). `fit_calibration.py` stays the SINGLE renderer: `run_fit` reads the committed ml values THROUGH (default 0.0 when absent) with an override seam (`ml_cap_override`/`ml_weight_override`) Plan 04 injects the fitted values through, so `--check` stays byte-exact and there is no second renderer. MODEL_VERSION rolled cal_v3_d473b041->cal_v4_8d6a5ef9 (version int + new fitted keys); RULESET_VERSION unchanged (taxonomy untouched). ml_weight bound widened to [0,8] (it is a SLOPE, w=min(ml_cap, ml_weight*p), may exceed 1); ml_cap stays [0,1] and < critical_weight (CALIB-04). CALIB-03 stays PENDING (honesty gate — this is the deps+SSOT foundation only; the classifier+fusion is 04-03..05, the fit is 04-04).
 
 ### Pending Todos
 
@@ -195,7 +199,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-21T18:55:44.640Z
-Stopped at: Phase 4 (Compact ML Signal) context gathered — 4 decisions locked (D-01..04), ready for planning
-Post-review (2026-07-21): `/gsd:code-review --fix` applied all 10 findings of the 03.1 code review (atomic commits, prefix `fix(03.1-review):`). HI-01 CLOSED — shipped the spam-marketing vs advance-fee-fraud differentiation: a prize ANNOUNCEMENT with no demand is quiet/safe (latent lottery_prize FP fixed), while a prize + advance-fee DEMAND (release/processing fee, bank/card/OTP details, premium pay-to-claim) is danger + push via the demand-gated `struct:prize_advance_fee` signal that overrides the class:spam mute. All gates green (eval FPR 0% EN+HE, flag recall 219/219, test_detection 96/96, drift clean, calibration re-fit provenance-only). Deferred to LAST per instruction: Android device build + on-device smoke test.
-Resume file: .planning/phases/04-compact-ml-signal/04-CONTEXT.md
+Last session: 2026-07-21T23:57:30.230Z
+Stopped at: Phase 04 Plan 01 COMPLETE — two-tier ML deps (lean onnxruntime+onnxruntime-extensions in requirements.txt; heavy train stack quarantined in NEW requirements-train.txt) audited fail-closed on OSV covering BOTH files, and the calibration SSOT extended with ml_cap/ml_weight (schema+compiler+fit_calibration renderer) machine-emitted at bootstrap 0.0 (byte-equal — no fused ML yet). All gates green: eval_harness byte-identical (EN/HE FPR 0%, crit 100% [68/15], flag 219/219, red-team 96.4% [27/28]); fit_calibration --check drift-clean; test_calibration/test_compiler/test_schema_contracts pass; MODEL_VERSION cal_v3_d473b041->cal_v4_8d6a5ef9. CALIB-03 stays PENDING (foundation only — classifier+fusion is 04-03..05, fit is 04-04).
+Resume file: .planning/phases/04-compact-ml-signal/04-02-PLAN.md (next: external training-data curation — Mendeley recall-gap + public phishing, human-confirmed/attributed/TRAINING-ONLY)
