@@ -243,6 +243,19 @@ budget — they become detection-gap work, not ground truth). UCI SMS Spam remai
 available via `py tools/ingest_dataset.py fetch-uci`, but no UCI cases were exported
 this round.
 
+**Committed in 04-02 (ML training augmentation, Phase 4 — TRAINING-ONLY):** a separate
+external set of **305 human-confirmed Mendeley cases** (154 smishing → scam / 151
+marketing-spam + ham → benign) in [`detection-data/ml/training_external.jsonl`](ml/training_external.jsonl),
+used only to augment the Phase-4 compact-ML classifier's *fit* partition (`tools/ingest_ml_training.py`).
+The label is the Mendeley researcher ground truth — the engine only SUGGESTS (recorded
+as `engine_suggestion`, context only; it disagrees on 179/305, proving the label is
+never engine-derived) — and recipient PII is scrubbed at export. Every record is tagged
+`training_only: true` and is de-duplicated against `tests/corpus.py` (exact **and**
+≥40-char substring near-dup), so **no training case enters the evaluation corpus or a
+holdout slice** — the leakage-safe holdout stays sourced exclusively from `tests/corpus.py`
+(AI-SPEC §5 holdout discipline). The set includes the 84 recall-gap smishing rows 03-07
+held back plus a fresh de-duplicated public-corpus sample; `tests/corpus.py` is unchanged.
+
 ---
 
 *DATA-06 coverage map for the FraudSafe Comprehensive Single-Source Fraud Knowledge Engine (Phase 2).*

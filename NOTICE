@@ -41,6 +41,24 @@ their email-channel coverage is deferred to the beta-captured corpus instead.
              not a spam filter).
 
 
+3. Mendeley SMS Phishing Dataset — ML training augmentation (Phase 4, TRAINING-ONLY)
+------------------------------------------------------------------------------------
+   Source:   https://data.mendeley.com/datasets/f45bkkt8pr/1
+   License:  Creative Commons Attribution 4.0 International (CC BY 4.0)
+             https://creativecommons.org/licenses/by/4.0/
+   Contents: 305 sampled SMS cases (154 smishing -> scam / 151 marketing-spam + ham
+             -> benign), committed to detection-data/ml/training_external.jsonl.
+   Use:      ML training augmentation ONLY (Phase 4 compact-ML signal), never the
+             evaluation corpus. Sampled and relabeled to the human-confirmed standard
+             — the dataset's own researcher LABEL is the ground truth; the engine only
+             SUGGESTS, it never assigns the label — then recipient-PII-scrubbed at
+             export. Every record is tagged `training_only: true`. These cases are
+             de-duplicated against tests/corpus.py (exact AND >=40-char substring
+             near-dup) and NEVER enter the evaluation corpus or any holdout slice, so
+             the leakage-safe holdout stays sourced exclusively from tests/corpus.py.
+             Includes the 84 recall-gap smishing rows 03-07 deliberately held back.
+
+
 Provenance & honesty (CALIB-05 / D-01 / D-04)
 ---------------------------------------------
 No message enters tests/corpus.py without a human confirming its label. The
