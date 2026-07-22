@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "05-03 complete — per-feed license summaries in NOTICE (URLhaus CC0/bundled; Google Web Risk not-redistributed live-query) + machine-checked tests/test_feed_licenses.py gate; OpenPhish DROPPED + Safe Browsing swapped to Web Risk (D-08); terms cited from RESEARCH (no fabricated license text). URL-05 CLOSED (sole closer). eval_harness byte-identical. Next: 05-04 (feed_intel signal)."
-last_updated: "2026-07-22T15:49:01.516Z"
+stopped_at: "05-04 complete — feed_intel.signal(text)->[Signal]: one bounded, sub-critical, freshness-decayed feed-hit Signal (feed:urlhaus/feed:webrisk) read PURELY from the in-memory FEEDS cache (no file, no network — URL-02 never-block); import assert feed_weight 0.33 < critical_weight 0.37 -> a lone hit is at most CAUTION (URL-03/D-05); shared-host cap + high-trust allowlist (D-07, label-boundary suffix match); URLhaus dateadded decay, Web Risk prefixes at age 0 BY DESIGN (D-06); EXACT-URL cache key (_url_hash = the 05-05 build contract). engine/orchestrator UNTOUCHED (wiring 05-07) -> eval_harness byte-identical; test_feed_intel 5/5, test_detection 96/96, verdict_quality OK. URL-02/03 stay PENDING (honesty gate — consumed at 05-07). Next: 05-05 (refresh daemon)."
+last_updated: "2026-07-22T16:06:00.000Z"
 last_activity: 2026-07-22
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 40
-  completed_plans: 36
+  completed_plans: 37
   percent: 45
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 05 (url-threat-intelligence) — EXECUTING
-Plan: 4 of 7 (05-03 COMPLETE)
+Plan: 5 of 7 (05-04 COMPLETE)
 Status: Executing Phase 05
 Last activity: 2026-07-22
 
-Progress: [█████░░░░░] Phase 5 IN PROGRESS — 05-03 done (3/7); next: 05-04 (feed_intel: sub-critical, freshness-decayed feed-hit signal)
+Progress: [██████░░░░] Phase 5 IN PROGRESS — 05-04 done (4/7); next: 05-05 (refresh daemon: URLhaus fetch + Web Risk local prefix DB + build/sign/verify/swap)
 
 ## Resume Here
 
@@ -123,6 +123,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 5 P01 | ~14min | 2 tasks | 10 files |
 | Phase 5 P02 | ~20min | 3 tasks | 4 files |
 | Phase 5 P03 | ~15min | 2 tasks | 2 files |
+| Phase 5 P04 | ~20min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -197,6 +198,8 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-01: URL-03 and URL-04 left PENDING (foundation half only) — this plan adds the calibration params + host lists as versioned, schema-validated, drift-gated SSOT DATA, but NOTHING CONSUMES them yet (eval byte-identical). URL-03's feed-hit signal is 05-04 (feed_intel) + 05-07 (integration); URL-04's young-domain signal is 05-06 (rdap_intel) + 05-07. Marking either complete now would be a false status (honesty gate — same as CALIB-01/02, LEARN-01, NOTIF-01/02 partials). The downstream feed layer imports these from _generated/calibration.py and asserts feed_weight < critical_weight at import.
 - [Phase 05]: 05-02: URL-02 stays PENDING — this plan is the MACHINERY half (Ed25519 detached-sig-over-canonical-bytes sign/verify-before-swap, version-monotonic downgrade refusal, atomic os.replace publish, the FEEDS swap-by-reference singleton, a placeholder-pin sentinel + is_pin_configured(), and the feed_keys keygen CLI), unit-proven 6/6 (sign/verify round-trip, tamper→None + last-good kept, downgrade/replay refused, swap-shape, pin-unconfigured-by-default, write round-trip). Nothing signs a real bundle (05-05), verifies-before-swap in the live app or re-pins the real key (05-07), or reads FEEDS on the verdict path (05-04) yet, and the pin is the placeholder — so marking URL-02 complete would be a false status (honesty gate, mirroring 05-01's URL-03/04; the ROADMAP assigns URL-02 to BOTH 05-02 and 05-07, closing at 05-07). NO new crypto dep (D-04 — cryptography's Ed25519, raw-32-byte keys base64'd; the guarded import mirrors security.py so verify_and_load returns None crypto-absent, never raises). PINNED_PUBKEY_B64 ships == PLACEHOLDER_PUBKEY_B64 (32 zero bytes, base64), so while un-repinned verify_and_load rejects every real bundle — surfaced LOUDLY as feeds:"unconfigured" via is_pin_configured() (05-07 health), never a silent empty-cache-forever no-op (T-05-10). verify_and_load is TOTAL: 64 MiB length-bound (T-05-07 DoS) → verify raw signed bytes → defensive parse; InvalidSignature/parse/oversize → None (keep last-good, T-05-01). FEEDS.swap builds cache/frozenset locals first then assigns each field by reference (atomic in CPython) — all-or-nothing, no lock on the read path. Purely additive: eval_harness BYTE-IDENTICAL (RESULT PASS), test_detection 96/96, test_feed_bundle 6/6 — nothing wired into the engine/orchestrator/verdict path yet.
 - [Phase 05]: 05-03: URL-05 CLOSED (sole closer — a pure documentation requirement with no downstream consumption, unlike URL-02/03/04). A machine-checked NOTICE license summary per INTEGRATED feed via FEED-LICENSE:<name>:START/END markers + co-edited ground-truth constants (INTEGRATED_FEEDS={URLhaus, Google Web Risk}; DROPPED_OR_SWAPPED={OpenPhish, Safe Browsing}), mirroring test_landscape_coverage.py. URLhaus = CC0 -> redistributable -> BUNDLED in the Ed25519-signed cache (free URLHAUS_AUTH_KEY for fetch; commercial fair-use is an ops follow-up, the CC0 redistribution right is unaffected). Google Web Risk = Google data NOT redistributed -> local hash-prefix live-query only (Update API free + commercial-OK; opt-in GCP key, graceful degrade). A set-equality check (declared FEED-LICENSE blocks == integrated set) catches BOTH a missing integrated feed AND a dropped feed masquerading as integrated. OpenPhish DROPPED (Terms forbid commercial use AND redistribution) and Safe Browsing swapped to Web Risk (SB 'for non-commercial use only') are recorded ONLY in the drop/swap note. Terms cited verbatim from 05-RESEARCH Licensing Analysis (no fabricated license text — honesty gate); RED test -> GREEN doc (TDD); eval_harness byte-identical (doc-only).
+- [Phase 05]: 05-04: feed_intel.signal(text) is the ml_signal TWIN — a bounded, sub-critical, CALIBRATION-fitted Signal from a guarded source that degrades to []. It reads the in-memory FEEDS singleton ONLY (FEEDS.cache URLhaus hashes + FEEDS.webrisk_prefixes) — no open()/httpx/network anywhere in the file (grep-clean), whole body wrapped try/except -> [] (URL-02 never-block, D-04). The URL-03 spine is `assert _FEED_WEIGHT < CALIBRATION["critical_weight"]` AT IMPORT (feed_weight 0.33 < critical 0.37), so a lone (or multiple) feed hit fuses to at most CAUTION by construction — proven THROUGH orchestrator.score (never a re-implemented noisy-OR), and a corroborating critical rule (0.5) still floors DANGER. URLhaus hits decay exponentially off dateadded (D-06); Web Risk prefixes scored at age 0 / full weight BY DESIGN (computeDiff removals keep the local set fresh, so a PRESENT prefix is fresh by construction — a documented divergence, not an oversight). engine.py/orchestrator.py/eval_harness.py UNTOUCHED (wiring is 05-07): empty cache -> signal()==[] -> eval_harness byte-identical (RESULT PASS). test_feed_intel 5/5 (sub_critical/decay/sharedhost_and_allowlist/corroborated_escalates/never_block), test_detection 96/96, verdict_quality OK.
+- [Phase 05]: 05-04: cache lookup is EXACT-URL-only — _url_hash(url)=sha256(_canonical) reuses url_intel._host/_normalize (parity + ccSLD handling already solved); registrable-host cache hashing (RESEARCH Q4 'hash both') is a deliberate DEFERRED simplification (host/reg drive ONLY the D-07 cap + allowlist, never a 2nd cache key). _url_hash/_webrisk_prefix are the CONTRACT the 05-05 refresh MUST hash with so build-key == lookup-key. One Rule-2 correctness deviation: the D-07 cap/allowlist use a label-boundary SUFFIX match on the host (`host==d or host.endswith("."+d)`), NOT the plan's literal 'registrable-domain membership' — the shipped SHARED_HOSTS carries multi-label entries (s3.amazonaws.com, sites.google.com, storage.googleapis.com) whose registrable form is absent from the list, and HIGH_TRUST_ALLOWLIST's gov.il is a ccSLD whose subdomains registrable-compute to www.gov.il, so registrable membership would silently fail to cap/suppress exactly those hosts ('evil-google.com' still does NOT match 'google.com'). URL-02/URL-03 left PENDING (honesty gate) — this is the signal MODULE; nothing calls it until 05-07 wiring and the cache is empty until 05-05, so the requirements are not yet observable at serve time (mirrors 05-01 URL-03/04 foundation, 05-02 URL-02 machinery).
 
 ### Pending Todos
 
@@ -219,6 +222,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-22T15:49:01.502Z
-Stopped at: 05-03 complete — per-feed license summaries in NOTICE (URLhaus CC0/bundled; Google Web Risk not-redistributed live-query) + machine-checked tests/test_feed_licenses.py gate; OpenPhish DROPPED + Safe Browsing swapped to Web Risk (D-08); terms cited from RESEARCH (no fabricated license text). URL-05 CLOSED (sole closer). eval_harness byte-identical. Next: 05-04 (feed_intel signal).
-Resume file: .planning/phases/05-url-threat-intelligence/05-04-PLAN.md
+Last session: 2026-07-22T16:06:00.000Z
+Stopped at: 05-04 complete — feed_intel.signal() emits one bounded, sub-critical, freshness-decayed feed-hit Signal (feed:urlhaus/feed:webrisk) read purely from the in-memory FEEDS cache (URL-02 never-block: no file, no network); feed_weight 0.33 < critical_weight 0.37 asserted at import (URL-03/D-05 — a lone hit is at most CAUTION); shared-host cap + high-trust allowlist (D-07, label-boundary suffix match); URLhaus dateadded decay + Web Risk age-0 by design (D-06); EXACT-URL cache key (_url_hash = the 05-05 build contract). engine/orchestrator untouched (05-07) -> eval_harness byte-identical; test_feed_intel 5/5, test_detection 96/96. URL-02/03 PENDING (honesty gate). Next: 05-05 (refresh daemon).
+Resume file: .planning/phases/05-url-threat-intelligence/05-05-PLAN.md
