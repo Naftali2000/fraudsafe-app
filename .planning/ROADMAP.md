@@ -18,7 +18,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Calibration & Corpus** - Fitted, versioned thresholds/weights, a leakage-safe ≥500-case corpus, and a human-gated beta-capture pipeline (LEARN-01 foundation)
 - [x] **Phase 3.1: App UX & Detection-Context Makeover** (INSERTED 2026-07-20) - Alert-threshold notification policy, notification-listener bug fixes (stuck/repeat alert, deep-link), and first-cut sender/channel/intent "big-picture" detection — from real beta issues. All 8 plans + 7 requirements delivered; end-of-phase interactive human smoke test is the remaining gate (`human_verify_mode: end-of-phase`)
 - [x] **Phase 4: Compact ML Signal** - A calibrated, bounded, rule-corroborated ML signal fused into the engine (completed 2026-07-22)
-- [x] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals (completed 2026-07-22)
+- [x] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
+ (completed 2026-07-22)
 - [ ] **Phase 6: LLM Tier Hardening** - Cached, budgeted, timed, circuit-broken cloud adjudication that never blocks a verdict
 - [ ] **Phase 7: Learning Loop & Community Feed** - Human-gated, poisoning-resistant learning and honest k-anonymous aggregates
 - [ ] **Phase 8: Postgres Backend & Multi-User Isolation** - JSON store swapped for Postgres behind store.py, migrated safely, tenant-scoped
@@ -174,7 +175,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Every LLM call has a hard timeout and is wrapped in an async circuit breaker; an open circuit or timeout falls straight to the offline engine and never blocks the live verdict
   4. Cost and escalation-rate (fraction of messages hitting the LLM) metrics are emitted
 
-**Plans**: TBD
+**Plans**: 5 plans in 3 waves
+  - [ ] 06-01-PLAN.md — Package-legitimacy gate + pin redis==8.0.1 / purgatory==3.0.1 (Wave 1)
+  - [ ] 06-02-PLAN.md — LLM call-seam hardening: 3s timeout + max_retries=0, usage return, breaker hook (Wave 1)
+  - [ ] 06-03-PLAN.md — Fail-fast get_redis() client + Render Key Value wiring (Wave 1)
+  - [ ] 06-04-PLAN.md — Governance wrapper: cache -> budget -> circuit-breaker -> cost/escalation metrics (Wave 2)
+  - [ ] 06-05-PLAN.md — Request-path wiring (device_id, governed_adjudicate) + admin GET /api/metrics (Wave 3)
 
 ### Phase 7: Learning Loop & Community Feed
 

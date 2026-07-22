@@ -511,7 +511,9 @@ class FakeRedis:
 | A7 | `device_id=None` paths (eval, review-suggestion analyze) should skip the LLM (no billing identity) | Pitfall 6 | If review-suggestions should bill a device, thread `dev["id"]` into those call-sites too |
 | A8 | The in-memory sync breaker's minor thread races are acceptable | Pattern 4 | If strict counting is required, add a lock or use `SyncRedisUnitOfWork` (Phase 9) |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+*All four resolved by the plans (2026-07-22): Q1 → 06-05 admin-token gate (`FRAUDSAFE_METRICS_TOKEN`, constant-time compare, 404 when unset); Q2 → 06-04 denominator = cloud-eligible analyses, cache hits count as escalations at zero cost; Q3 → 06-05 `device_id=None` for review-suggestion calls (not billed); Q4 → 06-03 `allkeys-lru`.*
 
 1. **`/api/metrics` auth model.**
    - Known: D-07 says "rate-limited admin `/api/metrics`" but also "mirroring the `/api/coverage` rate-limited *public* endpoint." `/api/coverage` has no auth.

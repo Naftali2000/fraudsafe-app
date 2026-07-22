@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: verifying
+status: executing
 stopped_at: Phase 6 context gathered — 8 decisions locked (D-01..08)
-last_updated: "2026-07-22T19:37:41.274Z"
-last_activity: 2026-07-22
+last_updated: "2026-07-22T20:41:42.882Z"
+last_activity: 2026-07-22 -- Phase 06 planning complete
 progress:
   total_phases: 11
   completed_phases: 6
-  total_plans: 40
+  total_plans: 45
   completed_plans: 40
   percent: 55
 ---
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 
 Phase: 05 (url-threat-intelligence) — EXECUTING
 Plan: 7 of 7 complete (05-07 Task 3 pubkey re-pin DEFERRED to deploy — user-approved)
-Status: Phase 05 CODE-COMPLETE (7/7 plans, all gates green, eval byte-identical) — verification human_needed: URL-01/02 deploy-activation pending (docs/DEPLOY-FEEDS.md)
-Last activity: 2026-07-22
+Status: Ready to execute
+Last activity: 2026-07-22 -- Phase 06 planning complete
 
 Progress: [██████████] Phase 5 CODE-COMPLETE — all 7 plans shipped, full suite green, eval_harness byte-identical (EN FPR 2.0% / HE 2.9%, critical 100%). Feed + RDAP signals fused live into engine.analyze (cache-only, never-block); refresh daemon + signed-bundle serve + /api/health feed-staleness wired. Verification: human_needed. URL-03/04/05 COMPLETE. URL-01/02 are code-complete but DEPLOY-GATED — need 3 free Render secrets + the one-line pubkey re-pin (docs/DEPLOY-FEEDS.md, 05-HUMAN-UAT.md); /api/health honestly reports feeds:"unconfigured" until then. The 05-07 Task-3 re-pin was DEFERRED to deploy (user-approved).
 
