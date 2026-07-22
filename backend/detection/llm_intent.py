@@ -97,19 +97,26 @@ def _client():
         return None
     try:
         import anthropic
-        _client_cache = anthropic.Anthropic(api_key=key)
+        # NEVER-BLOCK (D-05, Pitfall 2): the SDK default is a 10-minute timeout with 2
+        # automatic retries — on a slow or failing API that would blow the ~3s live-verdict
+        # budget many times over and tie up the worker. Pin a single ~3s attempt with NO
+        # retries so a bad call raises fast and the engine falls to the offline verdict.
+        _client_cache = anthropic.Anthropic(api_key=key, timeout=3.0, max_retries=0)
     except Exception:
         return None
     return _client_cache
 
 
-def _raw_call(client, model: str, user_prompt: str) -> str:
-    """Isolated API call (mock this in tests). Returns the model's text."""
+def _raw_call(client, model: str, user_prompt: str) -> tuple[str, int, int]:
+    """Isolated API call (mock this in tests). Returns (text, input_tokens, output_tokens)
+    so the governor can price the call (LLM-04). This is the single RAISING seam a circuit
+    breaker wraps — it must surface API/timeout errors, never swallow them."""
     msg = client.messages.create(
         model=model, max_tokens=500, system=SYSTEM,
         messages=[{"role": "user", "content": user_prompt}],
     )
-    return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text").strip()
+    text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text").strip()
+    return text, msg.usage.input_tokens, msg.usage.output_tokens
 
 
 def _parse(raw: str) -> dict | None:
@@ -156,8 +163,23 @@ def adjudicate(text: str, channel: str, engine_result: dict, lang: str = "en") -
               f"<message_to_analyze>\n{safe_text}\n</message_to_analyze>")
     model = _pick_model(engine_result)
     try:
-        raw = _raw_call(client, model, prompt)
-        data = _parse(raw)
+        # Prefer the swappable circuit-breaker hook (Plan 06-04's llm_governor._call_breakered)
+        # so the breaker engages automatically once it exists; degrade to a direct _raw_call
+        # when the governor module or the hook is absent. Call-time import ONLY — a module-level
+        # `import llm_governor` would be circular (llm_governor imports llm_intent).
+        try:
+            from . import llm_governor
+            raw = llm_governor._call_breakered(client, model, prompt)
+        except (ImportError, AttributeError):
+            raw = _raw_call(client, model, prompt)
+        # Tolerate both the hardened (text, in_tok, out_tok) tuple and a legacy bare-string
+        # return (the sanctioned _raw_call mock in test_prompt_injection_wrapping returns a
+        # string); a bare string carries no usage -> honest-unknown (None) token counts.
+        if isinstance(raw, tuple):
+            text, in_tok, out_tok = raw
+        else:
+            text, in_tok, out_tok = raw, None, None
+        data = _parse(text)
     except Exception:
         return {"used": False}
     if not data:
@@ -165,6 +187,9 @@ def adjudicate(text: str, channel: str, engine_result: dict, lang: str = "en") -
 
     data["used"] = True
     data["model"] = model
+    # Real token usage so the governor can price the call (LLM-04); None when the low-level
+    # call didn't report usage (honest unknown cost, never a fabricated 0).
+    data["usage"] = {"input_tokens": in_tok, "output_tokens": out_tok}
     return data
 
 
