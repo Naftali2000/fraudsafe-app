@@ -62,7 +62,7 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 
 - [x] **LEARN-01**: User reports land in a review queue; no report auto-updates the shipping model *(review-queue capture substrate pulled forward to Phase 3, 2026-07-20, to grow the CALIB-05 corpus from beta traffic; the automated promotion/corroboration/aggregation in LEARN-02..05 stays Phase 7)* — **COMPLETE 2026-07-20**: ingress (03-02, encrypted consent-gated queue) + export CLI (03-05, human-confirm + deliberate PII-scrubbed export, `tools/review_queue.py`); no report auto-moves an adaptive weight or the corpus (proven by `test_capture_queue.py` + `test_review_export.py`)
 - [ ] **LEARN-02**: Confirmed reports update a candidate ruleset; promotion to production is an explicit, versioned, human-approved release with rollback, and must pass the full eval harness before shipping
-- [ ] **LEARN-03**: All indicator types (including specific URLs/phones/handles) require corroboration from multiple distinct reporters before any detection weight moves; coordinated bursts are rate-limited and deduplicated by device and indicator
+- [x] **LEARN-03**: All indicator types (including specific URLs/phones/handles) require corroboration from multiple distinct reporters before any detection weight moves; coordinated bursts are rate-limited and deduplicated by device and indicator
 - [ ] **LEARN-04**: The fabricated `/api/community` demo feed is deleted and replaced with real aggregates, each labeled with data freshness (or "not enough data yet" — never a fabricated number)
 - [ ] **LEARN-05**: Community aggregation uses only server-secret-salted indicator hashes (URL hosts, wallet addresses, phone numbers, template hashes) — never raw message text — enforced by a test; a trend surfaces only after ≥k distinct reporters (k-anonymity)
 
@@ -149,7 +149,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | LLM-04 | Phase 6 | Complete |
 | LEARN-01 | Phase 3 | Complete |
 | LEARN-02 | Phase 7 | Pending |
-| LEARN-03 | Phase 7 | Pending |
+| LEARN-03 | Phase 7 | Complete |
 | LEARN-04 | Phase 7 | Pending |
 | LEARN-05 | Phase 7 | Pending |
 | BACKEND-01 | Phase 8 | Pending |
