@@ -92,11 +92,11 @@ class _FakeRequest:
         self.client = _FakeClient(host)
 
 
-def _serve():
+def _serve(lang: str = "en"):
     """Call the real /api/community handler function directly (aggregate-only,
     unauthenticated) and return its JSON dict."""
     from backend.main import community
-    return community(_FakeRequest())
+    return community(_FakeRequest(), lang=lang)
 
 
 def _walk_strings(obj):
@@ -282,6 +282,35 @@ def test_family_axis_is_server_derived():
     assert len(set(m.community[FRAUD_FAMILY]["reporters"])) == 1, "exactly one reporting device credited"
 
 
+def test_he_labels_served():
+    """M-04: with lang='he' the feed serves the SSOT Hebrew labels the endpoint had been
+    dropping — family `name_he` and the tactic 4-tuple's index 3 — not the English ones.
+    The default lang='en' path is unchanged, and the endpoint threads `?lang=` again."""
+    m, _ = _pristine()
+    fam_he = next(fid for fid, f in FAMILY_BY_ID.items()
+                  if f.get("class") == "fraud" and f.get("name_he"))
+    text = "This is urgent, act now before it is gone"     # carries a family AND the urgency tactic
+    for i in range(5):
+        m.ingest_report(text, family=fam_he, device_id=f"dev{i}")
+
+    he = m.community_trends(k=5, window_days=30, lang="he")
+    fam_item = next(t for t in he if t["axis"] == "family" and t["key"] == fam_he)
+    assert fam_item["label"] == FAMILY_BY_ID[fam_he]["name_he"], \
+        "family label must be the SSOT Hebrew name under lang=he"
+    tac_item = next((t for t in he if t["axis"] == "tactic" and t["key"] == "urgency"), None)
+    assert tac_item is not None and tac_item["label"] == TACTIC_SIGNALS["urgency"][3], \
+        "tactic label must be the SSOT Hebrew lever (4-tuple index 3) under lang=he"
+
+    en = m.community_trends(k=5, window_days=30, lang="en")
+    fam_en = next(t for t in en if t["axis"] == "family" and t["key"] == fam_he)
+    assert fam_en["label"] == FAMILY_BY_ID[fam_he]["name"], "default lang=en still serves the English label"
+
+    resp = _serve(lang="he")
+    assert resp["status"] == "ok"
+    assert any(t.get("label") == FAMILY_BY_ID[fam_he]["name_he"] for t in resp["trends"]), \
+        "the endpoint must thread ?lang=he through to the Hebrew labels"
+
+
 # ---- dual entry ------------------------------------------------------------
 CHECKS = [
     test_below_k_not_enough,
@@ -290,6 +319,7 @@ CHECKS = [
     test_tactic_axis_surfaces,
     test_no_raw_text,
     test_family_axis_is_server_derived,
+    test_he_labels_served,
 ]
 
 

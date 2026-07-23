@@ -754,7 +754,7 @@ async function familyScreen(){
    ONLY when a server supplies real data (demo/placeholder feeds are never
    shown); the self-learned campaign clusters and coverage span are real. */
 async function engineSection(cov){
-  const com=await api("/api/community");
+  const com=await api("/api/community?lang="+lang);
   const axisLbl=a=>a==="tactic"?t("axisTactic"):t("axisFamily");
   const ageLbl=g=>t({today:"asToday",this_week:"asWeek",this_month:"asMonth"}[g]||"asOlder");
   let out="";

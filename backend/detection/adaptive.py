@@ -450,7 +450,7 @@ class AdaptiveModel:
         rec["reporters"] = list(reps)[:COMMUNITY_MAX_REPORTERS]
         rec["last_seen"] = now
 
-    def community_trends(self, k: int = 5, window_days: int = 30) -> list[dict]:
+    def community_trends(self, k: int = 5, window_days: int = 30, lang: str = "en") -> list[dict]:
         """The FEED-plane read-out (LEARN-04/05, D-07): DISTINCT-device counts per
         scam family AND per social-engineering tactic, surfaced ONLY at >= k
         distinct reporters seen within `window_days`. Mirrors active_campaigns'
@@ -458,7 +458,12 @@ class AdaptiveModel:
         public SSOT key + SSOT label, a distinct-device count, and a COARSE age;
         never a message-derived string (D-10, canary-tested). Below k a family /
         tactic is simply absent — main.py turns an empty list into the honest
-        `not_enough_data` status rather than fabricating a number (D-08)."""
+        `not_enough_data` status rather than fabricating a number (D-08).
+
+        `lang` selects the SSOT label locale (M-04): "he" serves the Hebrew label that
+        already sits in the SSOT (family `name_he`, tactic 4-tuple index 3), else the
+        English one — so a Hebrew-reading user does not get English scam-family/tactic
+        names beside otherwise-localized chrome ("Bilingual by design")."""
         with self._lock:
             now = time.time()
             cutoff = window_days * 86400.0
@@ -472,7 +477,8 @@ class AdaptiveModel:
                     continue
                 n = len(set(rec.get("reporters", [])))
                 if n >= k:
-                    out.append({"axis": "family", "key": fam, "label": meta["name"],
+                    label = meta["name_he"] if lang == "he" and meta.get("name_he") else meta["name"]
+                    out.append({"axis": "family", "key": fam, "label": label,
                                 "count": n, "as_of": _coarse_age(rec["last_seen"], now)})
             # Tactic axis — same k gate; tactics carry no spam class (D-07).
             for name, rec in self.community_tactics.items():
@@ -483,7 +489,8 @@ class AdaptiveModel:
                     continue
                 n = len(set(rec.get("reporters", [])))
                 if n >= k:
-                    out.append({"axis": "tactic", "key": name, "label": sig[2],
+                    label = sig[3] if lang == "he" and len(sig) > 3 and sig[3] else sig[2]
+                    out.append({"axis": "tactic", "key": name, "label": label,
                                 "count": n, "as_of": _coarse_age(rec["last_seen"], now)})
             return out
 

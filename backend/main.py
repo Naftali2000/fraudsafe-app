@@ -554,7 +554,7 @@ COMMUNITY_WINDOW_DAYS = 30
 
 
 @app.get("/api/community")
-def community(request: Request):
+def community(request: Request, lang: str = "en"):
     """Public, aggregate-only community trend feed - UNAUTHENTICATED and rate-limited
     per IP exactly like /api/coverage. Reads the salted, k>=5 distinct-device ledger
     (adaptive.community_trends, family AND tactic axes, D-07) and is HONEST-OR-NOTHING:
@@ -566,7 +566,11 @@ def community(request: Request):
     if not security.LIMITER.allow("community:" + ip):
         raise HTTPException(status_code=429, detail="Too many requests — slow down.")
     from .detection.adaptive import MODEL as ADAPTIVE
-    trends = ADAPTIVE.community_trends(k=5, window_days=COMMUNITY_WINDOW_DAYS)
+    # lang selects the SSOT label locale (M-04): "he" serves the Hebrew SSOT labels the
+    # feed had been dropping (family name_he / tactic index 3), so Hebrew users don't see
+    # English scam-family/tactic names beside otherwise-localized chrome. Response shape
+    # and the salted/aggregate-only/no-raw-text contract are unchanged.
+    trends = ADAPTIVE.community_trends(k=5, window_days=COMMUNITY_WINDOW_DAYS, lang=lang)
     if not trends:
         return {"trends": [], "status": "not_enough_data"}
     return {"trends": trends, "status": "ok"}
