@@ -413,22 +413,26 @@ def salted(indicator: str) -> str:
 | A5 | Reconciling `review_capture._salt()` to `security.secret_salt()` is desirable and low-risk in early beta. | Runtime State Inventory / Open Q2 | On a key-file-only box it invalidates existing salted values. On Render (`FRAUDSAFE_SECRET` set) it's a no-op. MEDIUM. |
 | A6 | `INGEST_LIMITER` (12/300s) + `REGISTER_LIMITER` (5/10min/IP) are a sufficient burst/Sybil throttle for D-05. | Pitfall 5 | A distributed botnet still defeats IP limits; the human+eval promotion gate is the backstop. Documented limitation, not a blocker. MEDIUM. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does the k=5 adaptive weight-move belong in `adaptive.weights` (live, ungated by eval) or should it ONLY mark eligibility for human promotion?**
    - What we know: D-04 says "no detection **weight** moves below 5 devices" — implying a weight CAN move at 5. The adaptive layer is live but not eval-gated (Pitfall 3).
    - What's unclear: whether the user intends the k=5 corroboration to *auto-move the bounded adaptive weight* (short-term memory) with the SSOT promotion as the separate human gate — OR to gate even the adaptive move behind human review.
    - Recommendation: Keep the bounded adaptive move automatic at k=5 (it's already capped/benign-guarded and is the existing "short-term memory"), and treat the SSOT candidate ruleset as the human+eval-gated "long-term memory". This matches D-03 ("no report auto-**ships**" — ships = SSOT) + D-06. Confirm with the user in discuss-phase if ambiguous.
+   - **RESOLVED:** the bounded adaptive weight auto-moves at k=5 (short-term memory); the SSOT candidate ruleset stays human+eval-gated (long-term memory) - aligns D-03 (no auto-**ship**) + D-06. Planned: 07-01 (adaptive move) + 07-02 (SSOT promotion gate).
 
 2. **Salt basis: keep `review_capture._salt()` (env-only) or switch to `security.secret_salt()` (env→file→generate)?** (see A5)
    - Recommendation: switch to `secret_salt()` for correctness (D-10 names it), accept that on a key-file-only dev box old salted values won't match new ones (harmless pre-k=5). On Render it's identical. Make it an explicit, tested decision.
+   - **RESOLVED:** swap `review_capture._salt()` basis to `security.secret_salt()` (D-10); document the legacy-value caveat on key-file-only boxes (harmless pre-k=5). Planned: 07-01 Task 2.
 
 3. **Feed unit: family only, or family + tactic?** D-07/D-09 say "family/tactic trends". Families have ids + `class` (fraud/spam) in the SSOT (`_generated/taxonomy.py`); tactics are a separate SSOT list.
    - Recommendation: family-level trends first (the report already carries `fraud_family`), tactic-level as a fast-follow if data density allows. Suppress `class: spam` families from the "threat" feed (mirror the `should_alert` spam mute, `orchestrator.py:203-214`).
+   - **RESOLVED (supersedes the fast-follow):** ship BOTH family AND tactic trends THIS phase (D-07 is locked and explicitly chose family+tactic) - identical salted, k=5-gated, aggregate-only mechanism; spam-class families stay suppressed. Planned: 07-03 Tasks 1-3.
 
 4. **Should the community aggregate count EVERY owned report, or only training-consented ones?**
    - What we know: `ingest_report` fires for every owned report (`main.py:242`); the review-queue capture is consent-gated (`main.py:250`).
    - Recommendation: count every owned report in the salted aggregate (the aggregate is non-content + salted, so it isn't the "donate my message" consent surface — reporting a scam is itself consent to an anonymous trend). Keep raw-content capture consent-gated as today. Flag for user confirmation since it touches the privacy model.
+   - **RESOLVED:** count EVERY owned report in the salted aggregate (non-content + salted, so reporting a scam is itself consent to an anonymous trend); raw-content capture stays consent-gated as today. Planned: 07-03.
 
 ## Environment Availability
 
