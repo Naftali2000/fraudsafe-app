@@ -45,8 +45,11 @@ with "engine" (the machine-checkable form of CALIB-05).
 from __future__ import annotations
 
 import argparse
+import re
+import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 # Repo root on the path so `py tools/review_queue.py ...` runs as a script and
@@ -249,6 +252,256 @@ def export(target: str | Path = CORPUS_PATH, queue: list | None = None) -> list[
     return rows
 
 
+# ---- promote / rollback: the eval-gated, versioned release plane (LEARN-02) --
+# Writing shipped detection ground truth is privileged, so — exactly like export
+# above — it stays a LOCAL, offline CLI with NO HTTP surface (D-03). A promotion is
+# ONE atomic, version-stamped change: append a schema-valid delta into the drift-
+# gated SSOT (detection-data/indicators.yaml), recompile so RULESET_VERSION rolls,
+# then run the SACRED eval harness (tests/eval_harness.py) and SHIP on rc==0 /
+# REFUSE + revert on rc!=0. The harness is INVOKED, never edited (D-01): it is the
+# FPR/recall safety net (MAX_FPR 0.04, MIN_RECALL_DANGER 0.95), and a candidate that
+# would regress it must not ship. rollback rides the same content-hash version + git:
+# revert detection-data to the prior committed RULESET_VERSION and recompile (D-02).
+# See 07-RESEARCH Pattern 3 + Pitfall 4 (recompile is step 3, never skipped) and
+# detection-data/schema/indicators.schema.json (the delta contract).
+
+INDICATORS_YAML = _ROOT / "detection-data" / "indicators.yaml"
+_CALIBRATION_ARTIFACT = _ROOT / "backend" / "detection" / "_generated" / "calibration.py"
+# The SSOT surface a promotion mutates: the hand-authored source + every artifact the
+# compiler regenerates from it. Snapshotted before a delta and restored on refusal so
+# a refused promotion NEVER leaves the working tree dirty.
+_SSOT_GENERATED_DIRS = (
+    _ROOT / "backend" / "detection" / "_generated",
+    _ROOT / "frontend" / "detection" / "_generated",
+)
+_SSOT_GENERATED_SUFFIXES = (".py", ".js", ".json")
+_INDICATOR_KINDS = ("rail", "url", "linguistic", "struct")   # detection-data schema enum
+
+
+def _eval_harness_cmd() -> list[str]:
+    """The exact argv the gate runs: the sacred harness, a fresh interpreter, repo root.
+
+    Factored out so a test can prove the DEFAULT runner is a REAL subprocess against
+    tests/eval_harness.py — not a stub the CLI could wave through."""
+    return [sys.executable, str(_ROOT / "tests" / "eval_harness.py")]
+
+
+def _run_eval_harness() -> int:
+    """Run the SACRED gate as a subprocess and return its 0/1 exit code.
+
+    tests/eval_harness.py's __main__ does sys.exit(run()), so the child returncode IS
+    the FPR/recall verdict. The harness is INVOKED here, never imported or edited
+    (D-01). Injectable via promote(eval_runner=...) so tests are deterministic; the
+    default — this function — is the real gate."""
+    return subprocess.run(_eval_harness_cmd(), cwd=str(_ROOT)).returncode
+
+
+def _snapshot_ssot() -> dict[Path, bytes]:
+    """Byte snapshot of indicators.yaml + every generated artifact. The revert/rollback
+    primitive: a refused promotion restores this verbatim so the SSOT stays clean."""
+    snap: dict[Path, bytes] = {}
+    if INDICATORS_YAML.exists():
+        snap[INDICATORS_YAML] = INDICATORS_YAML.read_bytes()
+    for d in _SSOT_GENERATED_DIRS:
+        if not d.is_dir():
+            continue
+        for p in sorted(d.iterdir()):
+            if p.is_file() and p.suffix in _SSOT_GENERATED_SUFFIXES:
+                snap[p] = p.read_bytes()
+    return snap
+
+
+def _restore_ssot(snap: dict[Path, bytes]) -> None:
+    """Write every snapshotted file back to its exact prior bytes (idempotent — skips a
+    file already identical). The counterpart to _snapshot_ssot, reused by promote's
+    refusal path AND rollback's failure guard."""
+    for p, b in snap.items():
+        if not p.exists() or p.read_bytes() != b:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(b)
+
+
+def _read_ruleset_version() -> str:
+    """The current RULESET_VERSION stamp, read from the generated calibration artifact on
+    DISK — never imported, since a stale in-process import would shadow a fresh recompile."""
+    if not _CALIBRATION_ARTIFACT.exists():
+        return ""
+    m = re.search(r"RULESET_VERSION\s*=\s*'([^']+)'",
+                  _CALIBRATION_ARTIFACT.read_text(encoding="utf-8"))
+    return m.group(1) if m else ""
+
+
+def _yaml_squote(s: str) -> str:
+    """A single-quoted YAML scalar in indicators.yaml's own idiom (a literal single quote
+    is doubled). Keeps unicode (Hebrew) readable and unescaped."""
+    return "'" + str(s).replace("'", "''") + "'"
+
+
+def _render_indicator_entry(spec: dict) -> list[str]:
+    """Render one candidate indicator as YAML list-item lines (2-space indent) matching the
+    hand-authored file style. The output is re-parsed AND schema-validated before it is ever
+    written (see _validate_candidate), so a rendering slip aborts the promotion instead of
+    corrupting the SSOT."""
+    lines = [f"  - id: {spec['id']}",
+             f"    kind: {spec['kind']}",
+             f"    weight: {spec['weight']}"]
+    if spec.get("regex") is not None:
+        lines.append(f"    regex: {_yaml_squote(spec['regex'])}")
+        if spec.get("flags"):
+            lines.append(f"    flags: [{', '.join(spec['flags'])}]")
+        if spec.get("target"):
+            lines.append(f"    target: {spec['target']}")
+    else:
+        import yaml
+        lines.append(f"    heuristic: {spec['heuristic']}")
+        params_yaml = yaml.safe_dump({"params": spec.get("params") or {}},
+                                     allow_unicode=True, sort_keys=False,
+                                     default_flow_style=False)
+        lines.extend("    " + ln for ln in params_yaml.rstrip("\n").split("\n"))
+    ev = spec.get("evidence") or {}
+    lines.append("    evidence:")
+    lines.append(f"      en: {_yaml_squote(ev.get('en', ''))}")
+    lines.append(f"      he: {_yaml_squote(ev.get('he', ''))}")
+    return lines
+
+
+def _build_indicators_with_delta(spec: dict) -> str:
+    """Return indicators.yaml's full text with the candidate appended to the `indicators:`
+    list and the top-level `version:` integer bumped — preserving the file's comments,
+    ordering and line-ending style (the SSOT is hand-authored; a promotion must not reflow
+    it). Purely a string transform; validation + the disk write happen in promote()."""
+    raw = INDICATORS_YAML.read_bytes()
+    nl = "\r\n" if b"\r\n" in raw else "\n"
+    text = raw.decode("utf-8")
+    ends_nl = text.endswith("\n")
+    lines = text.splitlines()
+
+    # 1. bump the first top-level `version: N` (column 0) — the release version integer.
+    bumped = False
+    for i, ln in enumerate(lines):
+        m = re.match(r"^(version:\s*)(\d+)\s*$", ln)
+        if m:
+            lines[i] = f"{m.group(1)}{int(m.group(2)) + 1}"
+            bumped = True
+            break
+    if not bumped:
+        raise ValueError("indicators.yaml has no top-level `version:` integer to bump")
+
+    # 2. find the `indicators:` list and the first column-0 token that ends it (a top-level
+    #    key or comment — every in-list comment is 2-space indented, so this is unambiguous).
+    ind_idx = next((i for i, ln in enumerate(lines) if re.match(r"^indicators:\s*$", ln)), None)
+    if ind_idx is None:
+        raise ValueError("indicators.yaml has no top-level `indicators:` list")
+    block_end = len(lines)
+    for j in range(ind_idx + 1, len(lines)):
+        if lines[j] and not lines[j][0].isspace():
+            block_end = j
+            break
+
+    # 3. insert AFTER the last non-blank line in the block (keeps the trailing blank lines and
+    #    the brands-section comment beneath the list intact), separated by one blank line.
+    insert_at = ind_idx + 1
+    for j in range(ind_idx + 1, block_end):
+        if lines[j].strip():
+            insert_at = j + 1
+
+    new_lines = lines[:insert_at] + [""] + _render_indicator_entry(spec) + lines[insert_at:]
+    body = nl.join(new_lines)
+    return body + nl if ends_nl else body
+
+
+def _prevalidate_spec(spec: dict) -> None:
+    """Fast, human-legible field checks BEFORE any disk mutation (the authoritative gate is
+    the schema, applied to the assembled file in _validate_candidate). Mirrors the schema's
+    id shape / kind enum / weight range / bilingual-evidence / regex-XOR-heuristic rules."""
+    sid = spec.get("id", "")
+    if not isinstance(sid, str) or not re.fullmatch(r"[a-z0-9_]+", sid):
+        raise ValueError(f"indicator id {sid!r} must match ^[a-z0-9_]+$")
+    if spec.get("kind") not in _INDICATOR_KINDS:
+        raise ValueError(f"kind must be one of {_INDICATOR_KINDS}, got {spec.get('kind')!r}")
+    try:
+        weight = float(spec["weight"])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("weight must be a number in [0, 1]")
+    if not 0.0 <= weight <= 1.0:
+        raise ValueError(f"weight {weight} out of range [0, 1]")
+    ev = spec.get("evidence") or {}
+    if not ((ev.get("en") or "").strip() and (ev.get("he") or "").strip()):
+        raise ValueError("evidence.en AND evidence.he are REQUIRED — a human authors the "
+                         "plain-language reason; there is no fabricated evidence (D-03)")
+    has_regex = spec.get("regex") is not None
+    has_heuristic = spec.get("heuristic") is not None
+    if has_regex == has_heuristic:
+        raise ValueError("provide EXACTLY ONE of regex or heuristic (schema oneOf)")
+    if has_heuristic and not spec.get("params"):
+        raise ValueError("a heuristic indicator requires params")
+
+
+def _validate_candidate(new_text: str, spec: dict) -> None:
+    """Parse the assembled file and validate it against the SAME schema the compiler enforces
+    (detection-data/schema/indicators.schema.json) BEFORE it touches disk — so an invalid
+    candidate is refused, never written. Also asserts the entry round-tripped exactly once (a
+    rendering/escaping slip cannot slip a malformed entry through)."""
+    import yaml
+    from tools import compile_detection
+    doc = yaml.safe_load(new_text)
+    if not isinstance(doc, dict) or not isinstance(doc.get("indicators"), list):
+        raise ValueError("candidate indicators.yaml did not parse into a mapping with an `indicators` list")
+    matches = [i for i in doc["indicators"] if isinstance(i, dict) and i.get("id") == spec["id"]]
+    if len(matches) != 1:
+        raise ValueError(f"candidate id {spec['id']!r} did not round-trip cleanly "
+                         f"(found {len(matches)} — a duplicate id or a YAML escaping slip)")
+    compile_detection._validate(doc, "indicators.schema.json",
+                                "detection-data/indicators.yaml (candidate delta)")
+
+
+def promote(spec: dict, *, eval_runner: Callable[[], int] | None = None) -> str:
+    """Ship a corroborated/confirmed indicator as a versioned SSOT delta — LEARN-02, the
+    eval-gated release (D-01). Ordered pipeline (07-RESEARCH Pattern 3; recompile is step 3,
+    NEVER skipped — Pitfall 4):
+
+      1. Validate the candidate `spec` (id / kind / weight / regex-xor-heuristic / REQUIRED
+         bilingual evidence.en+he — a human authors the reason; nothing is fabricated).
+      2. Snapshot indicators.yaml + both _generated trees, then append the schema-valid entry
+         and bump the top-level `version:` integer.
+      3. Recompile via tools/compile_detection so backend/frontend _generated/* + parity.json
+         regenerate and RULESET_VERSION rolls (a stale artifact would redden the CI drift gate).
+      4. Run the SACRED gate through an injectable-but-real seam. On rc != 0 (an FPR/recall
+         regression) REVERT the snapshot and raise SystemExit — the SSOT is left byte-clean. On
+         rc == 0 leave the delta + recompiled artifacts in place and return the new
+         RULESET_VERSION for the operator to commit as ONE atomic, version-stamped change.
+
+    Offline and privileged, exactly like export: NO FastAPI import, no HTTP surface (D-03).
+    tests/eval_harness.py is INVOKED, never edited. `eval_runner` defaults to the real
+    subprocess gate; tests inject a deterministic rc."""
+    from tools import compile_detection
+    runner = eval_runner or _run_eval_harness
+    _prevalidate_spec(spec)
+
+    snapshot = _snapshot_ssot()
+    committed = False
+    try:
+        candidate_text = _build_indicators_with_delta(spec)
+        _validate_candidate(candidate_text, spec)          # schema gate — before disk
+        INDICATORS_YAML.write_bytes(candidate_text.encode("utf-8"))
+        if compile_detection.main([]) != 0:                # recompile — step 3, not optional
+            raise RuntimeError("recompile failed for the candidate delta — SSOT reverted")
+        rc = runner()                                      # step 4 — the sacred FPR/recall gate
+        if rc != 0:
+            raise SystemExit(
+                "promotion REFUSED: eval harness failed (rc=%d) — FPR/recall would regress. "
+                "The SSOT has been reverted; nothing shipped." % rc)
+        committed = True
+        version = _read_ruleset_version()
+        print("promotion PASSED the eval harness. New RULESET_VERSION=%s" % version)
+        print("Commit ONE atomic change: detection-data/indicators.yaml + the recompiled "
+              "backend/detection/_generated + frontend/detection/_generated.")
+        return version
+    finally:
+        if not committed:
+            _restore_ssot(snapshot)
+
+
 # ---- CLI --------------------------------------------------------------------
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(
@@ -275,6 +528,27 @@ def main(argv: list[str]) -> int:
     e.add_argument("--target", default=str(CORPUS_PATH),
                    help="corpus file to append to (default: the real tests/corpus.py)")
 
+    pr = sub.add_parser("promote",
+                        help="eval-gated: ship a versioned indicator delta into the SSOT (offline, human-run)")
+    pr.add_argument("--id", required=True, help="indicator id — ^[a-z0-9_]+$")
+    pr.add_argument("--kind", required=True, choices=list(_INDICATOR_KINDS),
+                    help="rail | url | linguistic | struct")
+    pr.add_argument("--weight", required=True, type=float, help="detection weight in [0.0, 1.0]")
+    pr.add_argument("--regex", default=None,
+                    help="portable regex (mutually exclusive with --heuristic)")
+    pr.add_argument("--flags", nargs="*", default=None, choices=["i", "m", "s", "x", "u"],
+                    help="regex flags (e.g. --flags i)")
+    pr.add_argument("--target", default=None, choices=["raw", "normalized"],
+                    help="match against raw or normalized text (regex indicators)")
+    pr.add_argument("--heuristic", default=None,
+                    help="named heuristic (requires --params-json; mutually exclusive with --regex)")
+    pr.add_argument("--params-json", default=None,
+                    help="JSON object of heuristic params (for --heuristic)")
+    pr.add_argument("--evidence-en", required=True,
+                    help="plain-language reason shown to users (EN) — a human authors it")
+    pr.add_argument("--evidence-he", required=True,
+                    help="plain-language reason shown to users (HE)")
+
     args = p.parse_args(argv)
 
     if args.cmd == "list":
@@ -299,6 +573,33 @@ def main(argv: list[str]) -> int:
             return 1
         print("exported %d confirmed case(s) to %s with provenance=%s"
               % (len(rows), args.target, PROVENANCE))
+        return 0
+
+    if args.cmd == "promote":
+        spec: dict = {
+            "id": args.id, "kind": args.kind, "weight": args.weight,
+            "flags": args.flags, "target": args.target,
+            "evidence": {"en": args.evidence_en, "he": args.evidence_he},
+        }
+        if args.regex is not None:
+            spec["regex"] = args.regex
+        if args.heuristic is not None:
+            spec["heuristic"] = args.heuristic
+            if args.params_json:
+                import json
+                try:
+                    spec["params"] = json.loads(args.params_json)
+                except json.JSONDecodeError as exc:
+                    print("promote failed: --params-json is not valid JSON: %s" % exc, file=sys.stderr)
+                    return 1
+        try:
+            promote(spec)
+        except SystemExit as exc:                 # eval refusal — a clean non-zero, not a crash
+            print(str(exc), file=sys.stderr)
+            return 1
+        except Exception as exc:                  # invalid spec / schema / recompile failure
+            print("promote failed: %s" % exc, file=sys.stderr)
+            return 1
         return 0
 
     return 2   # unreachable: subparser is required
