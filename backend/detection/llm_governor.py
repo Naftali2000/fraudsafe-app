@@ -74,6 +74,13 @@ PROMPT_VERSION = hashlib.sha256(llm_intent.SYSTEM.encode()).hexdigest()[:12]
 
 _CACHE_PREFIX = "llm:adj:v1:"      # versioned namespace so a future format change is a clean cut-over
 _CACHE_TTL = 24 * 3600            # D-03: 24h request-cache TTL
+# WR-02: a global cache omits device_id (D-04) so any successful adjudication is replayed to EVERY
+# device whose text normalizes the same for up to 24h. An "overturn_false_positive" clear (the model
+# saying "the engine over-flagged this; it's actually safe") is the single highest-blast-radius wrong
+# answer if the LLM is ever prompt-injected into emitting one, so cap ITS global replay window at a few
+# minutes, not a full day. The orchestrator's critical-signal floor (unchanged) already blocks a
+# poisoned clear from ever clearing a critical scam; this just bounds the ambiguous-band amplification.
+_OVERTURN_CACHE_TTL = 300        # 5 min — a poisoned false-clear can no longer be served for 24h
 _BUDGET_TTL = 172800             # ~48h so a UTC-date-keyed budget counter self-evicts a day after it rolls
 
 # ---- circuit breaker singleton (D-05, Claude's discretion) --------------------------------------
@@ -268,8 +275,11 @@ def _record(r, key: str, adj: dict, device_id: str, elapsed_ms: int) -> None:
     governed_adjudicate (CR-01) and refunded there on a non-used call, so the counter can never be raced.
     All Redis writes are best-effort so a store hiccup can never block or break the verdict path
     (D-07/D-08)."""
+    # WR-02: an overturn (a "this is actually safe" clear) gets a SHORT TTL so a single poisoned
+    # false-clear can't be replayed globally for a full day; a normal verdict keeps the 24h TTL.
+    ttl = _OVERTURN_CACHE_TTL if adj.get("overturn_false_positive") else _CACHE_TTL
     try:
-        r.setex(key, _CACHE_TTL, json.dumps(adj))         # cache ONLY a real success
+        r.setex(key, ttl, json.dumps(adj))                # cache ONLY a real success (short TTL for overturns)
     except Exception:
         pass
     # Honest cost from REAL usage (LLM-04). The structured log is the greppable source of truth and

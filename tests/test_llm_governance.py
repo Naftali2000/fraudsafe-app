@@ -415,6 +415,37 @@ def test_timeout_falls_offline():
         restore()
 
 
+def test_overturn_gets_short_cache_ttl():
+    """WR-02: a normal success is cached for the full 24h, but an 'overturn_false_positive' clear —
+    the highest-blast-radius wrong answer if the LLM is ever prompt-injected — is cached only for a
+    short window (minutes), bounding how long ONE poisoned false-clear can be replayed globally to
+    other devices. (The orchestrator critical-signal floor, untouched, still blocks a poisoned clear
+    from clearing a critical scam; this only bounds the ambiguous-band amplification.)"""
+    fake, restore = _reset()
+    overturn_json = (
+        '{"is_scam": false, "scam_likelihood": 0.05, "verdict_family": "legitimate", '
+        '"overturn_false_positive": true, "reason_en": "This looks like a genuine delivery notice.", '
+        '"reason_he": "x", "action_en": "No action needed.", "action_he": "x", "key_signals": []}'
+    )
+    try:
+        # a normal (non-overturn) success -> full 24h TTL
+        li._raw_call = lambda c, m, p: (_ADJ_JSON, 100, 50)
+        gov.governed_adjudicate("a scam that asks for a one-time code", "text", _ENGINE, "en", "dev-1")
+        normal_key = gov._cache_key("a scam that asks for a one-time code", li._pick_model(_ENGINE))
+        assert fake.expires.get(normal_key) == gov._CACHE_TTL, \
+            f"a normal success must cache for the full 24h TTL, got {fake.expires.get(normal_key)!r}"
+        # an overturn success -> SHORT TTL (bounded replay window)
+        li._raw_call = lambda c, m, p: (overturn_json, 100, 50)
+        gov.governed_adjudicate("a perfectly genuine delivery notice", "text", _ENGINE, "en", "dev-1")
+        overturn_key = gov._cache_key("a perfectly genuine delivery notice", li._pick_model(_ENGINE))
+        assert fake.expires.get(overturn_key) == gov._OVERTURN_CACHE_TTL, \
+            f"an overturn must cache for the SHORT TTL, got {fake.expires.get(overturn_key)!r}"
+        assert 0 < gov._OVERTURN_CACHE_TTL < gov._CACHE_TTL, \
+            "the overturn TTL must be a positive value shorter than the default 24h"
+    finally:
+        restore()
+
+
 def test_cost_from_usage():
     """LLM-04: cost = real usage x per-model price for a known model; an unknown model or missing
     token counts price to None (the honesty gate — never a fabricated number)."""
