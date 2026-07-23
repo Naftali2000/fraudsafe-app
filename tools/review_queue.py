@@ -502,6 +502,49 @@ def promote(spec: dict, *, eval_runner: Callable[[], int] | None = None) -> str:
             _restore_ssot(snapshot)
 
 
+def _tracked_detection_yaml() -> list[str]:
+    """The tracked detection-data/*.yaml source files a rollback reverts (indicators.yaml
+    plus any other promoted SSOT document), as repo-relative paths."""
+    out = subprocess.run(["git", "ls-files", "detection-data/*.yaml"],
+                         cwd=str(_ROOT), capture_output=True, text=True)
+    return [ln for ln in out.stdout.splitlines() if ln.strip()]
+
+
+def rollback(to: str = "HEAD") -> str:
+    """Revert to the prior versioned detection release — LEARN-02 rollback (D-02).
+
+    Because every promotion is ONE atomic, version-stamped commit (see promote), a
+    rollback is a git-backed revert of the detection-data SOURCE to a prior committed
+    state followed by a recompile — so _generated/* + RULESET_VERSION return to that
+    prior stamp. `to` is the git ref to restore (default HEAD = the last committed
+    version: discard an as-yet-uncommitted promotion; pass HEAD~1 to undo a promotion
+    you already committed). Offline; no HTTP.
+
+    Reuses the shared _snapshot_ssot/_restore_ssot guard so a failed `git checkout` or
+    recompile cannot leave a half-reverted tree. Returns the restored RULESET_VERSION."""
+    from tools import compile_detection
+    yamls = _tracked_detection_yaml()
+    if not yamls:
+        raise RuntimeError("no tracked detection-data/*.yaml to roll back")
+
+    snapshot = _snapshot_ssot()
+    done = False
+    try:
+        checkout = subprocess.run(["git", "checkout", to, "--", *yamls],
+                                  cwd=str(_ROOT), capture_output=True, text=True)
+        if checkout.returncode != 0:
+            raise RuntimeError("git checkout %s failed: %s" % (to, checkout.stderr.strip()))
+        if compile_detection.main([]) != 0:                # recompile so _generated + stamp roll back
+            raise RuntimeError("recompile failed after reverting detection-data")
+        done = True
+        version = _read_ruleset_version()
+        print("rolled back detection-data to %s. RULESET_VERSION=%s" % (to, version))
+        return version
+    finally:
+        if not done:
+            _restore_ssot(snapshot)
+
+
 # ---- CLI --------------------------------------------------------------------
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(
@@ -548,6 +591,12 @@ def main(argv: list[str]) -> int:
                     help="plain-language reason shown to users (EN) — a human authors it")
     pr.add_argument("--evidence-he", required=True,
                     help="plain-language reason shown to users (HE)")
+
+    rb = sub.add_parser("rollback",
+                        help="revert detection-data to a prior committed RULESET_VERSION + recompile")
+    rb.add_argument("--to", default="HEAD",
+                    help="git ref to restore detection-data to (default HEAD; use HEAD~1 to undo a "
+                         "committed promotion)")
 
     args = p.parse_args(argv)
 
@@ -599,6 +648,14 @@ def main(argv: list[str]) -> int:
             return 1
         except Exception as exc:                  # invalid spec / schema / recompile failure
             print("promote failed: %s" % exc, file=sys.stderr)
+            return 1
+        return 0
+
+    if args.cmd == "rollback":
+        try:
+            rollback(to=args.to)
+        except Exception as exc:
+            print("rollback failed: %s" % exc, file=sys.stderr)
             return 1
         return 0
 
