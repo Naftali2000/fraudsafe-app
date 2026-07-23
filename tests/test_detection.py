@@ -568,16 +568,37 @@ def test_adaptive_review_gate_resists_poisoning():
     assert "t:flimberjack" in m.weights, "the 5th distinct device should promote the corroborated token"
 
 
-def test_adaptive_many_devices_same_text_no_poison():
-    # 50 attacker-controlled devices all reporting the SAME benign text must not
-    # promote its tokens — corroboration is by distinct message, not report count.
+def test_adaptive_same_text_is_device_keyed_not_report_count():
+    # Device-keyed corroboration (D-04/D-05): the SAME text is corroborated by the
+    # count of DISTINCT reporting DEVICES, never by report VOLUME. (The pre-rewrite
+    # version dropped device_id= entirely, so every call collapsed to one pseudonym
+    # and it no longer tested "many devices" at all.) Distinct nonsense tokens per
+    # sub-case so they never share pending state inside the one model instance.
     from backend.detection.adaptive import AdaptiveModel
     m = AdaptiveModel()
-    benign = "your bank statement is ready to view online"
+
+    # (1) 50 identical reports from ONE device -> one pseudonym -> NO promotion.
+    solo = "quibberflux reward voucher claim inside"
+    assert "t:quibberflux" not in m.weights, "sanity: solo token starts unpromoted"
     for _ in range(50):
-        m.ingest_report(benign)
-    assert not any(w.startswith("t:statement") or w.startswith("t:ready") for w in m.weights), \
-        "many devices repeating one text must not poison the model"
+        m.ingest_report(solo, device_id="solo-attacker")
+    assert "t:quibberflux" not in m.weights, \
+        "50 reports from ONE device must not poison — one device is one pseudonym (D-05)"
+
+    # (2) 50 reports spread over only 4 DISTINCT devices -> 4 < k=5 -> NO promotion.
+    burst = "wobblenaut discount voucher claim inside"
+    assert "t:wobblenaut" not in m.weights, "sanity: burst token starts unpromoted"
+    for n in range(50):
+        m.ingest_report(burst, device_id="burst-dev-%d" % (n % 4))
+    assert "t:wobblenaut" not in m.weights, \
+        "50 reports from only 4 DISTINCT devices must not poison — distinct-device count, not volume"
+
+    # (3) non-vacuity: 5 genuinely DISTINCT devices ARE real corroboration -> promote.
+    good = "zizzletop discount voucher claim inside"
+    for i in range(5):
+        m.ingest_report(good, device_id="honest-dev-%d" % i)
+    assert "t:zizzletop" in m.weights, \
+        "5 DISTINCT devices reporting the same text is genuine corroboration — it promotes"
 
 
 def test_adaptive_promotes_specific_indicators_immediately():
