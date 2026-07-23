@@ -398,6 +398,25 @@ def set_user_action(verdict_id: str, action: str, device_id: str | None = None) 
     return matched
 
 
+def verdict_family_for(verdict_id: str, device_id: str | None = None) -> str | None:
+    """The engine-computed `fraud_family` of a STORED verdict this device received.
+
+    Server-derived provenance for the community feed (H-02): the family credited to
+    the public aggregate must come from the verdict the ENGINE actually produced for
+    THIS device — never from a client-supplied `fraud_family` tag, which is a free,
+    unvalidated string. Mirrors set_user_action's ownership check (same verdict_id +
+    device_id match). Returns the stored family (which may itself be None when the
+    engine classified no family), or None when no matching device-owned verdict is in
+    the short-retention log; the caller then re-derives the family server-side rather
+    than trusting the request body."""
+    with _lock:
+        for entry in _read(LOG_FILE):
+            if entry["verdict"]["id"] == verdict_id and \
+               (device_id is None or entry.get("device_id") == device_id):
+                return entry["verdict"].get("fraud_family")
+    return None
+
+
 def get_log(device_id: str | None = None) -> list:
     log = _read(LOG_FILE)
     if device_id is None:

@@ -253,6 +253,35 @@ def test_no_raw_text():
         assert s in allowed, f"unexpected non-SSOT string on the feed plane: {s!r}"
 
 
+def test_family_axis_is_server_derived():
+    """H-02: the community FAMILY ledger is credited from the SERVER's family (the
+    engine's classification of the OWNED verdict), never the client's req.fraud_family.
+    A device that reports innocuous content while tagging it with a DIFFERENT real
+    family id must not seed that family on the feed — the ledger records the server's
+    family, so ~5 registered devices can no longer fabricate a 'trending scam family'."""
+    from backend import store
+    from backend.schema import Verdict, ReportRequest
+    from backend.main import report
+
+    m, _ = _pristine()
+    mislabel = next(fid for fid, f in FAMILY_BY_ID.items()
+                    if f.get("class") == "fraud" and fid != FRAUD_FAMILY)
+    reg = store.register_device("h02-device")
+    dev_id, token = reg["device_id"], reg["token"]
+    # A verdict THIS device actually received, whose ENGINE family is FRAUD_FAMILY.
+    store.add_log(Verdict(id="h02-verdict", channel="text", risk_level="danger",
+                          confidence=0.9, fraud_family=FRAUD_FAMILY), dev_id)
+    # The device owns the verdict but MISLABELS the family in the request body.
+    report(ReportRequest(target="scammer", verdict_id="h02-verdict",
+                         content="thanks for lunch yesterday, it was lovely",
+                         fraud_family=mislabel),
+           _FakeRequest(), x_device_id=dev_id, x_device_token=token)
+
+    assert FRAUD_FAMILY in m.community, "the server-derived family must be credited to the ledger"
+    assert mislabel not in m.community, "the client's mislabeled fraud_family must NOT be credited (H-02)"
+    assert len(set(m.community[FRAUD_FAMILY]["reporters"])) == 1, "exactly one reporting device credited"
+
+
 # ---- dual entry ------------------------------------------------------------
 CHECKS = [
     test_below_k_not_enough,
@@ -260,6 +289,7 @@ CHECKS = [
     test_spam_suppressed,
     test_tactic_axis_surfaces,
     test_no_raw_text,
+    test_family_axis_is_server_derived,
 ]
 
 

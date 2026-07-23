@@ -237,6 +237,12 @@ class AdaptiveModel:
         alone. There is NO specific-indicator fast-path: a reported bank domain /
         phone / wallet / handle is gated identically, closing the single-report
         promotion vector (07-RESEARCH Pitfall 2, security.py:210-218).
+
+        Feed-plane note (H-02): `family` is credited to the PUBLIC community ledger, so
+        it MUST be server-derived (the engine's own classification of the owned verdict
+        / reported content) — callers must never forward a raw client `fraud_family`
+        tag here. A None `family` (the common live case) simply credits no family; the
+        tactic axis below is text-derived and independent of `family` regardless.
         """
         with self._lock:
             inds = _indicators(text)
@@ -258,7 +264,12 @@ class AdaptiveModel:
             # message-derived string), so a served trend can count reporters without
             # ever exposing who reported what or what they said (D-10, canary-tested).
             now = time.time()
-            if family is not None and family in FAMILY_BY_ID:    # SSOT-known families only (rejects client junk keys)
+            # H-02: `family` MUST be the SERVER-derived family (main.py resolves it via
+            # store.verdict_family_for, else an offline re-derivation) — NEVER a raw client
+            # tag. The SSOT-membership check below is only a SECOND guard (rejects junk
+            # keys); it is NOT sufficient alone, because a client can name a REAL family its
+            # content never exhibited. Mirrors the text-derived tactic axis just below.
+            if family is not None and family in FAMILY_BY_ID:    # SSOT-known families only (rejects junk keys)
                 self._record_reporter(self.community, family, pseudo, now)
             # Tactic extraction is INDEPENDENT of the family branch: `family` is
             # client-supplied and usually None in live traffic, so gating tactics on

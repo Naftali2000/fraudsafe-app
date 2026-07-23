@@ -241,7 +241,19 @@ def report(req: ReportRequest, request: Request,
     campaign = None
     if owns and req.content and security.INGEST_LIMITER.allow("ingest:" + dev["id"]):
         from .detection.adaptive import MODEL as ADAPTIVE
-        campaign = ADAPTIVE.ingest_report(req.content, req.fraud_family, device_id=dev["id"])
+        # H-02: credit the community FAMILY ledger from the SERVER-derived family, NEVER
+        # the client's req.fraud_family (a free, unvalidated string — a device could tag
+        # innocuous content with any real family id and fabricate a "trending scam family"
+        # on the exact honest feed this phase built, D-08). Prefer the family the engine
+        # computed for the verdict THIS device actually received (F5-owned); if that
+        # verdict carried no family (or has aged out of the short-retention log), re-derive
+        # it offline from the reported content — mirroring the tactic axis, which is
+        # likewise text-derived. The request body's fraud_family is ignored for the feed.
+        verified_family = store.verdict_family_for(req.verdict_id, dev["id"])
+        if verified_family is None:
+            verified_family = orchestrator.analyze(
+                AnalyzeRequest(channel="text", content=req.content), observe=False).fraud_family
+        campaign = ADAPTIVE.ingest_report(req.content, verified_family, device_id=dev["id"])
     # BESIDE (never through) the adaptive path above: if the user opted into
     # training-capture, also enqueue this reported message for human review so it
     # can grow the corpus (LEARN-01). This writes ONLY to the encrypted review
