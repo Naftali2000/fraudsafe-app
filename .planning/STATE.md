@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: 07-02 complete (eval-gated promote/rollback CLI)
-last_updated: "2026-07-23T14:40:00.000Z"
-last_activity: 2026-07-23 -- 07-02 complete (eval-gated versioned promote/rollback CLI: promote appends a schema-valid delta into indicators.yaml -> recompile -> run the SACRED eval_harness via an injectable-but-real subprocess seam -> ship on rc==0 / REFUSE+revert on rc!=0, SSOT never left dirty; rollback = git-revert detection-data to the prior committed RULESET_VERSION + recompile; harness byte-identical; LEARN-02 CLOSED)
+stopped_at: 07-03 complete (honest k-anon /api/community feed; LEARN-04+LEARN-05 closed)
+last_updated: "2026-07-23T15:05:00.000Z"
+last_activity: 2026-07-23 -- 07-03 complete (honest, k-anonymous /api/community: the fabricated "+38% today" demo feed DELETED and replaced with real salted, k>=5 distinct-device aggregates on BOTH family AND tactic axes (D-07) with coarse freshness, or an honest not_enough_data below k; the served+persisted community ledger holds only salted device pseudonyms + SSOT ids + counts + coarse ages, ZERO raw text proven by a canary test; tactic extraction is INDEPENDENT of the client-supplied family field; eval_harness byte-identical + PASS; LEARN-04 + LEARN-05 CLOSED)
 progress:
   total_phases: 11
   completed_phases: 7
   total_plans: 49
-  completed_plans: 48
+  completed_plans: 49
   percent: 64
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 ## Current Position
 
 Phase: 07 (learning-loop-community-feed) — EXECUTING
-Plan: 2 of 3 COMPLETE — next is 07-03 (honest k-anonymous /api/community feed)
-Status: Executing Phase 07 (07-01 + 07-02 shipped)
-Last activity: 2026-07-23 -- 07-02 complete (eval-gated versioned promote/rollback CLI; LEARN-02 closed — the sacred eval_harness stayed byte-identical)
+Plan: 3 of 3 COMPLETE — Phase 07 plans all shipped (07-01 + 07-02 + 07-03); phase verification pending
+Status: Phase 07 plans complete (07-01 + 07-02 + 07-03 shipped) — awaiting /gsd:verify-work 07
+Last activity: 2026-07-23 -- 07-03 complete (honest k-anon /api/community; LEARN-04 + LEARN-05 closed; eval_harness byte-identical)
 
 Progress: [███████░░░] 64% (7/11 phases) — Phases 1-5 COMPLETE (40 plans). Phase 6 (LLM Tier Hardening) COMPLETE (6/6 plans): 06-01 (redis+purgatory pinned) + 06-02 (LLM call seam hardened) + 06-03 (fail-fast get_redis seam + Render Key Value wiring) + 06-04 (llm_governor governance wrapper: cache/budget/breaker/cost, LLM-01+LLM-03 closed) + 06-05 (governor wired into the LIVE orchestrator.analyze escalation branch + device_id threading + honest admin GET /api/metrics; LLM-02+LLM-04 closed) + 06-06 (GAP-CLOSURE: the VISION tier governed under the SAME machinery — shared per-device budget + 'llm-vision' breaker + honest metrics + image cache; device_id into /api/analyze-image; closes 06-VERIFICATION human-item 5). All four LLM-0x requirements CLOSED. [NOTE: the gsd-sdk update-progress bar reports a plan-based 46/46≈100%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 64% (7/11 phases). Remaining gate for Phase 6: /gsd:verify-work 06; then Phase 7.]
 
@@ -134,6 +134,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 6 P06 | ~35min | 2 tasks (TDD RED→GREEN; vision gap-closure) | 5 files |
 | Phase 7 P01 | ~25min | 3 tasks (TDD RED→GREEN×2: k=5 device re-key) | 5 files |
 | Phase 7 P02 | ~30min | 3 tasks (TDD RED→GREEN×2: eval-gated promote/rollback) | 2 files |
+| Phase 7 P03 | ~25min | 3 tasks (TDD RED→GREEN×2: honest k-anon community feed) | 5 files |
 
 ## Accumulated Context
 
@@ -146,6 +147,7 @@ Recent decisions affecting current work:
 - [Phase 7]: 07-01: device_id threaded through BOTH /api/report AND the confirmed-scam /api/feedback (which forwards to ingest_report); module _lock Lock->RLock so the ingest_feedback->ingest_report re-entry can't self-deadlock; a feedback call can no longer donate a free 5th pseudonym (T-07-18, proven by test_feedback_path_one_pseudonym).
 - [Phase 7]: 07-01: salt basis reconciled review_capture._salt() -> security.secret_salt() (D-10; no-op on Render, documented legacy-value caveat on key-file-only boxes); s: template/structure indicator (D-09 4th type) from normalize.for_matching with url/wallet/handle/phone/digit spans collapsed. LEARN-03 CLOSED; LEARN-05 substrate delivered (the served feed is 07-03). observe() left un-gated (D-06). Deferred D7-DEFER-1: pre-existing u: host extraction collapses http(s) URLs to u:http: (deferred-items.md; out of scope).
 - [Phase 7]: 07-02: `tools/review_queue.py` gains eval-gated `promote` + `rollback` (LEARN-02, D-01/D-02/D-03). promote appends a schema-valid VERSIONED delta into detection-data/indicators.yaml (hand-rendered in the file's single-quote idiom preserving comments/order/line-endings, then re-parsed + `compile_detection._validate`'d BEFORE the disk write), recompiles so RULESET_VERSION rolls, then runs the SACRED tests/eval_harness.py via an INJECTABLE-but-REAL subprocess seam (`_run_eval_harness` = [sys.executable, .../eval_harness.py]) and REFUSES + reverts (SystemExit) on rc!=0 — a byte snapshot of indicators.yaml + BOTH _generated trees restored in a `finally` guarantees the SSOT is NEVER left dirty on refusal (proven WITHOUT the test's own guard). rollback = `git checkout <ref> -- detection-data/*.yaml` (default HEAD; HEAD~1 to undo a committed promotion) + recompile, reusing the shared `_snapshot_ssot`/`_restore_ssot`. The harness is INVOKED, never edited: `git diff --exit-code tests/eval_harness.py` byte-identical throughout (asserted in the test AND at every commit). Gates green: test_promote_gate 5/5, eval_harness PASS, test_detection 96/96, fit_calibration --check fpr 0.000. Offline, no HTTP surface.
+- [Phase 7]: 07-03: the fabricated /api/community demo feed (hardcoded "+38% today", demo:True) is DELETED and replaced by an HONEST, k-anonymous aggregate (LEARN-04 + LEARN-05). A new FEED-plane ledger in adaptive.py records DISTINCT salted device pseudonyms per SSOT family AND per social-engineering tactic (D-07 — both axes ship together, same salted/k=5/aggregate-only mechanism), kept fully separate from the detection-plane weights/pending (never served). community_trends(k=5, window_days=30) emits {axis,key,label,count,as_of} only at ≥5 DISTINCT devices (below k → not_enough_data, never a number, mirroring /api/metrics available:false); class:spam families suppressed; as_of is a COARSE today/this_week/this_month/older bucket, never a per-reporter epoch. Tactic extraction is INDEPENDENT of the client-supplied family field (a separate regex match on raw text — gating on family, usually None in live traffic, would under-populate the axis). The served + persisted ledger carry ZERO raw message text — a canary test proves it on both axes and in the decrypted on-disk ledger. Endpoint is public, per-IP rate-limited (mirrors /api/coverage), unauthenticated. Both ledgers persist additively through the SAME Fernet _save/_load payload; COMMUNITY_WINDOW_DAYS=30 is a fresh main.py constant (NOT a Phase-5 feed_* key). The SACRED eval_harness stayed byte-identical (feed writes never touch a weight/threshold; eval never calls ingest_report). PWA renders both axes or an honest "not enough data yet"; sw.js v18→v19. Gates: test_community_kanon 5/5, eval_harness PASS, test_detection 96/96, test_verdict_quality green, fit_calibration fpr 0.000.
 - [Phase 6]: 06-06: the VISION tier (POST /api/analyze-image) is now governed by the SAME machinery as the text tier — it SHARES the `llm:budget:{device}:{YYYYMMDD}` key (one combined FRAUDSAFE_LLM_DAILY_CAP bounds TOTAL per-device cloud spend across both paid doors) via factored `_reserve_budget`/`_refund_budget` helpers (behavior-preserving; text tests stay 13/13), and uses a SEPARATE `'llm-vision'` circuit off the shared `_BREAKER` factory so a vision-API outage never opens the text circuit. Closes 06-VERIFICATION human-item 5.
 - [Phase 6]: 06-06: `governed_vision` is TOTAL — device_id None / Redis None-or-error / over budget / breaker open / timeout / any error ALL return None (never raises), and `vision.analyze_image` maps None to the empty-signal neutral (the pre-governance API-failure fallback, most behavior-preserving). The breaker wraps the RAISING `vision._raw_vision_call` seam (Pitfall 3), never the swallowing `analyze_image`. The image cache stores ONLY the assessment JSON keyed on a salted sha256 of the image hash (never the image bytes).
 - [Phase 6]: 06-06: `metrics:analyzed` is incremented once per `governed_vision` call that reaches the tier (the honest escalation-rate denominator, mirroring the text tier's orchestrator-level counter), NOT only on success as the plan's literal wording said — keeps escalation_rate in [0,1] (documented deviation, Rule 2 honest-metric).
