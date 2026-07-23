@@ -476,9 +476,11 @@ def test_metrics_endpoint_honest():
         except HTTPException as e:
             assert e.status_code == 404, f"unset token must 404, got {e.status_code}"
 
-        # (3) WRONG / MISSING header → 404 (constant-time mismatch, never a crash on None).
+        # (3) WRONG / MISSING / NON-ASCII header → 404 (constant-time BYTES compare, never a crash).
+        # The non-ASCII case (CR-04) would raise TypeError from hmac.compare_digest on a str and 500 —
+        # a distinguishing oracle amid the 404s — so it must be safely compared as bytes and 404 too.
         os.environ["FRAUDSAFE_METRICS_TOKEN"] = "s3cret-admin"
-        for bad in ("wrong-token", None):
+        for bad in ("wrong-token", None, "wrong-tökén-with-ünïcödé"):
             try:
                 main.metrics(_Req(), x_metrics_token=bad)
                 assert False, f"a {bad!r} X-Metrics-Token must 404"

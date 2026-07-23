@@ -470,8 +470,12 @@ def metrics(request: Request, x_metrics_token: str | None = Header(None)):
     # Fail closed on an unset token (endpoint effectively invisible until an operator sets
     # it) AND on any mismatch; hmac.compare_digest is constant-time (reuses the
     # security.token_matches idiom). 404, not 401 — do not confirm the endpoint exists.
+    # Compare BYTES, not str: hmac.compare_digest raises TypeError on a non-ASCII str, so a
+    # crafted non-ASCII X-Metrics-Token (or a buggy client echoing a garbled token) would
+    # otherwise 500 — and a 500 amid the 404s every other path returns is itself an oracle
+    # that the endpoint exists. Encoded bytes have no ASCII restriction (CR-04).
     admin = os.environ.get("FRAUDSAFE_METRICS_TOKEN")
-    if not admin or not hmac.compare_digest(x_metrics_token or "", admin):
+    if not admin or not hmac.compare_digest((x_metrics_token or "").encode("utf-8"), admin.encode("utf-8")):
         raise HTTPException(status_code=404, detail="Not found.")
     r = redis_client.get_redis()
     if r is None:
