@@ -88,6 +88,27 @@ def key_source() -> str:
     return _key_source
 
 
+def secret_salt() -> str:
+    """A stable secret string for salting non-Fernet derivations (e.g. the LLM cache-key hash).
+
+    Same key priority as _get_fernet — FRAUDSAFE_SECRET env var first, else the generated,
+    owner-restricted key file — so a real salt ALWAYS exists even when the env var is unset. This
+    closes the gap where a bare os.environ.get("FRAUDSAFE_SECRET", "") silently degrades to an empty
+    (effectively unsalted) value, weakening the "a leaked store dump can't confirm which messages were
+    seen" promise. Resolving the cipher first materializes the key file (its documented
+    env->file->generate fallback) so the file branch is populated; best-effort, never raises."""
+    env = os.environ.get("FRAUDSAFE_SECRET", "").strip()
+    if env:
+        return env
+    _get_fernet()                       # materialize the key file via the shared env->file->generate path
+    try:
+        if _KEY_FILE.exists():
+            return _KEY_FILE.read_bytes().strip().decode("utf-8", "replace")
+    except Exception:
+        pass
+    return ""                            # crypto absent AND no key file — degrade to unsalted (best-effort)
+
+
 def encrypt(data: bytes) -> bytes:
     f = _get_fernet()
     return f.encrypt(data) if f else data

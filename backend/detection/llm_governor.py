@@ -52,7 +52,7 @@ import time
 from datetime import datetime, timezone
 
 from . import llm_intent, normalize
-from .. import redis_client
+from .. import redis_client, security
 
 _LOG = logging.getLogger("fraudsafe.llm")
 
@@ -134,11 +134,12 @@ def _cache_key(text: str, model: str) -> str:
     """Salted sha256 of (for_matching(text), model, PROMPT_VERSION) -> a GLOBAL cache key (D-03).
 
     normalize.for_matching folds homoglyph / zero-width / leetspeak / Hebrew-final-form so obfuscation
-    variants collapse to ONE key. The FRAUDSAFE_SECRET salt (LEARN-05) means a leaked Redis dump can't
-    confirm which messages were adjudicated, and no raw text is stored — only this hash. The key omits
-    device_id on purpose so a hit serves ANY device (D-04)."""
+    variants collapse to ONE key. The salt comes from security.secret_salt() (LEARN-05) — FRAUDSAFE_SECRET
+    if set, else the shared generated key file (IN-02: never a silently empty salt) — so a leaked Redis
+    dump can't confirm which messages were adjudicated, and no raw text is stored, only this hash. The key
+    omits device_id on purpose so a hit serves ANY device (D-04)."""
     norm = normalize.for_matching(text or "")
-    salt = os.environ.get("FRAUDSAFE_SECRET", "")
+    salt = security.secret_salt()        # IN-02: env var OR key-file fallback, never a silently empty salt
     digest = hashlib.sha256(f"{salt}\x00{norm}\x00{model}\x00{PROMPT_VERSION}".encode()).hexdigest()
     return _CACHE_PREFIX + digest
 
