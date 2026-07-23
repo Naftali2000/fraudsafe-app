@@ -32,6 +32,16 @@ jobs:
       - name: Run detection + security tests (blocks merge on failure)
         run: python tests/test_detection.py
 
+      # Phase-7 learning-loop + community-feed guarantees (poisoning resistance,
+      # eval-gated promotion, k-anon no-raw-text feed, registration proof-of-work).
+      # Folded into this REQUIRED job so a future change can't silently regress them.
+      - name: Run Phase-7 learning-loop tests (corroboration, promotion gate, k-anon feed, registration PoW)
+        run: |
+          python tests/test_corroboration.py
+          python tests/test_promote_gate.py
+          python tests/test_community_kanon.py
+          python tests/test_register_pow.py
+
   eval-harness:
     name: "Eval harness — FPR & per-language recall budgets"
     runs-on: ubuntu-latest

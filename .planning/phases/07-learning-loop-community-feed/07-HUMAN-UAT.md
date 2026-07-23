@@ -43,5 +43,5 @@ blocked: 0
 
 ## Gaps
 
-- **CI-wiring follow-up (informational, from 07-VERIFICATION.md):** the 4 new Phase-7 test files (`test_corroboration.py`, `test_promote_gate.py`, `test_community_kanon.py`, `test_register_pow.py`) are NOT yet referenced in `.github/workflows/ci.yml` — only `test_detection.py` (which covers the corroboration rewrite) is CI-wired. Wire them into the `detection-tests` job so future PRs can't silently regress the poisoning-resistance / k-anon / PoW guarantees. (Small config edit; not a phase-goal gap.)
+- **CI-wiring follow-up — ✅ RESOLVED (2026-07-23):** the 4 new Phase-7 test files (`test_corroboration.py`, `test_promote_gate.py`, `test_community_kanon.py`, `test_register_pow.py`) are now run in the REQUIRED `detection-tests` job in `.github/workflows/ci.yml`, so future PRs can't silently regress the poisoning-resistance / k-anon / PoW guarantees.
 - **D7-DEFER-1 / D7-DEFER-2** (in `deferred-items.md`): a pre-existing `_indicators` URL-scheme quirk and the pre-existing uncorroborated feedback-dampening path — both out of Phase-7 scope, tracked.
