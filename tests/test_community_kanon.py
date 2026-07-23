@@ -311,6 +311,27 @@ def test_he_labels_served():
         "the endpoint must thread ?lang=he through to the Hebrew labels"
 
 
+def test_empty_salt_fails_closed():
+    """L-03: the k-anon aggregate rests entirely on the salt in salted('dev:'+id). If no
+    server secret is configured (security.secret_salt() == ""), the stored pseudonyms are
+    unsalted and dictionary-guessable — so the feed fails closed (publishes nothing; the
+    endpoint reports the honest not_enough_data) rather than serve a guessable aggregate."""
+    m, _ = _pristine()
+    for i in range(6):                                    # comfortably over k with a real salt
+        m.ingest_report(PLAIN, family=FRAUD_FAMILY, device_id=f"dev{i}")
+    assert _items(m.community_trends(k=5, window_days=30), "family"), "sanity: surfaces with a real salt"
+
+    orig = security.secret_salt
+    security.secret_salt = lambda: ""                     # simulate cryptography-absent + no key file
+    try:
+        assert m.community_trends(k=5, window_days=30) == [], \
+            "an empty salt must suppress the WHOLE feed (fail closed)"
+        assert _serve()["status"] == "not_enough_data", \
+            "the endpoint reports the honest not-enough-data when the k-anon salt is empty"
+    finally:
+        security.secret_salt = orig
+
+
 # ---- dual entry ------------------------------------------------------------
 CHECKS = [
     test_below_k_not_enough,
@@ -320,6 +341,7 @@ CHECKS = [
     test_no_raw_text,
     test_family_axis_is_server_derived,
     test_he_labels_served,
+    test_empty_salt_fails_closed,
 ]
 
 

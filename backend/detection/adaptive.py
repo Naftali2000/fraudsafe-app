@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -38,6 +39,8 @@ from .fraud_taxonomy import TACTIC_SIGNALS, FAMILY_BY_ID  # leaf SSOT re-export 
 
 _DATA_DIR = Path(os.environ.get("FRAUDSAFE_DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
 _MODEL_FILE = _DATA_DIR / "adaptive_model.json"
+
+_log = logging.getLogger(__name__)
 
 _STOP = set("the a an and or but for to of in on at by is are was were be been this that "
             "you your with have has had will can could would should i we they he she it my me "
@@ -465,6 +468,16 @@ class AdaptiveModel:
         English one — so a Hebrew-reading user does not get English scam-family/tactic
         names beside otherwise-localized chrome ("Bilingual by design")."""
         with self._lock:
+            # L-03 fail-closed: the served aggregate's k-anonymity rests entirely on the
+            # salt in salted('dev:'+id). If no server secret is configured (cryptography
+            # absent AND no key file -> security.secret_salt() == ""), the stored device
+            # pseudonyms are unsalted and dictionary-guessable against low-entropy ids, so
+            # publish NOTHING (the endpoint then reports the honest not_enough_data) rather
+            # than serve a guessable-salt k-anon aggregate. The detection plane is unaffected.
+            if not security.secret_salt():
+                _log.warning("community feed suppressed: no server secret configured — the "
+                             "k-anon salt is empty (unsalted), so trends are withheld (fail closed)")
+                return []
             now = time.time()
             cutoff = window_days * 86400.0
             out: list[dict] = []
