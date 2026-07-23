@@ -292,8 +292,8 @@ def _record(r, key: str, adj: dict, device_id: str, elapsed_ms: int) -> None:
         "llm_adjudicate model=%s in_tok=%s out_tok=%s cost_usd=%s cache=miss device=%s ms=%s",
         adj.get("model"), in_tok, out_tok, cost, device_id, elapsed_ms,
     )
-    try:
-        r.incr("metrics:escalated")                       # a real used=true call is an escalation (D-07)
+    _best_effort_escalated(r)                             # IN-03: escalation counter via the shared helper
+    try:                                                  #        (the cache-hit path uses it too — no drift)
         r.incrbyfloat("metrics:cost_usd", cost or 0.0)    # cumulative real cost (0.0 for an unknown model)
     except Exception:
         pass
