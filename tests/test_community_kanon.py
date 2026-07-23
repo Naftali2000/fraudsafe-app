@@ -100,12 +100,14 @@ def _serve():
 
 
 def _walk_strings(obj):
-    """Every string value anywhere in a JSON-ish structure."""
+    """Every string VALUE anywhere in a JSON-ish structure. Dict KEYS are the
+    fixed response schema (trends/status/axis/key/label/count/as_of), not
+    message-derived content — the separate canary sweep over the whole JSON
+    already proves no raw text hides in a key."""
     if isinstance(obj, str):
         yield obj
     elif isinstance(obj, dict):
-        for k, v in obj.items():
-            yield from _walk_strings(k)
+        for v in obj.values():
             yield from _walk_strings(v)
     elif isinstance(obj, (list, tuple)):
         for v in obj:

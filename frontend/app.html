@@ -315,6 +315,7 @@ const T={
   onDevice:"verdict: on-device engine",cloud:"verdict: AI deep analysis",
   famSince:"scam family known since",novel:"novel pattern",
   radarTitle:"Community threat radar",radarSub:"What's spiking around you — anonymized community intelligence.",
+  notEnoughData:"Not enough community reports yet — check back soon.",axisFamily:"scam type",axisTactic:"tactic",asToday:"today",asWeek:"this week",asMonth:"this month",asOlder:"earlier",
   demoTag:"example data",campTitle:"Live campaign clusters",campSub:"Groups of similar scams the system linked together on its own.",
   covTitle:"Engine coverage",covFam:"fraud families",covSince:"tracked since",covInd:"self-learned indicators",covObs:"messages reviewed",
   logTitle:"Scan history",logEmpty:"Nothing scanned yet.\nEverything you check appears here with its full reasoning.",
@@ -407,6 +408,7 @@ const T={
   onDevice:"הכרעה: מנוע מקומי",cloud:"הכרעה: ניתוח AI מעמיק",
   famSince:"משפחת הונאה מוכרת מאז",novel:"דפוס חדשני",
   radarTitle:"מכ\"ם איומים קהילתי",radarSub:"מה מתפרץ סביבך — מודיעין קהילתי אנונימי.",
+  notEnoughData:"עדיין אין מספיק דיווחים קהילתיים — בדקו שוב בקרוב.",axisFamily:"סוג הונאה",axisTactic:"טקטיקה",asToday:"היום",asWeek:"השבוע",asMonth:"החודש",asOlder:"מוקדם יותר",
   demoTag:"נתוני דוגמה",campTitle:"אשכולות מתקפה חיים",campSub:"קבוצות של הונאות דומות שהמערכת קישרה בעצמה.",
   covTitle:"כיסוי המנוע",covFam:"משפחות הונאה",covSince:"במעקב מאז",covInd:"אינדיקטורים שנלמדו",covObs:"הודעות שנסקרו",
   logTitle:"היסטוריית סריקות",logEmpty:"עוד לא נסרק דבר.\nכל מה שתבדוק יופיע כאן עם הנימוק המלא.",
@@ -752,14 +754,22 @@ async function familyScreen(){
    ONLY when a server supplies real data (demo/placeholder feeds are never
    shown); the self-learned campaign clusters and coverage span are real. */
 async function engineSection(cov){
-  const com=await api("/api/community?lang="+lang);
+  const com=await api("/api/community");
+  const axisLbl=a=>a==="tactic"?t("axisTactic"):t("axisFamily");
+  const ageLbl=g=>t({today:"asToday",this_week:"asWeek",this_month:"asMonth"}[g]||"asOlder");
   let out="";
-  if(com&&com.campaigns&&com.campaigns.length&&!com.demo){
+  // Honest, k-anonymous community trends (both family AND tactic axes, D-07): real
+  // distinct-device counts + coarse freshness, or an honest "not enough data yet".
+  if(com&&com.status==="ok"&&com.trends&&com.trends.length){
     out+=`<div class="card"><h2>${t("radarTitle")}</h2>
       <p class="muted tiny" style="margin-bottom:8px">${t("radarSub")}</p>
-      ${com.campaigns.map(c=>`<div class="row"><span class="sig ${esc(c.severity)}"></span>
-        <div class="g"><div class="t">${esc(c.title)}</div><div class="s">${esc(c.area)}</div></div>
-        <span class="trend">${esc(c.trend)}</span></div>`).join("")}</div>`;}
+      ${com.trends.map(x=>`<div class="row"><span class="sig ${x.axis==="tactic"?"caution":"danger"}"></span>
+        <div class="g"><div class="t">${esc(x.label)}</div>
+          <div class="s">${esc(axisLbl(x.axis))} · ${esc(ageLbl(x.as_of))}</div></div>
+        <span class="trend">×${esc(x.count)}</span></div>`).join("")}</div>`;
+  }else{
+    out+=`<div class="card"><h2>${t("radarTitle")}</h2>
+      <p class="muted tiny">${esc(t("notEnoughData"))}</p></div>`;}
   if(cov&&cov.campaigns&&cov.campaigns.length){
     out+=`<div class="card"><h2>${t("campTitle")}</h2><p class="muted tiny" style="margin-bottom:8px">${t("campSub")}</p>
       ${cov.campaigns.map(c=>`<div class="row"><span class="sig caution"></span><div class="g">

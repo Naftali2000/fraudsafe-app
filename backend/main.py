@@ -527,27 +527,37 @@ def feed_bundle_signature(request: Request):
     return FileResponse(path, media_type="application/octet-stream")
 
 
-# Community threat radar — anonymized, aggregated "campaigns spiking now".
-# In production this is fed by the Community Threat Intel service; here it's a
-# representative, locale-aware feed for the demo.
+# Community threat radar (LEARN-04/05) - an HONEST, k-anonymous aggregate of the
+# scam FAMILIES and social-engineering TACTICS the most DISTINCT devices reported
+# lately (D-07, both axes). The old fabricated demo feed of made-up spiking
+# percentages is gone: below the k=5 surfacing threshold this returns an honest
+# not-enough-data status, the same honest-unknown idiom as /api/metrics
+# `available:false` - never an invented number.
+#
+# Fresh recency bound - deliberately NOT a Phase-5 feed_* calibration key (those
+# tune the signed detection feed, a different plane): 30 days keeps a long-dead
+# campaign from surfacing, aligned with the coarse month-scale `as_of` the
+# aggregate publishes.
+COMMUNITY_WINDOW_DAYS = 30
+
+
 @app.get("/api/community")
-def community(lang: str = "en"):
-    feed_en = [
-        {"title": "Fake parcel 'customs fee' texts", "trend": "+38% today", "area": "nationwide", "severity": "danger"},
-        {"title": "Bank 'unusual login' voice calls", "trend": "+21% this week", "area": "your area", "severity": "danger"},
-        {"title": "Crypto 'investment advisor' DMs", "trend": "+12% this week", "area": "nationwide", "severity": "caution"},
-        {"title": "AI voice 'grandchild in trouble' calls", "trend": "rising", "area": "seniors targeted", "severity": "danger"},
-        {"title": "Fake toll-road payment links", "trend": "+9% today", "area": "your area", "severity": "caution"},
-    ]
-    feed_he = [
-        {"title": "הודעות 'דמי מכס' מזויפות על חבילה", "trend": "+38% היום", "area": "ארצי", "severity": "danger"},
-        {"title": "שיחות 'כניסה חריגה' מהבנק", "trend": "+21% השבוע", "area": "באזורך", "severity": "danger"},
-        {"title": "הודעות 'יועץ השקעות' בקריפטו", "trend": "+12% השבוע", "area": "ארצי", "severity": "caution"},
-        {"title": "שיחות AI 'הנכד בצרה'", "trend": "במגמת עלייה", "area": "קשישים ממוקדים", "severity": "danger"},
-        {"title": "קישורי תשלום כביש אגרה מזויפים", "trend": "+9% היום", "area": "באזורך", "severity": "caution"},
-    ]
-    # "demo": clients should label this feed as illustrative example data.
-    return {"campaigns": feed_he if lang == "he" else feed_en, "demo": True}
+def community(request: Request):
+    """Public, aggregate-only community trend feed - UNAUTHENTICATED and rate-limited
+    per IP exactly like /api/coverage. Reads the salted, k>=5 distinct-device ledger
+    (adaptive.community_trends, family AND tactic axes, D-07) and is HONEST-OR-NOTHING:
+    an empty aggregate returns an honest not-enough-data status, never a fabricated number
+    (D-08, the CLAUDE.md honesty constraint). Served items carry only public SSOT
+    ids + labels, distinct-device counts, and coarse ages - no message-derived text
+    (D-10, canary-tested in tests/test_community_kanon.py)."""
+    ip = request.client.host if request.client else "anon"
+    if not security.LIMITER.allow("community:" + ip):
+        raise HTTPException(status_code=429, detail="Too many requests — slow down.")
+    from .detection.adaptive import MODEL as ADAPTIVE
+    trends = ADAPTIVE.community_trends(k=5, window_days=COMMUNITY_WINDOW_DAYS)
+    if not trends:
+        return {"trends": [], "status": "not_enough_data"}
+    return {"trends": trends, "status": "ok"}
 
 
 # ---- Mobile web app (served at /) -----------------------------------------
