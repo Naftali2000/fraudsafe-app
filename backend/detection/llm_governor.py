@@ -8,10 +8,14 @@ WHY THIS EXISTS
     governed_adjudicate(text, channel, engine_result, lang, device_id), called from the orchestrator
     escalation branch (Plan 05). Its flow (06-RESEARCH Patterns 2-5):
 
+      0. IDENTITY (CR-02/D-08): a device_id of None is INERT — it returns {"used": False} BEFORE any
+         Redis access (not even the free cache), so a caller with no billing identity truly stays on
+         the offline engine (Pitfall 6: the eval harness + background review-suggestion calls).
       1. CACHE (D-04, free): a global, secret-salted, model+prompt-versioned key; a HIT serves ANY
-         device with no budget/cost. A Redis GET error is treated as a miss (cache unavailable).
-      2. BUDGET (D-01/D-02): on a miss, a UTC-date-keyed per-device INCR counter gates the call.
-         Redis None / a Redis error / a missing device_id / over cap all FAIL CLOSED -> offline.
+         REAL device with no budget/cost. A Redis GET error is treated as a miss (cache unavailable).
+      2. BUDGET (D-01/D-02): on a miss, a UTC-date-keyed per-device counter is RESERVED atomically via
+         a single INCR *before* the call (so racers can't overshoot the cap, CR-01) and refunded on a
+         non-used call. Redis None / a Redis error / over cap all FAIL CLOSED -> offline.
       3. CALL (D-05): under budget, llm_intent.adjudicate runs; its _raw_call is breaker-wrapped via
          _call_breakered (Task 3), so an open circuit or a ~3s timeout falls to offline.
       4. RECORD (only on a real used=true call): SETEX the 24h cache + INCR the budget. A failure is
@@ -20,9 +24,10 @@ WHY THIS EXISTS
          a structured per-call log line that carries NO raw message text (Task 3).
 
 SECURITY / NEVER-BLOCK (D-08)
-    The whole body is TOTAL: EVERY non-used exit (Redis None, GET error, over budget, device_id None,
-    breaker OpenedState, APITimeoutError) returns the {"used": False} adjudicate contract so the
-    orchestrator falls to the offline rules/ML engine. The governor never raises into the caller.
+    The whole body is TOTAL: EVERY non-used exit (device_id None — checked FIRST, before the cache —
+    Redis None, GET error, over budget, breaker OpenedState, APITimeoutError) returns the
+    {"used": False} adjudicate contract so the orchestrator falls to the offline rules/ML engine. The
+    governor never raises into the caller.
 
     Two load-bearing integration subtleties (06-RESEARCH Pitfall 3): the breaker wraps the RAISING
     llm_intent._raw_call, NOT adjudicate (which swallows exceptions to {"used": False}, so a breaker
@@ -190,12 +195,19 @@ def governed_adjudicate(text, channel, engine_result, lang: str = "en", device_i
     {"used": False}. TOTAL / never-block (D-08): every non-used exit returns {"used": False} so the
     orchestrator falls to the offline engine; the body never raises into the caller.
     """
+    # (0) NO BILLING IDENTITY -> INERT (CR-02/D-08, Pitfall 6): a device_id of None must NEVER touch the
+    #     LLM tier — not the budget, not the API, and NOT EVEN the free global cache. This runs BEFORE the
+    #     cache lookup so a None caller (the eval harness + the background /api/report,/feedback,/contribute
+    #     review-suggestion calls) can't be served a previously-cached cloud verdict (used=True) that would
+    #     read as decision_locus="cloud_escalated"; it stays honestly on the offline engine.
+    if device_id is None:
+        return {"used": False}
     model = llm_intent._pick_model(engine_result)         # cheap, deterministic, no network
     r = _redis()
     key = _cache_key(text, model)
 
-    # (1) CACHE (D-04, FREE): a hit serves ANY device with no budget and no cost. A Redis GET error is
-    #     treated as a miss (cache unavailable) — never a block.
+    # (1) CACHE (D-04, FREE): a hit serves ANY REAL device with no budget and no cost. A Redis GET error
+    #     is treated as a miss (cache unavailable) — never a block.
     if r is not None:
         try:
             raw = r.get(key)
@@ -212,9 +224,9 @@ def governed_adjudicate(text, channel, engine_result, lang: str = "en", device_i
     #     requests for one device can ever pass (CR-01). The old GET-check-then-INCR-in-_record left a
     #     ~3s window in which N racers all read the same pre-increment counter, all passed the check, and
     #     all made a real billed call — an atomic INCR only prevents lost updates, not the raced check.
-    #     A single incr both takes and checks the slot; fail CLOSED on no store / no billing identity /
-    #     any Redis error.
-    if r is None or device_id is None:
+    #     A single incr both takes and checks the slot; fail CLOSED on no store / any Redis error (a
+    #     None device_id already returned inert at step (0) above).
+    if r is None:
         return {"used": False}                            # fail closed -> offline (cost-safe, never block)
     bkey = _budget_key(device_id)
     try:

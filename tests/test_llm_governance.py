@@ -181,6 +181,34 @@ def test_cache_hit_is_free():
         restore()
 
 
+def test_device_id_none_is_inert():
+    """CR-02/D-08 (Pitfall 6): a None billing identity NEVER touches the LLM tier — not the budget,
+    not the API, and NOT EVEN the free global cache. Even when the SAME text was already cached by a
+    real device, a device_id=None caller (the eval harness + the background /api/report,/feedback,
+    /contribute review-suggestion calls) gets {"used": False} and stays on the offline engine — it is
+    never served a cached used=True cloud verdict. Locks the invariant the module docstring claims."""
+    fake, restore = _reset()
+    calls = {"n": 0}
+
+    def raw(client, model, prompt):
+        calls["n"] += 1
+        return (_ADJ_JSON, 1000, 500)
+
+    li._raw_call = raw
+    text = "Verify your account now or it will be locked"
+    try:
+        a = gov.governed_adjudicate(text, "text", _ENGINE, "en", "dev-1")   # a real device populates the cache
+        assert a.get("used") is True and calls["n"] == 1, "the real device must make the one real call"
+        b = gov.governed_adjudicate(text, "text", _ENGINE, "en", None)      # same text, NO identity
+        assert b == {"used": False}, f"device_id=None must be inert (offline), never a cache hit, got {b!r}"
+        c = gov.governed_adjudicate(text, "text", _ENGINE, "en")            # defaulted device_id is also None
+        assert c == {"used": False}, f"a defaulted None device_id must be inert, got {c!r}"
+        assert calls["n"] == 1, "no None-identity call may ever invoke the API"
+        assert "cache" not in b and "cache" not in c, "a None caller must not even be told about the cache"
+    finally:
+        restore()
+
+
 def test_prompt_version_invalidates():
     """D-06: PROMPT_VERSION = sha256(SYSTEM)[:12]; editing SYSTEM must change the cache key so a
     previously-cached text now MISSES and a fresh _raw_call runs (a prompt change never serves stale)."""
