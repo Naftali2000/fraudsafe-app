@@ -195,6 +195,40 @@ def test_adjudicate_degrades_without_breaker():
             delattr(pkg, "llm_governor")
 
 
+def test_adjudicate_no_duplicate_call_on_hook_error():
+    """(6) WR-01: an error raised INSIDE a PRESENT breaker hook (_call_breakered) must propagate to
+    adjudicate's outer handler and degrade to {"used": False} — it must NOT be misattributed to 'hook
+    absent' and retried with a SECOND, un-breakered, un-budgeted, billed _raw_call. The old broad
+    `except (ImportError, AttributeError)` wrapped the invocation, so an AttributeError bubbling out of
+    a present hook silently issued a duplicate paid call and bypassed the circuit breaker."""
+    from backend.detection import llm_governor as gov
+
+    orig_client, orig_raw = li._client, li._raw_call
+    orig_breakered = gov._call_breakered
+    calls = {"raw": 0, "hook": 0}
+
+    def boom_hook(client, model, prompt):
+        calls["hook"] += 1
+        raise AttributeError("simulated error surfacing from deep inside _raw_call")
+
+    def count_raw(client, model, prompt):
+        calls["raw"] += 1
+        return (_JSON, 10, 5)
+
+    try:
+        li._client = lambda: object()
+        li._raw_call = count_raw
+        gov._call_breakered = boom_hook               # a PRESENT hook that raises AttributeError
+        adj = li.adjudicate("a plausibly scammy message", "text", _ENGINE)
+        assert adj == {"used": False}, f"an error inside a present hook must degrade to offline, got {adj!r}"
+        assert calls["hook"] == 1, f"the present hook must be invoked exactly once, got {calls['hook']}"
+        assert calls["raw"] == 0, \
+            f"there must be NO fallback _raw_call after a present hook raised (no duplicate billed call), got {calls['raw']}"
+    finally:
+        li._client, li._raw_call = orig_client, orig_raw
+        gov._call_breakered = orig_breakered
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     failed = 0

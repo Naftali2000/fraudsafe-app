@@ -165,13 +165,19 @@ def adjudicate(text: str, channel: str, engine_result: dict, lang: str = "en") -
     try:
         # Prefer the swappable circuit-breaker hook (Plan 06-04's llm_governor._call_breakered)
         # so the breaker engages automatically once it exists; degrade to a direct _raw_call
-        # when the governor module or the hook is absent. Call-time import ONLY — a module-level
+        # when the governor module or the hook is ABSENT. Call-time import ONLY — a module-level
         # `import llm_governor` would be circular (llm_governor imports llm_intent).
+        # Narrow the guard to the import/attribute-LOOKUP only, NOT the invocation (WR-01): an
+        # ImportError/AttributeError raised INSIDE a present _call_breakered (e.g. the breaker's
+        # translated open-circuit RuntimeError, or an AttributeError bubbling up from _raw_call)
+        # must propagate to the outer `except Exception` below and degrade to {"used": False} — it
+        # must NOT be misread as 'hook absent' and retried with a SECOND, un-breakered, billed call.
         try:
             from . import llm_governor
-            raw = llm_governor._call_breakered(client, model, prompt)
+            call = llm_governor._call_breakered
         except (ImportError, AttributeError):
-            raw = _raw_call(client, model, prompt)
+            call = _raw_call
+        raw = call(client, model, prompt)
         # Tolerate both the hardened (text, in_tok, out_tok) tuple and a legacy bare-string
         # return (the sanctioned _raw_call mock in test_prompt_injection_wrapping returns a
         # string); a bare string carries no usage -> honest-unknown (None) token counts.
