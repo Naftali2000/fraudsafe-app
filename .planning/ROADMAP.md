@@ -196,7 +196,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. The fabricated `/api/community` demo feed is deleted and replaced with real aggregates, each labeled with data freshness (or "not enough data yet" — never a fabricated number)
   5. Community aggregation uses only server-secret-salted indicator hashes, never raw message text (enforced by a test), and a trend surfaces only after ≥k distinct reporters
 
-**Plans**: TBD
+**Plans**: 3 plans
+
+  - [ ] 07-01-PLAN.md — k=5 distinct-device corroboration (all indicator types gated) + salt-basis reconcile + s: template hash [LEARN-03, LEARN-05]
+  - [ ] 07-02-PLAN.md — Eval-gated versioned promote/rollback CLI (extends review_queue.py; refuses on FPR regression) [LEARN-02]
+  - [ ] 07-03-PLAN.md — Honest k-anonymous /api/community (salted family trends + freshness, or "not enough data yet") [LEARN-04, LEARN-05]
 
 ### Phase 8: Postgres Backend & Multi-User Isolation
 
@@ -255,7 +259,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 4. Compact ML Signal | 6/6 | Complete   | 2026-07-22 |
 | 5. URL Threat Intelligence | 7/7 | Complete   | 2026-07-22 |
 | 6. LLM Tier Hardening | 6/6 | Complete   | 2026-07-23 |
-| 7. Learning Loop & Community Feed | 0/TBD | Not started | - |
+| 7. Learning Loop & Community Feed | 0/3 | Not started | - |
 | 8. Postgres Backend & Multi-User Isolation | 0/TBD | Not started | - |
 | 9. Stateless API Tier & Ops | 0/TBD | Not started | - |
 | 10. Offline-First Distribution & Accessibility | 0/TBD | Not started | - |
