@@ -22,6 +22,7 @@ Everything persists to a small JSON file, so learning survives restarts.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -32,6 +33,7 @@ from pathlib import Path
 
 from ..schema import Signal
 from .. import security
+from . import normalize
 
 _DATA_DIR = Path(os.environ.get("FRAUDSAFE_DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
 _MODEL_FILE = _DATA_DIR / "adaptive_model.json"
@@ -82,6 +84,19 @@ def _indicators(text: str) -> list[str]:
         digits = re.sub(r"\D", "", p)
         if len(digits) >= 8:
             inds.add("p:" + digits[-10:])
+    # s: template/structure hash (D-09 4th indicator type) — a campaign-stable
+    # skeleton so a scammer swapping the specific URL / wallet / handle / number
+    # still lands on ONE fingerprint, WITHOUT storing the message. Built from the
+    # anti-evasion normalizer (for_matching), then every variable span is collapsed
+    # to a fixed placeholder char:  "§" = a url/crypto/handle/phone span,
+    # "#" = any remaining run of digits (amounts, reference numbers).
+    skel = normalize.for_matching(text or "").lower()
+    for rx in (_URL_RE, _CRYPTO_RE, _HANDLE_RE, _PHONE_RE):
+        skel = rx.sub("§", skel)
+    skel = re.sub(r"\d+", "#", skel)
+    skel = re.sub(r"\s+", " ", skel).strip()
+    if skel:
+        inds.add("s:" + hashlib.sha256(skel.encode()).hexdigest()[:16])
     return list(inds)
 
 

@@ -36,7 +36,6 @@ git-committed corpus boundary.
 from __future__ import annotations
 
 import hashlib
-import os
 import re
 import time
 
@@ -126,8 +125,17 @@ def scrub_recipient_pii(content: str) -> str:
 def _salt() -> bytes:
     """k-anon salt for Phase 7 aggregates, derived from the SAME server secret
     that keys the Fernet-at-rest cipher (security._get_fernet). The distinct
-    'kanon:' prefix keeps this salt separate from the encryption key itself."""
-    return hashlib.sha256(("kanon:" + os.environ.get("FRAUDSAFE_SECRET", "")).encode()).digest()
+    'kanon:' prefix keeps this salt separate from the encryption key itself.
+
+    Basis reconciled to security.secret_salt() (D-10): its env->key-file->generate
+    fallback means a key-file-only box (no FRAUDSAFE_SECRET env var) is still
+    salted, closing the "empty env var silently degrades to unsalted" gap a bare
+    os.environ.get() left open. State caveat: on Render (FRAUDSAFE_SECRET set) the
+    two bases are IDENTICAL — a no-op; on a key-file-only box, pre-existing
+    review_queue.json salted values become incomparable to values written after
+    this change — harmless pre-k=5 in early beta (no trend has reached 5 distinct
+    reporters yet), a conscious, documented trade."""
+    return hashlib.sha256(("kanon:" + security.secret_salt()).encode()).digest()
 
 
 def salted(indicator: str) -> str:
