@@ -102,11 +102,42 @@ class ImageRequest(BaseModel):
 
 
 # ---- identity ---------------------------------------------------------------
+@app.get("/api/register-challenge")
+def register_challenge(request: Request):
+    """Mint a stateless, HMAC-signed proof-of-work challenge for /api/register
+    (M-02, Sybil hardening). Rate-limited per IP by REGISTER_CHALLENGE_LIMITER (same
+    class/config as the register limiter) so the signing endpoint can't be farmed.
+    Returns {} — no challenge — when the check is disabled or no server secret is
+    configured; the client then registers WITHOUT a proof and the server fail-opens,
+    so onboarding never dead-ends against an un-secret'd or older deployment."""
+    ip = request.client.host if request.client else "anon"
+    if not security.REGISTER_CHALLENGE_LIMITER.allow(ip):
+        raise HTTPException(status_code=429, detail="Too many registrations.")
+    return security.make_register_challenge() or {}
+
+
 @app.post("/api/register")
 def register(req: RegisterRequest, request: Request):
     ip = request.client.host if request.client else "anon"
     if not security.REGISTER_LIMITER.allow(ip):
         raise HTTPException(status_code=429, detail="Too many registrations.")
+    # M-02 Sybil hardening: verify the proof-of-work BEFORE issuing a token, so mass
+    # self-service registration (which the k=5 corroboration gate and the community
+    # feed both assume away) must pay a real per-device compute cost. Fail-open is
+    # INFRA-ONLY — a missing server secret logs a loud warning and skips the check
+    # rather than refusing to onboard (availability first for a guardian app).
+    status, reason = security.check_register_proof(req.challenge, req.sig, req.pow)
+    if status == "skip" and reason == "no-secret":
+        _log.warning("register PoW skipped — no server secret configured (fail-open); "
+                     "set FRAUDSAFE_SECRET to enable registration Sybil hardening")
+    elif status == "reject":
+        # A missing proof from an enabled+secret'd server means an out-of-date client:
+        # the shipped app.html always solves the challenge, and the cache-version bump
+        # forces installed PWAs to update. Forged/stale/weak/replayed all 400 too.
+        detail = ("Registration proof required — please update the app."
+                  if reason == "missing"
+                  else "Registration proof invalid — please try again.")
+        raise HTTPException(status_code=400, detail=detail)
     return store.register_device(req.name)
 
 

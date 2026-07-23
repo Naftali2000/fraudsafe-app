@@ -196,6 +196,16 @@ class AlertFeedbackRequest(BaseModel):
 
 class RegisterRequest(BaseModel):
     name: str = Field("My device", max_length=40)
+    # Optional Sybil-hardening proof-of-work (M-02). The updated app.html ALWAYS
+    # sends these after solving a signed /api/register-challenge; an older or offline
+    # client omits them and the server fail-opens (no secret configured) or returns a
+    # clear 400 asking it to update. Each is length-bounded to its known format: the
+    # challenge is "<bucket>.<16-hex>", sig a 64-char hex sha256-HMAC, pow a short
+    # decimal counter. They are structurally validated by the HMAC/PoW check, not
+    # rendered, so a length cap is the only sanitization needed here.
+    challenge: Optional[str] = Field(None, max_length=64)
+    sig: Optional[str] = Field(None, max_length=64)
+    pow: Optional[str] = Field(None, max_length=32)
 
 
 class RenameRequest(BaseModel):

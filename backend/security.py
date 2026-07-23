@@ -216,6 +216,162 @@ CAPTURE_LIMITER = RateLimiter(limit=6, window=60)
 # (u:/w:/h:/p:) fast-path indicators — to stop targeted single-indicator promotion
 # from a device's own content — is a learning-design change tracked for Phase 7.
 INGEST_LIMITER = RateLimiter(limit=12, window=300)
+# Minting a signed PoW challenge (GET /api/register-challenge) is gated by its OWN
+# limiter of the SAME class + config as REGISTER_LIMITER, keyed per IP — a separate
+# instance ON PURPOSE. Sharing REGISTER_LIMITER's instance would spend the same
+# 5-per-10-min budget across BOTH the challenge GET and the register POST, silently
+# halving a household's real new-device throughput to ~2. Kept separate, the binding
+# Sybil ceiling stays exactly today's 5 registrations/IP/window at the POST gate; the
+# challenge cap only stops the HMAC endpoint being used as a free signing/DoS oracle.
+REGISTER_CHALLENGE_LIMITER = RateLimiter(limit=5, window=600)
+
+
+# ---- registration proof-of-work (Sybil hardening, M-02) --------------------
+# The k=5 distinct-device corroboration gate (adaptive.CORROBORATION_K) and the
+# community feed both ASSUME device registration is expensive. It isn't:
+# /api/register is free, unauthenticated and self-service, so a scripted attacker
+# can mint the ~5 "distinct devices" needed to fabricate a trending scam family or
+# move an adaptive weight. This adds a privacy-preserving, STATELESS friction: the
+# server hands out an HMAC-signed challenge and the client must return a hash
+# proof-of-work over it BEFORE a token is issued. No CAPTCHA, no third party, no
+# account — just a per-device compute cost the honest one-time onboarding pays once
+# (sub-second) and a mass-registration bot must pay for EVERY fabricated device.
+#
+# The challenge is unforgeable (HMAC over secret_salt() — the same server secret
+# that salts the k-anon ledger), short-lived (10-min buckets, accepted for ~20 min),
+# and each accepted solution is single-use (bounded replay cache below). EXISTING
+# device tokens are UNAFFECTED — this gates only NEW registrations.
+REGISTER_POW_BUCKET_SECONDS = 600            # a challenge bucket is 10 minutes wide
+# A hard ceiling on the difficulty so a mis-set FRAUDSAFE_REGISTER_POW_BITS (a typo
+# like 200) can never wedge onboarding with an un-solvable challenge. 24 bits is
+# already many seconds of pure-JS hashing on a phone — well past any sane setting.
+REGISTER_POW_MAX_BITS = 24
+
+
+def register_pow_enabled() -> bool:
+    """Whether the registration PoW check is active. Read at call time so it can be
+    toggled without a restart. Default ENABLED ("1"); "0"/"false"/"no"/"off" disable
+    the whole check (challenge minting AND verification), a clean kill-switch."""
+    return os.environ.get("FRAUDSAFE_REGISTER_POW", "1").strip().lower() not in (
+        "0", "false", "no", "off")
+
+
+def register_pow_bits() -> int:
+    """Current PoW difficulty in required leading ZERO BITS. Read at call time (an
+    operator can tune FRAUDSAFE_REGISTER_POW_BITS live). CONSERVATIVE default 16 —
+    2**16 hashes is sub-second on any device yet a real per-registration cost — and
+    clamped to [0, REGISTER_POW_MAX_BITS] so a typo can neither disable via a
+    negative nor freeze clients via an enormous value."""
+    try:
+        bits = int(os.environ.get("FRAUDSAFE_REGISTER_POW_BITS", "16"))
+    except ValueError:
+        bits = 16
+    return max(0, min(bits, REGISTER_POW_MAX_BITS))
+
+
+def _leading_zero_bits(digest: bytes) -> int:
+    """Count leading zero BITS of a big-endian digest (the PoW difficulty metric)."""
+    n = 0
+    for byte in digest:
+        if byte == 0:
+            n += 8
+            continue
+        n += 8 - byte.bit_length()          # zeros above the top set bit of this byte
+        break
+    return n
+
+
+class _RegisterSolutionCache:
+    """Bounded, TTL'd set of already-accepted (challenge, pow) solutions so a
+    captured challenge+solution can't be replayed to mint a second device. Same
+    in-memory, single-process, bounded-dict idiom as RateLimiter — demo scale. The
+    TTL covers the full challenge-acceptance window (2 buckets + margin) so an entry
+    always outlives the challenge that could reference it; the size cap keeps memory
+    bounded by dropping the oldest half, mirroring RateLimiter's trim."""
+
+    def __init__(self, ttl: float = REGISTER_POW_BUCKET_SECONDS * 2 + 120,
+                 cap: int = 4096) -> None:
+        self.ttl, self.cap = ttl, cap
+        self._seen: dict[str, float] = {}
+        self._lock = threading.Lock()
+
+    def check_and_add(self, key: str) -> bool:
+        """True if `key` is FRESH (records it and returns True); False if it was
+        already accepted within the TTL (a replay)."""
+        now = time.time()
+        with self._lock:
+            if self._seen.get(key, 0.0) > now - self.ttl:
+                return False                            # still-live entry → replay
+            self._seen[key] = now
+            if len(self._seen) > self.cap:              # bound memory: keep newest half
+                newest = sorted(self._seen.items(), key=lambda kv: kv[1])[-self.cap // 2:]
+                self._seen = dict(newest)
+            return True
+
+
+REGISTER_SOLUTIONS = _RegisterSolutionCache()
+
+
+def make_register_challenge() -> dict | None:
+    """Mint one stateless, HMAC-signed PoW challenge, or None when the check is
+    disabled or no server secret is available (the caller then serves nothing and
+    the register handler fail-opens). Shape: {challenge, sig, bits}."""
+    if not register_pow_enabled():
+        return None
+    salt = secret_salt()
+    if not salt:                                        # no server secret → fail-open
+        return None
+    bucket = int(time.time()) // REGISTER_POW_BUCKET_SECONDS
+    challenge = f"{bucket}.{secrets.token_hex(8)}"
+    sig = hmac.new(salt.encode(), challenge.encode(), hashlib.sha256).hexdigest()
+    return {"challenge": challenge, "sig": sig, "bits": register_pow_bits()}
+
+
+def check_register_proof(challenge: str | None, sig: str | None,
+                         pow_solution: str | None) -> tuple[str, str]:
+    """Gate a NEW registration behind the proof-of-work. Returns (status, reason):
+
+      • 'ok'     — proof present and valid → issue the token.
+      • 'skip'   — the check is disabled (reason 'disabled') or no server secret is
+                   configured (reason 'no-secret') → issue the token anyway. Fail-open
+                   is INFRA-ONLY: a guardian app must never refuse to onboard because
+                   the operator hasn't set a secret. The caller logs the 'no-secret'
+                   case so a mis-configuration is loud, not silent.
+      • 'reject' — a proof is required but MISSING/forged/stale/too-weak/replayed →
+                   the caller returns 400. Reasons: 'missing', 'bad-sig',
+                   'bad-challenge', 'stale', 'weak', 'replay'.
+
+    Verifies, in order: presence → constant-time HMAC over the exact challenge bytes
+    → freshness (bucket within the last two 10-min windows) → the leading-zero-bits
+    proof → single-use (replay cache). Only a server-signed challenge ever reaches
+    the freshness/PoW steps, so those never run on attacker-chosen bytes."""
+    if not register_pow_enabled():
+        return ("skip", "disabled")
+    salt = secret_salt()
+    if not salt:
+        return ("skip", "no-secret")
+    if not challenge or not sig or not pow_solution:
+        return ("reject", "missing")
+    expected = hmac.new(salt.encode(), challenge.encode(), hashlib.sha256).hexdigest()
+    # Compare BYTES (not str): hmac.compare_digest raises TypeError on a non-ASCII
+    # str, so a crafted non-ASCII sig would otherwise 500 instead of a clean reject
+    # (the CR-04 idiom from /api/metrics). Constant-time either way.
+    if not hmac.compare_digest(sig.encode("utf-8"), expected.encode("utf-8")):
+        return ("reject", "bad-sig")
+    try:
+        bucket = int(challenge.split(".", 1)[0])
+    except (ValueError, IndexError):
+        return ("reject", "bad-challenge")
+    now_bucket = int(time.time()) // REGISTER_POW_BUCKET_SECONDS
+    if bucket > now_bucket or bucket < now_bucket - 1:  # future, or older than ~20 min
+        return ("reject", "stale")
+    digest = hashlib.sha256(f"{challenge}.{pow_solution}".encode()).digest()
+    if _leading_zero_bits(digest) < register_pow_bits():
+        return ("reject", "weak")
+    if not REGISTER_SOLUTIONS.check_and_add(f"{challenge}.{pow_solution}"):
+        return ("reject", "replay")
+    return ("ok", "")
+
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
