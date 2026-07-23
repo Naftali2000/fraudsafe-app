@@ -181,11 +181,14 @@ def adjudicate(text: str, channel: str, engine_result: dict, lang: str = "en") -
         # Tolerate both the hardened (text, in_tok, out_tok) tuple and a legacy bare-string
         # return (the sanctioned _raw_call mock in test_prompt_injection_wrapping returns a
         # string); a bare string carries no usage -> honest-unknown (None) token counts.
+        # Use a DISTINCT name (raw_text), not the `text` parameter (IN-01): reusing `text` would
+        # overwrite the original message being classified, so any later code that read it would
+        # silently operate on the model's response instead.
         if isinstance(raw, tuple):
-            text, in_tok, out_tok = raw
+            raw_text, in_tok, out_tok = raw
         else:
-            text, in_tok, out_tok = raw, None, None
-        data = _parse(text)
+            raw_text, in_tok, out_tok = raw, None, None
+        data = _parse(raw_text)
     except Exception:
         return {"used": False}
     if not data:
