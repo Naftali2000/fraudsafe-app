@@ -296,12 +296,19 @@ def _run_eval_harness() -> int:
     return subprocess.run(_eval_harness_cmd(), cwd=str(_ROOT)).returncode
 
 
-def _snapshot_ssot() -> dict[Path, bytes]:
-    """Byte snapshot of indicators.yaml + every generated artifact. The revert/rollback
-    primitive: a refused promotion restores this verbatim so the SSOT stays clean."""
+def _snapshot_ssot(extra_paths: tuple[Path, ...] = ()) -> dict[Path, bytes]:
+    """Byte snapshot of indicators.yaml + every generated artifact (+ any `extra_paths`).
+    The revert/rollback primitive: a refused promotion — or a rollback whose recompile
+    fails after a multi-file git checkout — restores this verbatim so the SSOT stays clean.
+
+    `extra_paths` lets rollback() widen the snapshot to EVERY tracked detection-data/*.yaml
+    it reverts (calibration / normalize / tactics / taxonomy, not just indicators.yaml), so a
+    post-checkout recompile failure can never leave a half-reverted, mixed-version SSOT with
+    indicators.yaml at its prior bytes while the other four sit at the checked-out ref (H-01)."""
     snap: dict[Path, bytes] = {}
-    if INDICATORS_YAML.exists():
-        snap[INDICATORS_YAML] = INDICATORS_YAML.read_bytes()
+    for p in (INDICATORS_YAML, *extra_paths):
+        if p.exists():
+            snap[p] = p.read_bytes()
     for d in _SSOT_GENERATED_DIRS:
         if not d.is_dir():
             continue
@@ -527,7 +534,9 @@ def rollback(to: str = "HEAD") -> str:
     if not yamls:
         raise RuntimeError("no tracked detection-data/*.yaml to roll back")
 
-    snapshot = _snapshot_ssot()
+    # Snapshot EVERY yaml the checkout below reverts (not just indicators.yaml), so the
+    # failure guard restores the FULL SSOT if the post-checkout recompile fails (H-01).
+    snapshot = _snapshot_ssot(extra_paths=tuple(_ROOT / y for y in yamls))
     done = False
     try:
         checkout = subprocess.run(["git", "checkout", to, "--", *yamls],

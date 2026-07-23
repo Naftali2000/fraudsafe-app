@@ -192,6 +192,47 @@ def check_rollback_restores_prior(fails: list[str]) -> None:
         fails.append("rollback returned a stamp that disagrees with the restored artifact")
 
 
+def check_rollback_restores_all_yaml(fails: list[str]) -> None:
+    # H-01: rollback snapshots EVERY tracked detection-data/*.yaml, so a recompile
+    # failure AFTER the multi-file `git checkout` restores ALL of them — not just
+    # indicators.yaml (the old snapshot only covered indicators.yaml, leaving the
+    # other four checked-out to `to` = a half-reverted, mixed-version SSOT).
+    from tools import compile_detection
+    yamls = [_ROOT / y for y in rq._tracked_detection_yaml()]
+    if len(yamls) < 2:
+        fails.append("expected multiple tracked detection-data/*.yaml files to exercise H-01")
+        return
+    original = {p: p.read_bytes() for p in yamls}
+    try:
+        # Dirty every tracked yaml with a UNIQUE sentinel (so a per-file restore is
+        # detectable), then force the recompile to fail so rollback hits its restore
+        # path AFTER `git checkout` has already reverted the working tree.
+        dirty = {}
+        for i, p in enumerate(yamls):
+            b = original[p] + ("\n# H-01 sentinel %d\n" % i).encode()
+            p.write_bytes(b)
+            dirty[p] = b
+        orig_main = compile_detection.main
+        compile_detection.main = lambda *a, **k: 1        # inject a post-checkout recompile failure
+        raised = False
+        try:
+            rq.rollback(to="HEAD")
+        except RuntimeError:
+            raised = True
+        finally:
+            compile_detection.main = orig_main
+        if not raised:
+            fails.append("rollback did not raise when the post-checkout recompile failed")
+        for p in yamls:
+            if p.read_bytes() != dirty[p]:
+                fails.append("rollback left %s NOT byte-restored after a failed recompile — "
+                             "a half-reverted SSOT (H-01)" % p.name)
+    finally:
+        for p, b in original.items():                     # always return the real SSOT to committed bytes
+            if p.read_bytes() != b:
+                p.write_bytes(b)
+
+
 def check_default_runner_is_real(fails: list[str]) -> None:
     # REALITY: the un-injected eval runner shells out to tests/eval_harness.py via
     # sys.executable — the gate is a real subprocess, not a stub.
@@ -216,6 +257,7 @@ CHECKS = [
     ("promote REFUSES + reverts on an eval regression (D-01)", check_promote_refuses_on_regression),
     ("promote commits + rolls the version on a pass (D-01)", check_promote_commits_on_pass),
     ("rollback restores the prior committed version (D-02)", check_rollback_restores_prior),
+    ("rollback restores ALL detection-data/*.yaml on recompile failure (H-01)", check_rollback_restores_all_yaml),
     ("default eval runner really targets eval_harness.py (real gate)", check_default_runner_is_real),
     ("tests/eval_harness.py stays byte-identical (sacred)", check_harness_byte_identical),
 ]
@@ -262,6 +304,13 @@ def test_rollback_restores_prior():
     f: list[str] = []
     with _ssot_guard():
         check_rollback_restores_prior(f)
+    assert f == []
+
+
+def test_rollback_restores_all_yaml():
+    f: list[str] = []
+    with _ssot_guard():
+        check_rollback_restores_all_yaml(f)
     assert f == []
 
 
