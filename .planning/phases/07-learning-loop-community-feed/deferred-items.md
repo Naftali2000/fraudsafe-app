@@ -64,3 +64,11 @@ for a review-fix pass. It shares the Sybil threat-model surface with 07-REVIEW.m
 dampening branch, or at minimum cap cumulative decay per (device, indicator) so one device can't
 single-handedly zero out a weight it took 5 devices to build. Pair with the MEDIUM-02 Sybil-cost
 hardening.
+
+**Update (2026-07-23 — Sybil-hardening pass):** the paired MEDIUM-02 is now **CLOSED** — device
+registration carries a proof-of-work (`378f7f1` · `4a3e7db` · `54f6d37`; see 07-REVIEW.md
+MEDIUM-02), so minting the devices needed to run this dampening abuse at scale is no longer free.
+D7-DEFER-2 (LOW-01) itself **remains OPEN**: the dampening branch is still ungated, and a single
+device within `INGEST_LIMITER` can still erode one already-learned weight. The proof-of-work
+raises the per-device cost but does not add the distinct-device gate this item asks for — that
+stays a future learning-design change.

@@ -28,21 +28,23 @@ status: issues-found
 **Reviewed:** 2026-07-23T12:33:53Z
 **Depth:** deep (cross-file trace: main.py → adaptive.py → schema.py → store.py → security.py; review_queue.py CLI traced end to end including its git/subprocess seams)
 **Files Reviewed:** 10 (`detection-data/` had no changes in this diff — confirmed via `git diff --stat`, nothing to review there)
-**Status:** issues-found → **resolved (review-fix pass, 2026-07-23)**, except MEDIUM-02 (deferred)
+**Status:** issues-found → **resolved** — the review-fix pass (2026-07-23) closed 8/9; the dedicated Sybil-hardening pass (2026-07-23) then closed the last one, MEDIUM-02
 
 ---
 
 ## Resolution — review-fix pass (2026-07-23)
 
-All HIGH / MEDIUM / LOW findings **except MEDIUM-02** were fixed with tests in this pass, on
-the `master` working tree, each committed atomically. MEDIUM-02 is intentionally **LEFT OPEN**.
+All HIGH / MEDIUM / LOW findings were fixed with tests, each committed atomically on the
+`master` working tree. MEDIUM-02 was intentionally deferred out of the review-fix pass (it is a
+threat-model change, not a review-fix) and then closed in a **dedicated Sybil-hardening pass
+(2026-07-23)** — a registration proof-of-work; see its row and the annotation under MEDIUM-02.
 
 | Finding | Outcome | Commit |
 |---|---|---|
 | **HIGH-01** | FIXED (+ regression test) | `50ee21d` |
 | **HIGH-02** | FIXED (+ test) | `64d7121` |
 | **MEDIUM-01** | FIXED (+ test) | `53a87c6` |
-| **MEDIUM-02** | **DEFERRED to the Sybil-hardening pass — OPEN** | — |
+| **MEDIUM-02** | FIXED (registration proof-of-work + test) | `378f7f1` · `4a3e7db` · `54f6d37` |
 | **MEDIUM-03** | FIXED (test rewritten) | `18555d4` |
 | **MEDIUM-04** | FIXED (+ test) | `338b08d` |
 | **LOW-01** | DOCUMENTED as deferred (D7-DEFER-2) | `40c0ed3` |
@@ -192,7 +194,15 @@ self.pending = {k: v for k, v in self.pending.items() if v}
 
 ### MEDIUM-02: The k=5 corroboration gate's real strength depends on device-registration cost, which is low
 
-> **[review-fix 2026-07-23] OPEN — DEFERRED to the Sybil-hardening pass.** Not fixed here by instruction: raising registration cost (proof-of-work / device attestation / escalating per-IP cost / a required time-spread between corroborating reports) is a threat-model / learning-design change, out of scope for a review-fix pass. It is the same surface as LOW-01 (see `deferred-items.md` D7-DEFER-2) and should be addressed together in the dedicated pass.
+> **[Sybil-hardening pass 2026-07-23] FIXED — `378f7f1` (backend) · `4a3e7db` (frontend) · `54f6d37` (test).** Device registration now carries a privacy-preserving **proof-of-work** so mass self-service registration must pay a per-device compute cost, raising the price of the ~5 "distinct devices" the k=5 gate and the community feed assume away. A new `GET /api/register-challenge` mints a **stateless, HMAC-signed** challenge over `security.secret_salt()` (`<bucket>.<rand>` + `sig` + `bits`), rate-limited by its own `REGISTER_CHALLENGE_LIMITER` (same class/config as the register limiter, a **separate instance** so household register throughput stays at 5/10 min instead of being halved). `POST /api/register` verifies, before issuing a token: constant-time HMAC (forged/edited → 400), freshness (bucket within the last two 10-min windows → stale 400), the **leading-zero-bits** proof (too-weak → 400), and **single-use** replay via a bounded, TTL'd solutions cache mirroring the `LIMITER` idiom (replay → 400). Existing device tokens are untouched — this gates only NEW registrations.
+>
+> **Difficulty / policy.** `FRAUDSAFE_REGISTER_POW_BITS` defaults to a **conservative 16** (2¹⁶ hashes — sub-second on any phone, verified byte-identical JS↔hashlib) and is clamped to ≤24 so a typo can't wedge onboarding; tune it up as the threat model demands. `FRAUDSAFE_REGISTER_POW=0` is a clean kill-switch. **Fail-open is INFRA-ONLY**: if no server secret is configured (`secret_salt()` empty — the crypto-absent degraded mode) the check is skipped with a loud `logging.warning` and registration still succeeds, because a guardian app must never refuse to onboard on a missing secret. The client (app.html) solves in an **inline Web Worker** (no UI freeze) and, if the challenge fetch fails or no Worker exists, registers without a proof so onboarding never dead-ends against an older/un-secret'd server; `sw.js` cache bumped v19→v20 to force installed PWAs to update.
+>
+> **Android (report-only).** Grepped `android-app/` (`com/fraudsafe/app/*.java`): the native services only ever call `FraudSafeShield.configure()` (receives the server + device token from the WebView) and `Scanner.java` → `POST /api/analyze` / blocklist. **There is no native `/api/register` path** — the WebView (`app.html`) owns registration and native services reuse the issued token (per CLAUDE.md), so the app.html solver fully covers Android. No native follow-up needed.
+>
+> **Gates (all green):** `test_register_pow.py` 8/8 (valid · forged · stale · weak · replay · missing · kill-switch · fail-open) · `eval_harness.py` PASS + byte-identical (sacred, untouched) · `test_detection.py` 96/96 · `test_corroboration.py` 6/6 · `test_community_kanon.py` 8/8 · `test_promote_gate.py` 6/6 · `test_verdict_quality.py` 66 strings · `fit_calibration.py --check` EN/HE fpr 0.000, crit 1.000. This does not by itself close LOW-01 (uncorroborated feedback-dampening remains `deferred-items.md` D7-DEFER-2), but it removes the cheap-Sybil premise that made LOW-01 and HIGH-02 exploitable at scale.
+>
+> _Original deferral note (superseded):_ raising registration cost is a threat-model / learning-design change, out of scope for a review-fix pass; addressed here in the dedicated pass.
 
 **File:** `backend/security.py:199` (`REGISTER_LIMITER = RateLimiter(limit=5, window=600)`), `backend/main.py:105-110` (`/api/register`), `backend/detection/adaptive.py:69` (`CORROBORATION_K = 5`)
 
