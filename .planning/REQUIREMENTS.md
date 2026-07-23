@@ -61,7 +61,7 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 ### Learning Loop & Community Feed (LEARN)
 
 - [x] **LEARN-01**: User reports land in a review queue; no report auto-updates the shipping model *(review-queue capture substrate pulled forward to Phase 3, 2026-07-20, to grow the CALIB-05 corpus from beta traffic; the automated promotion/corroboration/aggregation in LEARN-02..05 stays Phase 7)* — **COMPLETE 2026-07-20**: ingress (03-02, encrypted consent-gated queue) + export CLI (03-05, human-confirm + deliberate PII-scrubbed export, `tools/review_queue.py`); no report auto-moves an adaptive weight or the corpus (proven by `test_capture_queue.py` + `test_review_export.py`)
-- [ ] **LEARN-02**: Confirmed reports update a candidate ruleset; promotion to production is an explicit, versioned, human-approved release with rollback, and must pass the full eval harness before shipping
+- [x] **LEARN-02**: Confirmed reports update a candidate ruleset; promotion to production is an explicit, versioned, human-approved release with rollback, and must pass the full eval harness before shipping — **COMPLETE 2026-07-23** (07-02): `tools/review_queue.py` `promote` appends a schema-valid versioned delta into detection-data/indicators.yaml -> recompiles (RULESET_VERSION rolls) -> runs the SACRED tests/eval_harness.py via an injectable-but-real subprocess seam and REFUSES + reverts (SystemExit) on any FPR/recall regression, leaving the SSOT byte-clean; `rollback` git-reverts detection-data to the prior committed RULESET_VERSION + recompiles. Harness INVOKED, never edited (byte-identical). Offline, no HTTP (D-03). Proven by `tests/test_promote_gate.py` (refuse+revert / commit / rollback / reality / byte-identity)
 - [x] **LEARN-03**: All indicator types (including specific URLs/phones/handles) require corroboration from multiple distinct reporters before any detection weight moves; coordinated bursts are rate-limited and deduplicated by device and indicator
 - [ ] **LEARN-04**: The fabricated `/api/community` demo feed is deleted and replaced with real aggregates, each labeled with data freshness (or "not enough data yet" — never a fabricated number)
 - [ ] **LEARN-05**: Community aggregation uses only server-secret-salted indicator hashes (URL hosts, wallet addresses, phone numbers, template hashes) — never raw message text — enforced by a test; a trend surfaces only after ≥k distinct reporters (k-anonymity)
@@ -148,7 +148,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | LLM-03 | Phase 6 | Complete |
 | LLM-04 | Phase 6 | Complete |
 | LEARN-01 | Phase 3 | Complete |
-| LEARN-02 | Phase 7 | Pending |
+| LEARN-02 | Phase 7 | Complete |
 | LEARN-03 | Phase 7 | Complete |
 | LEARN-04 | Phase 7 | Pending |
 | LEARN-05 | Phase 7 | Pending |
