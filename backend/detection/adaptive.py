@@ -34,6 +34,7 @@ from pathlib import Path
 from ..schema import Signal
 from .. import security
 from . import normalize
+from .fraud_taxonomy import TACTIC_SIGNALS, FAMILY_BY_ID  # leaf SSOT re-export (acyclic): feed-plane labels + spam class
 
 _DATA_DIR = Path(os.environ.get("FRAUDSAFE_DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
 _MODEL_FILE = _DATA_DIR / "adaptive_model.json"
@@ -46,6 +47,13 @@ _URL_RE = re.compile(r"(?:https?://|www\.)[^\s<>\"')]+", re.I)
 _CRYPTO_RE = re.compile(r"\b(0x[a-fA-F0-9]{6,}|[13][a-km-zA-HJ-NP-Z1-9]{20,}|bc1[a-z0-9]{10,})\b")
 _HANDLE_RE = re.compile(r"[@][A-Za-z0-9_]{3,}")
 _PHONE_RE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
+
+# FEED-plane tactic matcher (D-07): the SSOT social-engineering levers compiled
+# once, mirroring engine.py's _TACTICS construction. Imported from the leaf
+# taxonomy re-export (acyclic) — NEVER from engine, which would cycle back
+# through adaptive. Only the regex (index 0 of the 4-tuple) is needed here; the
+# public label (index 2) is read at read-out time in community_trends().
+_TACTIC_RX = {name: re.compile(sig[0], re.I) for name, sig in TACTIC_SIGNALS.items()}
 
 LEARN_RATE = 0.18
 MAX_WEIGHT = 0.6
@@ -67,6 +75,13 @@ OBSERVE_RATE = 0.06
 OBSERVE_MAX = 0.35
 OBSERVE_DANGER_CONF = 0.75   # only very confident danger verdicts teach scam indicators
 OBSERVE_SAFE_CONF = 0.15     # only very clear safes teach the benign vocabulary
+
+# FEED plane (LEARN-04/05, D-07): per-family / per-tactic ledgers store DISTINCT
+# salted device pseudonyms so the served trend is a distinct-device count (never
+# report volume, T-07-12). Bounded so a viral trend can't grow the on-disk set
+# without limit — k=5 surfacing means a few hundred pseudonyms is already far
+# past the honesty threshold, and the served count simply caps here.
+COMMUNITY_MAX_REPORTERS = 512
 
 
 def _tokens(text: str) -> list[str]:
@@ -109,6 +124,22 @@ def _indicators(text: str) -> list[str]:
     return list(inds)
 
 
+def _coarse_age(last_seen: float, now: float | None = None) -> str:
+    """Freshness as a COARSE bucket (T-07-14): the feed publishes only a
+    today / this-week / this-month / older band, NEVER an exact per-reporter
+    epoch — an exact timestamp on a small k-bucket could help de-anonymize who
+    reported when. Mirrors the honest-unknown coarseness of the /api/metrics
+    read-out."""
+    days = ((now if now is not None else time.time()) - last_seen) / 86400.0
+    if days < 1:
+        return "today"
+    if days < 7:
+        return "this_week"
+    if days < 31:
+        return "this_month"
+    return "older"
+
+
 class AdaptiveModel:
     def __init__(self) -> None:
         # RLock (not Lock): ingest_feedback holds this lock and, on a confirmed-scam
@@ -121,6 +152,12 @@ class AdaptiveModel:
         self.vocab: dict[str, int] = {}          # scam-token -> times seen
         self.benign_vocab: dict[str, int] = {}   # benign-token -> times seen
         self.campaigns: list[dict] = []          # active campaign clusters
+        # FEED plane (D-07): salted, aggregate-only reporter ledgers, kept fully
+        # separate from the DETECTION-plane weights/pending above (those are never
+        # served). family id / tactic name -> {"reporters": [salted dev pseudonyms],
+        # "last_seen": epoch}. Holds ZERO message-derived text (canary-tested).
+        self.community: dict[str, dict] = {}     # scam family id  -> distinct-reporter ledger
+        self.community_tactics: dict[str, dict] = {}  # tactic name -> distinct-reporter ledger
         self.reports_seen = 0
         self.false_positives = 0
         self.messages_observed = 0
@@ -156,6 +193,8 @@ class AdaptiveModel:
         self.vocab = d.get("vocab", {})
         self.benign_vocab = d.get("benign_vocab", {})
         self.campaigns = d.get("campaigns", [])
+        self.community = d.get("community", {})                  # FEED plane (additive; legacy files simply lack it)
+        self.community_tactics = d.get("community_tactics", {})  # FEED plane, tactic axis (D-07)
         self.reports_seen = d.get("reports_seen", 0)
         self.false_positives = d.get("false_positives", 0)
         self.messages_observed = d.get("messages_observed", 0)
@@ -175,6 +214,11 @@ class AdaptiveModel:
             "weights": self.weights, "pending": self.pending,
             "vocab": self.vocab, "benign_vocab": self.benign_vocab,
             "campaigns": self.campaigns[-100:],
+            # FEED plane (D-07): both reporter ledgers. Keys are constrained to SSOT
+            # family ids / tactic names at ingest time and the per-record reporter
+            # list is capped at COMMUNITY_MAX_REPORTERS, so both dicts are already
+            # bounded — no additional trim needed here (mirrors the weights idiom).
+            "community": self.community, "community_tactics": self.community_tactics,
             "reports_seen": self.reports_seen, "false_positives": self.false_positives,
             "messages_observed": self.messages_observed,
         }, ensure_ascii=False).encode("utf-8")
@@ -208,6 +252,22 @@ class AdaptiveModel:
                 if len(seen) >= CORROBORATION_K:                 # 5 DISTINCT DEVICES → promote (bounded)
                     self.weights[ind] = min(MAX_WEIGHT, self.weights.get(ind, 0.0) + LEARN_RATE)
                     self.pending.pop(ind, None)
+            # ---- FEED plane (LEARN-04/05, D-07) — an aggregate-only ledger of the
+            # DISTINCT salted device pseudonyms that reported each family AND each
+            # tactic. Records ONLY the one-way `pseudo` (never a token or any
+            # message-derived string), so a served trend can count reporters without
+            # ever exposing who reported what or what they said (D-10, canary-tested).
+            now = time.time()
+            if family is not None and family in FAMILY_BY_ID:    # SSOT-known families only (rejects client junk keys)
+                self._record_reporter(self.community, family, pseudo, now)
+            # Tactic extraction is INDEPENDENT of the family branch: `family` is
+            # client-supplied and usually None in live traffic, so gating tactics on
+            # it would silently under-populate the tactic axis. Match the raw text
+            # against the SSOT levers directly (these are user-confirmed scams, so
+            # raw tactic presence IS the trend signal — no engine damping needed).
+            for name, rx in _TACTIC_RX.items():
+                if rx.search(text or ""):
+                    self._record_reporter(self.community_tactics, name, pseudo, now)
             for t in _tokens(text):
                 self.vocab[t] = self.vocab.get(t, 0) + 1
             self.reports_seen += 1
@@ -351,6 +411,56 @@ class AdaptiveModel:
         return [{"id": c["id"], "family": c.get("family"), "count": c["count"],
                  "age_hours": round((time.time() - c["first_seen"]) / 3600, 1)}
                 for c in cs[:limit]]
+
+    @staticmethod
+    def _record_reporter(ledger: dict, key: str, pseudo: str, now: float) -> None:
+        """Add a salted device pseudonym to a FEED-plane ledger as a SET — one
+        device counts once, however many times it reports (same D-05 dedup as the
+        weights gate, T-07-12) — bounded at COMMUNITY_MAX_REPORTERS."""
+        rec = ledger.get(key)
+        if rec is None:
+            rec = ledger[key] = {"reporters": [], "last_seen": now}
+        reps = set(rec["reporters"])
+        reps.add(pseudo)
+        rec["reporters"] = list(reps)[:COMMUNITY_MAX_REPORTERS]
+        rec["last_seen"] = now
+
+    def community_trends(self, k: int = 5, window_days: int = 30) -> list[dict]:
+        """The FEED-plane read-out (LEARN-04/05, D-07): DISTINCT-device counts per
+        scam family AND per social-engineering tactic, surfaced ONLY at >= k
+        distinct reporters seen within `window_days`. Mirrors active_campaigns'
+        aggregate-only discipline — every emitted item carries ONLY an axis enum, a
+        public SSOT key + SSOT label, a distinct-device count, and a COARSE age;
+        never a message-derived string (D-10, canary-tested). Below k a family /
+        tactic is simply absent — main.py turns an empty list into the honest
+        `not_enough_data` status rather than fabricating a number (D-08)."""
+        with self._lock:
+            now = time.time()
+            cutoff = window_days * 86400.0
+            out: list[dict] = []
+            # Family axis — suppress class:spam (mirror the should_alert spam mute, T-07-17).
+            for fam, rec in self.community.items():
+                if now - rec.get("last_seen", 0.0) > cutoff:
+                    continue
+                meta = FAMILY_BY_ID.get(fam)
+                if meta is None or meta.get("class") == "spam":
+                    continue
+                n = len(set(rec.get("reporters", [])))
+                if n >= k:
+                    out.append({"axis": "family", "key": fam, "label": meta["name"],
+                                "count": n, "as_of": _coarse_age(rec["last_seen"], now)})
+            # Tactic axis — same k gate; tactics carry no spam class (D-07).
+            for name, rec in self.community_tactics.items():
+                if now - rec.get("last_seen", 0.0) > cutoff:
+                    continue
+                sig = TACTIC_SIGNALS.get(name)
+                if sig is None:
+                    continue
+                n = len(set(rec.get("reporters", [])))
+                if n >= k:
+                    out.append({"axis": "tactic", "key": name, "label": sig[2],
+                                "count": n, "as_of": _coarse_age(rec["last_seen"], now)})
+            return out
 
     def stats(self) -> dict:
         return {"learned_indicators": len(self.weights), "scam_vocab": len(self.vocab),
