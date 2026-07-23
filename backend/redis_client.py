@@ -69,13 +69,22 @@ def get_redis() -> Redis | None:
     url = os.environ.get("REDIS_URL")
     if not url:
         return None                   # local dev / no Key Value provisioned → fail closed (skip LLM)
-    _redis = Redis.from_url(
-        url,
-        socket_connect_timeout=0.3,             # NEVER-BLOCK: redis-py 8.0 default is 5s — cap the connect
-        socket_timeout=0.3,                     # NEVER-BLOCK: bound EVERY op so a stalled read can't hang the verdict
-        retry=Retry(NoBackoff(), retries=0),    # NEVER-BLOCK: kill the redis-py 8.0 default 10-retry/backoff storm
-        health_check_interval=0,                # no periodic PING adding latency to a borrowed connection
-        max_connections=16,                     # bound the pool (free Key Value ~100 conns, single instance)
-        decode_responses=True,                  # str in/out so callers round-trip JSON directly
-    )
+    # NEVER A CRASH (D-08): Redis.from_url() raises SYNCHRONOUSLY (redis 8.0, confirmed) on a malformed
+    # URL — wrong/missing scheme, stray whitespace, an internal hostname pasted without redis:// — the
+    # exact mistake likely during the Render Key Value setup this phase introduces. Wrap construction so
+    # a bad URL fails CLOSED to None (identical to "unset"), keeping /api/metrics honest instead of an
+    # uncaught 500 that would leak the endpoint's existence. `_tried=True` above still memoizes it, so a
+    # misconfigured URL is probed at most once and stays None thereafter.
+    try:
+        _redis = Redis.from_url(
+            url,
+            socket_connect_timeout=0.3,             # NEVER-BLOCK: redis-py 8.0 default is 5s — cap the connect
+            socket_timeout=0.3,                     # NEVER-BLOCK: bound EVERY op so a stalled read can't hang the verdict
+            retry=Retry(NoBackoff(), retries=0),    # NEVER-BLOCK: kill the redis-py 8.0 default 10-retry/backoff storm
+            health_check_interval=0,                # no periodic PING adding latency to a borrowed connection
+            max_connections=16,                     # bound the pool (free Key Value ~100 conns, single instance)
+            decode_responses=True,                  # str in/out so callers round-trip JSON directly
+        )
+    except Exception:
+        _redis = None                 # malformed / unusable REDIS_URL → fail closed, exactly like "unset"
     return _redis

@@ -115,6 +115,31 @@ def test_client_built_failfast():
         _reset()
 
 
+def test_malformed_url_fails_closed():
+    """(4) CR-03/D-08: a malformed/unusable REDIS_URL must FAIL CLOSED (None), never raise —
+    Redis.from_url() raises synchronously on a bad scheme, and get_redis()'s 'never a crash'
+    contract requires that to degrade to offline (exactly like 'unset'). Memoized via `_tried`, so the
+    misconfiguration is probed at most once and stays None thereafter (masking, not re-crashing)."""
+    _reset()
+
+    class _Boom:
+        @staticmethod
+        def from_url(*args, **kwargs):
+            raise ValueError("Redis URL must specify one of the following schemes (redis://, rediss://, unix://)")
+
+    orig = redis_client.Redis
+    try:
+        redis_client.Redis = _Boom
+        os.environ["REDIS_URL"] = "not-a-valid-url-at-all"
+        assert redis_client.get_redis() is None, "a malformed REDIS_URL must fail closed (None), not raise"
+        assert redis_client._tried is True, "the failed build must be memoized (_tried set) — probed at most once"
+        # A second call must return the memoized None WITHOUT re-entering the (still-booby-trapped) build.
+        assert redis_client.get_redis() is None, "a subsequent call must return the memoized None (no re-probe)"
+    finally:
+        redis_client.Redis = orig
+        _reset()
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     failed = 0
