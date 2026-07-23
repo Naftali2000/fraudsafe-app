@@ -3,7 +3,7 @@ status: partial
 phase: 06-llm-tier-hardening
 source: [06-VERIFICATION.md]
 started: 2026-07-23T07:14:01Z
-updated: 2026-07-23T07:14:01Z
+updated: 2026-07-23T07:41:00Z
 ---
 
 ## Current Test
@@ -30,15 +30,17 @@ result: [pending]
 
 ### 5. Ungoverned vision tier — scope decision (out-of-plan, flagged by 06-VERIFICATION.md)
 expected: Decide whether `backend/detection/vision.py:58` (`POST /api/analyze-image`) should be routed through the same budget + circuit-breaker + cost/escalation governance as the text tier, or accepted as-is. Today it inherits only the shared `timeout=3.0/max_retries=0` (never blocks) and is bounded by auth + the per-IP rate limiter, but has no per-device budget, no breaker, and no cost metrics — a second cost door when cloud AI is on.
-result: [pending]
+result: ✅ RESOLVED (2026-07-23) — decision: **GOVERN it** (not accept-as-is). Plan 06-06 (gap-closure) routed `vision.py` through `llm_governor.governed_vision`: the SHARED per-device daily budget (combined `FRAUDSAFE_LLM_DAILY_CAP`), its own `'llm-vision'` circuit breaker, honest cost/escalation metrics, and an image-content cache; `device_id` is now threaded into `/api/analyze-image`. The second cost door is closed. Gates green (test_vision_governance 10/10, test_llm_governance 13/13, eval_harness BYTE-IDENTICAL). See `06-06-SUMMARY.md` / `06-06-PLAN.md`. This item required a product/scope judgment (not the live Render deploy), so it is closed here rather than deferred to deploy with items 1-4.
 
 ## Summary
 
 total: 5
-passed: 0
+passed: 1
 issues: 0
-pending: 5
+pending: 4
 skipped: 0
 blocked: 0
+
+Item 5 (vision-tier scope decision) is RESOLVED by Plan 06-06 — the vision tier is now governed. Items 1-4 remain pending the by-design live Render deployment.
 
 ## Gaps

@@ -175,12 +175,13 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Every LLM call has a hard timeout and is wrapped in an async circuit breaker; an open circuit or timeout falls straight to the offline engine and never blocks the live verdict
   4. Cost and escalation-rate (fraction of messages hitting the LLM) metrics are emitted
 
-**Plans**: 5 plans in 3 waves
+**Plans**: 6 plans in 4 waves
   - [x] 06-01-PLAN.md — Package-legitimacy gate + pin redis==8.0.1 / purgatory==3.0.1 (Wave 1)
   - [x] 06-02-PLAN.md — LLM call-seam hardening: 3s timeout + max_retries=0, usage return, breaker hook (Wave 1)
   - [x] 06-03-PLAN.md — Fail-fast get_redis() client + Render Key Value wiring (Wave 1)
   - [x] 06-04-PLAN.md — Governance wrapper: cache -> budget -> circuit-breaker -> cost/escalation metrics (Wave 2)
   - [x] 06-05-PLAN.md — Request-path wiring (device_id, governed_adjudicate) + admin GET /api/metrics (Wave 3) [LLM-02, LLM-04]
+  - [x] 06-06-PLAN.md — Gap-closure: govern the vision tier (shared budget + 'llm-vision' breaker + honest metrics + image cache); device_id into /api/analyze-image (Wave 4) [LLM-02, LLM-03, LLM-04]
 
 ### Phase 7: Learning Loop & Community Feed
 
@@ -253,7 +254,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 3. Calibration & Corpus | 8/8 | Complete | 2026-07-21 |
 | 4. Compact ML Signal | 6/6 | Complete   | 2026-07-22 |
 | 5. URL Threat Intelligence | 7/7 | Complete   | 2026-07-22 |
-| 6. LLM Tier Hardening | 5/5 | Complete   | 2026-07-22 |
+| 6. LLM Tier Hardening | 6/6 | Complete   | 2026-07-23 |
 | 7. Learning Loop & Community Feed | 0/TBD | Not started | - |
 | 8. Postgres Backend & Multi-User Isolation | 0/TBD | Not started | - |
 | 9. Stateless API Tier & Ops | 0/TBD | Not started | - |

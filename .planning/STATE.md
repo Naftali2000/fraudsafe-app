@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Completed 06-05-PLAN.md — the FINAL Phase-6 plan: wired llm_governor into the live orchestrator.analyze() escalation branch and CLOSED the tier. analyze(req, observe=True, device_id=None) now runs the whole cloud tier INSIDE cloud_ai_enabled(): a best-effort metrics:analyzed INCR (escalation-rate denominator, LLM-04) then the swap from llm_intent.adjudicate to llm_governor.governed_adjudicate(..., device_id). /api/analyze threads the SERVER-issued dev['id']; report/feedback/contribute background suggestions pass NO device_id so they fail closed and never bill a user's budget (LLM-02, Pitfall 6). New rate-limited + admin-gated (constant-time hmac.compare_digest vs FRAUDSAFE_METRICS_TOKEN, 404 when unset/mismatch) + HONEST (available:false when Redis down, never a fabricated 0) GET /api/metrics (D-07). Fusion / LLM-cannot-clear-a-critical floor / CALIB-04 / should_alert UNCHANGED; eval_harness BYTE-IDENTICAL. TDD test_llm_governance 10/10, test_detection 96/96, verdict_quality OK, compile_detection + fit_calibration --check green. LLM-02 + LLM-04 CLOSED → all four LLM-0x done → Phase 6 COMPLETE (5/5 plans). Next: /gsd:verify-work 06, then deploy (Render Key Value REDIS_URL + FRAUDSAFE_CLOUD_AI=1 + ANTHROPIC_API_KEY + FRAUDSAFE_METRICS_TOKEN)."
-last_updated: "2026-07-22T22:55:47.000Z"
-last_activity: 2026-07-22 -- 06-05 complete (governor wired into orchestrator.analyze + device_id threading + honest GET /api/metrics; LLM-02/LLM-04 closed; Phase 6 COMPLETE 5/5)
+stopped_at: "Completed 06-06-PLAN.md — Phase-6 gap-closure: brought the VISION tier (POST /api/analyze-image -> orchestrator.analyze_image -> vision.analyze_image) under the SAME governance as the text tier, closing 06-VERIFICATION human-item 5 (the second, ungoverned paid Anthropic door). Factored the atomic budget reserve/refund out of governed_adjudicate into SHARED _reserve_budget/_refund_budget (behavior-preserving — text governance stays 13/13); vision now reserves the SAME llm:budget:{device}:{YYYYMMDD} key so FRAUDSAFE_LLM_DAILY_CAP bounds TOTAL per-device cloud spend across BOTH doors. Added a RAISING vision._raw_vision_call seam (usage-returning) + _call_vision_breakered on a SEPARATE 'llm-vision' circuit off the shared purgatory factory (OpenedState->RuntimeError) + governed_vision (device_id None / Redis None-or-error / over budget / breaker open / timeout / any error ALL fail closed to None, NEVER raises) + an image-content cache (_vision_cache_key = salted sha256 of the image hash; stores ONLY the assessment JSON, never the image) + honest cost-from-usage-or-None and metrics:analyzed/escalated/cost_usd + a structured log with NO image bytes. device_id threaded through orchestrator.analyze_image (critical floor + score UNCHANGED) into vision from the authed /api/analyze-image dev['id']. TDD: test_vision_governance 10/10 (RED->GREEN); regressions all green (test_llm_governance 13/13, test_llm_intent_hardening 6/6, test_redis_client 4/4, test_detection 96/96, verdict_quality OK, fit_calibration --check fpr 0.000); eval_harness BYTE-IDENTICAL (77b36c39545d). Commits: ac6093d (RED test), d06ebfb (GREEN). Phase 6 now 6/6 plans. Next: /gsd:verify-work 06 (re-verify with vision governed), then deploy (Render Key Value REDIS_URL + FRAUDSAFE_CLOUD_AI=1 + ANTHROPIC_API_KEY + FRAUDSAFE_METRICS_TOKEN) and UAT items 1-4."
+last_updated: "2026-07-23T07:41:00.000Z"
+last_activity: 2026-07-23 -- 06-06 complete (VISION tier governed: shared budget + 'llm-vision' breaker + honest metrics + image cache; device_id into /api/analyze-image; closes 06-VERIFICATION human-item 5; Phase 6 now 6/6)
 progress:
   total_phases: 11
   completed_phases: 7
-  total_plans: 45
-  completed_plans: 45
+  total_plans: 46
+  completed_plans: 46
   percent: 64
 ---
 
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 
 ## Current Position
 
-Phase: 06 (llm-tier-hardening) — COMPLETE (all 5 plans + all 4 LLM-0x requirements closed; /gsd:verify-work 06 is the remaining gate)
-Plan: 5 of 5 (all complete)
+Phase: 06 (llm-tier-hardening) — COMPLETE (6/6 plans incl. the 06-06 vision gap-closure + all 4 LLM-0x requirements closed; /gsd:verify-work 06 is the remaining gate)
+Plan: 6 of 6 (all complete)
 Status: Phase 6 COMPLETE — next is /gsd:verify-work 06
-Last activity: 2026-07-22 -- 06-05 complete (governor wired into orchestrator.analyze + device_id threading + honest GET /api/metrics; LLM-02/LLM-04 closed; Phase 6 COMPLETE 5/5)
+Last activity: 2026-07-23 -- 06-06 complete (vision tier governed: shared budget + 'llm-vision' breaker + honest metrics + image cache; device_id into /api/analyze-image; closes 06-VERIFICATION human-item 5; Phase 6 now 6/6)
 
-Progress: [███████░░░] 64% (7/11 phases) — Phases 1-5 COMPLETE (40 plans). Phase 6 (LLM Tier Hardening) COMPLETE (5/5 plans): 06-01 (redis+purgatory pinned) + 06-02 (LLM call seam hardened) + 06-03 (fail-fast get_redis seam + Render Key Value wiring) + 06-04 (llm_governor governance wrapper: cache/budget/breaker/cost, LLM-01+LLM-03 closed) + 06-05 (governor wired into the LIVE orchestrator.analyze escalation branch + device_id threading + honest admin GET /api/metrics; LLM-02+LLM-04 closed). All four LLM-0x requirements CLOSED. [NOTE: the gsd-sdk update-progress bar reports a plan-based 45/45≈100%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 64% (7/11 phases). Remaining gate for Phase 6: /gsd:verify-work 06; then Phase 7.]
+Progress: [███████░░░] 64% (7/11 phases) — Phases 1-5 COMPLETE (40 plans). Phase 6 (LLM Tier Hardening) COMPLETE (6/6 plans): 06-01 (redis+purgatory pinned) + 06-02 (LLM call seam hardened) + 06-03 (fail-fast get_redis seam + Render Key Value wiring) + 06-04 (llm_governor governance wrapper: cache/budget/breaker/cost, LLM-01+LLM-03 closed) + 06-05 (governor wired into the LIVE orchestrator.analyze escalation branch + device_id threading + honest admin GET /api/metrics; LLM-02+LLM-04 closed) + 06-06 (GAP-CLOSURE: the VISION tier governed under the SAME machinery — shared per-device budget + 'llm-vision' breaker + honest metrics + image cache; device_id into /api/analyze-image; closes 06-VERIFICATION human-item 5). All four LLM-0x requirements CLOSED. [NOTE: the gsd-sdk update-progress bar reports a plan-based 46/46≈100%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 64% (7/11 phases). Remaining gate for Phase 6: /gsd:verify-work 06; then Phase 7.]
 
 ## Resume Here
 
@@ -131,6 +131,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | Phase 6 P03 | ~5min | 2 tasks (TDD RED→GREEN + config) | 3 files |
 | Phase 6 P04 | ~40min | 3 tasks (TDD RED→GREEN×2) | 2 files |
 | Phase 6 P05 | ~20min | 2 tasks (T1 wiring feat; T2 TDD RED→GREEN) | 3 files |
+| Phase 6 P06 | ~35min | 2 tasks (TDD RED→GREEN; vision gap-closure) | 5 files |
 
 ## Accumulated Context
 
@@ -139,6 +140,9 @@ Full context handoff: `.planning/HANDOFF.md`
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
+- [Phase 6]: 06-06: the VISION tier (POST /api/analyze-image) is now governed by the SAME machinery as the text tier — it SHARES the `llm:budget:{device}:{YYYYMMDD}` key (one combined FRAUDSAFE_LLM_DAILY_CAP bounds TOTAL per-device cloud spend across both paid doors) via factored `_reserve_budget`/`_refund_budget` helpers (behavior-preserving; text tests stay 13/13), and uses a SEPARATE `'llm-vision'` circuit off the shared `_BREAKER` factory so a vision-API outage never opens the text circuit. Closes 06-VERIFICATION human-item 5.
+- [Phase 6]: 06-06: `governed_vision` is TOTAL — device_id None / Redis None-or-error / over budget / breaker open / timeout / any error ALL return None (never raises), and `vision.analyze_image` maps None to the empty-signal neutral (the pre-governance API-failure fallback, most behavior-preserving). The breaker wraps the RAISING `vision._raw_vision_call` seam (Pitfall 3), never the swallowing `analyze_image`. The image cache stores ONLY the assessment JSON keyed on a salted sha256 of the image hash (never the image bytes).
+- [Phase 6]: 06-06: `metrics:analyzed` is incremented once per `governed_vision` call that reaches the tier (the honest escalation-rate denominator, mirroring the text tier's orchestrator-level counter), NOT only on success as the plan's literal wording said — keeps escalation_rate in [0,1] (documented deviation, Rule 2 honest-metric).
 - [Phase 6]: 06-05: the ENTIRE cloud tier lives inside `if cloud_ai_enabled():` in orchestrator.analyze — the best-effort `metrics:analyzed` INCR (escalation-rate denominator) AND the `governed_adjudicate` swap. The pure-offline path makes NO Redis round-trip and never imports the governor/breaker machinery, so a cloud-off box (eval harness) is byte-identical (D-08). `redis_client`/`llm_governor` are call-time imports for exactly this reason.
 - [Phase 6]: 06-05: budget identity is the SERVER-issued `dev["id"]` threaded ONLY into the /api/analyze `analyze()` call; the report/feedback/contribute background review-suggestion `analyze()` calls pass NO device_id, so `governed_adjudicate` fails closed and a background suggestion can never burn a user's daily LLM budget (LLM-02, Pitfall 6, 06-RESEARCH Open Question 3). Enforced by `grep "device_id=dev" backend/main.py` showing it on the /api/analyze line only.
 - [Phase 6]: 06-05: GET /api/metrics is admin-gated by a constant-time `hmac.compare_digest` vs `FRAUDSAFE_METRICS_TOKEN` and returns 404 (not 401) when the token is unset OR mismatches — hiding the endpoint's existence rather than confirming it (D-07). When Redis is down (get_redis None or a read raises) it returns `available:false` with a reason, NEVER a fabricated 0 (the honesty gate, mirroring health()'s honest-unknown age_hours).
