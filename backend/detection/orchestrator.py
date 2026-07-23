@@ -325,9 +325,15 @@ def blocked_verdict(req: AnalyzeRequest, blocked_target: str) -> Verdict:
     )
 
 
-def analyze_image(image_b64: str, media_type: str = "image/png", lang: str = "en") -> Verdict:
-    """Build a verdict from a screenshot / QR / photo using the vision layer."""
-    signals, v_tactic, reason_en, reason_he, used_llm, extra = vision.analyze_image(image_b64, media_type)
+def analyze_image(image_b64: str, media_type: str = "image/png", lang: str = "en",
+                  device_id: str | None = None) -> Verdict:
+    """Build a verdict from a screenshot / QR / photo using the vision layer.
+
+    device_id is the SERVER-issued budget identity threaded from /api/analyze-image; it is passed straight
+    into vision.analyze_image so the paid vision call is governed by the SAME per-device budget + circuit
+    breaker + honest metrics as the text tier (Plan 06-06). None (the default) fails closed to offline. The
+    vision critical-danger floor and scoring below are UNCHANGED."""
+    signals, v_tactic, reason_en, reason_he, used_llm, extra = vision.analyze_image(image_b64, media_type, device_id=device_id)
 
     confidence, critical = score(signals)
     level = _risk_level(confidence)

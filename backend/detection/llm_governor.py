@@ -195,6 +195,40 @@ def _call_breakered(client, model: str, prompt: str):
         raise RuntimeError("llm-adjudicate circuit open") from exc
 
 
+# ---- shared atomic budget helpers (CR-01; reused by the text AND vision tiers) -------------------
+# Factored out of governed_adjudicate so the vision tier (governed_vision, Plan 06-06) reserves and
+# refunds the SAME llm:budget:{device}:{YYYYMMDD} key — one combined FRAUDSAFE_LLM_DAILY_CAP bounds TOTAL
+# per-device cloud spend across BOTH paid doors (text adjudication + image analysis).
+def _reserve_budget(r, device_id: str) -> bool:
+    """Atomically RESERVE one daily budget slot *before* a ~3s live call (CR-01): a single INCR both takes
+    and checks the slot, so racers for one device can't overshoot the cap. Returns True when the reservation
+    is held (under cap), False when over cap (reservation released) OR on any Redis error (fail closed). The
+    UTC-date key self-evicts a day after it rolls (TTL set on the first write of the day)."""
+    bkey = _budget_key(device_id)
+    try:
+        used_today = r.incr(bkey)                         # atomic reserve: check-and-take in ONE op
+        if used_today == 1:
+            r.expire(bkey, _BUDGET_TTL)                   # first write of the UTC day -> self-evicting TTL
+    except Exception:
+        return False                                      # a Redis error is fail-closed, never a hang
+    if used_today > _daily_cap():
+        try:
+            r.decr(bkey)                                  # release the over-cap reservation (also self-heals via TTL)
+        except Exception:
+            pass
+        return False                                      # over budget -> caller degrades to rules/ML (D-02)
+    return True
+
+
+def _refund_budget(r, device_id: str) -> None:
+    """Release a previously reserved slot: a non-used / failed call must NOT burn the daily budget (Pitfall
+    4). Best-effort — a refund hiccup self-heals via the key's TTL, never blocks the verdict path."""
+    try:
+        r.decr(_budget_key(device_id))
+    except Exception:
+        pass
+
+
 # ---- the governance entry point -----------------------------------------------------------------
 def governed_adjudicate(text, channel, engine_result, lang: str = "en", device_id=None) -> dict:
     """Cache -> budget -> call -> record around llm_intent.adjudicate.
@@ -232,23 +266,13 @@ def governed_adjudicate(text, channel, engine_result, lang: str = "en", device_i
     #     requests for one device can ever pass (CR-01). The old GET-check-then-INCR-in-_record left a
     #     ~3s window in which N racers all read the same pre-increment counter, all passed the check, and
     #     all made a real billed call — an atomic INCR only prevents lost updates, not the raced check.
-    #     A single incr both takes and checks the slot; fail CLOSED on no store / any Redis error (a
-    #     None device_id already returned inert at step (0) above).
+    #     _reserve_budget does the single check-and-take INCR; fail CLOSED on no store / any Redis error /
+    #     over cap (a None device_id already returned inert at step (0) above). Shared with governed_vision
+    #     so the cap bounds TOTAL per-device cloud spend (text + image) on one budget key.
     if r is None:
         return {"used": False}                            # fail closed -> offline (cost-safe, never block)
-    bkey = _budget_key(device_id)
-    try:
-        used_today = r.incr(bkey)                         # atomic reserve: check-and-take in ONE op
-        if used_today == 1:
-            r.expire(bkey, _BUDGET_TTL)                   # first write of the UTC day -> self-evicting TTL
-    except Exception:
-        return {"used": False}                            # a Redis error is fail-closed, never a hang
-    if used_today > _daily_cap():
-        try:
-            r.decr(bkey)                                  # release the over-cap reservation (also self-heals via TTL)
-        except Exception:
-            pass
-        return {"used": False}                            # over budget -> degrade to rules/ML (D-02)
+    if not _reserve_budget(r, device_id):
+        return {"used": False}                            # over budget / store error -> degrade to rules/ML (D-01/D-02)
 
     # (3) CALL (D-05): adjudicate routes _raw_call through _call_breakered (the breaker wrap); an open
     #     circuit or a ~3s timeout is swallowed by adjudicate into {"used": False} -> offline.
@@ -260,10 +284,7 @@ def governed_adjudicate(text, channel, engine_result, lang: str = "en", device_i
     #     REFUNDS its reservation so a failed call never permanently consumes budget (Pitfall 4) and is
     #     NEVER cached; a successful call keeps its reservation and is recorded/cached.
     if not adj.get("used"):
-        try:
-            r.decr(bkey)                                  # refund: a failed call must not burn the daily budget
-        except Exception:
-            pass
+        _refund_budget(r, device_id)                      # refund: a failed call must not burn the daily budget
         return adj
     _record(r, key, adj, device_id, elapsed_ms)
     return adj
@@ -297,3 +318,132 @@ def _record(r, key: str, adj: dict, device_id: str, elapsed_ms: int) -> None:
         r.incrbyfloat("metrics:cost_usd", cost or 0.0)    # cumulative real cost (0.0 for an unknown model)
     except Exception:
         pass
+
+
+# =================================================================================================
+# VISION TIER GOVERNANCE (Plan 06-06) — the SECOND paid Anthropic door under the SAME governance as
+# the text tier: the SHARED per-device budget, its OWN 'llm-vision' circuit breaker, an image-content
+# cache, and honest cost/escalation metrics. Closes 06-VERIFICATION human-item 5 (a cloud-on image
+# flood could otherwise run away on cost through an ungoverned direct Anthropic call in vision.py).
+# =================================================================================================
+# vision is imported HERE, at module END, not at the top: vision imports llm_intent (never
+# llm_governor at top level), so binding it after every text-tier definition is in place cannot form
+# an import cycle, while still exposing vision.SYSTEM / vision.MODEL / vision._raw_vision_call to the
+# functions below (their names resolve at call time, after this module has fully loaded).
+from . import vision                                       # noqa: E402  (deliberately module-end — see above)
+
+# Auto-derived from the vision SYSTEM prompt (mirrors PROMPT_VERSION, D-06): ANY edit to the prompt
+# changes this hash and so invalidates the entire image cache — zero-maintenance, never serves a stale
+# assessment after a prompt change.
+VISION_PROMPT_VERSION = hashlib.sha256(vision.SYSTEM.encode()).hexdigest()[:12]
+
+_VISION_CACHE_PREFIX = "llm:vimg:v1:"       # versioned image-cache namespace (a future format change is a clean cut-over)
+_BREAKER_VISION_NAME = "llm-vision"         # a circuit INDEPENDENT of 'llm-adjudicate' off the SHARED factory
+
+
+def _vision_cache_key(image_b64: str, model: str) -> str:
+    """Salted sha256 over (sha256(image_b64), model, VISION_PROMPT_VERSION) -> a GLOBAL image-content cache
+    key (LLM-01 parity). Only a HASH of the image is used — never the bytes — salted via
+    security.secret_salt() (IN-02: env var OR key-file fallback, never a silently empty salt) so a leaked
+    Redis dump can't confirm which image was seen; the stored VALUE is ONLY the assessment JSON, never the
+    image. A hit serves an identical resubmitted image free to ANY real device (device_id omitted, D-04)."""
+    img_hash = hashlib.sha256((image_b64 or "").encode()).hexdigest()
+    salt = security.secret_salt()            # IN-02: env var OR key-file fallback, never a silently empty salt
+    digest = hashlib.sha256(f"{salt}\x00{img_hash}\x00{model}\x00{VISION_PROMPT_VERSION}".encode()).hexdigest()
+    return _VISION_CACHE_PREFIX + digest
+
+
+def _call_vision_breakered(client, image_b64: str, media_type: str):
+    """Breaker-wrapped vision._raw_vision_call — the RAISING vision seam (mirror of _call_breakered, Pitfall
+    3: NEVER wrap the swallowing analyze_image, or the breaker would never count a failure). Uses a SEPARATE
+    'llm-vision' circuit off the shared factory so a vision-API outage never opens the text circuit.
+
+      - purgatory absent -> a direct _raw_vision_call (graceful degrade; no breaker available).
+      - An OPEN circuit raises OpenedState on entry WITHOUT running _raw_vision_call; we translate it into a
+        plain RuntimeError so governed_vision's `except Exception` reliably engages the offline fallback.
+      - An APITimeoutError / APIError raised INSIDE the block is COUNTED by the breaker and propagates
+        UNCHANGED (governed_vision catches it) — we must NOT swallow it here, or the breaker never opens.
+    """
+    if SyncCircuitBreakerFactory is None or _BREAKER is None:
+        return vision._raw_vision_call(client, image_b64, media_type)   # degrade: no breaker installed
+    try:
+        with _BREAKER.get_breaker(_BREAKER_VISION_NAME):
+            return vision._raw_vision_call(client, image_b64, media_type)
+    except OpenedState as exc:
+        raise RuntimeError("llm-vision circuit open") from exc
+
+
+def governed_vision(image_b64: str, media_type: str, device_id) -> dict | None:
+    """Cache -> shared budget -> (breaker-wrapped) call -> honest metrics around the vision tier.
+
+    Returns the parsed assessment dict on a real/cached call, else None on EVERY fail-closed exit
+    (device_id None, Redis None/error, over budget, breaker open, timeout, any error). TOTAL / never-block:
+    the body NEVER raises into vision.analyze_image, which maps a None to the neutral offline signal
+    (used_llm=False). This mirrors governed_adjudicate; the two share _reserve_budget/_refund_budget (one
+    combined per-device cap) and the _BREAKER factory (a SEPARATE 'llm-vision' circuit)."""
+    # (0) NO BILLING IDENTITY -> INERT: a None device_id must NEVER touch the tier — not the budget, not the
+    #     API, and not even Redis (mirrors governed_adjudicate step 0). Runs BEFORE any store access.
+    if device_id is None:
+        return None
+    model = vision.MODEL
+    r = _redis()
+    if r is None:
+        return None                                       # fail closed -> offline neutral (cost-safe, never block)
+    # (denominator, best-effort) every cloud-eligible, identified image analysis — the vision analog of the
+    # text tier's orchestrator-level metrics:analyzed escalation-rate denominator (kept honest: it counts a
+    # cache hit, a real call, an over-budget degrade and a failure alike, so escalation_rate stays in [0,1]).
+    try:
+        r.incr("metrics:analyzed")
+    except Exception:
+        pass
+    key = _vision_cache_key(image_b64, model)
+
+    # (1) CACHE (FREE): an identical resubmitted image is served with no budget and no cost. A Redis GET
+    #     error is treated as a miss (cache unavailable) — never a block.
+    try:
+        raw = r.get(key)
+    except Exception:
+        raw = None
+    if raw:
+        data = _loads(raw)
+        if data is not None:
+            _best_effort_escalated(r)                     # a cache hit is an escalation served at zero cost
+            return data
+
+    # (2) BUDGET: reserve one SHARED slot atomically (combined text+vision cap); over cap / any Redis error
+    #     -> None (offline neutral). No None device_id can reach here (step 0).
+    if not _reserve_budget(r, device_id):
+        return None
+
+    # (3) CALL: the breaker wraps the RAISING vision seam; an open circuit / ~3s timeout / any error REFUNDS
+    #     the reservation and returns None (fail closed, never raise) — a failed call never burns budget and
+    #     is NEVER cached (Pitfall 4). The client is llm_intent._client() (the same singleton vision uses).
+    client = llm_intent._client()
+    t0 = time.monotonic()
+    try:
+        data, in_tok, out_tok = _call_vision_breakered(client, image_b64, media_type)
+    except Exception:
+        _refund_budget(r, device_id)
+        return None
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
+    if not data:
+        _refund_budget(r, device_id)                      # an empty/degenerate assessment burns no budget, is not cached
+        return None
+
+    # (4) RECORD (success only): SETEX the ASSESSMENT JSON (never the image), honest cost from real usage,
+    #     and a structured log carrying model/tokens/cost/device but NO image bytes and NO raw text.
+    try:
+        r.setex(key, _CACHE_TTL, json.dumps(data))
+    except Exception:
+        pass
+    cost = _cost_usd(model, in_tok, out_tok)
+    _LOG.info(
+        "llm_vision model=%s in_tok=%s out_tok=%s cost_usd=%s cache=miss device=%s ms=%s",
+        model, in_tok, out_tok, cost, device_id, elapsed_ms,
+    )
+    _best_effort_escalated(r)                             # numerator: a real vision escalation served
+    try:
+        r.incrbyfloat("metrics:cost_usd", cost or 0.0)    # cumulative real cost (0.0 for an unknown model)
+    except Exception:
+        pass
+    return data

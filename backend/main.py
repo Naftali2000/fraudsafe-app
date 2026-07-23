@@ -193,7 +193,10 @@ def analyze_image(req: ImageRequest, request: Request,
     dev = _auth(request, x_device_id, x_device_token)
     if len(req.image_b64) > MAX_IMAGE_B64_CHARS:
         raise HTTPException(status_code=413, detail="Image too large (max ~10 MB).")
-    verdict = orchestrator.analyze_image(req.image_b64, req.media_type, req.lang)
+    # Thread the SERVER-issued device id (never request free-text) as the vision-tier budget identity
+    # (LLM-02): this is the SECOND paid door that may bill a device, now under the same combined per-device
+    # cap + circuit breaker + honest metrics as /api/analyze (Plan 06-06).
+    verdict = orchestrator.analyze_image(req.image_b64, req.media_type, req.lang, device_id=dev["id"])
     store.add_log(verdict, dev["id"])
     return verdict.model_dump()
 
