@@ -208,14 +208,26 @@ def governed_adjudicate(text, channel, engine_result, lang: str = "en", device_i
                 _best_effort_escalated(r)                 # a cache hit is an escalation served at zero cost
                 return adj
 
-    # (2) BUDGET (D-01/D-02): fail CLOSED on no store / no billing identity / any Redis error / over cap.
+    # (2) BUDGET (D-01/D-02): RESERVE the slot ATOMICALLY *before* the call so at most `cap` concurrent
+    #     requests for one device can ever pass (CR-01). The old GET-check-then-INCR-in-_record left a
+    #     ~3s window in which N racers all read the same pre-increment counter, all passed the check, and
+    #     all made a real billed call — an atomic INCR only prevents lost updates, not the raced check.
+    #     A single incr both takes and checks the slot; fail CLOSED on no store / no billing identity /
+    #     any Redis error.
     if r is None or device_id is None:
         return {"used": False}                            # fail closed -> offline (cost-safe, never block)
+    bkey = _budget_key(device_id)
     try:
-        used_today = int(r.get(_budget_key(device_id)) or 0)
+        used_today = r.incr(bkey)                         # atomic reserve: check-and-take in ONE op
+        if used_today == 1:
+            r.expire(bkey, _BUDGET_TTL)                   # first write of the UTC day -> self-evicting TTL
     except Exception:
         return {"used": False}                            # a Redis error is fail-closed, never a hang
-    if used_today >= _daily_cap():
+    if used_today > _daily_cap():
+        try:
+            r.decr(bkey)                                  # release the over-cap reservation (also self-heals via TTL)
+        except Exception:
+            pass
         return {"used": False}                            # over budget -> degrade to rules/ML (D-02)
 
     # (3) CALL (D-05): adjudicate routes _raw_call through _call_breakered (the breaker wrap); an open
@@ -224,26 +236,28 @@ def governed_adjudicate(text, channel, engine_result, lang: str = "en", device_i
     adj = llm_intent.adjudicate(text, channel, engine_result, lang)
     elapsed_ms = int((time.monotonic() - t0) * 1000)
 
-    # (4) RECORD — only on a REAL used=true call; a failure is NEVER cached (Pitfall 4).
-    if adj.get("used"):
-        _record(r, key, adj, device_id, elapsed_ms)
+    # (4) RECORD — only on a REAL used=true call. A non-used call (breaker open, timeout, unparseable)
+    #     REFUNDS its reservation so a failed call never permanently consumes budget (Pitfall 4) and is
+    #     NEVER cached; a successful call keeps its reservation and is recorded/cached.
+    if not adj.get("used"):
+        try:
+            r.decr(bkey)                                  # refund: a failed call must not burn the daily budget
+        except Exception:
+            pass
+        return adj
+    _record(r, key, adj, device_id, elapsed_ms)
     return adj
 
 
 def _record(r, key: str, adj: dict, device_id: str, elapsed_ms: int) -> None:
     """Persist a successful adjudication and emit honest metrics: SETEX the 24h cache (successes ONLY —
-    Pitfall 4), INCR the per-device daily budget (only a real call decrements it; ~48h TTL on first
-    write), compute the REAL per-model cost from usage, and log a structured per-call line. All Redis
-    writes are best-effort so a store hiccup can never block or break the verdict path (D-07/D-08)."""
-    bkey = _budget_key(device_id)
+    Pitfall 4), compute the REAL per-model cost from usage, and log a structured per-call line. The
+    per-device daily budget is NO LONGER incremented here — it is reserved ATOMICALLY up front in
+    governed_adjudicate (CR-01) and refunded there on a non-used call, so the counter can never be raced.
+    All Redis writes are best-effort so a store hiccup can never block or break the verdict path
+    (D-07/D-08)."""
     try:
         r.setex(key, _CACHE_TTL, json.dumps(adj))         # cache ONLY a real success
-    except Exception:
-        pass
-    try:
-        n = r.incr(bkey)                                  # atomic; only real used=true calls count
-        if n == 1:
-            r.expire(bkey, _BUDGET_TTL)                   # first write of the UTC day -> self-evicting TTL
     except Exception:
         pass
     # Honest cost from REAL usage (LLM-04). The structured log is the greppable source of truth and

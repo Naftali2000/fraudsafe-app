@@ -88,6 +88,10 @@ class FakeRedis:
         self.kv[k] = str(int(self.kv.get(k, 0)) + 1)
         return int(self.kv[k])
 
+    def decr(self, k):
+        self.kv[k] = str(int(self.kv.get(k, 0)) - 1)   # atomic release/refund of a budget reservation (CR-01)
+        return int(self.kv[k])
+
     def incrbyfloat(self, k, f):
         self.kv[k] = str(float(self.kv.get(k, 0)) + f)
         return float(self.kv[k])
@@ -101,10 +105,15 @@ class FakeRedis:
 
 
 class ErrorRedis(FakeRedis):
-    """A store whose reads RAISE — the Redis-error branch of D-01 (fail closed, never hang)."""
+    """A store whose operations RAISE — the Redis-error branch of D-01 (fail closed, never hang).
+    Both the cache GET and the atomic budget-reserve INCR raise (CR-01 reserves via INCR, not GET),
+    so every Redis-error path still degrades cleanly to offline without an API call."""
 
     def get(self, k):
         raise RuntimeError("simulated Redis GET error")
+
+    def incr(self, k):
+        raise RuntimeError("simulated Redis INCR error")
 
 
 def _reset():
@@ -213,9 +222,34 @@ def test_failures_not_cached():
         a1 = gov.governed_adjudicate(text, "text", _ENGINE, "en", "dev-1")
         assert a1.get("used") is not True, "an unparseable adjudication must be a non-used result"
         assert gov._cache_key(text, model) not in fake.kv, "a failure must NOT be cached (Pitfall 4)"
-        assert gov._budget_key("dev-1") not in fake.kv, "a failure must NOT decrement the daily budget"
+        assert int(fake.kv.get(gov._budget_key("dev-1")) or 0) == 0, \
+            "a failed call must NET-ZERO the daily budget (CR-01: atomic reserve, then refund on non-used)"
         gov.governed_adjudicate(text, "text", _ENGINE, "en", "dev-1")
         assert calls["n"] == 2, "the next identical call must RETRY (nothing was cached)"
+    finally:
+        restore()
+
+
+def test_budget_reserved_before_call():
+    """CR-01: the budget slot is reserved ATOMICALLY *before* the ~3s live call (not INCR'd after it),
+    so concurrent racers for one device can't all pass a stale pre-increment check and overshoot the
+    cap. Proven deterministically: the mocked _raw_call reads the counter mid-flight and already sees
+    its own reservation counted (==1). A refund on a non-used call still nets to zero (see
+    test_failures_not_cached)."""
+    fake, restore = _reset()
+    seen = {}
+
+    def raw(client, model, prompt):
+        seen["counter_during_call"] = fake.kv.get(gov._budget_key("dev-1"))
+        return (_ADJ_JSON, 1000, 500)
+
+    li._raw_call = raw
+    try:
+        gov.governed_adjudicate("a fresh message to adjudicate", "text", _ENGINE, "en", "dev-1")
+        assert seen.get("counter_during_call") == "1", \
+            f"the slot must be reserved BEFORE the call (atomic reserve, CR-01), saw {seen.get('counter_during_call')!r}"
+        assert fake.kv.get(gov._budget_key("dev-1")) == "1", \
+            "a single successful call leaves the counter at exactly 1 (reserved once, never double-counted)"
     finally:
         restore()
 
