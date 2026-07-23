@@ -31,3 +31,36 @@ host) rather than hardcode a host, so they validate the gate without depending o
 **Suggested fix (future):** parse the host with `urllib.parse.urlsplit` (or strip the scheme
 before the first `/`), e.g. `urlsplit(u).netloc or u.split("/")[0]`, and re-verify eval_harness
 byte-identity (pristine model → expected no verdict change).
+
+## D7-DEFER-2: `ingest_feedback`'s was_fine DAMPENING path has no distinct-device gate
+
+**Discovered:** Phase-07 code review (07-REVIEW.md LOW-01); confirmed during the review-fix pass.
+
+**Where:** `backend/detection/adaptive.py` `ingest_feedback(text, was_fine=True, device_id=...)`
+(the `was_fine=True` branch, ~lines 288-298).
+
+**What:** The PROMOTION path (`ingest_report` / `was_fine=False`) is gated on k=5 DISTINCT
+devices, but the DAMPENING branch applies `DECAY` (0.9×) to every matched already-weighted
+indicator with NO distinct-device requirement. A single device can call `/api/feedback` with
+`was_actually_fine=True` on content containing an already-promoted indicator repeatedly (bounded
+only by `INGEST_LIMITER`, 12/300s) and, over a few windows, drive that weight below 0.03 and
+delete it unilaterally — asymmetric with (and far weaker than) the k=5-gated promotion this phase
+hardened.
+
+**Impact / blast radius (bounded):** it can only WEAKEN a signal the adaptive layer already
+learned — it cannot fabricate a new false-danger verdict — and the rule-engine + taxonomy layers
+are unaffected. Still a real single-device poisoning vector against the "self-correcting false
+positives" mechanism (e.g. a scam operator using one device to erase their own domain's learned
+weight).
+
+**Why deferred (per the review + review-fix scope):** PRE-EXISTING — these dampening lines are
+unchanged by phase 7 (LEARN-03 touched only the `was_fine=False` branch). Gating dampening is a
+learning-DESIGN change (its own distinct-device ledger + threshold, and a decision on whether to
+require k distinct devices or merely cap per-(device, indicator) cumulative decay), out of scope
+for a review-fix pass. It shares the Sybil threat-model surface with 07-REVIEW.md MEDIUM-02
+(deferred to a dedicated Sybil-hardening pass), which is the natural home for it.
+
+**Suggested fix (future):** apply the same `CORROBORATION_K`-style distinct-device gate to the
+dampening branch, or at minimum cap cumulative decay per (device, indicator) so one device can't
+single-handedly zero out a weight it took 5 devices to build. Pair with the MEDIUM-02 Sybil-cost
+hardening.
