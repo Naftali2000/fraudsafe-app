@@ -552,19 +552,20 @@ def test_conversation_long_con_escalation():
 def test_adaptive_review_gate_resists_poisoning():
     from backend.detection.adaptive import AdaptiveModel
     m = AdaptiveModel()
-    # a single crafted message (even repeated) must NOT promote its generic tokens
-    poison = "totally normal friendly harmless everyday chitchat message"
-    for _ in range(5):
-        m.ingest_report(poison)          # same text -> same hash -> no corroboration
-    assert all(not w.startswith("t:normal") for w in m.weights) or \
-        "t:normal" not in m.weights, "repeated single message must not poison weights"
-    tok_promoted = [w for w in m.weights if w.startswith("t:")]
-    assert tok_promoted == [], "generic tokens need 2 distinct reports before promotion"
-    # two DISTINCT reports sharing a token DO promote it (genuine corroboration)
-    m.ingest_report("claim your prize voucher at scam-alpha dot info now")
-    m.ingest_report("urgent: claim your prize before it expires, pay a fee")
-    assert any(w == "t:prize" or w == "t:claim" for w in m.weights), \
-        "a token seen in two distinct reports should be promoted"
+    # A generic token promotes only after 5 DISTINCT devices corroborate it (k=5,
+    # D-04); a burst from fewer devices — even many messages — must not move a weight.
+    poison = "utterly flimberjack harmless everyday chitchat message"
+    assert "t:flimberjack" not in m.weights, "sanity: the target token starts unpromoted"
+    m.ingest_report(poison, device_id="poison-dev-0")
+    m.ingest_report(poison, device_id="poison-dev-1")
+    m.ingest_report(poison, device_id="poison-dev-2")
+    m.ingest_report(poison, device_id="poison-dev-3")
+    assert "t:flimberjack" not in m.weights, "four distinct devices must NOT promote a generic token"
+    tok_promoted = [w for w in m.weights if w == "t:flimberjack"]
+    assert tok_promoted == [], "a generic token needs 5 DISTINCT devices before promotion"
+    # the FIFTH distinct device reaches k=5 -> genuine corroboration promotes it
+    m.ingest_report(poison, device_id="poison-dev-4")
+    assert "t:flimberjack" in m.weights, "the 5th distinct device should promote the corroborated token"
 
 
 def test_adaptive_many_devices_same_text_no_poison():
@@ -580,11 +581,27 @@ def test_adaptive_many_devices_same_text_no_poison():
 
 
 def test_adaptive_promotes_specific_indicators_immediately():
-    from backend.detection.adaptive import AdaptiveModel
+    from backend.detection.adaptive import AdaptiveModel, _indicators
     m = AdaptiveModel()
-    # a reported scam URL is specific/high-signal -> promoted from one report
-    m.ingest_report("pay here now http://evil-scam-domain.top/pay")
-    assert any(w.startswith("u:") for w in m.weights), "reported scam URL should promote at once"
+    # NAME retained for continuity, but the contract is INVERTED (D-04): the old
+    # single-report fast-path for specific u:/w:/h:/p: indicators is GONE (closes
+    # 07-RESEARCH Pitfall 2 / security.py:210-218). A reported scam URL is now gated
+    # by the SAME k=5 distinct-device threshold as any generic token.
+    url_text = "pay here now at www.evil-flimscam-xyz.top now"
+    # Derive the real u: id production emits (the host-extraction spelling is
+    # engine-internal); a distinctive made-up host so no other test's observe()
+    # could have pre-promoted it in the shared model file.
+    url_ind = next(i for i in _indicators(url_text) if i.startswith("u:"))
+    m.ingest_report(url_text, device_id="solo-device")
+    assert url_ind not in m.weights, \
+        "a single report of a specific URL must NOT promote (the fast-path is closed)"
+    # only 5 DISTINCT devices reporting it reach k=5 and promote it
+    m.ingest_report(url_text, device_id="urldev-0")
+    m.ingest_report(url_text, device_id="urldev-1")
+    m.ingest_report(url_text, device_id="urldev-2")
+    m.ingest_report(url_text, device_id="urldev-3")
+    assert url_ind in m.weights, \
+        "5 distinct devices reporting a specific URL should promote it (gated, not disabled)"
 
 
 def test_conversation_ignores_unrelated_senders():

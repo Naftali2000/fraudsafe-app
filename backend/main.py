@@ -241,7 +241,7 @@ def report(req: ReportRequest, request: Request,
     campaign = None
     if owns and req.content and security.INGEST_LIMITER.allow("ingest:" + dev["id"]):
         from .detection.adaptive import MODEL as ADAPTIVE
-        campaign = ADAPTIVE.ingest_report(req.content, req.fraud_family)
+        campaign = ADAPTIVE.ingest_report(req.content, req.fraud_family, device_id=dev["id"])
     # BESIDE (never through) the adaptive path above: if the user opted into
     # training-capture, also enqueue this reported message for human review so it
     # can grow the corpus (LEARN-01). This writes ONLY to the encrypted review
@@ -268,7 +268,7 @@ def feedback(req: FeedbackRequest, request: Request,
         req.verdict_id, "marked_safe" if req.was_actually_fine else "confirmed_scam", dev["id"])
     if owns and req.content and security.INGEST_LIMITER.allow("ingest:" + dev["id"]):
         from .detection.adaptive import MODEL as ADAPTIVE
-        ADAPTIVE.ingest_feedback(req.content, req.was_actually_fine)
+        ADAPTIVE.ingest_feedback(req.content, req.was_actually_fine, device_id=dev["id"])
     # Consent-gated capture beside the adaptive path (D-06): a "was actually fine"
     # hard-negative is as valuable to the corpus as a confirmed scam — the human
     # reviewer, not the engine, decides the label (CALIB-05).

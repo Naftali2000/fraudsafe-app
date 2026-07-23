@@ -51,6 +51,15 @@ LEARN_RATE = 0.18
 MAX_WEIGHT = 0.6
 DECAY = 0.9  # applied to false-positive indicators
 
+# Corroboration threshold (LEARN-03 / D-04): a report-driven weight moves only
+# after this many DISTINCT reporting devices (salted pseudonyms) confirm an
+# indicator, deduped per (device, indicator). Deliberately strong (k=5) because
+# the adaptive layer is LIVE in production but runs on a PRISTINE model inside
+# tests/eval_harness.py (07-RESEARCH Pitfall 3) — so a live weight move is NEVER
+# checked against the FPR budget. k=5 plus the MAX_WEIGHT / LEARN_RATE caps are
+# this layer's ENTIRE safety budget; do not lower it "because eval is green".
+CORROBORATION_K = 5
+
 # Self-observation (learning from every scanned message, not just reports) uses
 # a gentler rate and a lower ceiling so unconfirmed verdicts can never dominate
 # what users explicitly confirmed.
@@ -102,7 +111,11 @@ def _indicators(text: str) -> list[str]:
 
 class AdaptiveModel:
     def __init__(self) -> None:
-        self._lock = threading.Lock()
+        # RLock (not Lock): ingest_feedback holds this lock and, on a confirmed-scam
+        # correction, calls ingest_report which re-acquires it — a plain Lock would
+        # self-deadlock on that path. RLock is a drop-in that preserves every
+        # single-acquire behavior.
+        self._lock = threading.RLock()
         self.weights: dict[str, float] = {}      # indicator -> learned weight (promoted)
         self.pending: dict[str, list] = {}       # indicator -> distinct report hashes awaiting corroboration
         self.vocab: dict[str, int] = {}          # scam-token -> times seen
@@ -168,30 +181,31 @@ class AdaptiveModel:
         _MODEL_FILE.write_bytes(security.encrypt(payload))   # Fernet at rest (F3); plaintext only in reduced mode
 
     # ---- learning ----
-    def ingest_report(self, text: str, family: str | None = None) -> dict:
+    def ingest_report(self, text: str, family: str | None = None,
+                      device_id: str | None = None) -> dict:
         """A confirmed scam: strengthen its indicators and cluster it.
 
-        Review gate against model-poisoning: SPECIFIC indicators (a reported
-        scam URL, wallet, phone, handle) are high-signal and promoted at once.
-        GENERIC word/bigram indicators — the vector an attacker would use to
-        slowly shift the model — are only promoted after corroboration by TWO
-        DISTINCT reported messages, so a single crafted (or repeated) message
-        can't move production weights on its own.
+        Poisoning gate (LEARN-03 / D-04, D-05): a report-driven weight moves only
+        after FIVE DISTINCT reporting DEVICES corroborate the indicator, for EVERY
+        indicator type. Corroboration keys on a salted device pseudonym and dedups
+        with a set, so one device — however many messages or repeats it sends —
+        contributes exactly ONE distinct pseudonym and can never move a weight
+        alone. There is NO specific-indicator fast-path: a reported bank domain /
+        phone / wallet / handle is gated identically, closing the single-report
+        promotion vector (07-RESEARCH Pitfall 2, security.py:210-218).
         """
         with self._lock:
             inds = _indicators(text)
-            import hashlib as _h
-            rhash = _h.sha256((text or "").strip().lower().encode()).hexdigest()[:12]
-            for ind in inds:
-                if ind.startswith(("u:", "w:", "h:", "p:")):     # specific -> promote now
-                    self.weights[ind] = min(MAX_WEIGHT, self.weights.get(ind, 0.0) + LEARN_RATE)
-                    self.pending.pop(ind, None)
-                    continue
-                seen = self.pending.get(ind, [])                 # generic -> require corroboration
-                if rhash not in seen:
-                    seen.append(rhash)
-                self.pending[ind] = seen[-5:]
-                if len(set(seen)) >= 2:
+            # The SAME salted identity the review queue writes as reporter_pseudonym
+            # (review_capture.py:189). Call-time import: review_capture imports from
+            # this module at its top, so a module-level import here would cycle.
+            from . import review_capture
+            pseudo = review_capture.salted("dev:" + (device_id or ""))
+            for ind in inds:                                     # ALL types gated (D-04) — no fast-path
+                seen = set(self.pending.get(ind, []))            # legacy 12-hex message hashes are tolerated:
+                seen.add(pseudo)                                 # they never reach 5 DISTINCT device pseudonyms
+                self.pending[ind] = list(seen)[-64:]             # and age out via the _save trim (no migration)
+                if len(seen) >= CORROBORATION_K:                 # 5 DISTINCT DEVICES → promote (bounded)
                     self.weights[ind] = min(MAX_WEIGHT, self.weights.get(ind, 0.0) + LEARN_RATE)
                     self.pending.pop(ind, None)
             for t in _tokens(text):
@@ -201,11 +215,19 @@ class AdaptiveModel:
             self._save()
             return campaign
 
-    def ingest_feedback(self, text: str, was_fine: bool) -> None:
-        """'This was actually fine' → dampen the indicators it contained."""
+    def ingest_feedback(self, text: str, was_fine: bool,
+                        device_id: str | None = None) -> None:
+        """'This was actually fine' → dampen the indicators it contained.
+
+        A confirmed-scam correction (was_fine=False) is a report: it forwards the
+        caller's device_id into ingest_report so it corroborates as exactly ONE
+        distinct pseudonym (D-04/D-05). Without threading device_id every correction
+        would collapse to the fixed salted('dev:') pseudonym, letting a feedback
+        call donate a free 5th reporter (T-07-18). This method holds _lock and
+        ingest_report re-acquires it, which is why _lock is an RLock (see __init__)."""
         with self._lock:
             if not was_fine:
-                self.ingest_report(text)
+                self.ingest_report(text, device_id=device_id)
                 return
             for ind in _indicators(text):
                 if ind in self.weights:
