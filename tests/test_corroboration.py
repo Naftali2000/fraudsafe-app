@@ -170,6 +170,41 @@ def test_feedback_path_one_pseudonym():
         "a genuinely distinct 5th device's confirmed-scam feedback reaches k=5 and promotes"
 
 
+def test_legacy_pending_discarded_on_load():
+    """M-01: legacy pre-LEARN-03 `pending` entries (12-hex message hashes) are dropped
+    on load, so a stale message-hash can never count as a distinct DEVICE pseudonym and
+    silently lower the effective k=5 bar. Well-formed 16-hex device pseudonyms survive."""
+    import json
+    from backend import security
+    d = Path(tempfile.mkdtemp(prefix="fraudsafe-legacy-pending-"))
+    adaptive._DATA_DIR = d
+    adaptive._MODEL_FILE = d / "adaptive_model.json"
+    legacy = "0123456789ab"           # 12-hex — an old sha256(text)[:12] MESSAGE hash
+    valid = "0123456789abcdef"        # 16-hex — a real salted DEVICE pseudonym
+    payload = json.dumps({"pending": {
+        "t:zephyrquux": [legacy],     # ONLY a legacy vote — must be dropped whole
+        "t:keepme": [valid],          # a valid in-flight device vote — must survive
+    }}).encode("utf-8")
+    adaptive._MODEL_FILE.write_bytes(security.encrypt(payload))
+
+    m = adaptive.AdaptiveModel()      # _load runs the shape-based migration filter
+    assert "t:zephyrquux" not in m.pending, \
+        "an indicator whose only pending vote is a legacy message-hash must be dropped"
+    assert m.pending.get("t:keepme") == [valid], \
+        "a well-formed 16-hex device pseudonym must survive load (filter is shape-based, not a wipe)"
+
+    # Behavioral: the discarded legacy vote gives NO head-start. Were it still counted,
+    # 4 fresh distinct devices + the legacy hash would reach k=5 and promote; with the
+    # legacy vote dropped, a full 5 genuinely-distinct devices is required.
+    txt = "zephyrquux discount voucher claim inside"
+    for i in range(4):
+        m.ingest_report(txt, device_id="post-load-dev-%d" % i)
+    assert "t:zephyrquux" not in m.weights, \
+        "4 distinct devices after dropping the legacy vote must NOT promote (bar not lowered)"
+    m.ingest_report(txt, device_id="post-load-dev-4")
+    assert "t:zephyrquux" in m.weights, "the 5th genuinely-distinct device promotes (non-vacuity)"
+
+
 # ---- dual entry (run() for standalone, def test_* for pytest) ---------------
 def run() -> int:
     tests = [
@@ -178,6 +213,7 @@ def run() -> int:
         test_specific_indicator_gated,
         test_template_indicator_gated,
         test_feedback_path_one_pseudonym,
+        test_legacy_pending_discarded_on_load,
     ]
     failures = 0
     for t in tests:

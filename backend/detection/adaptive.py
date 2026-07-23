@@ -48,6 +48,12 @@ _CRYPTO_RE = re.compile(r"\b(0x[a-fA-F0-9]{6,}|[13][a-km-zA-HJ-NP-Z1-9]{20,}|bc1
 _HANDLE_RE = re.compile(r"[@][A-Za-z0-9_]{3,}")
 _PHONE_RE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
 
+# A salted DEVICE pseudonym is exactly 16 lowercase-hex chars (review_capture.salted ->
+# sha256(...).hexdigest()[:16]). Legacy pre-LEARN-03 `pending` entries were 12-hex
+# sha256(text)[:12] MESSAGE hashes; this shape check drops them on load so a stale
+# message-hash can never count as a distinct DEVICE toward CORROBORATION_K (M-01).
+_PSEUDO_RE = re.compile(r"^[0-9a-f]{16}$")
+
 # FEED-plane tactic matcher (D-07): the SSOT social-engineering levers compiled
 # once, mirroring engine.py's _TACTICS construction. Imported from the leaf
 # taxonomy re-export (acyclic) — NEVER from engine, which would cycle back
@@ -190,6 +196,14 @@ class AdaptiveModel:
                 return
         self.weights = d.get("weights", {})
         self.pending = d.get("pending", {})
+        # Migration guard (M-01): discard legacy pre-LEARN-03 `pending` values (12-hex
+        # message hashes) so a stale message-hash cannot masquerade as a distinct DEVICE
+        # and silently lower the effective k=5 bar at deploy. Keep only well-formed 16-hex
+        # device pseudonyms; drop any indicator left with no valid votes. Self-limiting
+        # and one-time — every entry written after this load is a real device pseudonym.
+        self.pending = {k: [v for v in vs if isinstance(v, str) and _PSEUDO_RE.match(v)]
+                        for k, vs in self.pending.items() if isinstance(vs, list)}
+        self.pending = {k: v for k, v in self.pending.items() if v}
         self.vocab = d.get("vocab", {})
         self.benign_vocab = d.get("benign_vocab", {})
         self.campaigns = d.get("campaigns", [])
