@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: "Completed 06-06-PLAN.md — Phase-6 gap-closure: brought the VISION tier (POST /api/analyze-image -> orchestrator.analyze_image -> vision.analyze_image) under the SAME governance as the text tier, closing 06-VERIFICATION human-item 5 (the second, ungoverned paid Anthropic door). Factored the atomic budget reserve/refund out of governed_adjudicate into SHARED _reserve_budget/_refund_budget (behavior-preserving — text governance stays 13/13); vision now reserves the SAME llm:budget:{device}:{YYYYMMDD} key so FRAUDSAFE_LLM_DAILY_CAP bounds TOTAL per-device cloud spend across BOTH doors. Added a RAISING vision._raw_vision_call seam (usage-returning) + _call_vision_breakered on a SEPARATE 'llm-vision' circuit off the shared purgatory factory (OpenedState->RuntimeError) + governed_vision (device_id None / Redis None-or-error / over budget / breaker open / timeout / any error ALL fail closed to None, NEVER raises) + an image-content cache (_vision_cache_key = salted sha256 of the image hash; stores ONLY the assessment JSON, never the image) + honest cost-from-usage-or-None and metrics:analyzed/escalated/cost_usd + a structured log with NO image bytes. device_id threaded through orchestrator.analyze_image (critical floor + score UNCHANGED) into vision from the authed /api/analyze-image dev['id']. TDD: test_vision_governance 10/10 (RED->GREEN); regressions all green (test_llm_governance 13/13, test_llm_intent_hardening 6/6, test_redis_client 4/4, test_detection 96/96, verdict_quality OK, fit_calibration --check fpr 0.000); eval_harness BYTE-IDENTICAL (77b36c39545d). Commits: ac6093d (RED test), d06ebfb (GREEN). Phase 6 now 6/6 plans. Next: /gsd:verify-work 06 (re-verify with vision governed), then deploy (Render Key Value REDIS_URL + FRAUDSAFE_CLOUD_AI=1 + ANTHROPIC_API_KEY + FRAUDSAFE_METRICS_TOKEN) and UAT items 1-4."
-last_updated: "2026-07-23T07:41:00.000Z"
-last_activity: 2026-07-23 -- 06-06 complete (VISION tier governed: shared budget + 'llm-vision' breaker + honest metrics + image cache; device_id into /api/analyze-image; closes 06-VERIFICATION human-item 5; Phase 6 now 6/6)
+status: verifying
+stopped_at: Phase 7 context gathered
+last_updated: "2026-07-23T08:09:28.214Z"
+last_activity: "2026-07-23 -- 06-06 complete (vision tier governed: shared budget + 'llm-vision' breaker + honest metrics + image cache; device_id into /api/analyze-image; closes 06-VERIFICATION human-item 5; Phase 6 now 6/6)"
 progress:
   total_phases: 11
   completed_phases: 7
@@ -247,6 +247,6 @@ Logged in `.planning/phases/02-.../deferred-items.md` for Phase 3 (all reserve s
 
 ## Session Continuity
 
-Last session: 2026-07-22T22:55:47.000Z
-Stopped at: Completed 06-04-PLAN.md — backend/detection/llm_governor.py governance wrapper (governed_adjudicate: cache → budget → breaker-wrapped adjudicate → honest cost/escalation metrics; TOTAL never-block) + Wave-0 suite tests/test_llm_governance.py (9/9, FakeRedis + _raw_call mock). Breaker wraps the RAISING _raw_call not adjudicate (Pitfall 3), OpenedState→RuntimeError; real _cost_usd or None (LLM-04). test_detection 96/96, eval_harness byte-identical, test_verdict_quality OK. LLM-01+LLM-03 closed; LLM-02+LLM-04 pending 06-05. Next: 06-05 (orchestrator swap threading device_id + rate-limited /api/metrics).
-Resume file: None
+Last session: 2026-07-23T08:09:28.198Z
+Stopped at: Phase 7 context gathered
+Resume file: .planning/phases/07-learning-loop-community-feed/07-CONTEXT.md
