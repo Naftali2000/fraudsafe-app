@@ -25,10 +25,10 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 
 ## Current Position
 
-Phase: 07 (learning-loop-community-feed) — EXECUTING
-Plan: 3 of 3 COMPLETE — Phase 07 plans all shipped (07-01 + 07-02 + 07-03); phase verification pending
-Status: Phase 07 plans complete (07-01 + 07-02 + 07-03 shipped) — awaiting /gsd:verify-work 07
-Last activity: 2026-07-25 -- Quick task 260725-jn3 complete (fix adaptive u:https: URL-indicator collapse, P0-5/D7-DEFER-1; eval byte-identical, gates green)
+Phase: 08 (postgres-backend-multi-user-isolation) — CONTEXT GATHERED (per HANDOFF, Phases 6 & 7 are COMPLETE+verified; STATE's older Phase-07 notes below are superseded by HANDOFF.md)
+Plan: none yet — ready for /gsd:plan-phase 8 (08-CONTEXT.md written, 4 decisions locked D-01..D-04)
+Status: Phase 8 discussion complete — near-empty one-shot migration (D-01), Postgres for store tests + DB-free detection/eval suite (D-02), FRAUDSAFE_REQUIRE_ENCRYPTION default-on in prod (D-03), single-choke-point isolation with P1-6 deferred (D-04)
+Last activity: 2026-07-25 -- Phase 8 context gathered (Postgres backend & multi-user isolation; commit 47039ee); earlier today: quick task 260725-jn3 (adaptive u:https: URL-indicator fix, P0-5/D7-DEFER-1)
 
 Progress: [███████░░░] 64% (7/11 phases) — Phases 1-5 COMPLETE (40 plans). Phase 6 (LLM Tier Hardening) COMPLETE (6/6 plans): 06-01 (redis+purgatory pinned) + 06-02 (LLM call seam hardened) + 06-03 (fail-fast get_redis seam + Render Key Value wiring) + 06-04 (llm_governor governance wrapper: cache/budget/breaker/cost, LLM-01+LLM-03 closed) + 06-05 (governor wired into the LIVE orchestrator.analyze escalation branch + device_id threading + honest admin GET /api/metrics; LLM-02+LLM-04 closed) + 06-06 (GAP-CLOSURE: the VISION tier governed under the SAME machinery — shared per-device budget + 'llm-vision' breaker + honest metrics + image cache; device_id into /api/analyze-image; closes 06-VERIFICATION human-item 5). All four LLM-0x requirements CLOSED. [NOTE: the gsd-sdk update-progress bar reports a plan-based 46/46≈100%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 64% (7/11 phases). Remaining gate for Phase 6: /gsd:verify-work 06; then Phase 7.]
 
