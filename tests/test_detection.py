@@ -23,6 +23,10 @@ os.environ.setdefault("FRAUDSAFE_RDAP_DISABLED", "1")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+# Store-backed cases need Postgres since Phase 8 (BACKEND-01); @dbtest.needs_db skips just those
+# when FRAUDSAFE_DATABASE_URL is unset. Every detection case below stays fully offline.
+import dbtest  # noqa: E402
+
 from backend.detection import engine, url_intel  # noqa: E402
 from backend.detection.orchestrator import analyze  # noqa: E402
 from backend.schema import AnalyzeRequest  # noqa: E402
@@ -739,14 +743,24 @@ def test_token_hashing():
     assert not security.token_matches("wrong-token", h)
 
 
-def test_store_files_are_encrypted_on_disk():
-    from backend import store
+@dbtest.needs_db
+def test_store_records_are_encrypted_at_rest():
+    """The at-rest promise, ported from files to rows (Phase 8): the device NAME must not be
+    readable in the stored payload, and the record must still round-trip through verify_device."""
+    from backend import db, repository, store
+    dbtest.reset_schema()
     reg = store.register_device("Disk test")
-    raw = store.DEVICE_FILE.read_bytes()
-    assert b"Disk test" not in raw, "device file must be encrypted on disk"
+
+    async def _raw():
+        async with db.get_sessionmaker()() as s:
+            row = await s.get(repository.Device, reg["device_id"])
+            return row.payload
+    raw = db.run_sync(_raw)
+    assert b"Disk test" not in bytes(raw), "device payload must be ciphertext at rest, not plaintext"
     assert store.verify_device(reg["device_id"], reg["token"]) is not None
 
 
+@dbtest.needs_db
 def test_family_guardian_flow():
     from backend import store
     head = store.register_device("Grandpa Joe")
@@ -880,12 +894,14 @@ def test_blocked_verdict_always_alerts():
     assert v.risk_level == "danger" and v.should_alert is True
 
 
+@dbtest.needs_db
 def test_guardian_family_alert_honors_should_alert():
     """D-04 single-source: the guardian family-alert gates on verdict.should_alert,
     not risk_level == 'danger'. A should_alert-True danger raises a guardian alert;
     a should_alert-False danger (spam-tagged or sub-alert_floor) is still logged for
     the member but raises NO guardian alert."""
     from backend import store
+    dbtest.reset_schema()
     head = store.register_device("Grandma Ruth")
     kid = store.register_device("Sam")
     fam = store.create_family(head["device_id"], "The Levis")
@@ -945,22 +961,24 @@ def test_prompt_injection_wrapping():
     assert "</ message_to_analyze>" not in p, "whitespace closing-tag variant must be neutralized (F9)"
 
 
+@dbtest.needs_db
 def test_token_expiry_and_refresh():
     import time as _t
     from backend import store, security
+    dbtest.reset_schema()
     reg = store.register_device("TTL device")
     assert store.verify_device(reg["device_id"], reg["token"]) is not None
-    # simulate an expired token by rewinding its issue time
-    devices = store._read(store.DEVICE_FILE)
-    for d in devices:
-        if d["id"] == reg["device_id"]:
-            d["token_issued_at"] = _t.time() - security.TOKEN_TTL_SECONDS - 10
-    store._write(store.DEVICE_FILE, devices)
+    # Simulate an expired token by rewinding its issue time. (Pre-Phase-8 this rewrote
+    # devices.json through store._read/_write; the row-backed equivalent is a field update.)
+    store._update_device(reg["device_id"],
+                         token_issued_at=_t.time() - security.TOKEN_TTL_SECONDS - 10)
     assert store.verify_device(reg["device_id"], reg["token"]) is None, "expired token must be rejected"
 
 
+@dbtest.needs_db
 def test_token_refresh_rotates():
     from backend import store
+    dbtest.reset_schema()
     reg = store.register_device("Refresh device")
     res = store.refresh_token(reg["device_id"], reg["token"])
     assert res and res["token"] != reg["token"], "refresh must issue a new token"
@@ -1724,14 +1742,22 @@ def _url_intel_hits(url: str, needle: str) -> list[str]:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    failed = 0
+    failed = skipped = 0
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for name, fn in tests:
         try:
             fn()
             print(f"  ok    {name}")
+        except dbtest.SkipTest as e:
+            # A store-backed case with no Postgres configured. Reported LOUDLY and counted
+            # separately so a skip can never be mistaken for a pass (CI always has a database,
+            # so these run for real there).
+            skipped += 1
+            print(f"  skip  {name}: {e}")
         except AssertionError as e:
             failed += 1
             print(f"  FAIL  {name}: {e}")
-    print(f"\n{len(tests) - failed}/{len(tests)} passed")
+    passed = len(tests) - failed - skipped
+    tail = f" ({skipped} skipped — no {dbtest.URL_ENV})" if skipped else ""
+    print(f"\n{passed}/{len(tests) - skipped} passed{tail}")
     sys.exit(1 if failed else 0)

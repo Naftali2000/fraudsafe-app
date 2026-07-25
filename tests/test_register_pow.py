@@ -52,6 +52,10 @@ os.environ.pop("FRAUDSAFE_REGISTER_POW", None)
 os.environ.pop("FRAUDSAFE_REGISTER_POW_BITS", None)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+# Phase 8 (BACKEND-01): this suite exercises REAL store operations, which are now
+# Postgres-backed. It skips loudly without FRAUDSAFE_DATABASE_URL; CI always sets one.
+import dbtest  # noqa: E402
+
 from fastapi.testclient import TestClient          # noqa: E402
 from backend import security                        # noqa: E402
 from backend.main import app                        # noqa: E402
@@ -219,6 +223,9 @@ CHECKS = [
 
 
 def run() -> int:
+    if not dbtest.available():
+        return dbtest.skip("test_register_pow")
+    dbtest.reset_schema()
     fails: list[str] = []
     for name, check in CHECKS:
         before = len(fails)

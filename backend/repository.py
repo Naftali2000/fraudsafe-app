@@ -101,7 +101,10 @@ class LogEntryRow(Base):
     seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     verdict_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     device_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
-    created_at: Mapped[float] = mapped_column(Float, default=0.0)
+    # ISO-8601 STRING, not an epoch float — Verdict.created_at is `str` (schema.py:80,
+    # default_factory=_now_iso) and is echoed back to clients verbatim. Storing it as text keeps it
+    # byte-identical through the round trip; ordering uses `seq` anyway.
+    created_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
@@ -279,7 +282,7 @@ async def delete_family(family_id: str) -> None:
 
 # ---- audit log ---------------------------------------------------------------
 async def add_log_entry(entry: dict, device_id: str | None, verdict_id: str,
-                        created_at: float) -> None:
+                        created_at: str | None) -> None:
     """Append an entry and enforce the global LOG_CAP, in ONE transaction (the JSON store's
     read-modify-write of the whole file, minus the lost-update window)."""
     async with _session() as s:

@@ -46,6 +46,10 @@ os.environ["FRAUDSAFE_DATA_DIR"] = tempfile.mkdtemp(prefix="fraudsafe-alertfb-te
 os.environ.pop("ANTHROPIC_API_KEY", None)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+# Phase 8 (BACKEND-01): this suite exercises REAL store operations, which are now
+# Postgres-backed. It skips loudly without FRAUDSAFE_DATABASE_URL; CI always sets one.
+import dbtest  # noqa: E402
+
 from backend import store                                # noqa: E402
 from backend.detection import review_capture             # noqa: E402
 from backend.detection import adaptive                   # noqa: E402
@@ -236,6 +240,9 @@ CHECKS = [
 
 
 def run() -> int:
+    if not dbtest.available():
+        return dbtest.skip("test_alert_feedback")
+    dbtest.reset_schema()
     fails: list[str] = []
     for name, check in CHECKS:
         before = len(fails)
