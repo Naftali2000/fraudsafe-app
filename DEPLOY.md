@@ -33,6 +33,41 @@ Security is already handled: the deployment auto-generates `FRAUDSAFE_SECRET`
 (the encryption key for all stored data), every device registers with its own
 secret token, and traffic is HTTPS end to end.
 
+### 2b. Apply the database schema (Phase 8 — required once)
+
+The blueprint also provisions a managed Postgres (`fraudsafe-db`) and injects
+`FRAUDSAFE_DATABASE_URL` into the service. The app does **not** create tables at
+runtime — the schema ships as an Alembic migration, so apply it once after the
+first deploy (and whenever a new migration lands):
+
+```bash
+alembic upgrade head
+```
+
+Run it from the service's **Shell** tab, or add it as the service's pre-deploy
+command so every release migrates automatically. Roll one revision back with
+`alembic downgrade -1`.
+
+Until the schema is applied, data operations fail **loudly** rather than
+pretending the store is empty — that is deliberate (BACKEND-06): a broken
+deployment must never look like a user with no data.
+
+#### Migrating existing JSON data (only if you ran a pre-Phase-8 server)
+
+If you already have `devices.json` / `families.json` etc. on the persistent
+disk, migrate them **once**, in this order:
+
+```bash
+python tools/migrate_json_to_postgres.py migrate
+```
+
+It backs the source files up immutably first, then verifies row counts and
+per-record checksums and **fails loudly** (non-zero exit, nothing committed) on
+any mismatch. The source JSON is never deleted, so
+`python tools/migrate_json_to_postgres.py downgrade` restores the previous
+state. Confirm `store_status` on `/api/health` afterwards. A brand-new
+deployment has nothing to migrate and can skip this entirely.
+
 ### 3. Point the phones at it
 
 Everyone installs `FraudSafe.apk` and enters the Render address on the Connect

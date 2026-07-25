@@ -33,6 +33,15 @@ services:
         generateValue: true   # gates the admin GET /api/metrics (Plan 06-05); unset -> endpoint 404s
       - key: FRAUDSAFE_LLM_DAILY_CAP
         value: "50"           # D-02 per-device daily LLM-call cap; tune here without a redeploy
+      # ---- Phase 8 Postgres store (BACKEND-01/02) ----
+      # Injected from the managed database below. The app normalizes Render's
+      # postgres://… to the asyncpg driver, so no hand-editing is needed. UNSET means
+      # no database and data operations refuse LOUDLY — never a silent empty store.
+      # Apply the schema with `alembic upgrade head` before/at release (see DEPLOY.md).
+      - key: FRAUDSAFE_DATABASE_URL
+        fromDatabase:
+          name: fraudsafe-db
+          property: connectionString
 
   # Render Key Value (Redis-compatible, Valkey 8) — the request cache + per-device budget + cost/
   # escalation metrics store (LLM-01/LLM-02). FREE tier = 25MB with NO persistence: the budget/metrics
@@ -44,3 +53,14 @@ services:
     plan: free                     # small free cache tier (25MB, no persistence)
     maxmemoryPolicy: allkeys-lru   # cache-oriented; budget/metrics keys carry TTLs (Pitfall 5)
     ipAllowList: []                # REQUIRED key; empty = internal-only (same-region), no public exposure (V9)
+
+# Managed Postgres — the durable store (devices, families, audit log, blocklists, reports, the
+# consent-gated review queue) that replaced the JSON files on the persistent disk (Phase 8,
+# BACKEND-01). Content stays Fernet-encrypted at rest INSIDE the rows, exactly as it was inside the
+# files, so the database provider never sees message text or family names.
+databases:
+  - name: fraudsafe-db
+    databaseName: fraudsafe
+    user: fraudsafe
+    plan: free                     # free tier: 1 GB, expires after 90 days — upgrade before launch
+    ipAllowList: []                # internal-only (same-region), no public exposure

@@ -16,6 +16,29 @@ jobs:
   detection-tests:
     name: "Detection & security tests"
     runs-on: ubuntu-latest
+
+    # Phase 8 (BACKEND-01): the store is Postgres-backed, so the suites that exercise real store
+    # operations need a database. Without FRAUDSAFE_DATABASE_URL they SKIP (loudly) — which would
+    # silently hollow out this REQUIRED check — so CI always provides a real Postgres service and
+    # the store-backed cases run for real on every push.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fraudsafe_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      FRAUDSAFE_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/fraudsafe_test
+
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,8 +52,33 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Apply database schema (the shipped Alembic migration, not create_all)
+        run: python -m alembic upgrade head
+
+      # Fail the job if the store suites would SKIP: a skip must never be able to
+      # masquerade as a pass inside a required check.
+      - name: Assert the database is actually reachable
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, ".")
+          from sqlalchemy import text
+          from backend import db
+          assert db.configured(), "FRAUDSAFE_DATABASE_URL must be set for this job"
+
+          async def _ping():
+              async with db.get_sessionmaker()() as s:
+                  return (await s.execute(text("select 1"))).scalar_one()
+
+          assert db.run_sync(_ping) == 1, "database did not answer select 1"
+          print("database reachable:", db.database_url().split("@")[-1])
+          PY
+
       - name: Run detection + security tests (blocks merge on failure)
         run: python tests/test_detection.py
+
+      - name: Run Postgres store parity tests (interface, at-rest, caps, ownership)
+        run: python tests/test_store_postgres.py
 
       # Phase-7 learning-loop + community-feed guarantees (poisoning resistance,
       # eval-gated promotion, k-anon no-raw-text feed, registration proof-of-work).
@@ -41,6 +89,11 @@ jobs:
           python tests/test_promote_gate.py
           python tests/test_community_kanon.py
           python tests/test_register_pow.py
+
+      - name: Run store-backed capture/feedback suites
+        run: |
+          python tests/test_capture_queue.py
+          python tests/test_alert_feedback.py
 
   eval-harness:
     name: "Eval harness — FPR & per-language recall budgets"
