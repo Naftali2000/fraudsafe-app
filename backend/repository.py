@@ -1,0 +1,405 @@
+"""Postgres persistence: ORM models + the async repository behind backend.store (BACKEND-01).
+
+This module is the ONLY place that talks SQL. `store.py` keeps its exact public interface and all of
+its business logic (family role rules, blocklist matching, the guardian view); it calls in here for
+the raw data operations that used to be `_read`/`_write` against JSON files.
+
+## At-rest encryption (unchanged promise)
+
+The JSON store encrypted whole FILES with Fernet. Rows are the new files: identity and lookup keys
+stay plaintext columns so the database can index and filter on them, and everything that carries
+personal or message-derived content is stored in a Fernet-encrypted `payload` blob via the SAME
+`security.encrypt/decrypt` path. Concretely:
+
+  plaintext (indexable)      : device id, token_hash, family_id, role, join code, family head,
+                               verdict_id, device_id, review_status, timestamps, consent flag
+  encrypted (payload blob)   : device NAME, family name/members/blocklist/alerts/notices,
+                               the whole audit-log entry (a Verdict carries content_preview),
+                               blocklist targets, report records, and every review-queue capture
+
+So a leaked table dump yields ids and timings — never a message, a family member's name, or a
+blocked sender. `token_hash` is already a SHA-256 hash, never a credential.
+
+## Why rows are read and filtered in Python
+
+Several operations (the guardian's family view, blocklist matching) need the decrypted payload to
+decide, so they load the caller's rows and filter in Python — exactly as the JSON store did, which
+is what keeps behavior identical rather than subtly re-derived in SQL. The audit log is capped at
+LOG_CAP rows globally (the same cap the JSON store enforced), so these scans stay bounded.
+
+## Ordering
+
+The JSON store did `log.insert(0, entry)` — newest first. Rows carry an autoincrement `seq`, and
+every log/blocklist/report read is `ORDER BY seq DESC`, which reproduces that order exactly.
+"""
+from __future__ import annotations
+
+import json
+import time
+from typing import Any
+
+from sqlalchemy import Boolean, Float, Index, Integer, LargeBinary, String, delete, func, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from . import db, security
+
+# The audit log keeps a short retention window — the SAME 1000-entry global cap the JSON store
+# applied via `log[:1000]`, preserved so retention behavior does not silently change.
+LOG_CAP = 1000
+
+# A full review queue is a flood signal — refuse, don't evict (D-05.3). Mirrors store.REVIEW_QUEUE_MAX.
+REVIEW_QUEUE_MAX = 5000
+
+
+class RecordCorruptionError(ValueError):
+    """A stored row exists but its payload could not be decrypted or parsed.
+
+    Raised instead of degrading to an empty default value: a corrupt record must be loud, never
+    silently read back as "no data" (the P0-1 class of bug this phase closes). Plan 08-04 promotes
+    this into the `StoreCorruptionError` boot/health contract.
+    """
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+# ---- models ------------------------------------------------------------------
+class Device(Base):
+    """One registered device. `token_hash` is a SHA-256 hash — never the bearer token itself."""
+    __tablename__ = "devices"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # Indexed so a lookup is O(log n) instead of the JSON store's full-list linear scan (P1-10).
+    token_hash: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
+    family_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    role: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[float] = mapped_column(Float, default=0.0)
+    token_issued_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    training_capture_consent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    consent_ts: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # {"name": "Mom's phone"} — the device name is personal, so it lives encrypted.
+    payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class Family(Base):
+    """One family ("constellation"). Members/blocklist/alerts/notices live in the encrypted payload
+    because alerts carry message previews and members carry people's names."""
+    __tablename__ = "families"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    code: Mapped[str] = mapped_column(String(16), index=True, nullable=False)
+    head: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class LogEntryRow(Base):
+    """One audit-log entry. The whole LogEntry (Verdict + user_action) is encrypted; only the ids and
+    ordering key are plaintext so reads can filter by device and order newest-first."""
+    __tablename__ = "audit_log"
+
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    verdict_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    device_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    created_at: Mapped[float] = mapped_column(Float, default=0.0)
+    payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class BlockItem(Base):
+    """A blocked sender/link. The target is message-derived, so it is encrypted."""
+    __tablename__ = "blocklist"
+
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    device_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    verdict_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class ReportItem(Base):
+    """A user report of a scam. Target + flags encrypted."""
+    __tablename__ = "reports"
+
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    device_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    verdict_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class ReviewQueueItem(Base):
+    """A consented training capture awaiting human review (LEARN-01). Holds raw (PII-scrubbed)
+    message text, so — like the JSON store — this table FAILS CLOSED on encryption."""
+    __tablename__ = "review_queue"
+
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    device_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    review_status: Mapped[str | None] = mapped_column(String(24), index=True, nullable=True)
+    payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+# Composite index for purge_pending_for(device_id): the (status, device) pair it filters on.
+Index("ix_review_queue_status_device", ReviewQueueItem.review_status, ReviewQueueItem.device_id)
+
+
+# ---- payload codec -----------------------------------------------------------
+def _enc(obj: Any) -> bytes:
+    """Fernet-encrypt a JSON-serializable record. Falls through to plaintext bytes when the
+    `cryptography` package is unavailable — the documented reduced mode (08-04 makes that refuse to
+    boot in production)."""
+    return security.encrypt(json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+
+
+def _dec(blob: bytes) -> Any:
+    """Decrypt + parse a payload. Mirrors store._read's ladder (encrypted → legacy plaintext) but
+    RAISES on an unreadable payload instead of degrading to empty: a row that exists but cannot be
+    read is corruption, not absence."""
+    if blob is None:
+        raise RecordCorruptionError("record payload is NULL")
+    try:
+        return json.loads(security.decrypt(blob))
+    except ValueError:
+        pass                                  # not encrypted (legacy/reduced mode) — try plaintext
+    try:
+        return json.loads(blob)
+    except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as e:
+        raise RecordCorruptionError("stored record could not be decrypted or parsed") from e
+
+
+def _session():
+    return db.get_sessionmaker()()
+
+
+# ---- devices -----------------------------------------------------------------
+def _device_dict(row: Device) -> dict:
+    """Rebuild the exact dict shape store.py callers expect from devices.json."""
+    payload = _dec(row.payload)
+    return {"id": row.id, "token_hash": row.token_hash, "name": payload.get("name") or "My device",
+            "family_id": row.family_id, "role": row.role, "created_at": row.created_at,
+            "token_issued_at": row.token_issued_at,
+            "training_capture_consent": bool(row.training_capture_consent),
+            "consent_ts": row.consent_ts}
+
+
+async def add_device(dev: dict) -> None:
+    async with _session() as s:
+        async with s.begin():
+            s.add(Device(id=dev["id"], token_hash=dev.get("token_hash"),
+                         family_id=dev.get("family_id"), role=dev.get("role"),
+                         created_at=dev.get("created_at") or time.time(),
+                         token_issued_at=dev.get("token_issued_at"),
+                         training_capture_consent=bool(dev.get("training_capture_consent", False)),
+                         consent_ts=dev.get("consent_ts"),
+                         payload=_enc({"name": dev.get("name") or "My device"})))
+
+
+async def get_device(device_id: str) -> dict | None:
+    """Primary-key lookup — the O(1) replacement for the JSON store's linear scan (P1-10)."""
+    if not device_id:
+        return None
+    async with _session() as s:
+        row = await s.get(Device, device_id)
+        return _device_dict(row) if row else None
+
+
+async def update_device(device_id: str, **fields) -> None:
+    """Patch a device row. `name` is routed into the encrypted payload; everything else is a column."""
+    async with _session() as s:
+        async with s.begin():
+            row = await s.get(Device, device_id)
+            if row is None:
+                return
+            if "name" in fields:
+                payload = _dec(row.payload)
+                payload["name"] = (fields.pop("name") or payload.get("name") or "My device")
+                row.payload = _enc(payload)
+            for k, v in fields.items():
+                if hasattr(row, k):
+                    setattr(row, k, v)
+
+
+async def set_training_consent(device_id: str, on: bool) -> None:
+    """Upsert the consent flag. Mirrors store's documented upsert: an unknown id still records the
+    flag on a minimal, inert row (token_hash NULL keeps it un-authenticatable) so consent set via
+    tooling or tests is honored rather than silently lost."""
+    async with _session() as s:
+        async with s.begin():
+            row = await s.get(Device, device_id)
+            if row is None:
+                s.add(Device(id=device_id, token_hash=None, created_at=time.time(),
+                             training_capture_consent=bool(on), consent_ts=time.time(),
+                             payload=_enc({"name": "My device"})))
+            else:
+                row.training_capture_consent = bool(on)
+                row.consent_ts = time.time()
+
+
+# ---- families ----------------------------------------------------------------
+def _family_dict(row: Family) -> dict:
+    payload = _dec(row.payload)
+    return {"id": row.id, "code": row.code, "head": row.head,
+            "name": payload.get("name") or "My family",
+            "members": payload.get("members") or [], "blocklist": payload.get("blocklist") or [],
+            "alerts": payload.get("alerts") or [], "notices": payload.get("notices") or []}
+
+
+async def get_family(family_id: str) -> dict | None:
+    if not family_id:
+        return None
+    async with _session() as s:
+        row = await s.get(Family, family_id)
+        return _family_dict(row) if row else None
+
+
+async def find_family_by_code(code: str) -> dict | None:
+    async with _session() as s:
+        row = (await s.execute(select(Family).where(Family.code == code))).scalars().first()
+        return _family_dict(row) if row else None
+
+
+async def save_family(fam: dict) -> None:
+    """Upsert a family (the whole dict, as store.py hands it over)."""
+    async with _session() as s:
+        async with s.begin():
+            payload = _enc({"name": fam.get("name") or "My family",
+                            "members": fam.get("members") or [],
+                            "blocklist": fam.get("blocklist") or [],
+                            "alerts": fam.get("alerts") or [],
+                            "notices": fam.get("notices") or []})
+            row = await s.get(Family, fam["id"])
+            if row is None:
+                s.add(Family(id=fam["id"], code=fam["code"], head=fam.get("head"), payload=payload))
+            else:
+                row.code, row.head, row.payload = fam["code"], fam.get("head"), payload
+
+
+async def delete_family(family_id: str) -> None:
+    async with _session() as s:
+        async with s.begin():
+            await s.execute(delete(Family).where(Family.id == family_id))
+
+
+# ---- audit log ---------------------------------------------------------------
+async def add_log_entry(entry: dict, device_id: str | None, verdict_id: str,
+                        created_at: float) -> None:
+    """Append an entry and enforce the global LOG_CAP, in ONE transaction (the JSON store's
+    read-modify-write of the whole file, minus the lost-update window)."""
+    async with _session() as s:
+        async with s.begin():
+            s.add(LogEntryRow(verdict_id=verdict_id, device_id=device_id,
+                              created_at=created_at, payload=_enc(entry)))
+            await s.flush()
+            total = (await s.execute(select(func.count()).select_from(LogEntryRow))).scalar_one()
+            if total > LOG_CAP:
+                # Trim the oldest rows beyond the cap — the row-wise equivalent of `log[:1000]`.
+                cutoff = (await s.execute(
+                    select(LogEntryRow.seq).order_by(LogEntryRow.seq.desc())
+                    .offset(LOG_CAP).limit(1))).scalars().first()
+                if cutoff is not None:
+                    await s.execute(delete(LogEntryRow).where(LogEntryRow.seq <= cutoff))
+
+
+async def list_log(device_id: str | None = None) -> list[dict]:
+    """Newest-first, matching the JSON store's insert(0, ...) ordering."""
+    async with _session() as s:
+        stmt = select(LogEntryRow).order_by(LogEntryRow.seq.desc())
+        if device_id is not None:
+            stmt = stmt.where(LogEntryRow.device_id == device_id)
+        return [_dec(r.payload) for r in (await s.execute(stmt)).scalars().all()]
+
+
+async def set_user_action(verdict_id: str, action: str, device_id: str | None = None) -> bool:
+    """Record a user action on a logged verdict. Returns True only when a matching entry (same
+    verdict_id, and — when device_id is given — owned by that device) was found. That ownership match
+    is the per-item authorization signal /api/alert-feedback relies on (ME-02)."""
+    async with _session() as s:
+        async with s.begin():
+            stmt = select(LogEntryRow).where(LogEntryRow.verdict_id == verdict_id)
+            if device_id is not None:
+                stmt = stmt.where(LogEntryRow.device_id == device_id)
+            row = (await s.execute(stmt.order_by(LogEntryRow.seq.desc()).limit(1))).scalars().first()
+            if row is None:
+                return False
+            entry = _dec(row.payload)
+            entry["user_action"] = action
+            row.payload = _enc(entry)
+            return True
+
+
+async def get_verdict_family(verdict_id: str, device_id: str | None = None) -> str | None:
+    """The engine-computed fraud_family of a STORED verdict this device received (H-02 provenance)."""
+    async with _session() as s:
+        stmt = select(LogEntryRow).where(LogEntryRow.verdict_id == verdict_id)
+        if device_id is not None:
+            stmt = stmt.where(LogEntryRow.device_id == device_id)
+        row = (await s.execute(stmt.order_by(LogEntryRow.seq.desc()).limit(1))).scalars().first()
+        if row is None:
+            return None
+        return (_dec(row.payload).get("verdict") or {}).get("fraud_family")
+
+
+# ---- blocklist ---------------------------------------------------------------
+async def add_block(record: dict) -> None:
+    async with _session() as s:
+        async with s.begin():
+            s.add(BlockItem(device_id=record.get("device_id"),
+                            verdict_id=record.get("verdict_id"), payload=_enc(record)))
+
+
+async def list_blocks(device_id: str | None = None) -> list[dict]:
+    async with _session() as s:
+        stmt = select(BlockItem).order_by(BlockItem.seq.desc())
+        if device_id is not None:
+            stmt = stmt.where(BlockItem.device_id == device_id)
+        return [_dec(r.payload) for r in (await s.execute(stmt)).scalars().all()]
+
+
+# ---- reports -----------------------------------------------------------------
+async def add_report(record: dict) -> None:
+    async with _session() as s:
+        async with s.begin():
+            s.add(ReportItem(device_id=record.get("device_id"),
+                             verdict_id=record.get("verdict_id"), payload=_enc(record)))
+
+
+async def list_reports() -> list[dict]:
+    async with _session() as s:
+        stmt = select(ReportItem).order_by(ReportItem.seq.desc())
+        return [_dec(r.payload) for r in (await s.execute(stmt)).scalars().all()]
+
+
+# ---- training-capture review queue (LEARN-01) --------------------------------
+async def enqueue_review(record: dict) -> bool:
+    """Append a capture to the encrypted review queue.
+
+    FAILS CLOSED on encryption (the queue holds message content) and refuses at the cap rather than
+    evicting the oldest — a full queue is a flood signal a human should see (D-05.3). Both rules are
+    carried over verbatim from the JSON store.
+    """
+    if security.encryption_status() != "encrypted_at_rest":
+        return False
+    async with _session() as s:
+        async with s.begin():
+            total = (await s.execute(select(func.count()).select_from(ReviewQueueItem))).scalar_one()
+            if total >= REVIEW_QUEUE_MAX:
+                return False
+            s.add(ReviewQueueItem(device_id=record.get("device_id"),
+                                  review_status=record.get("review_status"),
+                                  payload=_enc(record)))
+    return True
+
+
+async def read_review_queue() -> list[dict]:
+    """Every capture, oldest-first (the JSON queue appended, so insertion order is chronological)."""
+    async with _session() as s:
+        stmt = select(ReviewQueueItem).order_by(ReviewQueueItem.seq.asc())
+        return [_dec(r.payload) for r in (await s.execute(stmt)).scalars().all()]
+
+
+async def purge_pending_for(device_id: str) -> int:
+    """Drop a device's un-reviewed (pending) captures; returns the count removed. Confirmed/exported
+    records are left alone — once a human has acted, revocation cannot rewrite that history (D-05.1)."""
+    async with _session() as s:
+        async with s.begin():
+            result = await s.execute(
+                delete(ReviewQueueItem).where(ReviewQueueItem.review_status == "pending",
+                                              ReviewQueueItem.device_id == device_id))
+            return int(result.rowcount or 0)

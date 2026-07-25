@@ -70,6 +70,37 @@ redis==8.0.1
 # (2026-07-22); MIT source. Covered by the fail-closed pip-audit gate (tests/audit_deps.py, GATE-04).
 purgatory==3.0.1
 
+# Postgres persistence tier (Phase 8, BACKEND-01/02). These THREE are the only new runtime deps this
+# phase adds; together they replace the JSON-file store BEHIND the unchanged backend/store.py
+# interface (the milestone invariant), so no caller in backend/main.py changes.
+#
+# sqlalchemy[asyncio] — THE canonical Python ORM/Core (sqlalchemy.org, Michael Bayer, MIT). The
+# `asyncio` extra pulls only greenlet (its async bridge); the async engine drives backend/db.py and
+# the typed 2.0-style models in backend/repository.py. Pinned 2.0.51 (latest 2.0.x, Requires-Python
+# >=3.7). HUMAN-VERIFIED behind Plan 08-01's blocking package-legitimacy checkpoint (Task 1, never
+# auto-approvable — the whodap/redis/purgatory precedent, approved 2026-07-25): slopcheck
+# `scan --pkg pypi sqlalchemy` -> [OK] (no SLOP/SUS); pip-audit -> no known vulnerabilities. Ships
+# pure-Python plus OPTIONAL compiled C speedups (the pure-Python fallback is used when no wheel
+# matches — accepted explicitly); no postinstall script.
+sqlalchemy[asyncio]==2.0.51
+
+# asyncpg — the async PostgreSQL driver (github.com/MagicStack/asyncpg, MagicStack, Apache-2.0), the
+# SQLAlchemy async engine's Postgres dialect backend. This one IS compiled (Cython/C extension) —
+# noted explicitly per the checkpoint. Verified it resolves a prebuilt wheel on BOTH tiers: CI
+# Python 3.12 and local Windows 3.14 (asyncpg-0.31.0-cp314-cp314-win_amd64.whl), so unlike the
+# train-tier onnxruntime it does NOT break the local 3.14 run. Pinned 0.31.0 (latest). HUMAN-VERIFIED
+# (2026-07-25): slopcheck `scan --pkg pypi asyncpg` -> [OK]; pip-audit -> no known vulnerabilities;
+# no postinstall script.
+asyncpg==0.31.0
+
+# alembic — the SQLAlchemy schema-migration tool (alembic.sqlalchemy.org, same author//MIT). Owns the
+# Postgres schema (migrations/versions/*) so production schema comes from `alembic upgrade head`,
+# never a runtime create_all, and BACKEND-02's cutover has a tested downgrade. Build/deploy-time in
+# practice, but pinned here because the release step runs it. Pinned 1.18.5 (latest). HUMAN-VERIFIED
+# (2026-07-25): slopcheck `scan --pkg pypi alembic` -> [OK]; pip-audit -> no known vulnerabilities;
+# pure-Python wheel, no postinstall script.
+alembic==1.18.5
+
 # ---- build / CI-time only — NOT imported by the runtime request path --------
 # The detection-data SSOT compiler (tools/compile_detection.py, Phase 2) parses
 # the hand-authored detection-data/*.yaml with PyYAML (D-03) and validates it
