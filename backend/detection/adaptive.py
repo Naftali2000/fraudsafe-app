@@ -35,6 +35,7 @@ from pathlib import Path
 from ..schema import Signal
 from .. import security
 from . import normalize
+from . import url_intel  # canonical scheme-stripping host parser (_host); leaf module, acyclic
 from .fraud_taxonomy import TACTIC_SIGNALS, FAMILY_BY_ID  # leaf SSOT re-export (acyclic): feed-plane labels + spam class
 
 _DATA_DIR = Path(os.environ.get("FRAUDSAFE_DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
@@ -107,8 +108,16 @@ def _indicators(text: str) -> list[str]:
     for a, b in zip(toks, toks[1:]):
         inds.add("b:" + a + "_" + b)
     for u in _URL_RE.findall(text or ""):
-        host = re.sub(r"^https?://", "", u.split("/")[0], flags=re.I).lower()
-        inds.add("u:" + host)
+        # Real registrable host via the SAME validated parser url_intel uses
+        # (urlparse-based, scheme-stripped, lowercased). The old `u.split("/")[0]`
+        # then strip-scheme order was inverted: for `https://x.com/p` it took
+        # `"https:"` (the pre-slash chunk), the scheme-strip missed, and it emitted
+        # the junk indicator `u:https:` — collapsing EVERY https link to one bucket
+        # and breaking per-host learning. `_host` returns "" for non-host junk, so
+        # scheme-only fragments now produce no indicator instead of `u:https:`.
+        host = url_intel._host(u)
+        if host:
+            inds.add("u:" + host)
     for c in _CRYPTO_RE.findall(text or ""):
         inds.add("w:" + (c if isinstance(c, str) else c[0]).lower())
     for h in _HANDLE_RE.findall(text or ""):
