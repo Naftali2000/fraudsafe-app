@@ -2,7 +2,14 @@
 
 Logged during execution; NOT fixed here (SCOPE BOUNDARY — not caused by the current plan's changes).
 
-## D7-DEFER-1: `u:` host extraction collapses all scheme URLs to `u:http:` / `u:https:`
+## D7-DEFER-1: `u:` host extraction collapses all scheme URLs to `u:http:` / `u:https:` — ✅ RESOLVED (2026-07-25, quick 260725-jn3, `aed7956`)
+
+**RESOLUTION:** Fixed in quick task `260725-jn3` — `_indicators()` now routes the raw URL
+through `url_intel._host` (the suggested `urlsplit`-style parse), so https/http URLs
+fingerprint their real host and scheme-only junk yields no indicator. Regression coverage in
+`tests/test_adaptive_url_indicator.py` (6 cases). eval_harness verified BYTE-IDENTICAL
+(pristine model → no verdict change, exactly as predicted below). The original write-up is
+retained for history.
 
 **Discovered:** 07-01 Task 3 (writing the k=5 gating test for a specific `u:` indicator).
 

@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-07-19)
 Phase: 07 (learning-loop-community-feed) — EXECUTING
 Plan: 3 of 3 COMPLETE — Phase 07 plans all shipped (07-01 + 07-02 + 07-03); phase verification pending
 Status: Phase 07 plans complete (07-01 + 07-02 + 07-03 shipped) — awaiting /gsd:verify-work 07
-Last activity: 2026-07-23 -- 07-03 complete (honest k-anon /api/community; LEARN-04 + LEARN-05 closed; eval_harness byte-identical)
+Last activity: 2026-07-25 -- Quick task 260725-jn3 complete (fix adaptive u:https: URL-indicator collapse, P0-5/D7-DEFER-1; eval byte-identical, gates green)
 
 Progress: [███████░░░] 64% (7/11 phases) — Phases 1-5 COMPLETE (40 plans). Phase 6 (LLM Tier Hardening) COMPLETE (6/6 plans): 06-01 (redis+purgatory pinned) + 06-02 (LLM call seam hardened) + 06-03 (fail-fast get_redis seam + Render Key Value wiring) + 06-04 (llm_governor governance wrapper: cache/budget/breaker/cost, LLM-01+LLM-03 closed) + 06-05 (governor wired into the LIVE orchestrator.analyze escalation branch + device_id threading + honest admin GET /api/metrics; LLM-02+LLM-04 closed) + 06-06 (GAP-CLOSURE: the VISION tier governed under the SAME machinery — shared per-device budget + 'llm-vision' breaker + honest metrics + image cache; device_id into /api/analyze-image; closes 06-VERIFICATION human-item 5). All four LLM-0x requirements CLOSED. [NOTE: the gsd-sdk update-progress bar reports a plan-based 46/46≈100%, which overstates the milestone — phases 7-10 plans are still TBD/uncounted; the honest phase-based figure is 64% (7/11 phases). Remaining gate for Phase 6: /gsd:verify-work 06; then Phase 7.]
 
@@ -79,6 +79,7 @@ Full context handoff: `.planning/HANDOFF.md`
 | ID | Task | Date | Status |
 |----|------|------|--------|
 | 260721-1m0 | Bump `cryptography` 48.0.1 → 49.0.0 (defense-in-depth; Fernet at-rest) | 2026-07-21 | ✅ complete — pushed (14e4dc4); CI green on Python 3.12 (run 29783414944) |
+| 260725-jn3 | Fix adaptive `u:https:` URL-indicator scheme-junk collapse (P0-5 / D7-DEFER-1) | 2026-07-25 | ✅ complete — local (aed7956); eval byte-identical, gates green; D7-DEFER-1 closed |
 
 ## Performance Metrics
 
