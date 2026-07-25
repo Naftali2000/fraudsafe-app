@@ -1,16 +1,28 @@
 """Persistence: devices, families, per-device audit log, blocklists, reports.
 
-Every file is encrypted at rest via backend.security (Fernet). Legacy plaintext
-files from older versions are still readable; the first write re-encrypts them.
+Backed by **Postgres** (SQLAlchemy 2.0 async + Alembic) since Phase 8 — but this module's PUBLIC
+INTERFACE is unchanged and is a milestone invariant: every function below keeps the exact name,
+signature, and return shape it had when the backing store was JSON files, so `backend/main.py` and
+the tools never needed to change. All SQL lives in `backend/repository.py`; the business rules
+(family roles, blocklist matching, the guardian view) stay here, where they always were.
 
-Data model (JSON-file backed; swaps to the encrypted relational store described
-in the Technical Architecture doc without touching the API layer):
+Everything personal or message-derived is still encrypted at rest with the SAME Fernet path — see
+`repository.py` for the column-by-column split between indexable plaintext keys and encrypted
+payloads. What changed underneath:
 
-  devices.json   [{id, token_hash, name, family_id, role, created_at}]
-  families.json  [{id, name, code, head, members[], blocklist[], alerts[], notices[]}]
-  audit_log.json [{verdict, user_action, device_id}]
-  blocklist.json [{target, verdict_id, device_id}]
-  reports.json   [{target, verdict_id, to_authority, device_id}]
+  • writes are transactional — a crash mid-write can no longer leave a half-written store (the old
+    full-file rewrite could);
+  • device lookup is a primary-key hit, not a linear scan of every device;
+  • a corrupt record RAISES instead of silently reading back as empty.
+
+Data model (tables; see repository.py for the ORM):
+
+  devices       {id, token_hash, name, family_id, role, created_at, token_issued_at, consent…}
+  families      {id, name, code, head, members[], blocklist[], alerts[], notices[]}
+  audit_log     {verdict, user_action, device_id}
+  blocklist     {target, verdict_id, device_id}
+  reports       {target, verdict_id, to_authority, device_id}
+  review_queue  consent-gated training captures (fails closed on encryption)
 
 Family model ("constellation"):
   • One head (guardian) creates the family and shares a join code.
@@ -18,18 +30,25 @@ Family model ("constellation"):
   • Every danger verdict on a member device raises an alert the head can see;
     the head can "stop the attack": block the sender for the WHOLE family.
   • Members see guardian actions as notices ("your guardian blocked …").
+
+Configuration: `FRAUDSAFE_DATABASE_URL` selects the database (see backend/db.py). Importing this
+module never opens a connection — only calling a data function does — which is what keeps the
+detection/eval suite offline and database-free.
 """
 from __future__ import annotations
 
-import json
 import os
 import threading
 import time
 from pathlib import Path
 
 from .schema import Verdict, LogEntry
-from . import security
+from . import db, repository, security
 
+# Retained for the on-disk artifacts that are NOT the data store: the generated `.fraudsafe.key`
+# fallback (backend/security.py) and the pre-cutover JSON backup the Phase-8 migrator reads/writes
+# (tools/migrate_json_to_postgres.py). The *.json paths below name the legacy source files the
+# migrator consumes — they are no longer read or written on the live request path.
 DATA_DIR = Path(os.environ.get("FRAUDSAFE_DATA_DIR", Path(__file__).parent / "data"))
 LOG_FILE = DATA_DIR / "audit_log.json"
 BLOCK_FILE = DATA_DIR / "blocklist.json"
@@ -38,34 +57,19 @@ REVIEW_QUEUE_FILE = DATA_DIR / "review_queue.json"   # LEARN-01 capture substrat
 DEVICE_FILE = DATA_DIR / "devices.json"
 FAMILY_FILE = DATA_DIR / "families.json"
 
+# Kept from the JSON era: several operations below are read-modify-write across more than one
+# repository call (create_family, add_block's duplicate check, leave_family). The lock preserves the
+# same single-process atomicity those flows always had. Per-statement durability is now the
+# database's job; this is only about compound operations inside one process.
 _lock = threading.RLock()
 
-
-def _ensure() -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-
-
-def _read(f: Path) -> list:
-    _ensure()
-    if not f.exists():
-        return []
-    raw = f.read_bytes()
-    if not raw.strip():
-        return []
-    try:
-        return json.loads(security.decrypt(raw))
-    except ValueError:
-        pass
-    try:  # legacy plaintext file — readable until the next (encrypted) write
-        return json.loads(raw)
-    except json.JSONDecodeError:
-        return []
+# Re-exported so callers that referenced store.REVIEW_QUEUE_MAX keep working.
+REVIEW_QUEUE_MAX = repository.REVIEW_QUEUE_MAX
 
 
-def _write(f: Path, data: list) -> None:
-    _ensure()
-    payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
-    f.write_bytes(security.encrypt(payload))
+def _run(factory):
+    """Drive an async repository call from this synchronous module."""
+    return db.run_sync(factory)
 
 
 # ---- devices ---------------------------------------------------------------
@@ -73,25 +77,25 @@ def register_device(name: str) -> dict:
     """Create a device identity. The bearer token is returned ONCE; only its
     hash is persisted."""
     with _lock:
-        devices = _read(DEVICE_FILE)
         token = security.new_token()
         dev = {"id": security.new_device_id(), "token_hash": security.hash_token(token),
                "name": (name or "My device")[:40], "family_id": None, "role": None,
                "created_at": time.time(), "token_issued_at": time.time()}
-        devices.append(dev)
-        _write(DEVICE_FILE, devices)
+        _run(lambda: repository.add_device(dev))
         return {"device_id": dev["id"], "token": token, "name": dev["name"]}
 
 
 def verify_device(device_id: str, token: str) -> dict | None:
     if not device_id or not token:
         return None
-    for d in _read(DEVICE_FILE):
-        if d["id"] == device_id and security.token_matches(token, d["token_hash"]):
-            if security.token_expired(d.get("token_issued_at")):
-                return None                 # token past its TTL — device must re-register
-            return d
-    return None
+    d = _run(lambda: repository.get_device(device_id))
+    if not d or not d.get("token_hash"):
+        return None                     # unknown device, or an inert consent-only row (no credential)
+    if not security.token_matches(token, d["token_hash"]):
+        return None
+    if security.token_expired(d.get("token_issued_at")):
+        return None                     # token past its TTL — device must re-register
+    return d
 
 
 def refresh_token(device_id: str, old_token: str) -> dict | None:
@@ -102,39 +106,28 @@ def refresh_token(device_id: str, old_token: str) -> dict | None:
         if not dev:
             return None
         token = security.new_token()
-        devices = _read(DEVICE_FILE)
-        for d in devices:
-            if d["id"] == device_id:
-                d["token_hash"] = security.hash_token(token)
-                d["token_issued_at"] = time.time()
-        _write(DEVICE_FILE, devices)
+        _run(lambda: repository.update_device(device_id, token_hash=security.hash_token(token),
+                                              token_issued_at=time.time()))
         return {"device_id": device_id, "token": token,
                 "should_refresh": False}
 
 
 def rename_device(device_id: str, name: str) -> None:
     with _lock:
-        devices = _read(DEVICE_FILE)
-        for d in devices:
-            if d["id"] == device_id:
-                d["name"] = (name or d["name"])[:40]
-        _write(DEVICE_FILE, devices)
+        dev = _device(device_id)
+        if not dev:
+            return
+        new_name = (name or dev["name"])[:40]
+        _run(lambda: repository.update_device(device_id, name=new_name))
         _sync_member_name(device_id, name)
 
 
 def _update_device(device_id: str, **fields) -> None:
-    devices = _read(DEVICE_FILE)
-    for d in devices:
-        if d["id"] == device_id:
-            d.update(fields)
-    _write(DEVICE_FILE, devices)
+    _run(lambda: repository.update_device(device_id, **fields))
 
 
 def _device(device_id: str) -> dict | None:
-    for d in _read(DEVICE_FILE):
-        if d["id"] == device_id:
-            return d
-    return None
+    return _run(lambda: repository.get_device(device_id))
 
 
 # ---- families --------------------------------------------------------------
@@ -142,21 +135,11 @@ def _family_of(device_id: str) -> dict | None:
     dev = _device(device_id)
     if not dev or not dev.get("family_id"):
         return None
-    for fam in _read(FAMILY_FILE):
-        if fam["id"] == dev["family_id"]:
-            return fam
-    return None
+    return _run(lambda: repository.get_family(dev["family_id"]))
 
 
 def _save_family(fam: dict) -> None:
-    fams = _read(FAMILY_FILE)
-    for i, f in enumerate(fams):
-        if f["id"] == fam["id"]:
-            fams[i] = fam
-            break
-    else:
-        fams.append(fam)
-    _write(FAMILY_FILE, fams)
+    _run(lambda: repository.save_family(fam))
 
 
 def _sync_member_name(device_id: str, name: str) -> None:
@@ -196,13 +179,13 @@ def join_family(device_id: str, code: str) -> dict:
         if dev.get("family_id"):
             raise ValueError("already in a family")
         code = (code or "").strip().upper()
-        for fam in _read(FAMILY_FILE):
-            if fam["code"] == code:
-                fam["members"].append({"device_id": device_id, "name": dev["name"],
-                                       "role": "member", "joined_at": time.time()})
-                _save_family(fam)
-                _update_device(device_id, family_id=fam["id"], role="member")
-                return fam
+        fam = _run(lambda: repository.find_family_by_code(code))
+        if fam:
+            fam["members"].append({"device_id": device_id, "name": dev["name"],
+                                   "role": "member", "joined_at": time.time()})
+            _save_family(fam)
+            _update_device(device_id, family_id=fam["id"], role="member")
+            return fam
         raise ValueError("no family with that code")
 
 
@@ -212,18 +195,18 @@ def leave_family(device_id: str) -> None:
         if not fam:
             return
         fam["members"] = [m for m in fam["members"] if m["device_id"] != device_id]
+        # NOTE (P1-6, deliberately UNCHANGED in Phase 8): when the head leaves, the first remaining
+        # member is promoted with no consent step. Reviewed during 08-CONTEXT and DEFERRED as a
+        # family-governance change; the Postgres swap preserves the existing behavior rather than
+        # silently altering it. Do not "fix" this here — it needs its own task.
         if fam["head"] == device_id and fam["members"]:
             fam["head"] = fam["members"][0]["device_id"]
             fam["members"][0]["role"] = "head"
             _update_device(fam["head"], role="head")
-        fams = _read(FAMILY_FILE)
         if fam["members"]:
-            for i, f in enumerate(fams):
-                if f["id"] == fam["id"]:
-                    fams[i] = fam
+            _save_family(fam)
         else:
-            fams = [f for f in fams if f["id"] != fam["id"]]
-        _write(FAMILY_FILE, fams)
+            _run(lambda: repository.delete_family(fam["id"]))
         _update_device(device_id, family_id=None, role=None)
 
 
@@ -278,7 +261,7 @@ def family_view(device_id: str) -> dict | None:
     if not fam:
         return None
     is_head = fam["head"] == device_id
-    log = _read(LOG_FILE)
+    log = _run(lambda: repository.list_log())
     member_ids = {m["device_id"] for m in fam["members"]}
     names = {m["device_id"]: m["name"] for m in fam["members"]}
 
@@ -343,7 +326,7 @@ def _raise_family_alert(device_id: str, verdict: Verdict) -> None:
 def blocked_match(device_id: str, sender: str | None, content: str) -> str | None:
     """Return the blocked target if this message comes from (or contains) a
     sender/link the user or their guardian already blocked."""
-    targets = [b["target"] for b in _read(BLOCK_FILE) if b.get("device_id") == device_id]
+    targets = [b["target"] for b in _run(lambda: repository.list_blocks(device_id))]
     fam = _family_of(device_id)
     if fam:
         targets += [b["target"] for b in fam["blocklist"]]
@@ -363,11 +346,9 @@ def blocked_match(device_id: str, sender: str | None, content: str) -> str | Non
 # ---- audit log --------------------------------------------------------------
 def add_log(verdict: Verdict, device_id: str | None = None) -> None:
     with _lock:
-        log = _read(LOG_FILE)
         entry = LogEntry(verdict=verdict).model_dump()
         entry["device_id"] = device_id
-        log.insert(0, entry)
-        _write(LOG_FILE, log[:1000])  # cap retained entries (short retention)
+        _run(lambda: repository.add_log_entry(entry, device_id, verdict.id, verdict.created_at))
         # Single-source alert policy (D-04): the guardian family-alert gates on the
         # server-computed should_alert — the SAME decision the PWA/Android push on —
         # not on risk_level == "danger". So a spam-tagged or sub-alert_floor danger
@@ -386,16 +367,7 @@ def set_user_action(verdict_id: str, action: str, device_id: str | None = None) 
     consent bypass is honored only for a verdict this device actually received, so a
     fabricated verdict_id cannot fill the fail-closed review queue (ME-02)."""
     with _lock:
-        log = _read(LOG_FILE)
-        matched = False
-        for entry in log:
-            if entry["verdict"]["id"] == verdict_id and \
-               (device_id is None or entry.get("device_id") == device_id):
-                entry["user_action"] = action
-                matched = True
-                break
-        _write(LOG_FILE, log)
-    return matched
+        return _run(lambda: repository.set_user_action(verdict_id, action, device_id))
 
 
 def verdict_family_for(verdict_id: str, device_id: str | None = None) -> str | None:
@@ -409,59 +381,46 @@ def verdict_family_for(verdict_id: str, device_id: str | None = None) -> str | N
     engine classified no family), or None when no matching device-owned verdict is in
     the short-retention log; the caller then re-derives the family server-side rather
     than trusting the request body."""
-    with _lock:
-        for entry in _read(LOG_FILE):
-            if entry["verdict"]["id"] == verdict_id and \
-               (device_id is None or entry.get("device_id") == device_id):
-                return entry["verdict"].get("fraud_family")
-    return None
+    return _run(lambda: repository.get_verdict_family(verdict_id, device_id))
 
 
 def get_log(device_id: str | None = None) -> list:
-    log = _read(LOG_FILE)
-    if device_id is None:
-        return log
-    return [e for e in log if e.get("device_id") == device_id]
+    return _run(lambda: repository.list_log(device_id))
 
 
 def stats(device_id: str) -> dict:
-    return _tally(_read(LOG_FILE), device_id)
+    return _tally(_run(lambda: repository.list_log()), device_id)
 
 
 # ---- blocklist ---------------------------------------------------------------
 def add_block(target: str, verdict_id: str | None, device_id: str | None = None) -> None:
     with _lock:
-        items = _read(BLOCK_FILE)
+        items = _run(lambda: repository.list_blocks(device_id))
         if not any(i["target"] == target and i.get("device_id") == device_id for i in items):
-            items.insert(0, {"target": target, "verdict_id": verdict_id, "device_id": device_id})
-            _write(BLOCK_FILE, items)
+            record = {"target": target, "verdict_id": verdict_id, "device_id": device_id}
+            _run(lambda: repository.add_block(record))
         if verdict_id:
             set_user_action(verdict_id, "blocked", device_id)
 
 
 def get_blocklist(device_id: str | None = None) -> list:
-    items = _read(BLOCK_FILE)
-    if device_id is None:
-        return items
-    return [i for i in items if i.get("device_id") == device_id]
+    return _run(lambda: repository.list_blocks(device_id))
 
 
 # ---- reports ------------------------------------------------------------------
 def add_report(target: str, verdict_id: str | None, to_authority: bool,
                device_id: str | None = None) -> dict:
     with _lock:
-        reports = _read(REPORT_FILE)
         record = {"target": target, "verdict_id": verdict_id,
                   "to_authority": to_authority, "device_id": device_id}
-        reports.insert(0, record)
-        _write(REPORT_FILE, reports)
+        _run(lambda: repository.add_report(record))
         if verdict_id:
             set_user_action(verdict_id, "reported", device_id)
     return record
 
 
 def get_reports() -> list:
-    return _read(REPORT_FILE)
+    return _run(lambda: repository.list_reports())
 
 
 # ---- training-capture review queue (LEARN-01) -------------------------------
@@ -470,13 +429,10 @@ def get_reports() -> list:
 # PENDING record — it is NEVER the eval corpus and NEVER an adaptive weight. The
 # only sanctioned path out is a human's per-case confirmation (the offline
 # operator tool, 03-05); that human gate is the corpus-poisoning defense (a
-# malicious tester can flood the queue but cannot reach the corpus). This file
+# malicious tester can flood the queue but cannot reach the corpus). This table
 # holds raw (PII-scrubbed) message text, so unlike the other stores it FAILS
 # CLOSED on encryption: if Fernet is unavailable we refuse to write rather than
-# fall through to the plaintext-degrade path reports.json tolerates.
-REVIEW_QUEUE_MAX = 5000   # a full queue is a flood signal — refuse, don't evict (D-05.3)
-
-
+# fall through to the plaintext-degrade path reports tolerates.
 def enqueue_review(record: dict) -> bool:
     """Append a capture to the encrypted review queue. Returns False (refuses)
     when encryption is unavailable or the queue is at its cap — it never drops
@@ -485,18 +441,13 @@ def enqueue_review(record: dict) -> bool:
     if security.encryption_status() != "encrypted_at_rest":
         return False                      # fail closed — the queue holds message content
     with _lock:
-        queue = _read(REVIEW_QUEUE_FILE)
-        if len(queue) >= REVIEW_QUEUE_MAX:
-            return False
-        queue.append(record)
-        _write(REVIEW_QUEUE_FILE, queue)
-    return True
+        return _run(lambda: repository.enqueue_review(record))
 
 
 def read_review_queue() -> list:
     """Every capture on the queue (decrypted). For the offline human-review
     operator tool only — this is deliberately not exposed through any API route."""
-    return _read(REVIEW_QUEUE_FILE)
+    return _run(lambda: repository.read_review_queue())
 
 
 def purge_pending_for(device_id: str) -> int:
@@ -505,13 +456,7 @@ def purge_pending_for(device_id: str) -> int:
     human has not yet confirmed (D-05.1). Confirmed/exported records are left
     alone — once a human has acted, revocation cannot rewrite that history."""
     with _lock:
-        queue = _read(REVIEW_QUEUE_FILE)
-        keep = [r for r in queue
-                if not (r.get("review_status") == "pending" and r.get("device_id") == device_id)]
-        removed = len(queue) - len(keep)
-        if removed:
-            _write(REVIEW_QUEUE_FILE, keep)
-    return removed
+        return _run(lambda: repository.purge_pending_for(device_id))
 
 
 # ---- training-capture consent (opt-in, revocable) ---------------------------
@@ -522,21 +467,12 @@ def set_training_consent(device_id: str, on: bool) -> None:
     purges that device's pending captures so opt-out is retroactive.
 
     Upserts: in the live flow the device is always pre-registered (consent is set
-    behind _auth), so the loop updates it. If the id is unknown we still record
+    behind _auth), so the row is updated. If the id is unknown we still record
     the flag on a minimal, inert record (token_hash=None keeps it
     un-authenticatable) so consent set directly — via tooling or tests — is
     honored rather than silently lost."""
     with _lock:
-        devices = _read(DEVICE_FILE)
-        for d in devices:
-            if d["id"] == device_id:
-                d["training_capture_consent"] = on
-                d["consent_ts"] = time.time()
-                break
-        else:
-            devices.append({"id": device_id, "token_hash": None,
-                            "training_capture_consent": on, "consent_ts": time.time()})
-        _write(DEVICE_FILE, devices)
+        _run(lambda: repository.set_training_consent(device_id, on))
         if not on:
             purge_pending_for(device_id)
 
