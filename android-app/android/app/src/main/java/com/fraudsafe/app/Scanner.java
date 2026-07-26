@@ -260,9 +260,20 @@ final class Scanner {
 
     static void ensureChannel(Context ctx) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // This name and description are what the person sees in Android's own
+            // Settings > Notifications screen — the screen they visit to decide whether to
+            // let FraudSafe interrupt them. Leaving it English-only asked a Hebrew-speaking
+            // user to grant an important permission from a label they may not read.
+            // Re-creating a channel with the SAME id updates the name and description in
+            // place (importance and other user-tuned settings are preserved by Android), so
+            // this follows a language toggle on the next call.
+            boolean he = "he".equals(Prefs.lang(ctx));
             NotificationChannel ch = new NotificationChannel(
-                    CH_ID, "Scam warnings", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Warns you when an incoming message or call looks like a scam.");
+                    CH_ID, he ? "אזהרות הונאה" : "Scam warnings",
+                    NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription(he
+                    ? "מזהיר אותך כשהודעה או שיחה נכנסת נראית כמו הונאה."
+                    : "Warns you when an incoming message or call looks like a scam.");
             ch.enableVibration(true);
             NotificationManager nm = ctx.getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(ch);

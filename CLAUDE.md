@@ -70,7 +70,8 @@ FraudSafe is a consumer-grade, AI-powered fraud-protection guardian for phones. 
 - **Docker** — `Dockerfile` (python:3.12-slim); `.dockerignore` present.
 - **Heroku-style** — `Procfile` with the same uvicorn command.
 - **Local launchers** — `start.bat` (Windows), `start.command` (macOS).
-- **GitHub Actions** — `.github/workflows/ci.yml`: Python 3.12, five independently-named blocking jobs (`detection-tests`, `eval-harness`, `verdict-quality`, `dependency-audit`, plus the SSOT `drift-gate`). The four detection/audit checks are configured as **required status checks** on `master` (branch protection enabled 2026-07-20; see `docs/branch-protection.md`), so a failing gate blocks merge. `dependency-audit` runs `tests/audit_deps.py` — fail-closed (D-06): non-zero exit on HIGH/CRITICAL CVEs and on UNKNOWN severity.
+- **GitHub Actions** — `.github/workflows/ci.yml`: Python 3.12, five independently-named blocking jobs (`detection-tests`, `eval-harness`, `verdict-quality`, `dependency-audit`, `detection-data-drift`). **All five** are configured as required status checks on `master` (see `docs/branch-protection.md`), so a failing gate blocks merge. `dependency-audit` runs `tests/audit_deps.py` — fail-closed (D-06): non-zero exit on HIGH/CRITICAL CVEs and on UNKNOWN severity.
+- **A gate is wired into a CI job in the same commit, or it is not a gate.** Required checks protect the job, not its contents: in 2026-07-26's audit, sixteen suites and the Python↔JS parity gate ran in no job while every required check was green. `tools/check_ci_coverage.py` runs in CI and fails the build if any `tests/test_*.py` is named by no job; a gate that is a *tool* rather than a suite still has to be wired by hand.
 
 ## Tests
 

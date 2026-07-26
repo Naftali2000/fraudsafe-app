@@ -82,6 +82,9 @@ public class FraudSafeShield extends Plugin {
     @PluginMethod
     public void setLang(PluginCall call) {
         Prefs.setLang(getContext(), call.getString("lang", "en"));
+        // Re-stamp the notification channel so its name and description in Android's own
+        // Settings screen switch language now, rather than at the next scam alert.
+        Scanner.ensureChannel(getContext());
         call.resolve();
     }
 
