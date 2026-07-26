@@ -24,7 +24,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 7: Learning Loop & Community Feed** - Human-gated, poisoning-resistant learning and honest k-anonymous aggregates
  (completed 2026-07-23)
 - [x] **Phase 8: Postgres Backend & Multi-User Isolation** - JSON store swapped for Postgres behind store.py, migrated safely, tenant-scoped
-- [ ] **Phase 9: Stateless API Tier & Ops** - Singletons moved to Redis, structured logging, health/ready probes for horizontal scale
+- [x] **Phase 9: Stateless API Tier & Ops** - Singletons moved to Redis, structured logging, health/ready probes for horizontal scale
 - [ ] **Phase 10: Offline-First Distribution & Accessibility** - Signed on-device parity engine, version-pinned sync, native integration, WCAG 2.2 AA
 
 ## Phase Details
@@ -229,7 +229,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. `/healthz` and `/readyz` probes report tier health and readiness
   4. Rate limits demonstrably hold across a simulated multi-instance restart (no reset-on-deploy)
 
-**Plans**: TBD
+**Plans**: 09-01 (shared rate limits) · 09-02 (shared detection state) · 09-03 (observability) — ALL COMPLETE 2026-07-26
 
 ### Phase 10: Offline-First Distribution & Accessibility
 
@@ -262,5 +262,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 6. LLM Tier Hardening | 6/6 | Complete   | 2026-07-23 |
 | 7. Learning Loop & Community Feed | 3/3 | Complete   | 2026-07-23 |
 | 8. Postgres Backend & Multi-User Isolation | 4/4 | Complete | 2026-07-26 |
-| 9. Stateless API Tier & Ops | 0/TBD | Not started | - |
+| 9. Stateless API Tier & Ops | 3/3 | Complete | 2026-07-26 |
 | 10. Offline-First Distribution & Accessibility | 0/TBD | Not started | - |

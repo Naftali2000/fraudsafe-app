@@ -71,8 +71,8 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 - [x] **BACKEND-01**: The JSON-file store is replaced by Postgres (SQLAlchemy 2.0 async + Alembic) behind the unchanged `store.py` interface — **COMPLETE 2026-07-26** (08-01): Postgres via SQLAlchemy 2.0 async + asyncpg behind the byte-stable store.py interface (main.py untouched); content Fernet-encrypted inside rows; FRAUDSAFE_DATABASE_URL seam keeps detection/eval DB-free
 - [x] **BACKEND-02**: The JSON→Postgres migration verifies row counts and field checksums, fails loudly on any mismatch, has a tested downgrade, and backs up the source immutably before cutover — **COMPLETE 2026-07-26** (08-02): tools/migrate_json_to_postgres.py — immutable sha256-manifested backup first, transactional per-store insert, mandatory row-count + field-checksum verify (runs in full even on an empty store), tested downgrade, idempotent re-run
 - [x] **BACKEND-03**: Every `/api/*` route is scoped to the authenticated device/family at a single repository choke point; negative authz tests prove device B cannot read device A's data — **COMPLETE 2026-07-26** (08-03): repository.Scope + the _scoped() choke point (fail-closed on an empty scope); family_view/stats no longer read every tenant; 10 negative-authz checks
-- [ ] **BACKEND-04**: Rate limiting and the LLM cache move to Redis so limits hold across a stateless, multi-instance API tier (the `MODEL`/`TRACKER`/`LIMITER` singletons are removed)
-- [ ] **BACKEND-05**: The API tier has structured logging with request IDs and PII scrubbing, plus `/healthz` and `/readyz` probes
+- [x] **BACKEND-04**: Rate limiting and the LLM cache move to Redis so limits hold across a stateless, multi-instance API tier (the `MODEL`/`TRACKER`/`LIMITER` singletons are removed) — **COMPLETE 2026-07-26** (09-01/09-02): all six limiters share a Redis sliding window (cross-instance + cross-restart) with an in-process fallback flagged as rate_limit:"local_only"; adaptive weights moved to a durable encrypted Postgres row and conversation arcs to TTL'd Redis, both fail-soft so an outage degrades learning/arc-joining, never detection
+- [x] **BACKEND-05**: The API tier has structured logging with request IDs and PII scrubbing, plus `/healthz` and `/readyz` probes — **COMPLETE 2026-07-26** (09-03): JSON logs with a propagated request_id, content NEVER written (canary-tested through a real analyze()), ids only as salted hashes; /healthz liveness does no I/O and /readyz returns 503 with coarse reasons
 - [x] **BACKEND-06**: Crypto fails closed — a missing `cryptography` package or secret aborts startup rather than silently storing plaintext; corrupt data reads fail loudly rather than returning empty — **COMPLETE 2026-07-26** (08-04): require_encryption() default-on in production aborts boot rather than storing plaintext; StoreCorruptionError makes corrupt reads loud; /api/health store_status
 
 ### Offline-First Distribution & Accessibility (OFFLINE)
@@ -156,8 +156,8 @@ Which phases cover which requirements. Filled during roadmap creation.
 | BACKEND-02 | Phase 8 | Complete |
 | BACKEND-03 | Phase 8 | Complete |
 | BACKEND-06 | Phase 8 | Complete |
-| BACKEND-04 | Phase 9 | Pending |
-| BACKEND-05 | Phase 9 | Pending |
+| BACKEND-04 | Phase 9 | Complete |
+| BACKEND-05 | Phase 9 | Complete |
 | OFFLINE-01 | Phase 10 | Pending |
 | OFFLINE-02 | Phase 10 | Pending |
 | OFFLINE-03 | Phase 10 | Pending |
