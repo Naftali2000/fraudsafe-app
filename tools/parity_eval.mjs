@@ -54,24 +54,34 @@ function main() {
   }
 
   let agree = 0;
-  const overcall = [];        // device MORE alarmed than the server — the failure mode that matters
+  // An overcall only counts as a FALSE ALARM when the message is actually benign. The device being
+  // one tier stricter than the server on a message the corpus labels a SCAM is not a false alarm —
+  // both engines flag it, the device just flags it harder — so those are reported but not fatal.
+  // Splitting on the label keeps the gate measuring the thing it exists to prevent (an unreviewable
+  // offline false alarm) rather than a raw disagreement count.
+  const falseAlarms = [];     // overcall on a BENIGN message — the failure mode that matters
+  const stricterOnScam = [];  // overcall on a SCAM — acceptable, still reported
   const serverStronger = [];  // server MORE alarmed — expected (ML/feeds/RDAP/arcs are server-only)
 
   for (const c of cases) {
     const v = ENGINE.analyze(c.text, { channel: c.channel || "text" });
     const js = TIERS[v.risk_level], py = TIERS[c.python_tier];
     if (js === py) agree += 1;
-    else if (js > py) overcall.push({ text: c.text.slice(0, 90), python: c.python_tier,
-                                      js: v.risk_level, conf: v.confidence });
-    else serverStronger.push({ python: c.python_tier, js: v.risk_level });
+    else if (js > py) {
+      const row = { text: c.text.slice(0, 90), python: c.python_tier,
+                    js: v.risk_level, conf: v.confidence, label: c.label };
+      (c.label === "benign" ? falseAlarms : stricterOnScam).push(row);
+    } else serverStronger.push({ python: c.python_tier, js: v.risk_level });
   }
+  const overcall = falseAlarms;
 
   const pct = (n) => ((100 * n) / cases.length).toFixed(1) + "%";
   const report = {
     cases: cases.length,
     exact_agreement: agree,
     exact_agreement_pct: pct(agree),
-    device_overcalls: overcall.length,
+    false_alarms: falseAlarms.length,
+    stricter_on_scam: stricterOnScam.length,
     server_stronger: serverStronger.length,
     ruleset: ENGINE.stats(),
   };
@@ -84,9 +94,13 @@ function main() {
     console.log(`  cases                : ${report.cases}`);
     console.log(`  exact tier agreement : ${agree} (${report.exact_agreement_pct})`);
     console.log(`  server stronger      : ${serverStronger.length} (${pct(serverStronger.length)})  <- expected: ML/feeds/RDAP/arcs are server-only`);
-    console.log(`  DEVICE OVERCALLS     : ${overcall.length} (${pct(overcall.length)})  <- must stay <= ${args.maxOvercall}`);
+    console.log(`  stricter on a SCAM   : ${stricterOnScam.length} (${pct(stricterOnScam.length)})  <- allowed: both engines flag it, the device flags it harder`);
+    console.log(`  FALSE ALARMS (benign): ${overcall.length} (${pct(overcall.length)})  <- must stay <= ${args.maxOvercall}`);
+    for (const s of stricterOnScam.slice(0, 5)) {
+      console.log(`      · scam, py:${s.python} -> js:${s.js} @${s.conf}  ${s.text.slice(0, 62)}`);
+    }
     if (overcall.length) {
-      console.log("\n  device was MORE alarmed than the server:");
+      console.log("\n  device raised a FALSE ALARM on a BENIGN message:");
       for (const o of overcall.slice(0, 10)) {
         console.log(`    [py:${o.python} -> js:${o.js} @${o.conf}] ${o.text}`);
       }
@@ -95,7 +109,8 @@ function main() {
   }
 
   if (overcall.length > args.maxOvercall) {
-    console.error(`\nFAIL: ${overcall.length} device overcall(s) exceed the budget of ${args.maxOvercall}.`);
+    console.error(`\nFAIL: ${overcall.length} offline FALSE ALARM(s) on benign messages exceed the `
+      + `budget of ${args.maxOvercall}.`);
     console.error("An offline false alarm is unreviewable by the user — fix the rules or raise the");
     console.error("budget deliberately, never silently.");
     process.exit(1);

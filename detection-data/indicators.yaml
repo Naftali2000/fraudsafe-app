@@ -354,6 +354,28 @@ indicators:
       en: 'Internal damper - never shown to a user.'
       he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
 
+
+  - id: damper_prize_fee_demand
+    kind: damper
+    weight: 0.0
+    # An advance-fee / bank / OTP / premium ask attached to a prize claim.
+    # NEGATIVE guard: its presence means a prize message is FRAUD, not marketing.
+    regex: '\b(?:processing|release|releasing|claim(?:ing)?|handling|admin(?:istrative)?|clearance|delivery|courier|shipping|insurance|legal|transfer|customs|redemption)\s*(?:fee|charge|cost|payment|tax|duty|deposit)\b|\b(?:fee|charge|payment|tax|deposit)\b[^.]{0,20}\b(?:to|b4|before)\b[^.]{0,15}(?:claim|release|receive|collect|process|unlock)\b|\b(?:pay|send|transfer|wire|deposit|remit)\b[^.]{0,30}?\b(?:to|b4|before)\b[^.]{0,18}(?:claim|release|receive|collect|unlock|get your)\b|\b(?:bank\s*(?:account|details)|card\s*(?:details|number)|account\s*(?:number|details)|sort\s*code|routing\s*number|cvv|(?:full|personal|payment)\s*details)\b|\b(?:one[- ]time|verification|security|otp|pin)\s*(?:code|number|password)\b|\b09\d{6,}|\b087[0-6]\d{5,}|\bcost\s?\d+\s?p(?:pm|/?\s?min| ?per ?min)|\b(?:txt|text)\s+\w{2,15}\s+to\s+\d{4,6}\b|דמי\s?(?:טיפול|מימוש|שחרור|משלוח|עיבוד|רישום)|עמלה|פרטי\s?(?:אשראי|כרטיס|בנק|הבנק|חשבון|החשבון)'
+    flags: [i]
+    evidence:
+      en: 'Internal damper - never shown to a user.'
+      he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+
+  - id: damper_claim_number
+    kind: damper
+    weight: 0.0
+    # A call/text-this-number-to-claim instruction.
+    # NEGATIVE guard: same - a claim channel turns an announcement into a demand.
+    regex: '\b(?:call|ring|telephone|dial|txt|text)\b[^.]{0,45}?\d{5,}|\b(?:txt|text)\s+\w{2,15}\s+to\s+\d{4,6}\b|\bclaim\b[^.]{0,20}?\d{5,}|\bclaim\s+(?:code|number|line)\b|\b(?:09\d{6,}|087[0-6]\d{5,}|118\d{3,})|\bcost\s?\d+\s?p(?:pm|/?\s?min| per min| per msg|/msg)?|\bfreefone\b'
+    flags: [i]
+    evidence:
+      en: 'Internal damper - never shown to a user.'
+      he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
 brands:
   # engine._BRANDS - matched as a SUBSTRING of an email sender's local part.
   # Only names of 5+ characters are listed: short ones (ups, irs, dhl) appear

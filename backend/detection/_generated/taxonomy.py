@@ -2408,6 +2408,17 @@ INDICATORS = {
         'evidence_en': 'Internal damper - never shown to a user.',
         'evidence_he': 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
     },
+    'damper_claim_number': {
+        'kind': 'damper',
+        'weight': 0.0,
+        'regex': r"\b(?:call|ring|telephone|dial|txt|text)\b[^.]{0,45}?\d{5,}|\b(?:txt|text)\s+\w{2,15}\s+to\s+\d{4,6}\b|\bclaim\b[^.]{0,20}?\d{5,}|\bclaim\s+(?:code|number|line)\b|\b(?:09\d{6,}|087[0-6]\d{5,}|118\d{3,})|\bcost\s?\d+\s?p(?:pm|/?\s?min| per min| per msg|/msg)?|\bfreefone\b",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Internal damper - never shown to a user.',
+        'evidence_he': 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+    },
     'damper_confirm_notice': {
         'kind': 'damper',
         'weight': 0.0,
@@ -2445,6 +2456,17 @@ INDICATORS = {
         'kind': 'damper',
         'weight': 0.0,
         'regex': r"(read|tell|give|send|forward|repeat|provide)\s+(me|us|back)\b[^.]{0,15}(code|otp|passcode|pin)|what'?s the (\d[- ]?digit )?(code|otp)|(code|otp) (we|i) (just )?(sent|texted)[^.]{0,25}(to me|so (i|we)|to verify|to confirm|to cancel)|share (the|your) (code|otp)[^.]{0,10}(with (me|us)|now)|מסור.{0,10}(לי|לנו).{0,12}(הקוד|קוד)|תגיד.{0,10}(לי|לנו).{0,12}הקוד",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Internal damper - never shown to a user.',
+        'evidence_he': 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+    },
+    'damper_prize_fee_demand': {
+        'kind': 'damper',
+        'weight': 0.0,
+        'regex': r"\b(?:processing|release|releasing|claim(?:ing)?|handling|admin(?:istrative)?|clearance|delivery|courier|shipping|insurance|legal|transfer|customs|redemption)\s*(?:fee|charge|cost|payment|tax|duty|deposit)\b|\b(?:fee|charge|payment|tax|deposit)\b[^.]{0,20}\b(?:to|b4|before)\b[^.]{0,15}(?:claim|release|receive|collect|process|unlock)\b|\b(?:pay|send|transfer|wire|deposit|remit)\b[^.]{0,30}?\b(?:to|b4|before)\b[^.]{0,18}(?:claim|release|receive|collect|unlock|get your)\b|\b(?:bank\s*(?:account|details)|card\s*(?:details|number)|account\s*(?:number|details)|sort\s*code|routing\s*number|cvv|(?:full|personal|payment)\s*details)\b|\b(?:one[- ]time|verification|security|otp|pin)\s*(?:code|number|password)\b|\b09\d{6,}|\b087[0-6]\d{5,}|\bcost\s?\d+\s?p(?:pm|/?\s?min| ?per ?min)|\b(?:txt|text)\s+\w{2,15}\s+to\s+\d{4,6}\b|דמי\s?(?:טיפול|מימוש|שחרור|משלוח|עיבוד|רישום)|עמלה|פרטי\s?(?:אשראי|כרטיס|בנק|הבנק|חשבון|החשבון)",
         'flags': ['i'],
         'target': 'raw',
         'heuristic': None,

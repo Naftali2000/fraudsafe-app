@@ -55,6 +55,26 @@ _FAMILIES = [(f, [re.compile(p, re.I) for p in f["patterns"]]) for f in FAMILIES
 _RAILS = {k: re.compile(v, re.I) for k, v in PAYMENT_RAILS.items()}
 _TACTICS = {k: (re.compile(v[0], re.I), v[1], v[2], v[3]) for k, v in TACTIC_SIGNALS.items()}
 
+
+# ---- benign dampers, read from the SSOT (Phase 10) --------------------------
+# These patterns used to be re.compile literals right here. That made them invisible to the
+# compiler and therefore to the on-device JS engine, which had no brake and over-alarmed on
+# exactly the messages a real bank sends. They now live in detection-data/indicators.yaml as
+# kind: damper (weight 0.0 - guards, never scorers), so ONE definition reaches both engines and
+# the drift gate guards it. The suppression LOGIC below stays code: it is structural, not tuned
+# data. Compiled with re.I to match every other generated pattern in this module.
+def _damper(indicator_id: str):
+    spec = _INDICATORS.get(indicator_id) or {}
+    pattern = spec.get("regex")
+    if not pattern:
+        raise RuntimeError(
+            "damper %r is missing from the compiled indicators - detection-data/indicators.yaml "
+            "and the generated artifacts are out of sync; run tools/compile_detection.py"
+            % indicator_id)
+    return re.compile(pattern, re.I)
+
+
+
 # Sub-campaign patterns, per family, compiled once alongside the family patterns.
 #
 # A variant is a named campaign INSIDE a family — il_toll_kvish6 covers the Kvish 6
@@ -280,15 +300,7 @@ _PRIZE_THEME = re.compile(
     r"|\bguaranteed\b[^.]{0,25}\b(?:cash|prize|gift|award|£|\$|€|\d)\b"   # guaranteed £1000 cash
     r"|\bbonus\s+caller\b"
     r"|זכית(?![א-ת])|זכייה|זכיה|הגרלה|פרס", re.I)   # HE: you won / winning / lottery / prize
-_CLAIM_NUMBER = re.compile(
-    r"\b(?:call|ring|telephone|dial|txt|text)\b[^.]{0,45}?\d{5,}"   # call / ring / text ... a 5+ digit number
-    r"|\b(?:txt|text)\s+\w{2,15}\s+to\s+\d{4,6}\b"                  # text WORD to 8xxxx
-    r"|\bclaim\b[^.]{0,20}?\d{5,}"                                  # ... 2 claim 0871... / claim on 09050...
-    r"|\bclaim\s+(?:code|number|line)\b"                            # claim code / claim number / claims line
-    r"|\b(?:09\d{6,}|087[0-6]\d{5,}|118\d{3,})"                     # a bare PREMIUM-rate run only (09xx, 0870-6, 118) — NOT
-                                                                    #   0800/0808 freephone or 0843/0844/0845 local-rate business lines (ME-04)
-    r"|\bcost\s?\d+\s?p(?:pm|/?\s?min| per min| per msg|/msg)?"     # cost 150ppm / 150p/min
-    r"|\bfreefone\b", re.I)
+_CLAIM_NUMBER = _damper("damper_claim_number")
 # WEIGHT sits BELOW the fitted critical_weight floor: a lone conjunction lifts a
 # message to at least CAUTION (>= caution_t) WITHOUT an unaided DANGER floor — it is a
 # corroborating recall flag, not a critical family. 0.33 < critical_weight (0.37);
@@ -308,23 +320,7 @@ assert _PRIZE_CALL_TO_CLAIM_WEIGHT < CALIBRATION["critical_weight"], \
 # real fee/bank/OTP/premium ask, NEVER a bare "call our freephone helpline" — so a
 # benign "you were awarded gold status, call our 0800 line for help" is not misread as
 # a claim demand. Only meaningful ANDed with _PRIZE_THEME (see _structural_signals).
-_PRIZE_FEE_DEMAND = re.compile(
-    r"\b(?:processing|release|releasing|claim(?:ing)?|handling|admin(?:istrative)?|"
-    r"clearance|delivery|courier|shipping|insurance|legal|transfer|customs|redemption)"
-    r"\s*(?:fee|charge|cost|payment|tax|duty|deposit)\b"                       # advance FEE to release
-    r"|\b(?:fee|charge|payment|tax|deposit)\b[^.]{0,20}\b(?:to|b4|before)\b[^.]{0,15}"
-    r"(?:claim|release|receive|collect|process|unlock)\b"                      # a fee ... to claim/release
-    r"|\b(?:pay|send|transfer|wire|deposit|remit)\b[^.]{0,30}?\b(?:to|b4|before)\b"
-    r"[^.]{0,18}(?:claim|release|receive|collect|unlock|get your)\b"           # PAY ... to claim/release
-    r"|\b(?:bank\s*(?:account|details)|card\s*(?:details|number)|"
-    r"account\s*(?:number|details)|sort\s*code|routing\s*number|cvv|"
-    r"(?:full|personal|payment)\s*details)\b"                                  # BANK/CARD details to claim
-    r"|\b(?:one[- ]time|verification|security|otp|pin)\s*(?:code|number|password)\b"  # OTP/PIN to claim
-    r"|\b09\d{6,}|\b087[0-6]\d{5,}|\bcost\s?\d+\s?p(?:pm|/?\s?min| ?per ?min)"  # PREMIUM-rate pay-to-claim
-    r"|\b(?:txt|text)\s+\w{2,15}\s+to\s+\d{4,6}\b"                             # premium SHORTCODE
-    r"|דמי\s?(?:טיפול|מימוש|שחרור|משלוח|עיבוד|רישום)"                          # HE: handling/claim/release/delivery/processing fee
-    r"|עמלה|פרטי\s?(?:אשראי|כרטיס|בנק|הבנק|חשבון|החשבון)",                     # HE: fee / card/bank/account details to claim
-    re.I)
+_PRIZE_FEE_DEMAND = _damper("damper_prize_fee_demand")
 # WEIGHT is at/above the fitted critical floor so a prize+demand fraud floors to DANGER
 # on its own (unlike the sub-critical prize_call_to_claim corroborating flag). Asserted
 # at import so a re-fit that RAISED the floor above this can never silently un-floor it.
@@ -389,24 +385,6 @@ def _structural_signals(text: str, lang: str) -> list[Signal]:
 
 
 # Inbound OTP DELIVERY (a code being GIVEN to the user) — legitimate, must not alarm.
-# ---- benign dampers, read from the SSOT (Phase 10) --------------------------
-# These patterns used to be re.compile literals right here. That made them invisible to the
-# compiler and therefore to the on-device JS engine, which had no brake and over-alarmed on
-# exactly the messages a real bank sends. They now live in detection-data/indicators.yaml as
-# kind: damper (weight 0.0 - guards, never scorers), so ONE definition reaches both engines and
-# the drift gate guards it. The suppression LOGIC below stays code: it is structural, not tuned
-# data. Compiled with re.I to match every other generated pattern in this module.
-def _damper(indicator_id: str):
-    spec = _INDICATORS.get(indicator_id) or {}
-    pattern = spec.get("regex")
-    if not pattern:
-        raise RuntimeError(
-            "damper %r is missing from the compiled indicators - detection-data/indicators.yaml "
-            "and the generated artifacts are out of sync; run tools/compile_detection.py"
-            % indicator_id)
-    return re.compile(pattern, re.I)
-
-
 _OTP_DELIVERY = _damper("damper_otp_delivery")
 # "We will never ask for your code" / "don't share this code" — hallmark of LEGIT senders.
 _NEG_CODE = _damper("damper_never_share_code")
