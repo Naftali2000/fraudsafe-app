@@ -307,6 +307,26 @@ jobs:
       - name: Calibration gate tests (no-shadow, versions, fit-set budget, behavioural diff)
         run: python tests/test_calibration.py
 
+      # OFFLINE-02 — the Python<->JS RISK-TIER parity gate. This is the measurement the
+      # whole on-device story rests on: app.html's offline verdict is scored by
+      # frontend/detection/engine.js, and the claim is that the device is a faithful
+      # SUBSET of the server — equal-or-less confident, NEVER more — with a hard budget of
+      # ZERO benign false alarms.
+      #
+      # 2026-07-26 audit: that gate existed and was run BY HAND, but no job ever executed
+      # it, while STATE/HANDOFF recorded OFFLINE-02 as "parity in CI — DONE". A change to
+      # engine.js, to the damper logic, or to a taxonomy weight could have started
+      # over-alarming on every phone with CI fully green. The step above (check_js_artifact)
+      # only proves the artifact is STRUCTURALLY sound — that every pattern compiles and the
+      # ids/weights match. It says nothing about the verdicts the two engines actually reach.
+      #
+      # Runs here because this job already has Python, Node, git-LFS (the compact-ML model
+      # the server half fuses) and a freshly recompiled SSOT.
+      - name: Python<->JS risk-tier parity (0 benign false alarms)
+        run: |
+          python tools/export_parity_cases.py
+          node tools/parity_eval.mjs
+
       # The four REQUIRED status checks on master (detection-tests, eval-harness,
       # verdict-quality, dependency-audit) are UNCHANGED by this addition. This
       # detection-data-drift job remains the SSOT-integrity gate; the still-open
