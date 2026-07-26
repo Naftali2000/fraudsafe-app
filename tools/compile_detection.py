@@ -65,6 +65,7 @@ PY_OUT = ROOT / "backend" / "detection" / "_generated" / "taxonomy.py"
 JS_OUT = ROOT / "frontend" / "detection" / "_generated" / "taxonomy.js"
 PARITY_OUT = ROOT / "backend" / "detection" / "_generated" / "parity.json"
 CAL_OUT = ROOT / "backend" / "detection" / "_generated" / "calibration.py"
+CAL_JS_OUT = ROOT / "frontend" / "detection" / "_generated" / "calibration.js"
 
 sys.path.insert(0, str(ROOT))
 
@@ -1326,6 +1327,61 @@ def _write(path: Path, text: str) -> bool:
     return True
 
 
+def emit_calibration_js(calibration_py: str) -> str:
+    """Emit the SAME fitted operating point as calibration.py, for the on-device engine.
+
+    Why this exists: the offline scorer carried HAND-WRITTEN thresholds, so a re-fit moved the
+    server's operating point while the device kept the old one — the device could say DANGER where
+    the server said caution, on the identical message. Deriving both artifacts from one fitted source
+    in one compile pass makes that drift impossible; the drift gate then guards the pair.
+
+    Parsed out of the already-emitted Python TEXT (not re-derived from the model) so the two files
+    cannot disagree by construction.
+    """
+    import ast as _ast
+    ns: dict = {}
+    for node in _ast.parse(calibration_py).body:
+        if isinstance(node, _ast.Assign) and getattr(node.targets[0], "id", None) in (
+                "CALIBRATION", "RULESET_VERSION", "MODEL_VERSION"):
+            ns[node.targets[0].id] = _ast.literal_eval(node.value)
+    cal = dict(sorted(ns["CALIBRATION"].items()))
+    body = ",\n".join('  %s: %s' % (json.dumps(k), _jsnum(v)) for k, v in cal.items())
+    parts = [
+        _BANNER_JS,
+        '"use strict";',
+        "",
+        "const FRAUDSAFE_CALIBRATION = {",
+        body,
+        "};",
+        "",
+        "const FRAUDSAFE_RULESET_VERSION = %s;" % json.dumps(ns["RULESET_VERSION"]),
+        "const FRAUDSAFE_MODEL_VERSION = %s;" % json.dumps(ns["MODEL_VERSION"]),
+        "",
+        'if (typeof module !== "undefined" && module.exports) {',
+        "  module.exports = {",
+        "    CALIBRATION: FRAUDSAFE_CALIBRATION,",
+        "    RULESET_VERSION: FRAUDSAFE_RULESET_VERSION,",
+        "    MODEL_VERSION: FRAUDSAFE_MODEL_VERSION,",
+        "  };",
+        '} else if (typeof globalThis !== "undefined") {',
+        "  globalThis.FRAUDSAFE_CALIBRATION = FRAUDSAFE_CALIBRATION;",
+        "  globalThis.FRAUDSAFE_RULESET_VERSION = FRAUDSAFE_RULESET_VERSION;",
+        "  globalThis.FRAUDSAFE_MODEL_VERSION = FRAUDSAFE_MODEL_VERSION;",
+        "}",
+        "",
+    ]
+    return "\n".join(parts)
+
+
+def _jsnum(v) -> str:
+    """Emit a float the way JS will read it back identically (round-trip repr)."""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    return json.dumps(v)
+
+
 def main(argv: list[str]) -> int:
     try:
         model = build_model()
@@ -1337,12 +1393,16 @@ def main(argv: list[str]) -> int:
     # Emit parity FIRST: calibration's RULESET_VERSION hashes the exact parity.json
     # bytes, so the same text object is both written and hashed (they cannot drift).
     parity_text = emit_parity(model)
+    _cal_py = emit_calibration(model["calibration"], parity_text.encode("utf-8"))
     changed = [
         ("backend/detection/_generated/taxonomy.py", _write(PY_OUT, emit_python(model))),
         ("frontend/detection/_generated/taxonomy.js", _write(JS_OUT, emit_js(model))),
         ("backend/detection/_generated/parity.json", _write(PARITY_OUT, parity_text)),
-        ("backend/detection/_generated/calibration.py",
-         _write(CAL_OUT, emit_calibration(model["calibration"], parity_text.encode("utf-8")))),
+        ("backend/detection/_generated/calibration.py", _write(CAL_OUT, _cal_py)),
+        # The on-device half of the SAME fitted operating point: the offline engine must score
+        # against the thresholds that were actually fitted, never a hand-copied stale pair.
+        ("frontend/detection/_generated/calibration.js",
+         _write(CAL_JS_OUT, emit_calibration_js(_cal_py))),
     ]
     init = PY_OUT.parent / "__init__.py"
     if not init.exists():
