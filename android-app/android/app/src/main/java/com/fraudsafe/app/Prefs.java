@@ -29,6 +29,14 @@ final class Prefs {
     static void setEnabled(Context c, boolean on) { p(c).edit().putBoolean("enabled", on).apply(); }
     static boolean enabled(Context c) { return p(c).getBoolean("enabled", false); }
 
+    // The UI language, mirrored here so a background service — which has no WebView to ask —
+    // can request the verdict in the language the person actually reads. Written on connect
+    // and on every language toggle. English is the safe default: the server falls back to it.
+    static void setLang(Context c, String lang) {
+        p(c).edit().putString("lang", "he".equals(lang) ? "he" : "en").apply();
+    }
+    static String lang(Context c) { return p(c).getString("lang", "en"); }
+
     static String apiBase(Context c) { return p(c).getString("apiBase", ""); }
     static String deviceId(Context c) { return p(c).getString("deviceId", ""); }
     static String token(Context c) { return p(c).getString("token", ""); }

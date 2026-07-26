@@ -500,7 +500,7 @@ function applyLang(){document.documentElement.lang=lang;document.documentElement
    never visibly jumps for the people who need it large */
 if(localStorage.getItem("fs_big")==="1")document.documentElement.style.setProperty("--fs","19px");
 let voiceAuto=localStorage.getItem("fs_voice")==="1";
-function toggleLang(){lang=lang==="en"?"he":"en";localStorage.setItem("fs_lang",lang);applyLang();renderTabs();render();}
+function toggleLang(){lang=lang==="en"?"he":"en";localStorage.setItem("fs_lang",lang);applyLang();renderTabs();render();syncShieldLang();}
 
 /* samples per channel */
 const SAMPLES={
@@ -662,7 +662,14 @@ const Shield=()=>(NATIVE&&window.Capacitor&&window.Capacitor.Plugins&&window.Cap
 async function configureShield(){
   const s=Shield();
   if(!s||!API||!dev)return;
-  try{await s.configure({apiBase:API,deviceId:dev.id,token:dev.token});}catch(e){}
+  try{await s.configure({apiBase:API,deviceId:dev.id,token:dev.token,lang});}catch(e){}
+}
+/* Keep the background services' language in step with the UI. Warnings raised while
+   the app is CLOSED are the ones a frightened person can least afford to get in a
+   language they don't read — and those are exactly the ones the WebView can't reach. */
+async function syncShieldLang(){
+  const s=Shield();if(!s)return;
+  try{await s.setLang({lang});}catch(e){}
 }
 async function shieldStatus(){const s=Shield();if(!s)return null;try{return await s.getStatus();}catch(e){return null;}}
 function initShieldEvents(){

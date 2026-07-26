@@ -136,15 +136,38 @@ final class Scanner {
         }
     }
 
-    /** Number check for call screening. Returns true only for a confident danger. */
-    static boolean isBlockedNumber(Context ctx, String number) {
-        if (number == null || !Prefs.enabled(ctx) || !Prefs.configured(ctx)) return false;
+    /**
+     * Number check for call screening. Returns the SERVER VERDICT (or null when we could
+     * not get one), rather than a bare boolean, so the screener can tell the person why
+     * the phone stayed quiet using the reason the server already computed — instead of
+     * synthesising a sentence and paying for a second round trip to score it.
+     *
+     * Never throws: the caller is on the critical path of a ringing phone.
+     */
+    static JSONObject screenNumber(Context ctx, String number) {
+        if (number == null || !Prefs.enabled(ctx) || !Prefs.configured(ctx)) return null;
         try {
-            JSONObject v = post(ctx, "call", number, number);
-            return v != null && "danger".equals(v.optString("risk_level", "safe"));
-        } catch (Exception e) {
-            return false;   // fail open — never block a call on an error
+            return post(ctx, "call", number, number);
+        } catch (Throwable e) {
+            return null;    // fail open — never block a call on an error
         }
+    }
+
+    /** Only a confident danger rejects a call; null / safe / caution all ring through. */
+    static boolean isBlockingVerdict(JSONObject verdict) {
+        return verdict != null && "danger".equals(verdict.optString("risk_level", "safe"));
+    }
+
+    /**
+     * Tell the person a call was rejected, carrying the server's own bilingual reason.
+     * Keyed per number so a repeat caller updates one notification instead of stacking.
+     */
+    static void alertBlockedCall(Context ctx, String number, JSONObject verdict) {
+        if (verdict == null) return;
+        String explain = verdict.optString("plain_explanation", "");
+        if (explain.isEmpty()) return;      // no honest reason to show — stay silent
+        alert(ctx, "call|" + number, verdict, "danger", "Call", number,
+              explain, verdict.optString("recommended_action", ""));
     }
 
     private static JSONObject post(Context ctx, String channel, String sender, String content)
@@ -163,6 +186,11 @@ final class Scanner {
         JSONObject body = new JSONObject();
         body.put("channel", channel);
         body.put("content", content);
+        // Without this the server defaults to English, so every live warning a Hebrew
+        // user got — the ones that arrive when the app is CLOSED and they are least able
+        // to reason about it — was in a language they may not read. The UI stores the
+        // chosen language on connect and on every toggle.
+        body.put("lang", Prefs.lang(ctx));
         if (sender != null && !sender.isEmpty()) body.put("sender", sender);
         try (OutputStream os = c.getOutputStream()) {
             os.write(body.toString().getBytes("UTF-8"));
@@ -183,8 +211,14 @@ final class Scanner {
                               String appLabel, String sender, String explain, String action) {
         ensureChannel(ctx);
         boolean danger = "danger".equals(risk);
-        String title = (danger ? "⚠ Likely scam" : "◈ Be careful")
-                + (appLabel != null && !appLabel.isEmpty() ? " in " + appLabel : "");
+        // The body already comes back in the user's language (post() sends lang); the title
+        // is ours to write, so it has to follow — a Hebrew warning under an English headline
+        // is exactly the moment of confusion a scam needs.
+        boolean he = "he".equals(Prefs.lang(ctx));
+        String title = (danger ? (he ? "⚠ ככל הנראה הונאה" : "⚠ Likely scam")
+                               : (he ? "◈ זהירות" : "◈ Be careful"))
+                + (appLabel != null && !appLabel.isEmpty()
+                   ? (he ? " ב" + appLabel : " in " + appLabel) : "");
         String bodyText = explain + (action != null && !action.isEmpty() ? "\n\n➤ " + action : "");
 
         // LO-01 / D-06: the warning is keyed by the STABLE conversation string (convKey

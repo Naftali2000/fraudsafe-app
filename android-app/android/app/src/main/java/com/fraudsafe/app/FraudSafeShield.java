@@ -70,6 +70,18 @@ public class FraudSafeShield extends Plugin {
                 call.getString("apiBase", ""),
                 call.getString("deviceId", ""),
                 call.getString("token", ""));
+        Prefs.setLang(getContext(), call.getString("lang", "en"));
+        call.resolve();
+    }
+
+    /**
+     * Language-only update, so toggling EN/HE in the UI immediately changes the language
+     * of warnings raised while the app is CLOSED. Separate from configure() because it
+     * must not require (or disturb) the server credentials.
+     */
+    @PluginMethod
+    public void setLang(PluginCall call) {
+        Prefs.setLang(getContext(), call.getString("lang", "en"));
         call.resolve();
     }
 
