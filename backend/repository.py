@@ -203,6 +203,14 @@ async def get_device(device_id: str) -> dict | None:
         return _device_dict(row) if row else None
 
 
+async def list_devices() -> list[dict]:
+    """Every device row. Used by the Phase-8 migrator's verification pass (tools/); the live request
+    path never enumerates devices — it looks them up by primary key."""
+    async with _session() as s:
+        rows = (await s.execute(select(Device).order_by(Device.id))).scalars().all()
+        return [_device_dict(r) for r in rows]
+
+
 async def update_device(device_id: str, **fields) -> None:
     """Patch a device row. `name` is routed into the encrypted payload; everything else is a column."""
     async with _session() as s:
@@ -250,6 +258,13 @@ async def get_family(family_id: str) -> dict | None:
     async with _session() as s:
         row = await s.get(Family, family_id)
         return _family_dict(row) if row else None
+
+
+async def list_families() -> list[dict]:
+    """Every family row. Migrator verification only — see list_devices()."""
+    async with _session() as s:
+        rows = (await s.execute(select(Family).order_by(Family.id))).scalars().all()
+        return [_family_dict(r) for r in rows]
 
 
 async def find_family_by_code(code: str) -> dict | None:
