@@ -2,13 +2,20 @@
    Navigations (the app HTML) are network-first so deployed updates reach
    users immediately; static assets are cache-first; API calls always go to
    the network so verdicts are never stale. */
-const CACHE = "fraudsafe-v21";
+const CACHE = "fraudsafe-v22";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
   "/static/icon-192.png",
   "/static/icon-512.png",
   "/static/icon-maskable-512.png",
+  // The on-device detection engine and its compiled SSOT artifacts. These are
+  // precached deliberately: they are exactly what the app needs when the network
+  // is gone, so fetching them lazily would leave the offline verdict unavailable
+  // in the one situation it exists for. Bump CACHE whenever they are recompiled.
+  "/static/detection/_generated/taxonomy.js",
+  "/static/detection/_generated/calibration.js",
+  "/static/detection/engine.js",
 ];
 
 self.addEventListener("install", (e) => {
