@@ -46,9 +46,9 @@ fleet during an outage); `/readyz` returns 503 with coarse reasons.
 | `eval_harness` | **PASS, byte-identical**, with AND without a database |
 | Content canary | green (real `analyze()`, DEBUG capture, non-vacuity paired) |
 
-## Honest gap
-The **Redis paths are not verified locally** — no Redis on this Windows box (winget offers only a
-2016-era 3.0 port). The fallback paths ARE verified. CI now runs a `redis:7` service beside
-`postgres:16`, so `test_rate_limit_shared` and the arc cases in `test_shared_detection_state`
-execute for real on the next push. **BACKEND-04's shared paths should be considered proven only
-once that CI run is green.**
+## Verification of the shared paths — CLOSED 2026-07-26
+The Redis paths could not be verified locally (no Redis on this Windows box; winget offers only a
+2016-era 3.0 port), so they were shipped with an explicit caveat. **That caveat is now resolved:**
+CI run #49 (`6217112`) passed `Detection & security tests` in 1m 23s with the `redis:7` service
+alongside `postgres:16`, so `test_rate_limit_shared` (cross-instance + cross-restart) and the arc
+cases in `test_shared_detection_state` executed for real. BACKEND-04's shared paths are proven.
