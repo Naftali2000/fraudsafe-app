@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import json
 import time
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import Boolean, Float, Index, Integer, LargeBinary, String, delete, func, select
@@ -58,6 +59,58 @@ class RecordCorruptionError(ValueError):
     silently read back as "no data" (the P0-1 class of bug this phase closes). Plan 08-04 promotes
     this into the `StoreCorruptionError` boot/health contract.
     """
+
+
+class TenantScopeError(RuntimeError):
+    """A data query reached the choke point without a tenant to scope it to.
+
+    Fail-closed by construction: an empty scope raises instead of quietly widening to "every row",
+    so a future coding mistake surfaces as a loud error rather than a silent cross-tenant leak.
+    """
+
+
+@dataclass(frozen=True)
+class Scope:
+    """WHO a query is allowed to see — the single tenancy primitive (BACKEND-03).
+
+    Every read and every ownership-checked write funnels through `_scoped()` with one of these, so
+    tenancy is enforced in ONE place rather than re-derived per call site. Build it from the
+    authenticated device (`Scope.device`) or, for the guardian's cross-member view, from the family's
+    member list (`Scope.family`) — never from anything the client supplies.
+
+    `Scope.operator()` is the deliberate, greppable exception for offline tooling (the human-review
+    export, the Phase-8 migrator) that legitimately spans tenants. It is never constructed from a
+    request path.
+    """
+    device_ids: tuple[str, ...] = ()
+    unrestricted: bool = False
+
+    @classmethod
+    def device(cls, device_id: str | None) -> "Scope":
+        """Just this device's own rows."""
+        return cls(device_ids=(device_id,) if device_id else ())
+
+    @classmethod
+    def family(cls, member_ids) -> "Scope":
+        """Every member of the caller's family — the guardian view's legitimate cross-device read."""
+        return cls(device_ids=tuple(m for m in member_ids if m))
+
+    @classmethod
+    def operator(cls) -> "Scope":
+        """UNRESTRICTED — offline operator tooling only. Never reachable from an /api/* route."""
+        return cls(unrestricted=True)
+
+
+def _scoped(stmt, column, scope: Scope):
+    """THE tenancy choke point. Every scoped query passes through here."""
+    if scope.unrestricted:
+        return stmt
+    if not scope.device_ids:
+        raise TenantScopeError(
+            "refusing to run an unscoped tenant query — a Scope with no device ids would return "
+            "every tenant's rows. Pass Scope.device(...)/Scope.family(...), or Scope.operator() "
+            "for offline tooling.")
+    return stmt.where(column.in_(scope.device_ids))
 
 
 class Base(DeclarativeBase):
@@ -315,24 +368,28 @@ async def add_log_entry(entry: dict, device_id: str | None, verdict_id: str,
                     await s.execute(delete(LogEntryRow).where(LogEntryRow.seq <= cutoff))
 
 
-async def list_log(device_id: str | None = None) -> list[dict]:
-    """Newest-first, matching the JSON store's insert(0, ...) ordering."""
+async def list_log(scope: Scope) -> list[dict]:
+    """Newest-first, matching the JSON store's insert(0, ...) ordering.
+
+    Scoped in SQL, not in Python: the guardian's family view used to load EVERY device's log and
+    filter afterwards, which pulled other families' rows into memory to discard them. Now the
+    database only ever returns the caller's tenant.
+    """
     async with _session() as s:
-        stmt = select(LogEntryRow).order_by(LogEntryRow.seq.desc())
-        if device_id is not None:
-            stmt = stmt.where(LogEntryRow.device_id == device_id)
-        return [_dec(r.payload) for r in (await s.execute(stmt)).scalars().all()]
+        stmt = _scoped(select(LogEntryRow), LogEntryRow.device_id, scope)
+        return [_dec(r.payload)
+                for r in (await s.execute(stmt.order_by(LogEntryRow.seq.desc()))).scalars().all()]
 
 
-async def set_user_action(verdict_id: str, action: str, device_id: str | None = None) -> bool:
+async def set_user_action(verdict_id: str, action: str, scope: Scope) -> bool:
     """Record a user action on a logged verdict. Returns True only when a matching entry (same
-    verdict_id, and — when device_id is given — owned by that device) was found. That ownership match
-    is the per-item authorization signal /api/alert-feedback relies on (ME-02)."""
+    verdict_id, owned within `scope`) was found. That ownership match is the per-item authorization
+    signal /api/alert-feedback relies on (ME-02) — so the scope is what stops device B from acting
+    on device A's verdict."""
     async with _session() as s:
         async with s.begin():
-            stmt = select(LogEntryRow).where(LogEntryRow.verdict_id == verdict_id)
-            if device_id is not None:
-                stmt = stmt.where(LogEntryRow.device_id == device_id)
+            stmt = _scoped(select(LogEntryRow).where(LogEntryRow.verdict_id == verdict_id),
+                           LogEntryRow.device_id, scope)
             row = (await s.execute(stmt.order_by(LogEntryRow.seq.desc()).limit(1))).scalars().first()
             if row is None:
                 return False
@@ -342,12 +399,11 @@ async def set_user_action(verdict_id: str, action: str, device_id: str | None = 
             return True
 
 
-async def get_verdict_family(verdict_id: str, device_id: str | None = None) -> str | None:
+async def get_verdict_family(verdict_id: str, scope: Scope) -> str | None:
     """The engine-computed fraud_family of a STORED verdict this device received (H-02 provenance)."""
     async with _session() as s:
-        stmt = select(LogEntryRow).where(LogEntryRow.verdict_id == verdict_id)
-        if device_id is not None:
-            stmt = stmt.where(LogEntryRow.device_id == device_id)
+        stmt = _scoped(select(LogEntryRow).where(LogEntryRow.verdict_id == verdict_id),
+                       LogEntryRow.device_id, scope)
         row = (await s.execute(stmt.order_by(LogEntryRow.seq.desc()).limit(1))).scalars().first()
         if row is None:
             return None
@@ -362,12 +418,11 @@ async def add_block(record: dict) -> None:
                             verdict_id=record.get("verdict_id"), payload=_enc(record)))
 
 
-async def list_blocks(device_id: str | None = None) -> list[dict]:
+async def list_blocks(scope: Scope) -> list[dict]:
     async with _session() as s:
-        stmt = select(BlockItem).order_by(BlockItem.seq.desc())
-        if device_id is not None:
-            stmt = stmt.where(BlockItem.device_id == device_id)
-        return [_dec(r.payload) for r in (await s.execute(stmt)).scalars().all()]
+        stmt = _scoped(select(BlockItem), BlockItem.device_id, scope)
+        return [_dec(r.payload)
+                for r in (await s.execute(stmt.order_by(BlockItem.seq.desc()))).scalars().all()]
 
 
 # ---- reports -----------------------------------------------------------------
@@ -378,10 +433,11 @@ async def add_report(record: dict) -> None:
                              verdict_id=record.get("verdict_id"), payload=_enc(record)))
 
 
-async def list_reports() -> list[dict]:
+async def list_reports(scope: Scope) -> list[dict]:
     async with _session() as s:
-        stmt = select(ReportItem).order_by(ReportItem.seq.desc())
-        return [_dec(r.payload) for r in (await s.execute(stmt)).scalars().all()]
+        stmt = _scoped(select(ReportItem), ReportItem.device_id, scope)
+        return [_dec(r.payload)
+                for r in (await s.execute(stmt.order_by(ReportItem.seq.desc()))).scalars().all()]
 
 
 # ---- training-capture review queue (LEARN-01) --------------------------------

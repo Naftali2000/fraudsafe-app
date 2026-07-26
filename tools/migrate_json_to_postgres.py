@@ -151,17 +151,23 @@ def _checksums(store: str, records: list) -> list[str]:
 
 # ---- database side -----------------------------------------------------------
 def _db_records(store: str) -> list:
-    """Read every migrated record back out of Postgres, decrypted, in store-record shape."""
+    """Read every migrated record back out of Postgres, decrypted, in store-record shape.
+
+    Uses `Scope.operator()` — the migrator legitimately spans every tenant (it is verifying the
+    WHOLE store), and it is offline tooling, never reachable from an /api/* route. That is exactly
+    the case the unrestricted scope exists for (BACKEND-03).
+    """
+    everything = repository.Scope.operator()
     if store == "devices":
         return db.run_sync(repository.list_devices)
     if store == "families":
         return db.run_sync(repository.list_families)
     if store == "audit_log":
-        return db.run_sync(repository.list_log)
+        return db.run_sync(lambda: repository.list_log(everything))
     if store == "blocklist":
-        return db.run_sync(repository.list_blocks)
+        return db.run_sync(lambda: repository.list_blocks(everything))
     if store == "reports":
-        return db.run_sync(repository.list_reports)
+        return db.run_sync(lambda: repository.list_reports(everything))
     if store == "review_queue":
         return db.run_sync(repository.read_review_queue)
     raise MigrationError(f"unknown store {store!r}")

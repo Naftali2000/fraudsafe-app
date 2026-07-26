@@ -95,6 +95,14 @@ jobs:
           python tests/test_capture_queue.py
           python tests/test_alert_feedback.py
 
+      # Phase-8 multi-user guarantees: the JSON->Postgres cutover is verifiable and
+      # reversible (BACKEND-02), and device B can never reach device A's data
+      # (BACKEND-03). Required-job members so neither can silently regress.
+      - name: Run Phase-8 migration + tenant-isolation suites
+        run: |
+          python tests/test_migration.py
+          python tests/test_tenant_isolation.py
+
   eval-harness:
     name: "Eval harness — FPR & per-language recall budgets"
     runs-on: ubuntu-latest

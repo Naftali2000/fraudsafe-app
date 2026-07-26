@@ -72,6 +72,17 @@ def _run(factory):
     return db.run_sync(factory)
 
 
+def _scope(device_id: str | None) -> repository.Scope:
+    """Build the tenant scope for a caller (BACKEND-03).
+
+    `device_id` is always the SERVER-issued id from main.py's `_auth()` — never a value out of a
+    request body. A `None` device_id means an offline/tooling caller (store.get_log() with no
+    argument), which maps to the deliberate unrestricted scope; every /api/* route passes a real
+    device id, so no request path can reach that branch.
+    """
+    return repository.Scope.device(device_id) if device_id else repository.Scope.operator()
+
+
 # ---- devices ---------------------------------------------------------------
 def register_device(name: str) -> dict:
     """Create a device identity. The bearer token is returned ONCE; only its
@@ -261,8 +272,11 @@ def family_view(device_id: str) -> dict | None:
     if not fam:
         return None
     is_head = fam["head"] == device_id
-    log = _run(lambda: repository.list_log())
     member_ids = {m["device_id"] for m in fam["members"]}
+    # BACKEND-03: scoped to THIS family's members in SQL. Previously this read the entire global
+    # audit log and filtered by member_ids in Python — correct output, but it pulled other
+    # families' rows into memory to throw them away. The database now never returns them.
+    log = _run(lambda: repository.list_log(repository.Scope.family(member_ids)))
     names = {m["device_id"]: m["name"] for m in fam["members"]}
 
     members = [{**{k: m[k] for k in ("name", "role")}, **_tally(log, m["device_id"]),
@@ -326,7 +340,7 @@ def _raise_family_alert(device_id: str, verdict: Verdict) -> None:
 def blocked_match(device_id: str, sender: str | None, content: str) -> str | None:
     """Return the blocked target if this message comes from (or contains) a
     sender/link the user or their guardian already blocked."""
-    targets = [b["target"] for b in _run(lambda: repository.list_blocks(device_id))]
+    targets = [b["target"] for b in _run(lambda: repository.list_blocks(_scope(device_id)))]
     fam = _family_of(device_id)
     if fam:
         targets += [b["target"] for b in fam["blocklist"]]
@@ -367,7 +381,7 @@ def set_user_action(verdict_id: str, action: str, device_id: str | None = None) 
     consent bypass is honored only for a verdict this device actually received, so a
     fabricated verdict_id cannot fill the fail-closed review queue (ME-02)."""
     with _lock:
-        return _run(lambda: repository.set_user_action(verdict_id, action, device_id))
+        return _run(lambda: repository.set_user_action(verdict_id, action, _scope(device_id)))
 
 
 def verdict_family_for(verdict_id: str, device_id: str | None = None) -> str | None:
@@ -381,21 +395,22 @@ def verdict_family_for(verdict_id: str, device_id: str | None = None) -> str | N
     engine classified no family), or None when no matching device-owned verdict is in
     the short-retention log; the caller then re-derives the family server-side rather
     than trusting the request body."""
-    return _run(lambda: repository.get_verdict_family(verdict_id, device_id))
+    return _run(lambda: repository.get_verdict_family(verdict_id, _scope(device_id)))
 
 
 def get_log(device_id: str | None = None) -> list:
-    return _run(lambda: repository.list_log(device_id))
+    return _run(lambda: repository.list_log(_scope(device_id)))
 
 
 def stats(device_id: str) -> dict:
-    return _tally(_run(lambda: repository.list_log()), device_id)
+    # Scoped to this device in SQL — no other tenant's rows are read to be discarded.
+    return _tally(_run(lambda: repository.list_log(_scope(device_id))), device_id)
 
 
 # ---- blocklist ---------------------------------------------------------------
 def add_block(target: str, verdict_id: str | None, device_id: str | None = None) -> None:
     with _lock:
-        items = _run(lambda: repository.list_blocks(device_id))
+        items = _run(lambda: repository.list_blocks(_scope(device_id)))
         if not any(i["target"] == target and i.get("device_id") == device_id for i in items):
             record = {"target": target, "verdict_id": verdict_id, "device_id": device_id}
             _run(lambda: repository.add_block(record))
@@ -404,7 +419,7 @@ def add_block(target: str, verdict_id: str | None, device_id: str | None = None)
 
 
 def get_blocklist(device_id: str | None = None) -> list:
-    return _run(lambda: repository.list_blocks(device_id))
+    return _run(lambda: repository.list_blocks(_scope(device_id)))
 
 
 # ---- reports ------------------------------------------------------------------
@@ -420,7 +435,8 @@ def add_report(target: str, verdict_id: str | None, to_authority: bool,
 
 
 def get_reports() -> list:
-    return _run(lambda: repository.list_reports())
+    """Every report. Operator/tooling read — deliberately unrestricted (not an /api/* route)."""
+    return _run(lambda: repository.list_reports(repository.Scope.operator()))
 
 
 # ---- training-capture review queue (LEARN-01) -------------------------------
