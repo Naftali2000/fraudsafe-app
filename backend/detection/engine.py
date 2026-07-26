@@ -389,50 +389,33 @@ def _structural_signals(text: str, lang: str) -> list[Signal]:
 
 
 # Inbound OTP DELIVERY (a code being GIVEN to the user) — legitimate, must not alarm.
-_OTP_DELIVERY = re.compile(
-    r"(your |is your )?(verification|security|one[- ]time|login|access|2fa|two[- ]?factor)?\s?"
-    r"(code|otp|passcode)[:\s]+[a-z]?-?\d{3,}"
-    r"|\b[a-z]?-?\d{3,6}\s+is your\b"
-    r"|\bcode is[:\s]+\d{3,}"
-    r"|\buse\s+[a-z]?-?\d{3,}\s+to\s+(log|sign|finish|verify|complete|continue)"
-    r"|קוד.{0,8}(האימות|האבטחה|ההתחברות|החד[- ]?פעמי).{0,6}(שלך|הוא)", re.I)
+# ---- benign dampers, read from the SSOT (Phase 10) --------------------------
+# These patterns used to be re.compile literals right here. That made them invisible to the
+# compiler and therefore to the on-device JS engine, which had no brake and over-alarmed on
+# exactly the messages a real bank sends. They now live in detection-data/indicators.yaml as
+# kind: damper (weight 0.0 - guards, never scorers), so ONE definition reaches both engines and
+# the drift gate guards it. The suppression LOGIC below stays code: it is structural, not tuned
+# data. Compiled with re.I to match every other generated pattern in this module.
+def _damper(indicator_id: str):
+    spec = _INDICATORS.get(indicator_id) or {}
+    pattern = spec.get("regex")
+    if not pattern:
+        raise RuntimeError(
+            "damper %r is missing from the compiled indicators - detection-data/indicators.yaml "
+            "and the generated artifacts are out of sync; run tools/compile_detection.py"
+            % indicator_id)
+    return re.compile(pattern, re.I)
+
+
+_OTP_DELIVERY = _damper("damper_otp_delivery")
 # "We will never ask for your code" / "don't share this code" — hallmark of LEGIT senders.
-_NEG_CODE = re.compile(
-    r"(do not|don'?t|never|won'?t|will never)[^.]{0,25}(share|give|send|tell|ask|request|reveal)[^.]{0,18}"
-    r"(code|otp|passcode|pin|password)"
-    r"|never (ask|call|request|email)[^.]{0,22}(code|otp|passcode|pin|password|details)"
-    r"|לעולם לא נבקש[^.]{0,20}(קוד|סיסמה)|אל תשתף[^.]{0,12}(קוד|סיסמה)", re.I)
+_NEG_CODE = _damper("damper_never_share_code")
 # A GENUINE code-theft ask (must still fire even amid delivery-like words).
-_OTP_THEFT_ASK = re.compile(
-    r"(read|tell|give|send|forward|repeat|provide)\s+(me|us|back)\b[^.]{0,15}(code|otp|passcode|pin)"
-    r"|what'?s the (\d[- ]?digit )?(code|otp)"
-    r"|(code|otp) (we|i) (just )?(sent|texted)[^.]{0,25}(to me|so (i|we)|to verify|to confirm|to cancel)"
-    r"|share (the|your) (code|otp)[^.]{0,10}(with (me|us)|now)"
-    r"|מסור.{0,10}(לי|לנו).{0,12}(הקוד|קוד)|תגיד.{0,10}(לי|לנו).{0,12}הקוד", re.I)
+_OTP_THEFT_ASK = _damper("damper_otp_theft_ask")
 # Legitimate transactional / service confirmations (EN + HE) — a receipt, not a scam.
-_CONFIRM_NOTICE = re.compile(
-    r"no (further )?action (is )?(needed|required)|if this was you|do not reply to this|"
-    r"will never (call|ask|email|request)|"
-    r"has been (approved|processed|completed|credited|posted|received|refunded|delivered|shipped|paid)|"
-    r"will be (paid|credited|deposited|delivered)|"
-    r"(payment|deposit|withdrawal|refund|order|delivery|transfer|donation|statement)[^!?]{0,30}?"
-    r"(complete|completed|successful|posted|credited|delivered|approved|received|processed|paid|ready)|"
-    r"(out for delivery|arriv(es|ing)|delivered|dispatched)[^!?]{0,35}?(today|tomorrow|by \d|between \d)|"
-    r"manage[^.]{0,25}in the [^.]{0,15}app|update your[^.]{0,25}in the [^.]{0,15}app|"
-    r"renews (on|next)|thanks? for your payment|payment of [£$€₪]?\d|"
-    r"אושר ויופקד|יופקד לחשבונך|הופקד לחשבונך|בוצע חיוב|תגיע היום|נמסרה ל|תודה על התשלום", re.I)
+_CONFIRM_NOTICE = _damper("damper_confirm_notice")
 # An ACTIONABLE hook — what a real scam must contain to actually defraud you.
-_ASK_HOOK = re.compile(
-    r"(pay|send|transfer|wire|deposit)\b[^.]{0,25}(fee|charge|\$|£|€|₪|\d|gift ?card|bitcoin|btc|crypto|usdt|now|immediately|today)"
-    r"|buy[^.]{0,15}(gift ?card|voucher|prepaid)"
-    r"|(click|tap|open|visit|go to|follow)[^.]{0,18}(here|link|below|this|to (verify|confirm|pay|log|update))"
-    r"|(call|dial|press)[^.]{0,12}(this number|\+?\d{3,}|1 (now|to)|option \d|immediately)"
-    r"|(install|download)[^.]{0,20}(anydesk|teamviewer|the app|software|to (fix|secure|remove))"
-    r"|(connect|validate|re-?validate)[^.]{0,10}your wallet|seed phrase|recovery phrase"
-    r"|move (your )?(money|funds|balance|savings)"
-    r"|(read|send|give|tell|forward|provide|share)( me| us| back)?[^.]{0,12}(the |your |a )?\d?[- ]?digit? ?(code|otp|passcode|pin)"
-    r"|(update|confirm|verify) your[^.]{0,20}(card|payment|bank|account|details|identity)[^.]{0,12}(here|now|at |: |http)"
-    r"|שלם|לחץ (כאן|על הקישור)|התקשר[^.]{0,12}(עכשיו|מיד|למספר)|מסור[^.]{0,10}(קוד|פרטים|סיסמה)|העבר[^.]{0,10}(כסף|כספים)", re.I)
+_ASK_HOOK = _damper("damper_ask_hook")
 
 
 def _has_hook(text: str, has_url: bool) -> bool:

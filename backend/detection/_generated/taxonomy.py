@@ -2397,6 +2397,61 @@ INDICATORS = {
         'evidence_en': 'Wants payment in cryptocurrency, which is fast and irreversible — a scammer favourite.',
         'evidence_he': 'רוצה תשלום בקריפטו, שהוא מהיר ובלתי הפיך — מועדף על רמאים.'
     },
+    'damper_ask_hook': {
+        'kind': 'damper',
+        'weight': 0.0,
+        'regex': r"(pay|send|transfer|wire|deposit)\b[^.]{0,25}(fee|charge|\$|£|€|₪|\d|gift ?card|bitcoin|btc|crypto|usdt|now|immediately|today)|buy[^.]{0,15}(gift ?card|voucher|prepaid)|(click|tap|open|visit|go to|follow)[^.]{0,18}(here|link|below|this|to (verify|confirm|pay|log|update))|(call|dial|press)[^.]{0,12}(this number|\+?\d{3,}|1 (now|to)|option \d|immediately)|(install|download)[^.]{0,20}(anydesk|teamviewer|the app|software|to (fix|secure|remove))|(connect|validate|re-?validate)[^.]{0,10}your wallet|seed phrase|recovery phrase|move (your )?(money|funds|balance|savings)|(read|send|give|tell|forward|provide|share)( me| us| back)?[^.]{0,12}(the |your |a )?\d?[- ]?digit? ?(code|otp|passcode|pin)|(update|confirm|verify) your[^.]{0,20}(card|payment|bank|account|details|identity)[^.]{0,12}(here|now|at |: |http)|שלם|לחץ (כאן|על הקישור)|התקשר[^.]{0,12}(עכשיו|מיד|למספר)|מסור[^.]{0,10}(קוד|פרטים|סיסמה)|העבר[^.]{0,10}(כסף|כספים)",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Internal damper - never shown to a user.',
+        'evidence_he': 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+    },
+    'damper_confirm_notice': {
+        'kind': 'damper',
+        'weight': 0.0,
+        'regex': r"no (further )?action (is )?(needed|required)|if this was you|do not reply to this|will never (call|ask|email|request)|has been (approved|processed|completed|credited|posted|received|refunded|delivered|shipped|paid)|will be (paid|credited|deposited|delivered)|(payment|deposit|withdrawal|refund|order|delivery|transfer|donation|statement)[^!?]{0,30}?(complete|completed|successful|posted|credited|delivered|approved|received|processed|paid|ready)|(out for delivery|arriv(es|ing)|delivered|dispatched)[^!?]{0,35}?(today|tomorrow|by \d|between \d)|manage[^.]{0,25}in the [^.]{0,15}app|update your[^.]{0,25}in the [^.]{0,15}app|renews (on|next)|thanks? for your payment|payment of [£$€₪]?\d|אושר ויופקד|יופקד לחשבונך|הופקד לחשבונך|בוצע חיוב|תגיע היום|נמסרה ל|תודה על התשלום",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Internal damper - never shown to a user.',
+        'evidence_he': 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+    },
+    'damper_never_share_code': {
+        'kind': 'damper',
+        'weight': 0.0,
+        'regex': "(do not|don'?t|never|won'?t|will never)[^.]{0,25}(share|give|send|tell|ask|request|reveal)[^.]{0,18}(code|otp|passcode|pin|password)|never (ask|call|request|email)[^.]{0,22}(code|otp|passcode|pin|password|details)|לעולם לא נבקש[^.]{0,20}(קוד|סיסמה)|אל תשתף[^.]{0,12}(קוד|סיסמה)",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Internal damper - never shown to a user.',
+        'evidence_he': 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+    },
+    'damper_otp_delivery': {
+        'kind': 'damper',
+        'weight': 0.0,
+        'regex': r"(your |is your )?(verification|security|one[- ]time|login|access|2fa|two[- ]?factor)?\s?(code|otp|passcode)[:\s]+[a-z]?-?\d{3,}|\b[a-z]?-?\d{3,6}\s+is your\b|\bcode is[:\s]+\d{3,}|\buse\s+[a-z]?-?\d{3,}\s+to\s+(log|sign|finish|verify|complete|continue)|קוד.{0,8}(האימות|האבטחה|ההתחברות|החד[- ]?פעמי).{0,6}(שלך|הוא)",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Internal damper - never shown to a user.',
+        'evidence_he': 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+    },
+    'damper_otp_theft_ask': {
+        'kind': 'damper',
+        'weight': 0.0,
+        'regex': r"(read|tell|give|send|forward|repeat|provide)\s+(me|us|back)\b[^.]{0,15}(code|otp|passcode|pin)|what'?s the (\d[- ]?digit )?(code|otp)|(code|otp) (we|i) (just )?(sent|texted)[^.]{0,25}(to me|so (i|we)|to verify|to confirm|to cancel)|share (the|your) (code|otp)[^.]{0,10}(with (me|us)|now)|מסור.{0,10}(לי|לנו).{0,12}(הקוד|קוד)|תגיד.{0,10}(לי|לנו).{0,12}הקוד",
+        'flags': ['i'],
+        'target': 'raw',
+        'heuristic': None,
+        'params': None,
+        'evidence_en': 'Internal damper - never shown to a user.',
+        'evidence_he': 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+    },
     'gift_card': {
         'kind': 'rail',
         'weight': 0.42,

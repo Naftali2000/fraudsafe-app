@@ -4,70 +4,141 @@
   "title": "FraudSafe SSOT — indicators registry",
   "description": "Draft 2020-12 contract for detection-data/indicators.yaml (payment rails + url + linguistic + struct indicators families reference by id). Each indicator carries EITHER a portable 'regex' OR a named 'heuristic' plus its 'params' (implemented in engine.py/url_intel.py) — never both. Mirrors backend/detection/fraud_taxonomy.py PAYMENT_RAILS and the url_intel indicators as a bilingual superset. Referential integrity and regex portability are enforced at compile time (tools/compile_detection.py). See detection-data/README.md.",
   "type": "object",
-  "required": ["indicators"],
+  "required": [
+    "indicators"
+  ],
   "additionalProperties": false,
   "properties": {
-    "version": { "type": "integer", "minimum": 1 },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
     "indicators": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/indicator" }
+      "items": {
+        "$ref": "#/$defs/indicator"
+      }
     },
-    "brands": { "$ref": "#/$defs/brands" },
-    "shared_hosts": { "$ref": "#/$defs/hostList" },
-    "high_trust_allowlist": { "$ref": "#/$defs/hostList" }
+    "brands": {
+      "$ref": "#/$defs/brands"
+    },
+    "shared_hosts": {
+      "$ref": "#/$defs/hostList"
+    },
+    "high_trust_allowlist": {
+      "$ref": "#/$defs/hostList"
+    }
   },
   "$defs": {
     "brands": {
       "type": "object",
       "description": "The brand-impersonation lists (D-03b), formerly Python literals in engine.py (_BRANDS) and url_intel.py (KNOWN_BRANDS). ORDER IS SIGNIFICANT: both consumers iterate and break on the first hit, so a brand's position decides which brand is reported and, in url_intel's typosquat loop, whether the signal weighs 0.6 or 0.5. The two lists differ in membership AND order, so they are kept separate rather than derived from one sorted list.",
-      "required": ["sender", "url"],
+      "required": [
+        "sender",
+        "url"
+      ],
       "additionalProperties": false,
       "properties": {
-        "sender": { "$ref": "#/$defs/brandList" },
-        "url": { "$ref": "#/$defs/brandList" }
+        "sender": {
+          "$ref": "#/$defs/brandList"
+        },
+        "url": {
+          "$ref": "#/$defs/brandList"
+        }
       }
     },
     "brandList": {
       "type": "array",
       "minItems": 1,
       "description": "Ordered, lowercase, alphanumeric brand tokens. Uniqueness within a list is enforced at compile time.",
-      "items": { "type": "string", "pattern": "^[a-z0-9]+$" }
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+$"
+      }
     },
     "hostList": {
       "type": "array",
       "minItems": 1,
       "description": "Lowercase registrable-domain strings (dots + hyphens allowed, unlike the alphanumeric brand tokens). Backs shared_hosts (the D-07 shortener/CDN/shared-host cap list) and high_trust_allowlist (feed hits suppressed entirely, URL-03). OPTIONAL at the top level like brands; uniqueness within a list is enforced at compile time.",
-      "items": { "type": "string", "pattern": "^[a-z0-9.-]+$" }
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9.-]+$"
+      }
     },
     "bilingual": {
       "type": "object",
       "description": "en required; he required and non-empty (bilingual-completeness gate, D-08).",
-      "required": ["en", "he"],
+      "required": [
+        "en",
+        "he"
+      ],
       "additionalProperties": false,
       "properties": {
-        "en": { "type": "string", "minLength": 1 },
-        "he": { "type": "string", "minLength": 1 }
+        "en": {
+          "type": "string",
+          "minLength": 1
+        },
+        "he": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "indicator": {
       "type": "object",
-      "required": ["id", "kind", "weight", "evidence"],
+      "required": [
+        "id",
+        "kind",
+        "weight",
+        "evidence"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
         "kind": {
           "type": "string",
-          "description": "rail = money-movement tell; url = link/domain heuristic; linguistic = wording tell; struct = structural signal.",
-          "enum": ["rail", "url", "linguistic", "struct"]
+          "description": "rail = money-movement tell; url = link/domain heuristic; linguistic = wording tell; struct = structural signal. damper = a benign SUPPRESSOR (weight 0.0, never scored) whose pattern both engines read so the brake is single-sourced like the accelerator.",
+          "enum": [
+            "rail",
+            "url",
+            "linguistic",
+            "struct",
+            "damper"
+          ]
         },
-        "weight": { "type": "number", "minimum": 0, "maximum": 1 },
-        "regex": { "type": "string", "minLength": 1 },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "regex": {
+          "type": "string",
+          "minLength": 1
+        },
         "flags": {
           "type": "array",
-          "items": { "type": "string", "enum": ["i", "m", "s", "x", "u"] }
+          "items": {
+            "type": "string",
+            "enum": [
+              "i",
+              "m",
+              "s",
+              "x",
+              "u"
+            ]
+          }
         },
-        "target": { "type": "string", "enum": ["raw", "normalized"] },
+        "target": {
+          "type": "string",
+          "enum": [
+            "raw",
+            "normalized"
+          ]
+        },
         "heuristic": {
           "type": "string",
           "description": "Named heuristic implemented in code (e.g. brand_claims_il_body_but_link_not_il); its tuning lives in params.",
@@ -77,16 +148,31 @@
           "type": "object",
           "description": "Heuristic-specific tuning carried as data (e.g. brand lists, trusted domain suffixes)."
         },
-        "evidence": { "$ref": "#/$defs/bilingual" }
+        "evidence": {
+          "$ref": "#/$defs/bilingual"
+        }
       },
       "oneOf": [
         {
-          "required": ["regex"],
-          "not": { "required": ["heuristic"] }
+          "required": [
+            "regex"
+          ],
+          "not": {
+            "required": [
+              "heuristic"
+            ]
+          }
         },
         {
-          "required": ["heuristic", "params"],
-          "not": { "required": ["regex"] }
+          "required": [
+            "heuristic",
+            "params"
+          ],
+          "not": {
+            "required": [
+              "regex"
+            ]
+          }
         }
       ]
     }

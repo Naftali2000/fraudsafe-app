@@ -289,6 +289,71 @@ indicators:
 # and in url_intel's typosquat loop it also decides whether the signal weighs
 # 0.6 (look-alike) or 0.5 (misspelling). The two lists are therefore kept in
 # their original, DIFFERENT orders rather than merged into one sorted list.
+  # ---- benign dampers (Phase 10, OFFLINE-01/02) -----------------------------
+  # These SUPPRESS signals rather than raise them, so every one carries weight 0.0 and is
+  # never scored - the same "guard, never a scorer" shape as trusted_senders above.
+  #
+  # They live here because the compiled SSOT previously emitted only what RAISES a score.
+  # The dampers stayed as re.compile literals in engine.py, so the on-device JS engine had no
+  # brake and over-alarmed on exactly the messages a real bank sends ("your code is 481920,
+  # never share it"). Moving the PATTERNS here makes one definition reach both engines; the
+  # suppression LOGIC stays in each engine (structural, not tuned data).
+
+  - id: damper_otp_delivery
+    kind: damper
+    weight: 0.0
+    # A genuine inbound one-time-code DELIVERY ("your code is 123456").
+    # Suppresses the OTP-theft signals a real code delivery falsely trips.
+    regex: '(your |is your )?(verification|security|one[- ]time|login|access|2fa|two[- ]?factor)?\s?(code|otp|passcode)[:\s]+[a-z]?-?\d{3,}|\b[a-z]?-?\d{3,6}\s+is your\b|\bcode is[:\s]+\d{3,}|\buse\s+[a-z]?-?\d{3,}\s+to\s+(log|sign|finish|verify|complete|continue)|קוד.{0,8}(האימות|האבטחה|ההתחברות|החד[- ]?פעמי).{0,6}(שלך|הוא)'
+    flags: [i]
+    evidence:
+      en: 'Internal damper - never shown to a user.'
+      he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+
+  - id: damper_never_share_code
+    kind: damper
+    weight: 0.0
+    # The "we will never ask for your code" line - a hallmark of LEGITIMATE senders.
+    # Suppresses the OTP-theft signals; scammers do not warn you against themselves.
+    regex: '(do not|don''?t|never|won''?t|will never)[^.]{0,25}(share|give|send|tell|ask|request|reveal)[^.]{0,18}(code|otp|passcode|pin|password)|never (ask|call|request|email)[^.]{0,22}(code|otp|passcode|pin|password|details)|לעולם לא נבקש[^.]{0,20}(קוד|סיסמה)|אל תשתף[^.]{0,12}(קוד|סיסמה)'
+    flags: [i]
+    evidence:
+      en: 'Internal damper - never shown to a user.'
+      he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+
+  - id: damper_otp_theft_ask
+    kind: damper
+    weight: 0.0
+    # A GENUINE code-theft ask ("read me the code we just sent").
+    # NEGATIVE guard: when this fires the OTP dampers must NOT apply.
+    regex: '(read|tell|give|send|forward|repeat|provide)\s+(me|us|back)\b[^.]{0,15}(code|otp|passcode|pin)|what''?s the (\d[- ]?digit )?(code|otp)|(code|otp) (we|i) (just )?(sent|texted)[^.]{0,25}(to me|so (i|we)|to verify|to confirm|to cancel)|share (the|your) (code|otp)[^.]{0,10}(with (me|us)|now)|מסור.{0,10}(לי|לנו).{0,12}(הקוד|קוד)|תגיד.{0,10}(לי|לנו).{0,12}הקוד'
+    flags: [i]
+    evidence:
+      en: 'Internal damper - never shown to a user.'
+      he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+
+  - id: damper_confirm_notice
+    kind: damper
+    weight: 0.0
+    # A transactional/service confirmation - a receipt, not a scam.
+    # With no actionable hook, suppresses topic/rail/pressure signals.
+    regex: 'no (further )?action (is )?(needed|required)|if this was you|do not reply to this|will never (call|ask|email|request)|has been (approved|processed|completed|credited|posted|received|refunded|delivered|shipped|paid)|will be (paid|credited|deposited|delivered)|(payment|deposit|withdrawal|refund|order|delivery|transfer|donation|statement)[^!?]{0,30}?(complete|completed|successful|posted|credited|delivered|approved|received|processed|paid|ready)|(out for delivery|arriv(es|ing)|delivered|dispatched)[^!?]{0,35}?(today|tomorrow|by \d|between \d)|manage[^.]{0,25}in the [^.]{0,15}app|update your[^.]{0,25}in the [^.]{0,15}app|renews (on|next)|thanks? for your payment|payment of [£$€₪]?\d|אושר ויופקד|יופקד לחשבונך|הופקד לחשבונך|בוצע חיוב|תגיע היום|נמסרה ל|תודה על התשלום'
+    flags: [i]
+    evidence:
+      en: 'Internal damper - never shown to a user.'
+      he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+
+  - id: damper_ask_hook
+    kind: damper
+    weight: 0.0
+    # An actionable scam HOOK: pay, share a code, call a number, install an app.
+    # NEGATIVE guard: presence of a hook disables the no-hook dampers.
+    regex: '(pay|send|transfer|wire|deposit)\b[^.]{0,25}(fee|charge|\$|£|€|₪|\d|gift ?card|bitcoin|btc|crypto|usdt|now|immediately|today)|buy[^.]{0,15}(gift ?card|voucher|prepaid)|(click|tap|open|visit|go to|follow)[^.]{0,18}(here|link|below|this|to (verify|confirm|pay|log|update))|(call|dial|press)[^.]{0,12}(this number|\+?\d{3,}|1 (now|to)|option \d|immediately)|(install|download)[^.]{0,20}(anydesk|teamviewer|the app|software|to (fix|secure|remove))|(connect|validate|re-?validate)[^.]{0,10}your wallet|seed phrase|recovery phrase|move (your )?(money|funds|balance|savings)|(read|send|give|tell|forward|provide|share)( me| us| back)?[^.]{0,12}(the |your |a )?\d?[- ]?digit? ?(code|otp|passcode|pin)|(update|confirm|verify) your[^.]{0,20}(card|payment|bank|account|details|identity)[^.]{0,12}(here|now|at |: |http)|שלם|לחץ (כאן|על הקישור)|התקשר[^.]{0,12}(עכשיו|מיד|למספר)|מסור[^.]{0,10}(קוד|פרטים|סיסמה)|העבר[^.]{0,10}(כסף|כספים)'
+    flags: [i]
+    evidence:
+      en: 'Internal damper - never shown to a user.'
+      he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+
 brands:
   # engine._BRANDS - matched as a SUBSTRING of an email sender's local part.
   # Only names of 5+ characters are listed: short ones (ups, irs, dhl) appear

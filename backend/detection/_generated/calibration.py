@@ -36,5 +36,5 @@ CALIBRATION = {
 
 # Content-hash version stamps (D-09). RULESET_VERSION tracks detection-data via
 # parity.json's bytes; MODEL_VERSION tracks the fitted values + the version int.
-RULESET_VERSION = 'rs_6e844ed5c852'
+RULESET_VERSION = 'rs_3f83c9b37eec'
 MODEL_VERSION = 'cal_v6_bf49c431'
