@@ -15,11 +15,14 @@ restart, which is acceptable — a real deployment would back this with the stor
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import threading
 import time
 
 from ..schema import Signal
+from .. import security
 
 _TTL = 14 * 24 * 3600        # forget a sender after two weeks of silence
 _MAX_PER_SENDER = 25
@@ -82,12 +85,63 @@ def _key(sender: str) -> str:
 
 
 class ConversationTracker:
+    """Per-sender arc state, shared across instances via Redis when available (Phase 9, BACKEND-04).
+
+    Why shared: a long-con arc (pig-butchering) is detected by comparing this message against the
+    sender's earlier ones. On a stateless multi-instance tier, per-process memory means the second
+    message can land on an instance that never saw the first — the arc is invisible and the escalation
+    is missed. Redis gives every instance the same history, with the tracker's own TTL as the key
+    expiry (arcs are inherently disposable, which is exactly Redis's shape — unlike the durable
+    learned weights, which go to Postgres).
+
+    Why it still degrades: this sits on the LIVE verdict path, and a verdict that arrives late is
+    worthless. Any Redis problem falls back to the in-process history — arc detection narrows to a
+    single instance, detection itself never stalls or fails (D-02).
+
+    What is stored: only the non-content arc fields already kept in memory (timestamp, tactic ids,
+    family id, rails, risk) — never message text. The sender key is hashed.
+    """
+
     def __init__(self) -> None:
         self._threads: dict[str, list[dict]] = {}
         self._lock = threading.Lock()
 
+    # ---- shared (Redis) arc state ----
+    @staticmethod
+    def _rkey(key: str) -> str:
+        """Namespaced, HASHED sender key — a raw phone number never becomes a Redis key name."""
+        return "fs:arc:" + hashlib.sha256(
+            (security.secret_salt() + "arc:" + key).encode("utf-8")).hexdigest()[:24]
+
+    def _shared_get(self, key: str) -> list[dict] | None:
+        try:
+            from .. import redis_client
+            r = redis_client.get_redis()
+            if r is None:
+                return None
+            raw = r.get(self._rkey(key))
+            if raw is None:
+                return []                       # shared store reachable, no history yet
+            return json.loads(raw)
+        except Exception:                       # noqa: BLE001 — degrade to local, never block a verdict
+            return None
+
+    def _shared_put(self, key: str, thread: list[dict]) -> bool:
+        try:
+            from .. import redis_client
+            r = redis_client.get_redis()
+            if r is None:
+                return False
+            r.setex(self._rkey(key), int(_TTL), json.dumps(thread, ensure_ascii=False))
+            return True
+        except Exception:                       # noqa: BLE001
+            return False
+
     def _recent(self, key: str, now: float) -> list[dict]:
-        return [m for m in self._threads.get(key, []) if now - m["ts"] < _TTL]
+        """The sender's still-live history: shared when Redis answers, else this process's memory."""
+        shared = self._shared_get(key)
+        source = shared if shared is not None else self._threads.get(key, [])
+        return [m for m in source if now - m["ts"] < _TTL]
 
     def assess(self, sender: str | None, tactics, family, rails) -> Signal | None:
         """Signal if the sender's history + this message forms a long-con arc."""
@@ -190,12 +244,17 @@ class ConversationTracker:
             thread = self._recent(key, now)
             thread.append({"ts": now, "tactics": list(tactics or []),
                            "family": family, "rails": list(rails or []), "risk": risk})
-            self._threads[key] = thread[-_MAX_PER_SENDER:]
+            thread = thread[-_MAX_PER_SENDER:]
+            # Always keep the local copy: it is both the no-Redis path and the fallback if the
+            # shared write fails, so an arc is never lost because the cache blinked.
+            self._threads[key] = thread
             if len(self._threads) > _MAX_SENDERS:
                 # drop the least recently active senders
                 items = sorted(self._threads.items(),
                                key=lambda kv: kv[1][-1]["ts"], reverse=True)
                 self._threads = dict(items[:_MAX_SENDERS // 2])
+        # Publish outside the lock — a bounded Redis round trip must not serialize other requests.
+        self._shared_put(key, thread)
 
 
 TRACKER = ConversationTracker()

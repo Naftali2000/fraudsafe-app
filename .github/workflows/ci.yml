@@ -35,9 +35,22 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      # Phase 9 (BACKEND-04): rate limits and conversation-arc state are shared through Redis so
+      # they hold across a stateless multi-instance tier. Without REDIS_URL those suites SKIP, so
+      # CI provides a real Redis and the shared paths are exercised on every push.
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     env:
       FRAUDSAFE_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/fraudsafe_test
+      REDIS_URL: redis://localhost:6379/0
 
     steps:
       - uses: actions/checkout@v4
@@ -103,6 +116,12 @@ jobs:
           python tests/test_migration.py
           python tests/test_tenant_isolation.py
           python tests/test_fail_closed_crypto.py
+
+      # Phase-9 stateless-tier guarantees: limits hold across instances AND across a restart.
+      - name: Run Phase-9 stateless-tier suites (shared limits + shared detection state)
+        run: |
+          python tests/test_rate_limit_shared.py
+          python tests/test_shared_detection_state.py
 
   eval-harness:
     name: "Eval harness — FPR & per-language recall budgets"

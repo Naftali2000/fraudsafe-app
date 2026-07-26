@@ -182,6 +182,47 @@ class ReportItem(Base):
     payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
+class AdaptiveState(Base):
+    """The learned adaptive model, as ONE durable encrypted row (Phase 9, BACKEND-04 / D-01).
+
+    Why Postgres and not Redis: these weights are earned slowly — an indicator only promotes after
+    k=5 DISTINCT devices corroborate it — and Render's free Key Value tier has **no persistence**.
+    A cache flush would silently erase everything the community built, which is the one piece of
+    state this product accumulates and cannot regenerate. Ephemeral conversation arcs go to Redis;
+    durable learning goes here.
+
+    The payload is the SAME dict `AdaptiveModel._save` already serializes, Fernet-encrypted — it
+    holds message-derived fragments (harvested vocab, campaign samples), so it is never plaintext.
+    """
+    __tablename__ = "adaptive_state"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    updated_at: Mapped[float] = mapped_column(Float, default=0.0)
+    payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+ADAPTIVE_STATE_KEY = "model"
+
+
+async def load_adaptive_state() -> dict | None:
+    """The persisted adaptive model, or None when nothing has been saved yet."""
+    async with _session() as s:
+        row = await s.get(AdaptiveState, ADAPTIVE_STATE_KEY)
+        return _dec(row.payload) if row else None
+
+
+async def save_adaptive_state(payload: dict) -> None:
+    """Upsert the adaptive model as a single encrypted row."""
+    async with _session() as s:
+        async with s.begin():
+            row = await s.get(AdaptiveState, ADAPTIVE_STATE_KEY)
+            blob, now = _enc(payload), time.time()
+            if row is None:
+                s.add(AdaptiveState(id=ADAPTIVE_STATE_KEY, updated_at=now, payload=blob))
+            else:
+                row.payload, row.updated_at = blob, now
+
+
 class ReviewQueueItem(Base):
     """A consented training capture awaiting human review (LEARN-01). Holds raw (PII-scrubbed)
     message text, so — like the JSON store — this table FAILS CLOSED on encryption."""

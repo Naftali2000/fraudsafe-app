@@ -41,6 +41,22 @@ from .fraud_taxonomy import TACTIC_SIGNALS, FAMILY_BY_ID  # leaf SSOT re-export 
 _DATA_DIR = Path(os.environ.get("FRAUDSAFE_DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
 _MODEL_FILE = _DATA_DIR / "adaptive_model.json"
 
+# The PRODUCTION model path, captured once at import. Shared (Postgres) persistence is used ONLY
+# when `_MODEL_FILE` still points here.
+#
+# This is what keeps the sacred eval harness honest. `tests/eval_harness._reset_adaptive()` isolates
+# a pristine model by rebinding `_DATA_DIR`/`_MODEL_FILE` to a fresh temp dir and constructing a new
+# AdaptiveModel — and that file must stay byte-identical, so it cannot pass a "don't use shared
+# state" flag. Treating a rebound path as "this instance is deliberately isolated" preserves the
+# existing seam exactly: an isolated model never reads or writes the shared row, so a configured
+# database can never leak learned weights into an eval run and perturb the FPR budget.
+_DEFAULT_MODEL_FILE = _MODEL_FILE
+
+
+def _is_isolated() -> bool:
+    """True when the model file was rebound (a test/eval instance), so shared state is bypassed."""
+    return _MODEL_FILE != _DEFAULT_MODEL_FILE
+
 _log = logging.getLogger(__name__)
 
 _STOP = set("the a an and or but for to of in on at by is are was were be been this that "
@@ -189,7 +205,48 @@ class AdaptiveModel:
     # adaptive_model.json is still read (legacy migration) and re-encrypted on the
     # next _save, and if the `cryptography` package is unavailable the file degrades
     # to plaintext instead of hard-failing (the documented reduced mode).
+    def _shared_load(self) -> dict | None:
+        """The persisted model from Postgres, or None when there is no database / no row / an error.
+
+        Fail-soft by design (D-02): a database problem must degrade LEARNING, never DETECTION. The
+        caller falls back to the encrypted file, and the engine keeps scoring either way.
+        """
+        if _is_isolated():
+            return None                                 # a rebound path = a deliberately isolated model
+        try:
+            from .. import db, repository
+            if not db.configured():
+                return None
+            return db.run_sync(repository.load_adaptive_state)
+        except Exception as e:                          # noqa: BLE001 — never break construction
+            _log.warning("adaptive: shared load unavailable, using local state (%s: %s)",
+                         type(e).__name__, e)
+            return None
+
+    def _shared_save(self, payload: dict) -> bool:
+        """Persist to Postgres. Returns False (caller writes the file instead) on any problem."""
+        if _is_isolated():
+            return False                                # never write shared state from an isolated model
+        try:
+            from .. import db, repository
+            if not db.configured():
+                return False
+            db.run_sync(lambda: repository.save_adaptive_state(payload))
+            return True
+        except Exception as e:                          # noqa: BLE001
+            _log.warning("adaptive: shared save failed, falling back to file (%s: %s)",
+                         type(e).__name__, e)
+            return False
+
     def _load(self) -> None:
+        # Prefer the SHARED durable state so every instance learns from the same model (D-01).
+        # When no database is configured — the eval harness, tests, a laptop — this returns None and
+        # the original encrypted-file path below runs unchanged, which is what keeps
+        # tests/eval_harness.py fully offline and byte-identical.
+        shared = self._shared_load()
+        if shared is not None:
+            self._apply(shared)
+            return
         try:
             raw = _MODEL_FILE.read_bytes()
         except FileNotFoundError:
@@ -206,6 +263,11 @@ class AdaptiveModel:
                 d = json.loads(raw)
             except (json.JSONDecodeError, UnicodeDecodeError):
                 return
+        self._apply(d)
+
+    def _apply(self, d: dict) -> None:
+        """Load a persisted payload into this model. Shared by the Postgres and file paths so both
+        get the SAME migration guards — a shared-state deploy must not skip them."""
         self.weights = d.get("weights", {})
         self.pending = d.get("pending", {})
         # Migration guard (M-01): discard legacy pre-LEARN-03 `pending` values (12-hex
@@ -226,7 +288,6 @@ class AdaptiveModel:
         self.messages_observed = d.get("messages_observed", 0)
 
     def _save(self) -> None:
-        _DATA_DIR.mkdir(parents=True, exist_ok=True)
         # keep the model bounded
         if len(self.weights) > 4000:
             top = sorted(self.weights.items(), key=lambda x: x[1], reverse=True)[:3000]
@@ -236,7 +297,7 @@ class AdaptiveModel:
             self.benign_vocab = dict(top)
         if len(self.pending) > 6000:
             self.pending = dict(list(self.pending.items())[-4000:])
-        payload = json.dumps({
+        state = {
             "weights": self.weights, "pending": self.pending,
             "vocab": self.vocab, "benign_vocab": self.benign_vocab,
             "campaigns": self.campaigns[-100:],
@@ -247,7 +308,13 @@ class AdaptiveModel:
             "community": self.community, "community_tactics": self.community_tactics,
             "reports_seen": self.reports_seen, "false_positives": self.false_positives,
             "messages_observed": self.messages_observed,
-        }, ensure_ascii=False).encode("utf-8")
+        }
+        # Durable shared state first (D-01) so every instance sees the same learned model; the
+        # encrypted file remains the offline/no-database path and the fail-soft fallback.
+        if self._shared_save(state):
+            return
+        _DATA_DIR.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(state, ensure_ascii=False).encode("utf-8")
         _MODEL_FILE.write_bytes(security.encrypt(payload))   # Fernet at rest (F3); plaintext only in reduced mode
 
     # ---- learning ----
