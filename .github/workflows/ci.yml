@@ -122,6 +122,7 @@ jobs:
         run: |
           python tests/test_rate_limit_shared.py
           python tests/test_shared_detection_state.py
+          python tests/test_observability.py
 
   eval-harness:
     name: "Eval harness — FPR & per-language recall budgets"

@@ -34,7 +34,7 @@ def _load_dotenv() -> None:
 
 _load_dotenv()
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -46,7 +46,7 @@ from .schema import (
     FamilyCreateRequest, FamilyJoinRequest, FamilyBlockRequest, AlertActionRequest,
 )
 from .detection import orchestrator, review_capture
-from . import store, security, redis_client, repository
+from . import store, security, redis_client, repository, logging_setup
 from .feeds import FEEDS, bundle as feed_bundle, refresh as feed_refresh
 
 # Fail-closed encryption gate (BACKEND-06). Runs at IMPORT, before the app object exists, so a
@@ -54,6 +54,7 @@ from .feeds import FEEDS, bundle as feed_bundle, refresh as feed_refresh
 # deploy is visibly broken instead of quietly serving plaintext. Local dev and the loopback demo are
 # unaffected (the gate defaults off outside production; FRAUDSAFE_REQUIRE_ENCRYPTION overrides
 # either way). Mirrors the discipline store.enqueue_review has always had.
+logging_setup.configure()          # structured, content-free logs before anything logs
 security.enforce_encryption_or_die()
 
 app = FastAPI(title="FraudSafe", version="3.0.0")
@@ -80,6 +81,22 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["Content-Type", "X-Device-Id", "X-Device-Token"],
 )
+
+
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):
+    """Give every request a correlation id (BACKEND-05).
+
+    Honors an inbound X-Request-Id so a proxy's trace survives into our logs, else mints one. The id
+    lives in a contextvar, so every log line emitted while handling this request carries it without
+    threading it through call signatures, and it is echoed back so a user can quote it in a report.
+    The request BODY is never logged.
+    """
+    rid = (request.headers.get("X-Request-Id") or "").strip() or logging_setup.new_request_id()
+    logging_setup.set_request_id(rid)
+    response = await call_next(request)
+    response.headers.setdefault("X-Request-Id", logging_setup.get_request_id())
+    return response
 
 
 @app.middleware("http")
@@ -190,6 +207,40 @@ def _store_status() -> str:
     except Exception as e:           # noqa: BLE001 — any store failure is a degraded store
         _log.critical("store_status=degraded: %s: %s", type(e).__name__, e)
         return "degraded"
+
+
+@app.get("/healthz")
+def healthz():
+    """LIVENESS — is this process alive? Does NO I/O, on purpose (BACKEND-05).
+
+    A liveness probe that touches dependencies is a footgun: when the database blips, the
+    orchestrator concludes every pod is broken and restarts the whole healthy fleet, turning a
+    dependency wobble into an outage. Readiness is what should react to dependencies — see /readyz.
+    """
+    return {"status": "ok"}
+
+
+@app.get("/readyz")
+def readyz(response: Response):
+    """READINESS — can this instance actually serve requests?
+
+    Returns 503 with short reasons when it cannot, so a rolling deploy holds traffic instead of
+    sending users to an instance that would fail. Reasons are coarse strings — never URLs, secrets,
+    or key material.
+    """
+    reasons: list[str] = []
+    store_state = _store_status()
+    if store_state == "degraded":
+        reasons.append("store_degraded")
+    if store_state == "unconfigured" and security.require_encryption():
+        # Unconfigured is fine on a laptop; in a production posture it means a broken deploy.
+        reasons.append("store_unconfigured")
+    if security.require_encryption() and security.encryption_status() != "encrypted_at_rest":
+        reasons.append("encryption_unavailable")
+    if reasons:
+        response.status_code = 503
+        return {"status": "not_ready", "reasons": reasons}
+    return {"status": "ready"}
 
 
 @app.get("/api/health")
