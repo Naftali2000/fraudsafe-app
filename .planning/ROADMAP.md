@@ -263,4 +263,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 7. Learning Loop & Community Feed | 3/3 | Complete   | 2026-07-23 |
 | 8. Postgres Backend & Multi-User Isolation | 4/4 | Complete | 2026-07-26 |
 | 9. Stateless API Tier & Ops | 3/3 | Complete | 2026-07-26 |
-| 10. Offline-First Distribution & Accessibility | 0/TBD | Not started | - |
+| 10. Offline-First Distribution & Accessibility | 0/TBD (no plan files) | In progress — OFFLINE-01/02 closed | - |

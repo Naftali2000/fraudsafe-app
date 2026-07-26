@@ -90,6 +90,21 @@ py tools/export_parity_cases.py && node tools/parity_eval.mjs     # must stay: F
 - **No Redis locally** — those suites skip loudly; CI runs `redis:7`.
 - `gh` is installed but **not authenticated**; the repo is private, so the public API 404s.
 
+## ⚠ Scope gap to settle before Phase 10 is verified
+
+`ROADMAP.md` **SC1** reads: "the on-device engine (single-source rules **+ compact ML + cached
+signed feed snapshot**) produces a full explainable verdict with no network." What shipped in
+`6f55fc8` is the **rules layer only** — `engine.js` says so in its own docstring, and the parity
+harness measures exactly that honest subset. So:
+
+- the **ML head** (`ml_signal_tfidf.onnx`, Phase 4) has no JS/on-device port; and
+- the **cached signed feed snapshot** on the device is OFFLINE-03, still human-blocked.
+
+Either port both and re-run parity, or amend SC1 to match the subset the parity gate defends.
+Do NOT let `/gsd:verify-work 10` discover this — decide it deliberately. The subset is defensible
+(device equal-or-less confident than the server, never more), but it must be written down as the
+intended contract rather than assumed closed.
+
 ## Open — human only
 
 1. **Feed keypair (URL-01/02)** → unblocks OFFLINE-03. `py tools/feed_keys.py gen`, private half to
