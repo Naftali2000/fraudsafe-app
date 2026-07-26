@@ -15,7 +15,7 @@ FraudSafe is a consumer-grade, AI-powered fraud-protection guardian for phones. 
 - **Explainability**: Every verdict stays explainable — plain-language evidence, one calm action, no raw scores shown to end users. Enforced by `tests/test_verdict_quality.py`.
 - **Honesty**: No fabricated data shown to users (trends, stats, campaign feeds must be real or clearly labeled as examples).
 - **Privacy**: Privacy promises in the docs and the code must always match; raw message content stays on-device unless explicitly reported.
-- **Platform policy**: Respect Apple/Google rules; no fragile hacks that risk app-store removal.
+- **Platform policy**: Respect Google Play rules; no fragile hacks that risk app-store removal. (Apple/iOS is OUT OF SCOPE as of 2026-07-26 — no Mac available; Android + the PWA are the shipping surfaces.)
 - **Latency**: A verdict that arrives after the user tapped the link is worthless — prioritize speed on the live path; the engine must never block on the cloud API.
 
 <!-- GSD:project-end -->

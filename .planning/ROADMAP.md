@@ -241,7 +241,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   1. The on-device engine (single-source rules + compact ML + cached signed feed snapshot) produces a full explainable verdict with no network
   2. The shared eval corpus runs against both the Python and JS engines in CI and proves identical risk-tier parity for a sampled case set
   3. Feeds and rulesets sync to devices as signed, version-pinned bundles; unsigned or downgrade bundles are refused, and a bundle older than N days surfaces an honest staleness note
-  4. Android integrates CallScreeningService and in-place SMS handling; iOS adds a Share-sheet extension for messages/screenshots
+  4. Android integrates CallScreeningService and in-place SMS handling (iOS Share-sheet extension REMOVED from scope 2026-07-26 — no Apple hardware; Android + PWA only)
   5. Large-text and high-contrast modes, full RTL polish, and screen-reader labels on every verdict element are audited against WCAG 2.2 AA
 
 **Plans**: TBD

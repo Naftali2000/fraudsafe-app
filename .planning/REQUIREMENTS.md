@@ -80,7 +80,7 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 - [ ] **OFFLINE-01**: The on-device engine (single-source rules + compact ML + cached signed feed snapshot) produces a full explainable verdict with no network
 - [ ] **OFFLINE-02**: The shared eval corpus runs against both the Python and JS engines in CI and proves identical risk-tier parity for a sampled case set
 - [ ] **OFFLINE-03**: Feeds and rulesets sync to devices as signed, version-pinned bundles; unsigned or downgrade bundles are refused, and an on-device bundle older than N days surfaces an honest staleness note
-- [ ] **OFFLINE-04**: Android integrates CallScreeningService and in-place SMS handling; iOS adds a Share-sheet extension for messages/screenshots
+- [ ] **OFFLINE-04**: Android integrates CallScreeningService and in-place SMS handling (SCOPE CHANGE 2026-07-26: the iOS Share-sheet extension is REMOVED from this milestone — no Mac/Xcode available; Android + the PWA are the shipping surfaces. Revisit if/when Apple hardware exists.)
 - [ ] **OFFLINE-05**: Large-text and high-contrast modes, full RTL polish, and screen-reader labels on every verdict element are audited against WCAG 2.2 AA
 
 ## v2 Requirements
