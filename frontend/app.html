@@ -28,19 +28,52 @@
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{font-size:var(--fs)}
+/* APP SHELL — header / scrolling content / navigation bar, sized to the device.
+   This used to be an ordinary scrolling document with a `position:fixed` nav and a
+   hardcoded `padding-bottom:100px` on #app to reserve room for it. Two ways that
+   broke, both reported from a real phone:
+
+     · The reserve was a guess that did not track the nav. The tab bar adds
+       env(safe-area-inset-bottom) for the gesture area, so on a handset with a gesture
+       bar the nav grows to ~127px while the reserve stayed 100px — the bottom of every
+       screen sat UNDER the tab bar. Worse on real hardware than in any desktop preview,
+       which is why it survived this long.
+     · Anything landing in the last ~93px of the viewport while scrolled anywhere but
+       the very bottom was covered outright. The primary "Initiate scan" button — the
+       one control this app exists for — was behind the tab bar at rest on a 375x812
+       phone.
+
+   The shell removes the class of bug instead of retuning the number: the nav is a flex
+   sibling in normal flow, so it CANNOT overlap content, at any inset or text size.
+   100dvh (not 100vh) is the dynamic viewport, so the layout also follows the Android
+   IME opening rather than being sized to a viewport the user cannot see. */
 body{
   font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
-  background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden;
+  background:var(--bg); color:var(--text);
+  height:100vh; height:100dvh;      /* dvh where supported; vh is the old-WebView floor */
+  display:flex; flex-direction:column;
+  overflow:hidden;                  /* the content pane scrolls, never the document */
+  overscroll-behavior:none;         /* no rubber-banding the whole app on a phone */
+  -webkit-tap-highlight-color:transparent;   /* replaced by real :active states below */
 }
 body::before{content:"";position:fixed;inset:0;z-index:-2;background:
   radial-gradient(60% 45% at 20% 0%,rgba(80,60,180,.28),transparent 65%),
   radial-gradient(50% 40% at 85% 15%,rgba(20,140,200,.18),transparent 60%),
   radial-gradient(70% 55% at 50% 110%,rgba(120,40,160,.16),transparent 60%),var(--bg);}
 #stars{position:fixed;inset:0;z-index:-1;width:100%;height:100%}
-#app{max-width:520px;margin:0 auto;padding:0 16px 100px;min-height:100vh}
+#app{width:100%;max-width:520px;margin:0 auto;padding:0 16px;
+  flex:1 1 auto;min-height:0;              /* min-height:0 lets the child pane actually scroll */
+  display:flex;flex-direction:column}
+/* The scrolling pane. Everything between the header and the tab bar lives here, so the
+   scroll is bounded by the shell and cannot run under the navigation. */
+main{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:14px;
+  overscroll-behavior-y:contain;           /* a scroll ending here doesn't bounce the app */
+  -webkit-overflow-scrolling:touch}        /* momentum scrolling in the WebView */
 
 /* ---- header ---- */
-header{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20;
+/* The shell's first row. It no longer needs position:sticky — content scrolls inside
+   main now, so the header is simply always there (the Material top-app-bar shape). */
+header{display:flex;align-items:center;gap:12px;flex:0 0 auto;z-index:20;
   padding:calc(12px + env(safe-area-inset-top,0px)) 2px 10px;
   background:linear-gradient(180deg,var(--bg) 72%,transparent);backdrop-filter:blur(6px)}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.22em;font-size:1.02rem;text-transform:uppercase}
@@ -84,7 +117,15 @@ button{font-family:inherit}
 /* ---- scan ---- */
 /* Channel picker: a centered grid that fits without sideways scrolling and
    reflows to fewer columns when large-text mode widens the cells. */
-.chan{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:6px;margin-bottom:12px}
+/* 48px minimum per cell (Material), with the gap tightened 6px->4px so all six channels
+   still fit one row on a 375px handset instead of reflowing to an ugly 5+1. Above that
+   width the cells just grow; large-text mode still reflows to fewer columns as designed. */
+.chan{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:4px;margin-bottom:12px}
+/* Below ~372px six 48dp cells plus their gaps genuinely do not fit the content width, and
+   auto-fit resolves that as a lopsided 5+1. Two rows of three is the honest answer at that
+   size: a deliberate grid with far bigger targets, which is the better trade for the shaky
+   hands this app is built for. 375px and up keeps the single six-across row. */
+@media (max-width:374px){ .chan{grid-template-columns:repeat(3,1fr);gap:6px} }
 .chan button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
   border:1px solid var(--line2);background:var(--panel2);color:var(--muted);border-radius:12px;
   padding:8px 2px;min-height:52px;font-weight:700;cursor:pointer;transition:.15s;line-height:1}
@@ -215,9 +256,12 @@ textarea{min-height:98px}
 .seccard .kv b{color:var(--safe)}
 
 /* ---- tab bar ---- */
-nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;justify-content:center;pointer-events:none}
-.tabbar{pointer-events:auto;display:flex;gap:2px;padding:7px;border-radius:20px;width:100%;max-width:488px;
-  margin:0 16px calc(14px + env(safe-area-inset-bottom,0px));
+/* In normal flow as the shell's last row — NOT position:fixed. That is the whole fix for
+   the tab bar covering content: it now occupies real space instead of floating over an
+   area the content had to guess the size of. It keeps its floating-pill look. */
+nav{flex:0 0 auto;z-index:30;display:flex;justify-content:center;padding:0 16px}
+.tabbar{display:flex;gap:2px;padding:7px;border-radius:20px;width:100%;max-width:488px;
+  margin:0 0 calc(14px + env(safe-area-inset-bottom,0px));
   background:rgba(10,16,38,.85);border:1px solid var(--line2);backdrop-filter:blur(16px);box-shadow:0 10px 40px rgba(0,0,10,.5)}
 .tab{flex:1;border:0;background:transparent;color:var(--muted);border-radius:14px;padding:10px 1px;cursor:pointer;position:relative;
   display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
@@ -226,16 +270,30 @@ nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;justify-conte
 .tab .bdg{position:absolute;top:6px;inset-inline-end:16%;width:10px;height:10px;border-radius:50%;
   background:var(--danger);box-shadow:0 0 10px var(--danger);animation:pulse 1.4s infinite}
 
-.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:rgba(10,18,40,.95);border:1px solid var(--line2);
+/* Clears the tab bar on real hardware too: the bare 100px ignored the gesture-area inset,
+   so on a gesture-bar handset the toast landed on top of the navigation. */
+.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:rgba(10,18,40,.95);border:1px solid var(--line2);
   color:var(--text);padding:12px 20px;border-radius:14px;z-index:60;box-shadow:var(--glow-cyan);animation:pop .25s;max-width:86%}
 @keyframes pop{from{opacity:0;transform:translateX(-50%) translateY(10px)}}
 html[dir=rtl] .logo{letter-spacing:.06em}
 
 /* ---- accessibility: touch targets + visible focus (WCAG 2.2) ---- */
+/* 48dp is Android's floor (Material), not iOS's 44pt — these were at 43-47px and every
+   one of them is a control a shaky-handed senior has to hit on a moving bus. */
 .vbtns button,.abtns button,.fbtn,.scanbtn,.micbtn{min-height:48px}
-.langbtn,.chips button,.inputbar button{min-height:44px}
+.langbtn,.chips button,.inputbar button{min-height:48px}
+.langbtn{min-width:48px}
+.tab{min-height:48px}
 .toggle{min-height:30px}
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px;border-radius:8px}
+/* The tap-highlight was turned off for the shell, so every control states its own press.
+   Without this the app feels dead on touch — the one thing "fluid" actually means here. */
+button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap delay */
+.tab:active,.chan button:active,.langbtn:active{transform:scale(.96)}
+.tab,.chan button,.langbtn{transition:transform .12s ease-out,color .15s,background .15s,border-color .15s}
+@media (prefers-reduced-motion:reduce){
+  .tab:active,.chan button:active,.langbtn:active,.scanbtn:active{transform:none}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 /* OS "increase contrast" setting (WCAG 2.2 AA, 1.4.11). The default theme leans on
    translucent panels and a soft muted grey, which is calm but low-contrast — exactly
@@ -994,7 +1052,7 @@ async function sysScreen(){
       <div class="toggle ${voiceAuto?'on':''}" role="switch" tabindex="0" aria-checked="${voiceAuto}"
         aria-label="${t("voiceAuto")}" onclick="toggleVoice(this)" onkeydown="togKey(event,this)"></div></div>
     <div class="opt"><span>📟 ${t("deviceName")}</span><span class="sp"></span>
-      <input type="text" id="devName" value="${esc(dev?dev.name:"")}" aria-label="${t("deviceName")}" style="max-width:140px;padding:8px 10px;font-size:.9rem">
+      <input type="text" id="devName" value="${esc(dev?dev.name:"")}" aria-label="${t("deviceName")}" style="max-width:160px;min-height:48px;padding:10px 12px;font-size:.9rem">
       <button class="langbtn" onclick="saveName()">${t("save")}</button></div>
     ${NATIVE?`<div class="opt"><span>🛰 ${t("serverAddr")}</span><span class="sp"></span>
       <input type="text" id="srvAddr2" value="${esc(API)}" aria-label="${t("serverAddr")}" style="max-width:170px;padding:8px 10px;font-size:.85rem"
@@ -1063,6 +1121,33 @@ function toggleListen(){
 }
 
 const scanningHTML=()=>`<div class="scanning"><div class="orbit"><i></i><i></i><i></i></div><p>${t("scanning")}</p></div>`;
+
+/* Bring a freshly-rendered element to the top of the scrolling pane.
+
+   The app shell moved scrolling from the document into <main>, so this scrolls that pane
+   rather than the window. It replaces scrollIntoView for one reason: ARRIVAL IS
+   GUARANTEED. Any animated scroll — native smooth or our own — advances only on animation
+   frames, and a document that is hidden or backgrounded produces none, so an animated
+   scroll silently never arrives. The verdict then sits below the fold and the person who
+   just scanned a scam sees no answer. That is the one failure this app cannot have, so
+   when motion is unavailable or unwanted the position is set outright instead. */
+function revealInPane(el){
+  const pane=document.querySelector("main");
+  if(!el)return;
+  if(!pane){el.scrollIntoView({block:"start"});return;}
+  const from=pane.scrollTop;
+  const limit=Math.max(0,pane.scrollHeight-pane.clientHeight);
+  const to=Math.max(0,Math.min(limit,
+    from+(el.getBoundingClientRect().top-pane.getBoundingClientRect().top)));
+  // No frames coming (hidden/backgrounded), motion declined, or nothing to travel: land now.
+  if(REDUCED||document.hidden||Math.abs(to-from)<2){pane.scrollTop=to;return;}
+  const t0=performance.now(),dur=Math.min(520,140+Math.abs(to-from)*.55);
+  requestAnimationFrame(function step(now){
+    const p=Math.min(1,(now-t0)/dur);
+    pane.scrollTop=from+(to-from)*(1-Math.pow(1-p,3));   // ease-out cubic
+    if(p<1)requestAnimationFrame(step);
+  });
+}
 
 /* On-device verdict — the safety net for when the server is unreachable, so a
    senior mid-scam is never met with silence.
@@ -1133,7 +1218,7 @@ async function runScan(){
   lastVerdict=v;
   const offline=v.decision_locus==="on_device_offline";
   res.innerHTML=(offline?`<div class="livewarn">${t("lsNote")}</div>`:"")+verdictHTML(v);
-  res.scrollIntoView({behavior:REDUCED?"auto":"smooth",block:"start"});
+  revealInPane(res);
   // A felt verdict: distinct vibration per risk level (skipped for reduced motion).
   if(navigator.vibrate&&!REDUCED)navigator.vibrate(
     v.risk_level==="danger"?[80,60,80,60,160]:v.risk_level==="caution"?[60,40,60]:30);
@@ -1372,7 +1457,7 @@ async function renderVerdictDetail(v){
   const res=document.getElementById("result");
   if(!res)return;
   res.innerHTML=verdictHTML(v);
-  res.scrollIntoView({behavior:REDUCED?"auto":"smooth",block:"start"});
+  revealInPane(res);
   if(navigator.vibrate&&!REDUCED)navigator.vibrate(
     v.risk_level==="danger"?[80,60,80,60,160]:v.risk_level==="caution"?[60,40,60]:30);
   if(voiceAuto)speakVerdict();
