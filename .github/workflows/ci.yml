@@ -124,6 +124,50 @@ jobs:
           python tests/test_shared_detection_state.py
           python tests/test_observability.py
 
+      # ---------------------------------------------------------------------------
+      # 2026-07-26 audit: SIXTEEN suites existed in tests/ and ran in NO job. A test
+      # nobody runs is not a gate, it is a comment that rots — test_security_hardening
+      # had already broken silently against the Phase-8/9 Postgres move and would have
+      # kept "passing" by never executing. Every suite in tests/ now runs here.
+      # ANYTHING ADDED TO tests/ MUST BE ADDED TO A JOB. The steps below are grouped by
+      # the phase that introduced them purely for readable failure output.
+      # ---------------------------------------------------------------------------
+      - name: Run security-hardening + schema-contract gates (F2/F3/F5/F7)
+        run: |
+          python tests/test_security_hardening.py
+          python tests/test_schema_contracts.py
+
+      - name: Run detection-knowledge suites (compact ML, adaptive URL, corpus, landscape)
+        run: |
+          python tests/test_ml_signal.py
+          python tests/test_adaptive_url_indicator.py
+          python tests/test_corpus.py
+          python tests/test_landscape_coverage.py
+
+      - name: Run Phase-5 URL-intelligence suites (signed bundles, feeds, RDAP, licences)
+        run: |
+          python tests/test_feed_bundle.py
+          python tests/test_feed_intel.py
+          python tests/test_feed_licenses.py
+          python tests/test_feed_refresh.py
+          python tests/test_rdap_intel.py
+
+      - name: Run Phase-6 LLM-tier suites (governance, injection hardening, vision, redis seam)
+        run: |
+          python tests/test_llm_governance.py
+          python tests/test_llm_intent_hardening.py
+          python tests/test_vision_governance.py
+          python tests/test_redis_client.py
+
+      - name: Run review-export suite (human-gated learning queue)
+        run: python tests/test_review_export.py
+
+      # Belt and braces for the rule above: fail the build if a suite exists that no
+      # step names, so the next orphaned test is caught the day it lands rather than
+      # the day someone happens to audit it.
+      - name: Assert every tests/test_*.py is wired into CI
+        run: python tools/check_ci_coverage.py
+
   eval-harness:
     name: "Eval harness — FPR & per-language recall budgets"
     runs-on: ubuntu-latest

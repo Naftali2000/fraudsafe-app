@@ -240,6 +240,29 @@ def _audit_file(cmd: list[str], req_file: str, resolve_deps: bool) -> list[dict]
     if not resolve_deps:
         argv.append("--no-deps")
     argv += ["--format", "json"]
+
+    def _explain(p: "subprocess.CompletedProcess[str]") -> None:
+        """Print WHY pip-audit gave us nothing usable.
+
+        The gate stays fail-closed either way — this only makes the failure legible.
+        Without it the operator sees a bare "no JSON output" and has to re-derive the
+        cause by hand every time, which is how a security gate learns to be ignored.
+        The common one is environmental rather than a vulnerability: a requirement with
+        no wheel for the running interpreter (e.g. the train tier's onnxruntime on a
+        newer Python than CI's 3.12) makes resolution fail before any audit happens.
+        """
+        print(f"       exit={p.returncode}  cmd={' '.join(argv)}")
+        detail = ((p.stderr or "").strip() or (p.stdout or "").strip())
+        if not detail:
+            print("       (pip-audit wrote nothing to stderr either)")
+            return
+        lines = detail.splitlines()
+        for line in lines[-12:]:
+            print(f"       | {line}")
+        if len(lines) > 12:
+            print(f"       | ... {len(lines) - 12} earlier line(s) suppressed")
+        print("       If this is a resolver failure on THIS interpreter and not a CVE, verify the")
+        print("       runtime tier directly:  py -m pip_audit -r requirements.txt")
     try:
         proc = subprocess.run(argv, capture_output=True, text=True, check=False)
     except FileNotFoundError:
@@ -252,11 +275,13 @@ def _audit_file(cmd: list[str], req_file: str, resolve_deps: bool) -> list[dict]
     if not payload:
         # No JSON at all is itself undetermined — fail closed.
         print(f"ERROR: pip-audit produced no JSON output for {req_file} — failing closed.")
+        _explain(proc)
         return [{"package": "-", "id": "pip-audit-no-output", "severity": "UNKNOWN"}]
     try:
         data = json.loads(payload)
     except json.JSONDecodeError:
         print(f"ERROR: could not parse pip-audit JSON for {req_file} — failing closed.")
+        _explain(proc)
         return [{"package": "-", "id": "pip-audit-parse-error", "severity": "UNKNOWN"}]
 
     vulns: list[dict] = []

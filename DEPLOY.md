@@ -26,8 +26,15 @@ prepared: `render.yaml` describes the whole deployment.
      data resets on each deploy — fine for a quick trial, not for real use).
 4. Optional: in the service's **Environment** tab, add `ANTHROPIC_API_KEY` to turn
    on the AI deep-scan layer.
-5. Wait for the first deploy (a few minutes). You get a stable address like:
-   **`https://fraudsafe.onrender.com`**
+5. Wait for the first deploy (a few minutes). You get a stable address built from the
+   service name in `render.yaml` — `https://<service-name>.onrender.com`.
+
+   > **Copy the real address off the Render dashboard; do not assume it.** Service names
+   > are global on Render, so if `fraudsafe` is already taken yours arrives with a suffix
+   > (the maintainer's own instance is **`https://fraudsafe-app.onrender.com`**, not
+   > `fraudsafe.onrender.com`, for exactly this reason). Pointing a phone at the wrong
+   > host looks identical to the server being down — the app falls back to the on-device
+   > engine and every verdict is quietly the offline subset.
 
 Security is already handled: the deployment auto-generates `FRAUDSAFE_SECRET`
 (the encryption key for all stored data), every device registers with its own
@@ -70,9 +77,13 @@ deployment has nothing to migrate and can skip this entirely.
 
 ### 3. Point the phones at it
 
-Everyone installs `FraudSafe.apk` and enters the Render address on the Connect
-screen (e.g. `fraudsafe.onrender.com` — no port needed). That's it: each phone is
-its own device, families join with the 6-letter code, guardians get alerts.
+Everyone installs `FraudSafe.apk` and enters **your** Render address from step 5 on the
+Connect screen (e.g. `fraudsafe-app.onrender.com` — no port needed, `https://` is added
+for you). That's it: each phone is its own device, families join with the 6-letter code,
+guardians get alerts.
+
+If the phone shows the offline-verdict banner on every scan, the address is wrong or the
+service is asleep — check it in a browser first: `/api/health` should return JSON.
 
 ## Pushing updates from afar
 

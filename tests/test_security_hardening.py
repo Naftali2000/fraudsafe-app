@@ -32,6 +32,11 @@ os.environ["FRAUDSAFE_SECRET"] = "sec-test-secret"
 os.environ.pop("ANTHROPIC_API_KEY", None)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+# Phase 8 (BACKEND-01): the F5 checks drive REAL store operations (register_device, add_log),
+# which are Postgres-backed now — without a database they raise DatabaseNotConfigured rather
+# than testing anything. Skips loudly without FRAUDSAFE_DATABASE_URL; CI always sets one.
+import dbtest  # noqa: E402
+
 from backend import store, security               # noqa: E402
 import backend.main as main                        # noqa: E402
 from backend.detection import engine               # noqa: E402
@@ -69,9 +74,58 @@ def check_coverage_has_no_raw_samples(fails: list[str]) -> None:
 
 
 def check_adaptive_model_encrypted_at_rest(fails: list[str]) -> None:
+    """F3, across BOTH persistence paths.
+
+    Phase 8/9 moved the adaptive model to Postgres: `_save()` returns as soon as
+    `_shared_save()` succeeds, so on a configured deployment the encrypted FILE is never
+    written. This check asserted only that file, so against a real database it died with
+    FileNotFoundError — it had stopped covering the path production actually uses. F3 itself
+    never regressed (repository._enc Fernet-encrypts the row), but nothing was proving it,
+    because this suite does not run in CI.
+
+    Both paths are asserted now: the shared Postgres row (live) and the encrypted-file
+    fallback (offline, or a database outage).
+    """
     ADAPTIVE.ingest_report("verify your wallet 0xf3aabbccddee at http://f3-drainer.example",
                            "wallet_drainer")
-    raw = _MODEL_FILE.read_bytes()
+
+    # (a) The shared Postgres row — the live path on any configured deployment.
+    from backend import db
+    from backend import repository as repo
+
+    async def _raw_blob():
+        async with repo._session() as s:
+            row = await s.get(repo.AdaptiveState, repo.ADAPTIVE_STATE_KEY)
+            return row.payload if row else None
+
+    if db.configured():
+        blob = db.run_sync(_raw_blob)
+        if blob is None:
+            fails.append("adaptive state was never persisted to Postgres (F3)")
+        else:
+            if bytes(blob).lstrip().startswith(b"{"):
+                fails.append("adaptive state is plaintext JSON in Postgres "
+                             "(F3 — must be Fernet-encrypted)")
+            try:
+                security.decrypt(bytes(blob))
+            except Exception:
+                fails.append("adaptive state in Postgres did not decrypt through "
+                             "security.decrypt (F3)")
+
+    # (b) The encrypted-file fallback, forced by making the shared save decline — this is
+    #     where a database outage lands, so its at-rest guarantee still has to hold.
+    cls = type(ADAPTIVE)
+    original = cls._shared_save
+    try:
+        cls._shared_save = lambda self, payload: False
+        ADAPTIVE._save()
+    finally:
+        cls._shared_save = original
+    try:
+        raw = _MODEL_FILE.read_bytes()
+    except FileNotFoundError:
+        fails.append("the file fallback wrote no adaptive_model.json at all (F3)")
+        return
     if raw.lstrip().startswith(b"{"):
         fails.append("adaptive_model.json is plaintext JSON on disk (F3 — must be Fernet-encrypted)")
     try:
@@ -141,6 +195,9 @@ CHECKS = [
 
 
 def run() -> int:
+    if not dbtest.available():
+        return dbtest.skip("test_security_hardening")
+    dbtest.reset_schema()
     fails: list[str] = []
     for name, check in CHECKS:
         before = len(fails)
