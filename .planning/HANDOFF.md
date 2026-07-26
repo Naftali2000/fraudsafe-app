@@ -5,9 +5,13 @@
 
 ## ▶ Next action (do this first)
 
-**Push `6f55fc8`** and confirm CI stays green on all 5 required checks. Then the only Phase-10 work
-Claude can advance alone is **OFFLINE-04** (Android CallScreening polish) — 03 and 05 are blocked on
-human steps (feed keypair; a physical phone).
+**Everything Claude can do alone in Phase 10 is done.** OFFLINE-01, -02 and -04 are code-complete
+and pushed; -05 is code-complete + CI-gated. What remains are the two human steps below (feed
+keypair; a physical phone), then `/gsd:verify-work 10` and the milestone close.
+
+Sequence the on-device pass so it covers BOTH new things at once: the three call-screening fixes
+(especially on an **Android 7–9** handset, where the old build crashed) and the offline verdict with
+the phone in airplane mode.
 
 `localScan` now runs the SSOT engine, so a taxonomy or calibration change reaches the device by
 recompiling — but **the service worker will not**. `sw.js` `CACHE` must be bumped (now **v22**)
@@ -24,7 +28,7 @@ py tools/export_parity_cases.py && node tools/parity_eval.mjs     # must stay: F
 | OFFLINE-01 offline verdict | **DONE** (`6f55fc8`) — `localScan` delegates to `FRAUDSAFE_ENGINE` |
 | OFFLINE-02 Python↔JS parity in CI | **DONE** — `tools/parity_eval.mjs`, 91.5% agreement, 0 false alarms |
 | OFFLINE-03 signed device bundles | **BLOCKED on the human feed-key step (URL-01/02)** |
-| OFFLINE-04 Android CallScreening | code exists; polish + on-device check (needs a phone) |
+| OFFLINE-04 Android CallScreening | **code complete** — crash + silent-block + ANR bugs fixed; APK builds; on-device behavioural check needs a phone |
 | OFFLINE-05 accessibility | **code complete + CI gate**; TalkBack/200%-zoom pass needs a phone |
 
 ## The offline path, as it now stands (`6f55fc8`)
@@ -50,7 +54,27 @@ py tools/export_parity_cases.py && node tools/parity_eval.mjs     # must stay: F
 ## What changed this session (context you'd otherwise re-derive)
 
 - **`localScan` now runs the SSOT engine** (`6f55fc8`) — see the section above. The last
-  hand-maintained detection knowledge in the frontend is gone.
+  hand-maintained detection knowledge in the frontend is gone. The three artifacts are packaged
+  into the APK too (verified inside `app-debug.apk` at `assets/public/static/detection/`).
+- **OFFLINE-04 call screening — three real bugs fixed.** All found by reading, none by a phone:
+  1. **Crash on Android 7–9.** `Details.getCallDirection()` is API 29+ and `minSdk` is 24, so on
+     older handsets it threw `NoSuchMethodError` — an **`Error`**, which the `catch (Exception)`
+     did **not** catch. The screener died before `respondToCall`, on precisely the ageing phones
+     our users hold. Now `SDK_INT`-guarded (below 29 a `CallScreeningService` is incoming-only,
+     so the missing API is the answer, not ambiguity) and every catch is `Throwable`.
+  2. **A blocked call warned nobody.** The old path fed a synthesised English sentence
+     ("Incoming call from a number on your scam blocklist: …") back through `Scanner.scan()` as
+     if it were an incoming message; the server scored *that sentence*, returned safe,
+     `should_alert` was false — so the call was rejected in total silence. `screenNumber()` now
+     returns the verdict it already fetched and `alertBlockedCall()` shows the server's real reason.
+  3. **4 s main-thread block per incoming call.** `onScreenCall` runs on the main thread and the
+     old code did `Thread.join(4000)` on it — an ANR risk on slow handsets. Now async with a
+     3 s watchdog that fails open, and an `AtomicBoolean` guaranteeing exactly one
+     `respondToCall` (responding twice is an `IllegalStateException`).
+- **Live warnings were English-only.** `Scanner.post()` never sent `lang`, so every notification
+  raised while the app is CLOSED — the ones a frightened person can least afford to misread — came
+  back in English regardless of the UI language. `lang` now rides in `Prefs`, set by `configure()`
+  and by a new `setLang()` the UI calls on every toggle; the notification titles follow.
 - **Phase 8 + 9 shipped** (Postgres store behind an unchanged `store.py`; tenant-isolation choke
   point; fail-closed crypto; Redis-shared rate limits; adaptive weights → Postgres, arcs → Redis;
   structured content-free logging; `/healthz` + `/readyz`).
@@ -90,20 +114,20 @@ py tools/export_parity_cases.py && node tools/parity_eval.mjs     # must stay: F
 - **No Redis locally** — those suites skip loudly; CI runs `redis:7`.
 - `gh` is installed but **not authenticated**; the repo is private, so the public API 404s.
 
-## ⚠ Scope gap to settle before Phase 10 is verified
+## ✅ SC1 scope — SETTLED 2026-07-26 (user decision)
 
-`ROADMAP.md` **SC1** reads: "the on-device engine (single-source rules **+ compact ML + cached
-signed feed snapshot**) produces a full explainable verdict with no network." What shipped in
-`6f55fc8` is the **rules layer only** — `engine.js` says so in its own docstring, and the parity
-harness measures exactly that honest subset. So:
+**SC1 was amended to the subset the parity gate actually defends.** The on-device engine is
+single-source compiled RULES only, and is a faithful subset of the server: equal-or-less confident,
+never more. Rationale in `ROADMAP.md` §Phase 10 SC1.
 
-- the **ML head** (`ml_signal_tfidf.onnx`, Phase 4) has no JS/on-device port; and
-- the **cached signed feed snapshot** on the device is OFFLINE-03, still human-blocked.
+- **compact ML head** — stays server-side. A JS port costs ~0.5 MB on every phone plus sklearn↔JS
+  numeric-skew risk, for a signal capped below the critical floor that can never floor DANGER alone
+  (CALIB-04). Recorded as a **deferred sub-item**, revisitable if parity ever shows the rules-only
+  device missing scams the server catches.
+- **cached signed feed snapshot** — that is OFFLINE-03's signed-bundle work, still key-blocked.
 
-Either port both and re-run parity, or amend SC1 to match the subset the parity gate defends.
-Do NOT let `/gsd:verify-work 10` discover this — decide it deliberately. The subset is defensible
-(device equal-or-less confident than the server, never more), but it must be written down as the
-intended contract rather than assumed closed.
+The subset claim is measured, not promised: `tools/parity_eval.mjs` every CI run, benign false
+alarms must stay 0.
 
 ## Open — human only
 
