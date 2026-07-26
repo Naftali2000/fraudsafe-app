@@ -239,16 +239,20 @@ jobs:
           git diff --exit-code -- detection-data/calibration.yaml
 
       # Phase-4 compact-ML gate — folded in here (extend the drift job, don't add a new one).
-      # train_ml_signal.py --check runs INFERENCE, not training, so it needs only the lean runtime
-      # deps already installed above (onnxruntime + onnxruntime-extensions from requirements.txt) +
-      # the SSOT tooling — NEVER the heavy train stack (torch/sklearn/transformers). It closes the
-      # chain corpus -> committed .onnx -> ml_cap/ml_weight -> _generated/calibration.py: (a) it
-      # hash-verifies the LFS-pulled ml_signal.int8.onnx against provenance.model_sha256 (a swapped
-      # or LFS-unresolved binary is a red build), and (b) it re-fits the DETERMINISTIC bounded cap
-      # against that committed .onnx + corpus and byte-compares calibration.yaml through the SAME
-      # renderer fit_calibration uses, so a hand-edited cap or an un-re-fit corpus change fails too.
-      - name: Re-fit the compact-ML cap + hash-verify the bundled .onnx (drift gate)
-        run: python tools/train_ml_signal.py --check
+      # Hash-verifies the artifact that is ACTUALLY SERVED (_models/ml_signal_tfidf.onnx) against
+      # provenance.model_sha256, so a swapped, truncated, or LFS-unresolved binary is a red build:
+      # if the committed model stops matching its pin, the fitted ml_cap/ml_weight no longer
+      # describe the model in the box.
+      #
+      # This step USED to run `tools/train_ml_signal.py --check`, and that is what had this job
+      # failing on every run from Phase 4 onward: that script builds the SIDELINED e5 embedder and
+      # imports onnxruntime_extensions at module scope, but Phase 4 moved that package to
+      # requirements-train.txt while CI installs only requirements.txt -> ModuleNotFoundError.
+      # Because this job is not a REQUIRED check, the board went red without blocking any merge and
+      # the SSOT-integrity gate silently stopped protecting anything. Verifying the live model needs
+      # no extensions, no LFS, and no training stack.
+      - name: Hash-verify the bundled compact-ML model (drift gate)
+        run: python tools/check_ml_model.py
 
       - name: Calibration gate tests (no-shadow, versions, fit-set budget, behavioural diff)
         run: python tests/test_calibration.py
