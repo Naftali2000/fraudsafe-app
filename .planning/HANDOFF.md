@@ -1,34 +1,56 @@
 # FraudSafe — Handoff (2026-07-26)
 
-**HEAD:** `317e814` == `origin/master`, clean, **CI green on all 5 required checks.**
-**Milestone v1.0:** Phases **1–9 COMPLETE**. Phase 10 in progress — 2 of 5 requirements effectively done.
+**HEAD:** `6f55fc8`, clean, **1 commit ahead of `origin/master`** (not yet pushed).
+**Milestone v1.0:** Phases **1–9 COMPLETE**. Phase 10 in progress — **OFFLINE-01 and -02 both closed.**
 
 ## ▶ Next action (do this first)
 
-**Wire `localScan` in `frontend/app.html` to the SSOT engine.** The blocker is gone — the parity
-gate is GREEN (0 false alarms). `localScan` still runs ~15 hand-written regexes; replace it with
-`frontend/detection/engine.js` (`FRAUDSAFE_ENGINE.analyze`), which is already built, SSOT-driven and
-gate-verified. Add `engine.js` + `_generated/calibration.js` to the `sw.js` SHELL list and bump the
-cache (currently **v21**). Verify in the browser, then re-run the gate.
+**Push `6f55fc8`** and confirm CI stays green on all 5 required checks. Then the only Phase-10 work
+Claude can advance alone is **OFFLINE-04** (Android CallScreening polish) — 03 and 05 are blocked on
+human steps (feed keypair; a physical phone).
+
+`localScan` now runs the SSOT engine, so a taxonomy or calibration change reaches the device by
+recompiling — but **the service worker will not**. `sw.js` `CACHE` must be bumped (now **v22**)
+whenever `frontend/detection/**` is regenerated, or installed PWAs keep serving the old ruleset.
 
 ```
 py tools/export_parity_cases.py && node tools/parity_eval.mjs     # must stay: FALSE ALARMS 0
 ```
 
-That closes **OFFLINE-01**. **OFFLINE-02** is already satisfied by the gate itself.
-
 ## State of Phase 10
 
 | Req | Status |
 |---|---|
-| OFFLINE-01 offline verdict | engine + dampers done; **only the `localScan` swap remains** |
+| OFFLINE-01 offline verdict | **DONE** (`6f55fc8`) — `localScan` delegates to `FRAUDSAFE_ENGINE` |
 | OFFLINE-02 Python↔JS parity in CI | **DONE** — `tools/parity_eval.mjs`, 91.5% agreement, 0 false alarms |
 | OFFLINE-03 signed device bundles | **BLOCKED on the human feed-key step (URL-01/02)** |
 | OFFLINE-04 Android CallScreening | code exists; polish + on-device check (needs a phone) |
 | OFFLINE-05 accessibility | **code complete + CI gate**; TalkBack/200%-zoom pass needs a phone |
 
+## The offline path, as it now stands (`6f55fc8`)
+
+- `app.html` loads `taxonomy.js` → `calibration.js` → `engine.js` with `defer` (order preserved,
+  first paint unblocked). `localScan` is a ~20-line **adapter**: it calls `FRAUDSAFE_ENGINE.analyze`
+  and maps the result onto the Verdict shape (`text_en`/`text_he` per the Signal contract, so the
+  weighted trace and the family chip now render offline too).
+- **No detection knowledge remains in `app.html`.** The nine `ls*` reason strings were deleted from
+  both language dicts; reasons come from the SSOT `en`/`he` fields. Only `lsNote`/`lsSafe`/`lsAction`
+  survive — banner, safe-state copy, and one generic action (the SSOT has no per-family action text;
+  `i18n.ACTIONS` is server-side. Emitting it is the obvious follow-up if a specific offline action
+  is ever wanted).
+- **Engine missing ⇒ `localScan` returns `null`**, and the caller shows the honest "can't check"
+  empty state. Deliberate: a second hand-maintained ruleset as a fallback is the drift we just paid
+  to remove.
+- Verified in-browser against a genuinely failing `fetch`: OTP-theft → danger 0.911 with the real
+  family name; the benign "never share this code" bank text and a crypto-firm job mail both stay
+  **safe** (dampers reach the device); Hebrew renders `explainHe`/`nameHe` RTL. All 8 SHELL paths 200.
+- `copy-www.js` mirrors `frontend/detection/` → `www/static/detection/` and **hard-fails** if the
+  artifacts were never compiled — otherwise an APK would silently ship with no offline verdict.
+
 ## What changed this session (context you'd otherwise re-derive)
 
+- **`localScan` now runs the SSOT engine** (`6f55fc8`) — see the section above. The last
+  hand-maintained detection knowledge in the frontend is gone.
 - **Phase 8 + 9 shipped** (Postgres store behind an unchanged `store.py`; tenant-isolation choke
   point; fail-closed crypto; Redis-shared rate limits; adaptive weights → Postgres, arcs → Redis;
   structured content-free logging; `/healthz` + `/readyz`).
@@ -55,6 +77,9 @@ That closes **OFFLINE-01**. **OFFLINE-02** is already satisfied by the gate itse
 - Shared adaptive state is bypassed when `adaptive._MODEL_FILE` is rebound — that is what keeps
   `eval_harness._reset_adaptive()` pristine. Don't "simplify" it away.
 - Detection dampers are DATA now. Add new ones to `indicators.yaml`, never as `re.compile` literals.
+- **No detection knowledge in `app.html`.** The offline verdict comes from the compiled SSOT via
+  `FRAUDSAFE_ENGINE`; never reintroduce a regex or a threshold there. Recompiling
+  `frontend/detection/**` requires bumping `sw.js` `CACHE` in the same commit.
 - Execute sequentially, no worktrees. ([[fraudsafe-execute-sequential-no-worktrees]])
 
 ## Local environment
