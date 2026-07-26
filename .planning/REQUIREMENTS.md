@@ -27,8 +27,8 @@ Requirements for this milestone: the upgrade from working single-household demo 
 
 - [x] **CALIB-01**: Fusion weights and DANGER_T / CAUTION_T thresholds are fitted against the eval corpus and stored as versioned `calibration.yaml`, not hand-tuned code constants — **COMPLETE 2026-07-21** (03-08): `tools/fit_calibration.py` re-fits the three thresholds by constrained max-margin operating-point selection over the ≥500 corpus (caution_t 0.30→0.29 above the benign ceiling; critical_weight 0.40→0.37 at the benign/critical signal-separation midpoint; danger_t retained 0.62 — non-identifiable because the critical floor carries 100% of critical recall), fusion_scale held 1.0, emitted to versioned `calibration.yaml` with real provenance + a byte-identical re-fit drift gate; the per-language budget holds and the re-fit is non-regressing
 - [x] **CALIB-02**: Every verdict is stamped with the `ruleset_version` and `model_version` that produced it
-- [ ] **CALIB-03**: A compact multilingual (EN+HE) text classifier (embedding + calibrated logistic head, ONNX-exported) contributes one calibrated, probability-valid signal to fusion
-- [ ] **CALIB-04**: The ML signal is additive and bounded — a benign-looking message cannot be pushed to DANGER by the model alone without a corroborating explainable rule
+- [x] **CALIB-03**: A compact multilingual (EN+HE) text classifier (embedding + calibrated logistic head, ONNX-exported) contributes one calibrated, probability-valid signal to fusion — **COMPLETE 2026-07-22** (Phase 4, verification `passed`): the word-TF-IDF classifier (`ml_signal_tfidf.onnx`, ~250 KB, plain onnxruntime) contributes one calibrated, bounded signal to fusion; 69/99 rule-missed scams lifted to CAUTION+ with EN/HE FPR held at 2.0%/2.9%, enforced by the permanent `MIN_RULE_MISSED_LIFT` harness gate
+- [x] **CALIB-04**: The ML signal is additive and bounded — a benign-looking message cannot be pushed to DANGER by the model alone without a corroborating explainable rule — **COMPLETE 2026-07-22** (Phase 4, verification `passed`): `ml_cap 0.33 < critical_weight 0.37` plus the orchestrator structural clamp (a DANGER caused ONLY by the ml signal is downgraded to CAUTION); enforced every run by the merge-blocking `ML-alone-DANGER == 0` gate in tests/eval_harness.py
 - [x] **CALIB-05**: The corpus reaches ≥500 labeled cases (EN+HE, per fraud family and channel) split by campaign/template family, with time-based and novelty holdout slices, and labels are human-confirmed (never derived solely from the current engine) — **COMPLETE 2026-07-21**: corpus at 560 (EN 496 / HE 64), leakage-safe campaign split + time/novelty holdouts (03-03), human-confirmed labels (never engine-derived); the 03-08 fit CONSUMES it (score→cluster→split→grid→select) and the per-language budget holds on the fit set with the time/novelty holdout built and reported (D-05: too coarse per family to gate)
 
 ### App UX & Detection Context (NOTIF / SENDER / INTENT / CORROB / FEEDBACK / RECALL) — Phase 3.1 (INSERTED)
@@ -129,8 +129,8 @@ Which phases cover which requirements. Filled during roadmap creation.
 | CALIB-01 | Phase 3 | Complete |
 | CALIB-02 | Phase 3 | Complete |
 | CALIB-05 | Phase 3 | Complete |
-| CALIB-03 | Phase 4 | Pending |
-| CALIB-04 | Phase 4 | Pending |
+| CALIB-03 | Phase 4 | Complete |
+| CALIB-04 | Phase 4 | Complete |
 | CORROB-01 | Phase 3.1 | Complete |
 | NOTIF-01 | Phase 3.1 | Complete |
 | NOTIF-02 | Phase 3.1 | Complete |
