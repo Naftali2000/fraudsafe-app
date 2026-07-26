@@ -21,8 +21,9 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 5: URL Threat Intelligence** - Real signed URL feeds as weighted, freshness-decayed, off-critical-path signals
  (completed 2026-07-22)
 - [x] **Phase 6: LLM Tier Hardening** - Cached, budgeted, timed, circuit-broken cloud adjudication that never blocks a verdict
-- [x] **Phase 7: Learning Loop & Community Feed** - Human-gated, poisoning-resistant learning and honest k-anonymous aggregates (completed 2026-07-23)
-- [ ] **Phase 8: Postgres Backend & Multi-User Isolation** - JSON store swapped for Postgres behind store.py, migrated safely, tenant-scoped
+- [x] **Phase 7: Learning Loop & Community Feed** - Human-gated, poisoning-resistant learning and honest k-anonymous aggregates
+ (completed 2026-07-23)
+- [x] **Phase 8: Postgres Backend & Multi-User Isolation** - JSON store swapped for Postgres behind store.py, migrated safely, tenant-scoped
 - [ ] **Phase 9: Stateless API Tier & Ops** - Singletons moved to Redis, structured logging, health/ready probes for horizontal scale
 - [ ] **Phase 10: Offline-First Distribution & Accessibility** - Signed on-device parity engine, version-pinned sync, native integration, WCAG 2.2 AA
 
@@ -214,7 +215,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Every `/api/*` route is scoped to the authenticated device/family at a single repository choke point; negative authz tests prove device B cannot read device A's data
   4. Crypto fails closed — a missing `cryptography` package or secret aborts startup rather than storing plaintext; corrupt reads fail loudly rather than returning empty
 
-**Plans**: TBD
+**Plans**: 08-01 (Postgres store behind store.py) · 08-02 (JSON->PG migrator) · 08-03 (tenant isolation) · 08-04 (fail-closed crypto) — ALL COMPLETE 2026-07-26
 
 ### Phase 9: Stateless API Tier & Ops
 
@@ -260,6 +261,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 5. URL Threat Intelligence | 7/7 | Complete   | 2026-07-22 |
 | 6. LLM Tier Hardening | 6/6 | Complete   | 2026-07-23 |
 | 7. Learning Loop & Community Feed | 3/3 | Complete   | 2026-07-23 |
-| 8. Postgres Backend & Multi-User Isolation | 0/TBD | Not started | - |
+| 8. Postgres Backend & Multi-User Isolation | 4/4 | Complete | 2026-07-26 |
 | 9. Stateless API Tier & Ops | 0/TBD | Not started | - |
 | 10. Offline-First Distribution & Accessibility | 0/TBD | Not started | - |

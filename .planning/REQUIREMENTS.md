@@ -68,12 +68,12 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 
 ### Multi-User Backend & Ops (BACKEND)
 
-- [ ] **BACKEND-01**: The JSON-file store is replaced by Postgres (SQLAlchemy 2.0 async + Alembic) behind the unchanged `store.py` interface
-- [ ] **BACKEND-02**: The JSON→Postgres migration verifies row counts and field checksums, fails loudly on any mismatch, has a tested downgrade, and backs up the source immutably before cutover
-- [ ] **BACKEND-03**: Every `/api/*` route is scoped to the authenticated device/family at a single repository choke point; negative authz tests prove device B cannot read device A's data
+- [x] **BACKEND-01**: The JSON-file store is replaced by Postgres (SQLAlchemy 2.0 async + Alembic) behind the unchanged `store.py` interface — **COMPLETE 2026-07-26** (08-01): Postgres via SQLAlchemy 2.0 async + asyncpg behind the byte-stable store.py interface (main.py untouched); content Fernet-encrypted inside rows; FRAUDSAFE_DATABASE_URL seam keeps detection/eval DB-free
+- [x] **BACKEND-02**: The JSON→Postgres migration verifies row counts and field checksums, fails loudly on any mismatch, has a tested downgrade, and backs up the source immutably before cutover — **COMPLETE 2026-07-26** (08-02): tools/migrate_json_to_postgres.py — immutable sha256-manifested backup first, transactional per-store insert, mandatory row-count + field-checksum verify (runs in full even on an empty store), tested downgrade, idempotent re-run
+- [x] **BACKEND-03**: Every `/api/*` route is scoped to the authenticated device/family at a single repository choke point; negative authz tests prove device B cannot read device A's data — **COMPLETE 2026-07-26** (08-03): repository.Scope + the _scoped() choke point (fail-closed on an empty scope); family_view/stats no longer read every tenant; 10 negative-authz checks
 - [ ] **BACKEND-04**: Rate limiting and the LLM cache move to Redis so limits hold across a stateless, multi-instance API tier (the `MODEL`/`TRACKER`/`LIMITER` singletons are removed)
 - [ ] **BACKEND-05**: The API tier has structured logging with request IDs and PII scrubbing, plus `/healthz` and `/readyz` probes
-- [ ] **BACKEND-06**: Crypto fails closed — a missing `cryptography` package or secret aborts startup rather than silently storing plaintext; corrupt data reads fail loudly rather than returning empty
+- [x] **BACKEND-06**: Crypto fails closed — a missing `cryptography` package or secret aborts startup rather than silently storing plaintext; corrupt data reads fail loudly rather than returning empty — **COMPLETE 2026-07-26** (08-04): require_encryption() default-on in production aborts boot rather than storing plaintext; StoreCorruptionError makes corrupt reads loud; /api/health store_status
 
 ### Offline-First Distribution & Accessibility (OFFLINE)
 
@@ -152,10 +152,10 @@ Which phases cover which requirements. Filled during roadmap creation.
 | LEARN-03 | Phase 7 | Complete |
 | LEARN-04 | Phase 7 | Complete |
 | LEARN-05 | Phase 7 | Complete |
-| BACKEND-01 | Phase 8 | Pending |
-| BACKEND-02 | Phase 8 | Pending |
-| BACKEND-03 | Phase 8 | Pending |
-| BACKEND-06 | Phase 8 | Pending |
+| BACKEND-01 | Phase 8 | Complete |
+| BACKEND-02 | Phase 8 | Complete |
+| BACKEND-03 | Phase 8 | Complete |
+| BACKEND-06 | Phase 8 | Complete |
 | BACKEND-04 | Phase 9 | Pending |
 | BACKEND-05 | Phase 9 | Pending |
 | OFFLINE-01 | Phase 10 | Pending |
