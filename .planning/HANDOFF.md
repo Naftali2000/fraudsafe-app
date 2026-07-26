@@ -90,6 +90,47 @@ py tools/export_parity_cases.py && node tools/parity_eval.mjs     # must stay: F
   (action-prompt P1-2).
 - **iOS/Apple removed from milestone scope** (no Mac) — Android + PWA only.
 
+## Full-project audit — 2026-07-26 (`7ee80e0`, `7e515c4`)
+
+The recurring failure mode in this repo is **a gate that exists but does not run.** Three
+separate instances, all found in one pass:
+
+1. **16 of 35 test suites ran in no CI job** — the whole Phase-5 feed set, Phase-6 LLM
+   governance + vision, compact-ML, schema contracts, and the F2/F3/F5/F7 security gate.
+2. **`tests/test_security_hardening.py` had already broken** and nobody knew. Phase 8/9
+   moved the adaptive model to Postgres, so `_save()` returns before writing the encrypted
+   file it asserted on. It could not pass in EITHER configuration. (F3 itself never
+   regressed — `repository._enc` encrypts the row — but nothing proved it. It now asserts
+   both the Postgres row and the file fallback.)
+3. **The OFFLINE-02 parity gate ran in no job**, while STATE/HANDOFF called it "in CI —
+   DONE". It is the entire basis of the on-device subset claim.
+
+Two guards now make this class of bug loud instead of silent:
+
+- `tools/check_ci_coverage.py` (a CI step) fails the build if any `tests/test_*.py` is
+  named by no job. Negative-tested with a planted orphan.
+- `tools/parity_eval.mjs` runs in `detection-data-drift` on every push.
+
+**When adding a gate, add it to a job in the same commit.** Nothing else in this repo
+distinguishes a gate that passes from a gate that never ran.
+
+Also fixed: `DEPLOY.md` advertised `fraudsafe.onrender.com`, which is not the running
+instance (`fraudsafe-app.onrender.com` — Render suffixes an already-taken service name).
+Pointing a phone at a dead host is indistinguishable from the server being down: it
+silently falls back to the offline subset on every scan. And `tests/audit_deps.py` now
+prints pip-audit's stderr on a no-output failure — still fail-closed, just legible.
+
+**Suite status:** 34 pass, 1 skip (Redis, absent locally — CI has it), 1 fail
+(`audit_deps`, and only locally: `onnxruntime-extensions==0.15.2` has no wheel for local
+Python 3.14. CI runs 3.12. `py -m pip_audit -r requirements.txt` → no known
+vulnerabilities). ([[fraudsafe-audit-deps-local-314]])
+
+**API auth surface audited clean:** every device-data endpoint calls `_auth`. The
+unauthenticated set is intentional — register/challenge (PoW-hardened), health, static,
+signed feed bundles, the k-anon community feed. `/api/refresh` authenticates by verifying
+the old token (401 otherwise); `/api/metrics` is constant-time admin-gated and returns
+**404**, not 401, so it never confirms it exists.
+
 ## Invariants (do not violate)
 
 - Repo root = **`fraudsafe-app/`** (subdir of cwd); Windows, `py` launcher (3.14). ([[fraudsafe-repo-is-subdir]])
@@ -104,6 +145,8 @@ py tools/export_parity_cases.py && node tools/parity_eval.mjs     # must stay: F
 - **No detection knowledge in `app.html`.** The offline verdict comes from the compiled SSOT via
   `FRAUDSAFE_ENGINE`; never reintroduce a regex or a threshold there. Recompiling
   `frontend/detection/**` requires bumping `sw.js` `CACHE` in the same commit.
+- **A new gate is wired into a CI job in the SAME commit**, or it is not a gate. Enforced for
+  suites by `tools/check_ci_coverage.py`; for tools (like the parity gate) it is on you.
 - Execute sequentially, no worktrees. ([[fraudsafe-execute-sequential-no-worktrees]])
 
 ## Local environment
