@@ -1,12 +1,17 @@
 ---
 phase: 10-offline-first-distribution-accessibility
 type: finding
-status: open
+status: resolved
 blocks: [OFFLINE-01, OFFLINE-02]
 date: 2026-07-26
 ---
 
 # The SSOT covers what FIRES signals, not what SUPPRESSES them
+
+> **RESOLVED 2026-07-26 (`317e814`).** All 7 dampers now live in `detection-data/indicators.yaml`
+> as `kind: damper` and reach both engines; false alarms went 34 → 0 and the parity gate is green.
+> Kept because it explains WHY the design is shaped this way — and the trap it describes (adding a
+> new damper as a Python literal) is still available to anyone who forgets.
 
 ## What the parity gate found
 
