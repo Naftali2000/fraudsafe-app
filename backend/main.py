@@ -226,7 +226,11 @@ def health(x_device_id: str | None = Header(None), x_device_token: str | None = 
                          "key_source": security.key_source(),
                          "encryption_required": security.require_encryption(),
                          "cloud_ai_optin": cloud,
-                         "auth": "device-token", "rate_limited": True},
+                         "auth": "device-token", "rate_limited": True,
+                         # "shared" = one Redis window across every instance; "local_only" = the
+                         # per-process fallback is in force, so N instances allow N x the limit.
+                         # Reported honestly rather than hidden (BACKEND-04 / D-03).
+                         "rate_limit": security.rate_limit_backend()},
             # Threat-feed bundle status: version + build time + honest age + a status
             # string. feeds:"unconfigured" is the LOUD flag that PINNED_PUBKEY_B64 is
             # still the placeholder — a forgotten 05-07 re-pin is a degraded status,

@@ -233,16 +233,83 @@ def token_matches(token: str, token_hash: str) -> bool:
 
 
 # ---- rate limiting ---------------------------------------------------------
-class RateLimiter:
-    """Sliding-window limiter. Small and in-memory — one process, demo scale."""
+# Rate-limit backend status, read by /api/health (BACKEND-04 / D-03). "shared" once a Redis window
+# has actually been used; "local_only" after any Redis failure, so a degraded fleet is VISIBLE
+# rather than silently enforcing N× the intended limit across N instances.
+_rate_limit_backend = "local_only"
+_rate_limit_reason = "redis not contacted yet"
 
-    def __init__(self, limit: int = 120, window: float = 60.0) -> None:
+
+def rate_limit_backend() -> str:
+    """'shared' (Redis enforcing across instances) or 'local_only' (per-process fallback)."""
+    return _rate_limit_backend
+
+
+def rate_limit_detail() -> str:
+    return _rate_limit_reason
+
+
+class RateLimiter:
+    """Sliding-window limiter, shared across instances via Redis when available.
+
+    Why shared: with N stateless API instances behind a load balancer, a per-process window lets an
+    attacker get N× the intended limit, and every deploy hands out a fresh quota. The window
+    therefore lives in Redis as a sorted set of hit timestamps per key, trimmed to the window on each
+    check — one pipelined round trip per call.
+
+    Why it still degrades: FraudSafe's job is to answer a frightened person quickly. A Redis outage
+    must not become an outage of scam protection, so ANY Redis failure falls back to the original
+    in-process window (limits still apply, per instance) and flips `/api/health` to
+    `rate_limit: "local_only"`. Protection continues; the degradation is reported honestly rather
+    than hidden (D-03). Fail-closed was rejected — a blip would block real users; fail-open was
+    rejected — it hands an attacker an unlimited window.
+
+    `allow(key)` keeps its exact signature, so no call site changed.
+    """
+
+    def __init__(self, limit: int = 120, window: float = 60.0, name: str = "gen") -> None:
         self.limit, self.window = limit, window
+        self.name = name                       # namespaces the Redis key so limiters never collide
         self._hits: dict[str, list[float]] = {}
         self._lock = threading.Lock()
 
-    def allow(self, key: str) -> bool:
-        now = time.time()
+    # ---- the shared (Redis) window ----
+    def _allow_shared(self, key: str, now: float) -> bool | None:
+        """True/False from the Redis window, or None when Redis is unusable (caller falls back)."""
+        try:
+            from . import redis_client
+            r = redis_client.get_redis()
+        except Exception:                      # noqa: BLE001 — import/config problems degrade too
+            return None
+        if r is None:
+            return None
+        rkey = f"fs:rl:{self.name}:{key}"
+        try:
+            pipe = r.pipeline()
+            pipe.zremrangebyscore(rkey, 0, now - self.window)   # drop hits outside the window
+            pipe.zcard(rkey)                                     # how many remain
+            pipe.zadd(rkey, {f"{now}:{secrets.token_hex(4)}": now})  # record this attempt
+            pipe.expire(rkey, int(self.window) + 1)              # let Redis reclaim idle keys
+            _, count, _, _ = pipe.execute()
+        except Exception as e:                 # noqa: BLE001 — any Redis error degrades, never raises
+            _mark_rate_limit_degraded(f"{type(e).__name__}: {e}")
+            return None
+        _mark_rate_limit_shared()
+        # `count` is the number of hits BEFORE this one was added.
+        if count >= self.limit:
+            # Over the limit: remove the attempt we just recorded so a client hammering a blocked
+            # key cannot keep extending its own window forever.
+            try:
+                pipe = r.pipeline()
+                pipe.zremrangebyscore(rkey, now, now)
+                pipe.execute()
+            except Exception:                  # noqa: BLE001 — best effort; the TTL still bounds it
+                pass
+            return False
+        return True
+
+    # ---- the in-process window (original behavior, now the fallback) ----
+    def _allow_local(self, key: str, now: float) -> bool:
         with self._lock:
             hits = [t for t in self._hits.get(key, []) if now - t < self.window]
             if len(hits) >= self.limit:
@@ -254,8 +321,26 @@ class RateLimiter:
                 self._hits = {k: v for k, v in list(self._hits.items())[-2500:]}
             return True
 
+    def allow(self, key: str) -> bool:
+        now = time.time()
+        shared = self._allow_shared(key, now)
+        if shared is not None:
+            return shared
+        return self._allow_local(key, now)
 
-LIMITER = RateLimiter(limit=120, window=60)
+
+def _mark_rate_limit_shared() -> None:
+    global _rate_limit_backend, _rate_limit_reason
+    if _rate_limit_backend != "shared":
+        _rate_limit_backend, _rate_limit_reason = "shared", "redis window active"
+
+
+def _mark_rate_limit_degraded(reason: str) -> None:
+    global _rate_limit_backend, _rate_limit_reason
+    _rate_limit_backend, _rate_limit_reason = "local_only", reason
+
+
+LIMITER = RateLimiter(limit=120, window=60, name="gen")
 # Registration is once-per-install, so this is deliberately tight (F8): it caps the
 # rate a single IP can MINT devices, which is the cheap "authenticated device" an
 # attacker needs to reach the F2 (DoS) and F5 (adaptive-poisoning) surfaces. 5 per
@@ -263,17 +348,17 @@ LIMITER = RateLimiter(limit=120, window=60)
 # (cut from the old 120/hr/IP to 30/hr/IP). Deliberately per-IP and NOT a single
 # global ceiling: a global cap would be a self-inflicted DoS — one botnet could
 # exhaust it and block every legitimate new sign-up.
-REGISTER_LIMITER = RateLimiter(limit=5, window=600)
+REGISTER_LIMITER = RateLimiter(limit=5, window=600, name="register")
 # Family join codes are 6 chars (~2^28); a strict limiter makes brute force
 # infeasible — a handful of tries per device per hour, well below any attack rate.
-JOIN_LIMITER = RateLimiter(limit=8, window=3600)
+JOIN_LIMITER = RateLimiter(limit=8, window=3600, name="join")
 # Training-capture is a deliberate "add to training" action, not hot-path traffic,
 # so it gets a far tighter per-device cap than the general limiter (120/min): a
 # handful of captures a minute is ample for a genuine beta tester, while a client
 # flooding the human-review queue is throttled long before it can swamp it. The
 # review-gate is the corpus-poisoning defense; THIS is the separate DoS defense
 # (LEARN-01 / D-05.3 — two different controls, both required).
-CAPTURE_LIMITER = RateLimiter(limit=6, window=60)
+CAPTURE_LIMITER = RateLimiter(limit=6, window=60, name="capture")
 # Adaptive-ingest flood cap (F5): /api/report and /api/feedback move the SHARED
 # learned model. Even gated on verdict-ownership (so an attacker must analyze
 # their own crafted content first), an unbounded loop could still shove many
@@ -282,7 +367,7 @@ CAPTURE_LIMITER = RateLimiter(limit=6, window=60)
 # to a trickle. This bounds VOLUME; cross-device corroboration for the specific
 # (u:/w:/h:/p:) fast-path indicators — to stop targeted single-indicator promotion
 # from a device's own content — is a learning-design change tracked for Phase 7.
-INGEST_LIMITER = RateLimiter(limit=12, window=300)
+INGEST_LIMITER = RateLimiter(limit=12, window=300, name="ingest")
 # Minting a signed PoW challenge (GET /api/register-challenge) is gated by its OWN
 # limiter of the SAME class + config as REGISTER_LIMITER, keyed per IP — a separate
 # instance ON PURPOSE. Sharing REGISTER_LIMITER's instance would spend the same
@@ -290,7 +375,7 @@ INGEST_LIMITER = RateLimiter(limit=12, window=300)
 # halving a household's real new-device throughput to ~2. Kept separate, the binding
 # Sybil ceiling stays exactly today's 5 registrations/IP/window at the POST gate; the
 # challenge cap only stops the HMAC endpoint being used as a free signing/DoS oracle.
-REGISTER_CHALLENGE_LIMITER = RateLimiter(limit=5, window=600)
+REGISTER_CHALLENGE_LIMITER = RateLimiter(limit=5, window=600, name="regchal")
 
 
 # ---- registration proof-of-work (Sybil hardening, M-02) --------------------
