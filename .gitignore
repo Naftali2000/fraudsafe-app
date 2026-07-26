@@ -29,6 +29,14 @@ android-app/android/.idea/
 # built app packages
 *.apk
 *.aab
+# ...EXCEPT the one release build we deliberately ship. backend/main.py mounts the whole
+# frontend/ directory at /static, so committing this file is what makes it downloadable at
+# https://<your-service>.onrender.com/static/FraudSafe.apk — a stable link a family member
+# can open on the phone with no cable, no account and no developer mode.
+# Keep it to THIS ONE PATH: every push of it adds ~5 MB to git history permanently, and the
+# URL is unauthenticated, so whatever is committed here is public to anyone with the link.
+# Dated local builds (FraudSafe-jul19.apk etc.) stay ignored — do not commit those.
+!frontend/FraudSafe.apk
 
 # release signing secrets — NEVER commit these
 android-app/*.keystore

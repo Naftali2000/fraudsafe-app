@@ -77,10 +77,26 @@ deployment has nothing to migrate and can skip this entirely.
 
 ### 3. Point the phones at it
 
-Everyone installs `FraudSafe.apk` and enters **your** Render address from step 5 on the
-Connect screen (e.g. `fraudsafe-app.onrender.com` — no port needed, `https://` is added
-for you). That's it: each phone is its own device, families join with the 6-letter code,
-guardians get alerts.
+The server hosts the app itself, so a phone needs no cable and no computer. Open this on
+the phone's browser and tap the download:
+
+```
+https://<your-service>.onrender.com/static/FraudSafe.apk
+```
+
+Android will ask permission to install from that browser the first time ("Allow from this
+source") — that is the normal unknown-sources prompt, granted once per browser. The file
+is the committed `frontend/FraudSafe.apk`; `backend/main.py` mounts `frontend/` at
+`/static`, so **pushing a new APK to that path is how you ship an update**. It replaces the
+installed app in place (same signing key), keeping each device's registration and history.
+
+> The link is public to anyone who has it — `/static` is unauthenticated. That is the price
+> of one-tap install for non-technical family members. Do not put anything at that path you
+> would not hand to a stranger.
+
+Then enter **your** Render address from step 5 on the Connect screen (e.g.
+`fraudsafe-app.onrender.com` — no port needed, `https://` is added for you). That's it:
+each phone is its own device, families join with the 6-letter code, guardians get alerts.
 
 If the phone shows the offline-verdict banner on every scan, the address is wrong or the
 service is asleep — check it in a browser first: `/api/health` should return JSON.
