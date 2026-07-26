@@ -229,6 +229,25 @@ html[dir=rtl] .logo{letter-spacing:.06em}
 .toggle{min-height:30px}
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px;border-radius:8px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+/* OS "increase contrast" setting (WCAG 2.2 AA, 1.4.11). The default theme leans on
+   translucent panels and a soft muted grey, which is calm but low-contrast — exactly
+   the combination a low-vision user turns this setting on to escape. Here we drop the
+   translucency, brighten secondary text to full-strength, and make every border and
+   focus ring solid so structure is readable rather than implied. Risk colours are
+   raised too: the verdict colour IS the message for someone who cannot read the body
+   text comfortably. */
+@media (prefers-contrast:more){
+  :root{
+    --panel:#0b1230; --panel2:#131c40;
+    --line:rgba(160,195,255,.55); --line2:rgba(160,195,255,.8);
+    --muted:#c8d6f5;
+    --safe:#5ef0b0; --caution:#ffd24a; --danger:#ff92a3;
+  }
+  body::before{display:none}                      /* remove the decorative glow wash */
+  .card,.verdict,.opt{backdrop-filter:none}
+  .card,.verdict{border-width:2px}
+  *:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+}
 /* paste / clear convenience row under the scan box */
 .inputbar{display:flex;gap:8px;margin-top:8px}
 .inputbar button{flex:1;border:1px solid var(--line2);background:var(--panel2);color:var(--text);

@@ -160,6 +160,12 @@ jobs:
       - name: Verdict text quality gate — reading level, no jargon, imperative
         run: python tests/test_verdict_quality.py
 
+      # Phase-10 OFFLINE-05: mechanical accessibility checks (computed contrast ratios,
+      # accessible names, focus visibility, high-contrast + text-scaling support, RTL).
+      # Deliberately grouped with the other user-facing-quality gate.
+      - name: Accessibility gate (WCAG 2.2 AA — mechanical checks)
+        run: python tests/test_accessibility.py
+
   dependency-audit:
     name: "Dependency audit (HIGH/CRITICAL CVEs)"
     runs-on: ubuntu-latest
