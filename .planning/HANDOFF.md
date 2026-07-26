@@ -114,6 +114,16 @@ Two guards now make this class of bug loud instead of silent:
 **When adding a gate, add it to a job in the same commit.** Nothing else in this repo
 distinguishes a gate that passes from a gate that never ran.
 
+**⚠ Watch the first CI run after `78a38b8`.** The 16 newly-wired suites pass locally
+against real Postgres, but have never executed in CI's environment. Checked already, so
+don't re-derive: the three Redis-touching suites (`test_redis_client`,
+`test_llm_governance`, `test_vision_governance`) are hermetic — they `pop("REDIS_URL")`
+at import and inject an in-memory `FakeRedis` through the `gov._redis` seam, so the job's
+real Redis service cannot change their behaviour; and `detection-tests` already checks out
+with `lfs: true`, which is what `test_ml_signal` needs. The only untested dimension left is
+**Linux/Python 3.12 vs the local Windows/3.14**. `gh` is unauthenticated and the repo is
+private, so this could not be confirmed from here.
+
 Also fixed: `DEPLOY.md` advertised `fraudsafe.onrender.com`, which is not the running
 instance (`fraudsafe-app.onrender.com` — Render suffixes an already-taken service name).
 Pointing a phone at a dead host is indistinguishable from the server being down: it
