@@ -52,12 +52,13 @@ LOG_CAP = 1000
 REVIEW_QUEUE_MAX = 5000
 
 
-class RecordCorruptionError(ValueError):
+class StoreCorruptionError(ValueError):
     """A stored row exists but its payload could not be decrypted or parsed.
 
     Raised instead of degrading to an empty default value: a corrupt record must be loud, never
-    silently read back as "no data" (the P0-1 class of bug this phase closes). Plan 08-04 promotes
-    this into the `StoreCorruptionError` boot/health contract.
+    silently read back as "no data". This is the P0-1 class of bug BACKEND-06 closes — the old JSON
+    store returned `[]` when a file failed to decrypt, so the next write silently destroyed it.
+    /api/health surfaces this as store_status: "degraded".
     """
 
 
@@ -209,7 +210,7 @@ def _dec(blob: bytes) -> Any:
     RAISES on an unreadable payload instead of degrading to empty: a row that exists but cannot be
     read is corruption, not absence."""
     if blob is None:
-        raise RecordCorruptionError("record payload is NULL")
+        raise StoreCorruptionError("record payload is NULL")
     try:
         return json.loads(security.decrypt(blob))
     except ValueError:
@@ -217,7 +218,7 @@ def _dec(blob: bytes) -> Any:
     try:
         return json.loads(blob)
     except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as e:
-        raise RecordCorruptionError("stored record could not be decrypted or parsed") from e
+        raise StoreCorruptionError("stored record could not be decrypted or parsed") from e
 
 
 def _session():
@@ -477,3 +478,7 @@ async def purge_pending_for(device_id: str) -> int:
                 delete(ReviewQueueItem).where(ReviewQueueItem.review_status == "pending",
                                               ReviewQueueItem.device_id == device_id))
             return int(result.rowcount or 0)
+
+
+# Back-compat alias for the name this class carried when it was introduced in 08-01.
+RecordCorruptionError = StoreCorruptionError

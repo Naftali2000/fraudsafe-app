@@ -42,6 +42,13 @@ services:
         fromDatabase:
           name: fraudsafe-db
           property: connectionString
+      # ---- Phase 8 fail-closed encryption (BACKEND-06) ----
+      # Marks this as a production deployment: the server REFUSES TO BOOT rather than
+      # storing family data in plaintext if encryption is unavailable. Set
+      # FRAUDSAFE_REQUIRE_ENCRYPTION=0 only to deliberately accept plaintext (never with
+      # real data).
+      - key: FRAUDSAFE_ENV
+        value: production
 
   # Render Key Value (Redis-compatible, Valkey 8) — the request cache + per-device budget + cost/
   # escalation metrics store (LLM-01/LLM-02). FREE tier = 25MB with NO persistence: the budget/metrics

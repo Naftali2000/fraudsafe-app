@@ -129,6 +129,73 @@ def encryption_status() -> str:
     return "encrypted_at_rest" if _HAVE_CRYPTO else "reduced_plaintext"
 
 
+# ---- fail-closed encryption gate (BACKEND-06) -------------------------------
+# The app has always been able to RUN without `cryptography` — storing plaintext and reporting
+# "reduced" in /api/health — so a demo never hard-fails. That graceful degradation is right for a
+# laptop demo and WRONG for production: a real deployment silently writing family messages and
+# device records in plaintext is exactly the trust failure this product cannot afford, and the
+# README promised encryption at rest regardless.
+#
+# So the degrade path is now GATED. In production the app REFUSES TO BOOT rather than serve
+# reduced_plaintext; on a laptop or the loopback demo it still runs, because bricking `start.bat`
+# would help nobody. This generalizes the discipline store.enqueue_review has always had (it
+# refuses to write message content when encryption is unavailable) to the whole store.
+class EncryptionRequiredError(RuntimeError):
+    """Raised at startup when encryption is required but unavailable. Aborts the boot."""
+
+
+def _looks_like_production() -> bool:
+    """Best-effort production detection, used only as the DEFAULT for require_encryption().
+
+    Explicit beats inferred: FRAUDSAFE_ENV is the documented control, and Render (the deployment
+    target) sets RENDER=true in its runtime, so a real deployment is recognized without the operator
+    having to remember a new variable. Anything else — a laptop, CI, the loopback demo — defaults to
+    the permissive path.
+    """
+    if os.environ.get("FRAUDSAFE_ENV", "").strip().lower() in ("production", "prod"):
+        return True
+    return bool(os.environ.get("RENDER", "").strip())
+
+
+def require_encryption() -> bool:
+    """Whether at-rest encryption is MANDATORY for this process.
+
+    Read at call time (like register_pow_enabled) so tests and operators can toggle it without a
+    restart. Explicit `FRAUDSAFE_REQUIRE_ENCRYPTION` wins in both directions — "0"/"false"/"no"/"off"
+    disables the gate even in production (a documented, deliberate override); anything else enables
+    it. Unset defaults to ON in production and OFF elsewhere.
+    """
+    raw = os.environ.get("FRAUDSAFE_REQUIRE_ENCRYPTION")
+    if raw is not None and raw.strip() != "":
+        return raw.strip().lower() not in ("0", "false", "no", "off")
+    return _looks_like_production()
+
+
+def enforce_encryption_or_die() -> None:
+    """Abort startup when encryption is required but unavailable.
+
+    Called once at import from backend.main. Raising here means uvicorn fails fast and loudly
+    instead of coming up healthy and quietly writing plaintext — a broken deployment must look
+    broken.
+    """
+    if not require_encryption():
+        return
+    status = encryption_status()
+    if status != "encrypted_at_rest":
+        raise EncryptionRequiredError(
+            "FraudSafe is configured to REQUIRE encryption at rest "
+            "(FRAUDSAFE_REQUIRE_ENCRYPTION / production) but the `cryptography` package is not "
+            "available, so data would be stored in PLAINTEXT. Refusing to start. "
+            "Install the pinned `cryptography` from requirements.txt, or set "
+            "FRAUDSAFE_REQUIRE_ENCRYPTION=0 to explicitly accept plaintext storage (never do this "
+            "with real family data).")
+    if not secret_salt():
+        raise EncryptionRequiredError(
+            "FraudSafe requires encryption at rest but no secret is available: FRAUDSAFE_SECRET is "
+            "unset and no key file could be read or generated. Refusing to start rather than "
+            "operate with an empty key basis. Set FRAUDSAFE_SECRET to a long random string.")
+
+
 # ---- device tokens ---------------------------------------------------------
 # Tokens expire so a leaked token can't grant access forever. The app refreshes
 # silently while a token is still valid (see /api/refresh); an expired token is

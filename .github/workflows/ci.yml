@@ -102,6 +102,7 @@ jobs:
         run: |
           python tests/test_migration.py
           python tests/test_tenant_isolation.py
+          python tests/test_fail_closed_crypto.py
 
   eval-harness:
     name: "Eval harness — FPR & per-language recall budgets"

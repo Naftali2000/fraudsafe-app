@@ -24,9 +24,20 @@ family and shares a 6-letter join code:
 
 ## Security
 
-- **Encryption at rest** — every data file (logs, devices, families, reports) is
-  encrypted with Fernet/AES; the key comes from `FRAUDSAFE_SECRET` or an auto-generated
-  key file.
+- **Encryption at rest** — every stored record (logs, devices, families, reports, the
+  review queue) is encrypted with Fernet/AES; the key comes from `FRAUDSAFE_SECRET` or an
+  auto-generated key file. Data lives in Postgres, and the personal and message-derived
+  fields are encrypted *inside* the rows, so the database itself never holds a readable
+  message, family member name, or blocked sender.
+  **In production this is enforced, not just intended:** if the `cryptography` package or
+  the secret is missing, the server *refuses to start* rather than quietly falling back to
+  plaintext (`FRAUDSAFE_REQUIRE_ENCRYPTION`, on by default in production). A local demo can
+  still run in the reduced plaintext mode by setting that flag to `0` — never do that with
+  real family data. `/api/health` always reports the truth: `data_at_rest`,
+  `encryption_required`, and `store_status`.
+- **Corrupt data is loud, never silent** — a stored record that cannot be decrypted raises
+  and surfaces as `store_status: "degraded"`. It is never read back as "no data", which
+  would let the next write destroy it.
 - **Device identity** — each client registers once and gets a secret bearer token; only
   its SHA-256 hash is stored. Every data endpoint requires it; all data is scoped to the
   device (or shared through the family, by consent).

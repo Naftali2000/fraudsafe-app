@@ -46,8 +46,15 @@ from .schema import (
     FamilyCreateRequest, FamilyJoinRequest, FamilyBlockRequest, AlertActionRequest,
 )
 from .detection import orchestrator, review_capture
-from . import store, security, redis_client
+from . import store, security, redis_client, repository
 from .feeds import FEEDS, bundle as feed_bundle, refresh as feed_refresh
+
+# Fail-closed encryption gate (BACKEND-06). Runs at IMPORT, before the app object exists, so a
+# production process that cannot encrypt at rest never binds a port — uvicorn fails fast and the
+# deploy is visibly broken instead of quietly serving plaintext. Local dev and the loopback demo are
+# unaffected (the gate defaults off outside production; FRAUDSAFE_REQUIRE_ENCRYPTION overrides
+# either way). Mirrors the discipline store.enqueue_review has always had.
+security.enforce_encryption_or_die()
 
 app = FastAPI(title="FraudSafe", version="3.0.0")
 
@@ -162,6 +169,29 @@ def refresh(request: Request,
     return result
 
 
+def _store_status() -> str:
+    """"ok" | "degraded" | "unconfigured" — an HONEST read of whether persistence works.
+
+    Performs a real, cheap read rather than reporting configuration: a database that is configured
+    but unreachable, or a row that cannot be decrypted (StoreCorruptionError — the P0-1 case), is
+    exactly what an operator needs surfaced. Never raises: health must answer even when the store
+    cannot.
+    """
+    from . import db
+    if not db.configured():
+        return "unconfigured"
+    try:
+        store.get_reports()          # bounded operator-scope read; touches decrypt + the connection
+        return "ok"
+    except repository.StoreCorruptionError:
+        _log.critical("store_status=degraded: a stored record could not be decrypted "
+                      "(possible key change or corruption) — refusing to report healthy")
+        return "degraded"
+    except Exception as e:           # noqa: BLE001 — any store failure is a degraded store
+        _log.critical("store_status=degraded: %s: %s", type(e).__name__, e)
+        return "degraded"
+
+
 @app.get("/api/health")
 def health(x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
     from .detection.orchestrator import cloud_ai_enabled
@@ -187,8 +217,14 @@ def health(x_device_id: str | None = Header(None), x_device_token: str | None = 
             "llm_enabled": bool(os.environ.get("ANTHROPIC_API_KEY")) and cloud,
             "cloud_ai": cloud,
             "token_should_refresh": bool(dev and security.token_should_refresh(dev.get("token_issued_at"))),
+            # Honest persistence status (BACKEND-06): "ok" only when the store actually answers.
+            # An unreachable database or a record that cannot be decrypted reports "degraded" rather
+            # than letting a broken deployment look healthy — the same honest-degradation discipline
+            # as feeds:"unconfigured" and data_at_rest:"reduced_plaintext".
+            "store_status": _store_status(),
             "security": {"data_at_rest": security.encryption_status(),
                          "key_source": security.key_source(),
+                         "encryption_required": security.require_encryption(),
                          "cloud_ai_optin": cloud,
                          "auth": "device-token", "rate_limited": True},
             # Threat-feed bundle status: version + build time + honest age + a status
