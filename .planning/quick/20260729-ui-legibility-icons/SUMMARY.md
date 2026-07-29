@@ -78,10 +78,53 @@ container overlap is structurally impossible — the corrected harness tests tha
 Also: `await requestAnimationFrame` hangs when the preview pane is hidden, because a hidden pane
 produces no animation frames — the same hazard `revealInPane()` was written to dodge.
 
+## Review pass — one regression found and fixed, twice
+
+Reviewing the above turned up a real regression **introduced by this task**, plus a second one in
+the first attempt to fix it. Both are now mechanically gated.
+
+**The regression.** The emoji that were replaced were sized by `font-size` in `rem`, so they
+scaled with the in-app large-text control for free. The SVG replacements were sized in **px**, so
+at 200% text the labels doubled (12.8px → 25.6px) while every icon stayed put (23px, 22px, 26px).
+It is invisible at the default size and only appears for the low-vision user who turns text up —
+the one person it must not fail for — and on the channel picker the icon *is* the affordance.
+
+**The fix that also failed.** Switching to `em` looked right and was not: `em` resolves against
+the element's own `font-size`, and **`<button>` does not inherit `font-size`** — it keeps the UA
+default (13.333px in Chrome). The stylesheet's `button{font-family:inherit}` sets the family but
+not the size. Every other button in the file declares its own `font-size` and so would have been
+fine; `.chan button` does not, so the channel icons froze at **18.33px at every text setting**
+while the newly-added gate stayed green.
+
+**Settled on `rem`**, whose reference is the `--fs`-driven root. Verified: 22 → 26.1 → 44px across
+16/19/32px root. `.halo .i` stays px on purpose and is listed in `ICON_PX_EXEMPT`, because the
+66px circle around it does not scale either.
+
+**New gate: `test_icon_sizes_scale_with_text`** rejects both `px` and `em` for icon dimensions.
+Negative-tested against both failure modes. Also removed `i-search`, a symbol left unused after
+the 🔍 was stripped from the history search placeholder.
+
+The general lesson, worth carrying: **swapping a font-driven glyph for a fixed-size element
+silently drops text scaling.** No existing gate could see it — `test_text_scaling_supported` only
+checks that the *mechanism* exists.
+
 ## Found, NOT fixed — out of the agreed scope
 
-**The `.toggle` switches are 52×30, below the 48dp floor.** They are `<div role="switch">`, and
+**1. The `.toggle` switches are 52×30, below the 48dp floor.** They are `<div role="switch">`, and
 `.toggle{min-height:30px}` sits *inside* the accessibility block that deliberately raised every
 other control to 48dp — so this is an explicit prior exemption, not an oversight, and it predates
 this task. For an audience defined by shaky hands it is still worth revisiting. Two on the Settings
 screen. Not touched here because the user scoped this pass to legibility + icons.
+
+**2. The large-text control tops out at 19px — about 119%, not 200%.** `toggleBig()` sets `--fs`
+to `19px`; WCAG 1.4.4 asks for 200% without loss of content or function. Note also that
+`html{font-size:var(--fs)}` pins the root, which overrides the reader's own browser default-font
+setting in the PWA (browser *zoom* still works, and Android WebView text-zoom still applies).
+`test_text_scaling_supported` gates that the mechanism exists, never how far it goes.
+
+Measured what raising it would cost: at the app's real maximum (19px) everything fits — 0
+horizontal overflow, 0 tab-bar overflow, both languages. At a true 200% (32px) the **Hebrew tab
+bar overflows its container by 58px** and is clipped, because four labels like "היסטוריה" at
+25.6px cannot share 314px. So raising the control is not a one-line change; the tab bar would need
+to drop labels, wrap, or scroll at large sizes. Recorded rather than attempted — it is a bigger
+piece of work than this pass, and today the app cannot reach the size that breaks it.

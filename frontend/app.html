@@ -99,9 +99,24 @@ header{display:flex;align-items:center;gap:12px;flex:0 0 auto;z-index:20;
    rendering as a tofu box on those phones and no desktop preview would show it.
    currentColor means each icon follows its container's colour for free, including
    under the prefers-contrast palette below. */
-.i{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;
+/* Sized in REM, not px and not em, so an icon follows the in-app large-text control (--fs,
+   which drives the root font-size). The emoji this replaced were font-size-driven and scaled
+   for free; a px icon looks identical at the default size and then silently stops scaling,
+   leaving a low-vision user with doubled text beside an unchanged glyph — worst on the channel
+   picker, where the icon IS the affordance rather than decoration.
+
+   Not em, which looks equivalent and is not: `em` resolves against the element's own
+   font-size, and a <button> does NOT inherit font-size — it keeps the UA default (13.333px in
+   Chrome), a fixed px value. `button{font-family:inherit}` below sets the family but not the
+   size. Every other button in this file declares its own font-size and so would have been
+   fine; `.chan button` does not, so an em-sized icon there froze at 18.3px at every text
+   setting. rem sidesteps the whole question. */
+.i{width:1.2rem;height:1.2rem;flex:none;stroke:currentColor;fill:none;stroke-width:2;
   stroke-linecap:round;stroke-linejoin:round;vertical-align:-.19em}
-.i-lg{width:26px;height:26px}
+.i-lg{width:1.65rem;height:1.65rem}
+.chch .i,.famchip .i{width:1rem;height:1rem}      /* small chips: keep the glyph proportionate */
+/* The exception: a fixed-px decorative circle does not grow, so its icon must not either. */
+.halo .i{width:30px;height:30px}
 
 /* ---- cards / common ---- */
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px 16px;
@@ -142,7 +157,7 @@ button{font-family:inherit}
 .chan button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
   border:1px solid var(--line2);background:var(--panel2);color:var(--muted);border-radius:12px;
   padding:10px 4px;min-height:64px;font-weight:700;cursor:pointer;transition:.15s;line-height:1.15}
-.chan button .ci{width:22px;height:22px}
+.chan button .ci{width:1.375rem;height:1.375rem}
 .chan button .cl{font-size:.8rem;text-align:center}
 .chan button.on{color:var(--text);border-width:1.5px}
 textarea,input[type=text]{width:100%;background:rgba(6,10,26,.7);border:1px solid var(--line);border-radius:13px;color:var(--text);
@@ -283,7 +298,7 @@ nav{flex:0 0 auto;z-index:30;display:flex;justify-content:center;padding:0 16px}
   background:rgba(10,16,38,.85);border:1px solid var(--line2);backdrop-filter:blur(16px);box-shadow:0 10px 40px rgba(0,0,10,.5)}
 .tab{flex:1;border:0;background:transparent;color:var(--muted);border-radius:14px;padding:9px 1px;cursor:pointer;position:relative;
   display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.8rem;font-weight:700}
-.tab .ic{width:23px;height:23px}
+.tab .ic{width:1.45rem;height:1.45rem}
 .tab.on{color:var(--cyan);background:rgba(77,227,255,.1);box-shadow:inset 0 0 0 1px rgba(77,227,255,.3)}
 .tab .bdg{position:absolute;top:6px;inset-inline-end:16%;width:10px;height:10px;border-radius:50%;
   background:var(--danger);box-shadow:0 0 10px var(--danger);animation:pulse 1.4s infinite}
@@ -385,7 +400,6 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
 <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
 <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></symbol>
-<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
 <symbol id="i-server" viewBox="0 0 24 24"><path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9"/><path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.6"/><circle cx="12" cy="9" r="2"/><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47"/><path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1"/><path d="M9.5 18h5"/><path d="m8 22 4-11 4 11"/></symbol>
 <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></symbol>

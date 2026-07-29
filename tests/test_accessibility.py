@@ -41,6 +41,10 @@ AA_LARGE = 3.0           # >=18.66px bold or >=24px, and non-text UI components 
 # root and scales with the in-app large-text control.
 MIN_REM = 0.8
 
+# Icon rules that are allowed to be sized in px, with the reason. An icon centred in a
+# fixed-px decorative circle must NOT scale, because the circle around it does not either.
+ICON_PX_EXEMPT = {".halo .i"}
+
 
 # ---- colour maths -----------------------------------------------------------
 def _srgb_to_linear(c: float) -> float:
@@ -242,6 +246,45 @@ def test_minimum_font_size(fails: list[str]) -> None:
                      f"({MIN_REM * 16:.1f}px) floor: {sorted(set(small))}")
 
 
+def test_icon_sizes_scale_with_text(fails: list[str]) -> None:
+    """Icons must be sized in REM so they follow the large-text control.
+
+    The SVG sprite replaced emoji. Emoji were font-size-driven, so they scaled with --fs for
+    free; an SVG sized in px looks pixel-identical at the default size and then silently stops
+    scaling. The failure appears only for the low-vision user who turns text up — the one person
+    it must not fail for — and on the channel picker the icon IS the affordance, not decoration.
+
+    rem specifically, not "any relative unit". `em` reads as equivalent and is not: it resolves
+    against the element's own font-size, and a <button> does not inherit font-size — it keeps
+    the UA default (13.333px in Chrome), which is a fixed px value in disguise. The first fix
+    for this used em and froze the channel-picker icons at 18.3px at every text setting while
+    this gate stayed green. Hence: rem, whose reference is the --fs-driven root.
+
+    Both regressions above were written and caught in review rather than by a test, which is why
+    the rule is mechanical now.
+    """
+    html = APP.read_text(encoding="utf-8")
+    block = re.search(r"<style>(.*?)</style>", html, re.S)
+    if not block:
+        fails.append("no <style> block found — cannot check icon sizing")
+        return
+    css = re.sub(r"/\*.*?\*/", "", block.group(1), flags=re.S)   # comments may mention px in prose
+    offenders: list[str] = []
+    for rule in re.finditer(r"([^{}]+)\{([^}]*)\}", css):
+        sel, body = rule.group(1).strip(), rule.group(2)
+        if not re.search(r"(^|[\s,>])\.(i|i-lg|ic|ci)\b(?=[\s,]|$)", sel):
+            continue
+        if sel in ICON_PX_EXEMPT:
+            continue
+        for prop in ("width", "height"):
+            if bad := re.search(rf"\b{prop}\s*:\s*([\d.]+)(px|em)\b", body):
+                offenders.append(f"{sel} {{ {prop}: {bad.group(1)}{bad.group(2)} }}")
+    if offenders:
+        fails.append(f"icon size(s) not in rem, so they will not follow the large-text control: "
+                     f"{sorted(set(offenders))} — use rem (em is unreliable inside <button>), "
+                     f"or add the selector to ICON_PX_EXEMPT with a reason")
+
+
 def test_motion_preference_respected(fails: list[str]) -> None:
     html = APP.read_text(encoding="utf-8")
     if "prefers-reduced-motion" not in html:
@@ -256,6 +299,7 @@ CHECKS = [
     ("high-contrast mode supported", test_high_contrast_mode_supported),
     ("text scaling supported", test_text_scaling_supported),
     ("minimum font size", test_minimum_font_size),
+    ("icon sizes scale with text", test_icon_sizes_scale_with_text),
     ("language and direction", test_language_and_direction),
     ("reduced motion respected", test_motion_preference_respected),
 ]
