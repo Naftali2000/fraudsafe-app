@@ -82,20 +82,34 @@ header{display:flex;align-items:center;gap:12px;flex:0 0 auto;z-index:20;
   border:1px solid var(--line2);box-shadow:var(--glow-cyan);font-size:17px}
 .logo .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .spacer{flex:1}
-.orb{display:flex;align-items:center;gap:7px;font-size:.72rem;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+.orb{display:flex;align-items:center;gap:7px;font-size:.85rem;color:var(--muted)}
 .orb .dot{width:9px;height:9px;border-radius:50%;background:var(--safe);box-shadow:0 0 10px var(--safe);animation:pulse 2.4s infinite}
 .orb.off .dot{background:var(--muted);box-shadow:none;animation:none}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 .langbtn{border:1px solid var(--line2);background:var(--panel);color:var(--text);border-radius:10px;
   padding:7px 12px;font-weight:700;cursor:pointer;font-size:.85rem}
 
+/* ---- icons ----------------------------------------------------------------
+   SVG, not emoji. Emoji are font-dependent: they render differently on every
+   Android OEM and version, cannot inherit a colour token, and TalkBack reads them
+   aloud ("shield emoji") in the middle of a sentence. Worse here, the nav and the
+   verdict used SYMBOL codepoints — U+2316 ⌖, ◈, ⬡, ✦ — which are not in the emoji
+   font at all and are commonly missing from the system font on Android 7-9, the
+   exact handset class this app targets. The primary nav icon could have been
+   rendering as a tofu box on those phones and no desktop preview would show it.
+   currentColor means each icon follows its container's colour for free, including
+   under the prefers-contrast palette below. */
+.i{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round;vertical-align:-.19em}
+.i-lg{width:26px;height:26px}
+
 /* ---- cards / common ---- */
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px 16px;
   backdrop-filter:blur(10px);margin-bottom:11px;box-shadow:0 3px 14px rgba(0,0,10,.22)}
-.card h2{font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:11px;
+.card h2{font-size:.85rem;color:var(--muted);margin-bottom:11px;
   display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-weight:700}
 .card h2::before{content:"";width:12px;height:2px;border-radius:2px;background:var(--grad);opacity:.8}
-.muted{color:var(--muted)} .tiny{font-size:.78rem}
+.muted{color:var(--muted)} .tiny{font-size:.82rem}
 button{font-family:inherit}
 
 /* ---- hero ---- */
@@ -112,25 +126,24 @@ button{font-family:inherit}
 .stat{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:9px 6px;text-align:center}
 .stat b{display:block;font-size:1.15rem}
 .stat.c-scan b{color:var(--cyan)} .stat.c-threat b{color:var(--danger)} .stat.c-block b{color:var(--caution)}
-.stat span{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.stat span{font-size:.8rem;color:var(--muted)}
 
 /* ---- scan ---- */
-/* Channel picker: a centered grid that fits without sideways scrolling and
-   reflows to fewer columns when large-text mode widens the cells. */
-/* 48px minimum per cell (Material), with the gap tightened 6px->4px so all six channels
-   still fit one row on a 375px handset instead of reflowing to an ugly 5+1. Above that
-   width the cells just grow; large-text mode still reflows to fewer columns as designed. */
-.chan{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:4px;margin-bottom:12px}
-/* Below ~372px six 48dp cells plus their gaps genuinely do not fit the content width, and
-   auto-fit resolves that as a lopsided 5+1. Two rows of three is the honest answer at that
-   size: a deliberate grid with far bigger targets, which is the better trade for the shaky
-   hands this app is built for. 375px and up keeps the single six-across row. */
-@media (max-width:374px){ .chan{grid-template-columns:repeat(3,1fr);gap:6px} }
-.chan button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+/* Channel picker: three across, two rows, at every width.
+   It used to be six across, which only fit a 375px handset because the labels were shrunk to
+   .6rem — 9.6px. That is the wrong trade for this audience: the LABEL is what tells someone
+   which button is which, and 9.6px is unreadable at arm's length, so the row fit by making
+   the picker useless. Three columns give a ~110px cell that holds a 12.8px label comfortably
+   and roughly doubles every touch target.
+   The old max-width:374px rule already dropped to exactly this grid on narrow phones, on the
+   reasoning that bigger targets beat a tidy single row "for the shaky hands this app is built
+   for". That reasoning was right; it just stopped one breakpoint short. */
+.chan{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.chan button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
   border:1px solid var(--line2);background:var(--panel2);color:var(--muted);border-radius:12px;
-  padding:8px 2px;min-height:52px;font-weight:700;cursor:pointer;transition:.15s;line-height:1}
-.chan button .ci{font-size:1.18rem}
-.chan button .cl{font-size:.6rem;letter-spacing:.02em;text-align:center}
+  padding:10px 4px;min-height:64px;font-weight:700;cursor:pointer;transition:.15s;line-height:1.15}
+.chan button .ci{width:22px;height:22px}
+.chan button .cl{font-size:.8rem;text-align:center}
 .chan button.on{color:var(--text);border-width:1.5px}
 textarea,input[type=text]{width:100%;background:rgba(6,10,26,.7);border:1px solid var(--line);border-radius:13px;color:var(--text);
   padding:13px;font-size:1rem;font-family:inherit;resize:vertical;outline:none;transition:border .2s,box-shadow .2s}
@@ -140,7 +153,10 @@ textarea{min-height:98px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
 .chips button{border:1px solid var(--line2);background:transparent;color:var(--cyan);border-radius:999px;padding:7px 13px;font-size:.8rem;cursor:pointer}
 .chips button:active{background:rgba(77,227,255,.12)}
-.scanbtn{width:100%;border:0;border-radius:14px;padding:14px;font-size:1.02rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+/* Not uppercase. This is the one control the app exists for, and it is read by someone who is
+   frightened — sentence case at 1.08rem reads faster than tracked-out caps at 1.02rem. */
+.scanbtn{width:100%;border:0;border-radius:14px;padding:15px;font-size:1.08rem;font-weight:800;
+  display:flex;align-items:center;justify-content:center;gap:9px;
   background:var(--grad);color:#04101c;cursor:pointer;box-shadow:0 4px 20px rgba(77,227,255,.28);transition:transform .12s,box-shadow .2s}
 .scanbtn:active{transform:scale(.98)}
 .scanbtn:disabled{opacity:.5;box-shadow:none}
@@ -156,7 +172,7 @@ textarea{min-height:98px}
 .orbit i{position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:var(--cyan);animation:spin 1s linear infinite}
 .orbit i:nth-child(2){inset:12px;border-top-color:var(--violet);animation-duration:1.6s;animation-direction:reverse}
 .orbit i:nth-child(3){inset:24px;border-top-color:var(--safe);animation-duration:2.2s}
-.scanning p{letter-spacing:.18em;text-transform:uppercase;font-size:.75rem;color:var(--muted);animation:pulse 1.4s infinite}
+.scanning p{font-size:.9rem;color:var(--muted);animation:pulse 1.4s infinite}
 
 /* ---- verdict (risk-tinted container) ---- */
 .verdict{text-align:center;border-radius:16px;padding:16px 14px;margin-top:14px;border:1px solid var(--line)}
@@ -166,8 +182,10 @@ textarea{min-height:98px}
 .gauge{width:128px;height:128px;border-radius:50%;margin:4px auto 12px;display:grid;place-items:center}
 .gauge .inner{width:102px;height:102px;border-radius:50%;background:rgba(5,9,24,.92);display:grid;place-items:center}
 .gauge b{font-size:1.5rem;display:block}
-.gauge span{font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
-.badge{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 18px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.82rem;margin-bottom:12px}
+.gauge span{font-size:.8rem;color:var(--muted)}
+/* The ONE place uppercase survives this pass: a single short risk word, where emphasis is the
+   message. Tracking is cut .14em -> .06em so it still reads as a word, not as spaced letters. */
+.badge{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:9px 20px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:.95rem;margin-bottom:12px}
 .badge.safe{background:rgba(52,211,153,.14);color:var(--safe);border:1px solid rgba(52,211,153,.4)}
 .badge.caution{background:rgba(251,191,36,.13);color:var(--caution);border:1px solid rgba(251,191,36,.4)}
 .badge.danger{background:rgba(251,113,133,.14);color:var(--danger);border:1px solid rgba(251,113,133,.45);animation:pulse 1.8s infinite}
@@ -180,7 +198,7 @@ textarea{min-height:98px}
 .action.a-safe{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.35)}
 .action.a-safe .ar{color:var(--safe)}
 .action .ar{font-size:1.2rem}
-.famchip{display:inline-block;margin-top:12px;border:1px solid var(--line2);border-radius:999px;padding:6px 14px;font-size:.78rem;color:var(--muted)}
+.famchip{display:inline-flex;align-items:center;gap:7px;margin-top:12px;border:1px solid var(--line2);border-radius:999px;padding:7px 15px;font-size:.82rem;color:var(--muted)}
 .evbox{text-align:start;margin-top:14px}
 .evbox li{list-style:none;display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);line-height:1.45;font-size:.92rem}
 .evbox li .w{flex:none;margin-top:5px;width:9px;height:9px;border-radius:50%}
@@ -194,13 +212,13 @@ textarea{min-height:98px}
 .fbbox{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
 .fbsum{cursor:pointer;font-weight:700;font-size:.84rem;color:var(--muted);padding:4px 0;list-style:none}
 .fbsum::-webkit-details-marker{display:none}
-.fbsum::before{content:"💬 "}
+.fbsum .i{margin-inline-end:6px;vertical-align:-.22em}
 .fbrow{display:flex;gap:8px;margin:10px 0}
 .fbrow button{flex:1;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:12px;padding:11px 6px;font-weight:700;cursor:pointer;font-size:.82rem;min-height:48px}
 .fbrow button.warn{color:var(--danger);border-color:rgba(251,113,133,.4)}
 .fbrow button.ok{color:var(--safe);border-color:rgba(52,211,153,.4)}
 .fbnote{width:100%;box-sizing:border-box;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:12px;padding:10px;font-size:.85rem;font-family:inherit}
-.locus{margin-top:12px;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.locus{margin-top:12px;font-size:.8rem;color:var(--muted)}
 
 /* ---- lists / rows ---- */
 .row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
@@ -214,13 +232,13 @@ textarea{min-height:98px}
 .row .s{color:var(--muted);font-size:.8rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trend{color:var(--cyan);font-size:.8rem;font-weight:700;flex:none}
 .empty{text-align:center;color:var(--muted);padding:30px 0;line-height:1.6}
-.chch{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:.68rem;
-  letter-spacing:.06em;text-transform:uppercase;font-weight:700;border:1px solid}
+.chch{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 10px;font-size:.8rem;
+  font-weight:700;border:1px solid}
 
 /* ---- family ---- */
 .codebox{background:rgba(6,10,26,.7);border:1px dashed var(--line2);border-radius:14px;padding:14px;text-align:center;margin:10px 0}
 .codebox b{font-size:1.6rem;letter-spacing:.5em;color:var(--cyan);text-shadow:0 0 14px rgba(77,227,255,.4)}
-.rolechip{border-radius:999px;padding:3px 10px;font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.rolechip{border-radius:999px;padding:4px 11px;font-size:.8rem;font-weight:700}
 .rolechip.head{background:rgba(251,191,36,.14);color:var(--caution);border:1px solid rgba(251,191,36,.4)}
 .rolechip.member{background:rgba(77,227,255,.1);color:var(--cyan);border:1px solid rgba(77,227,255,.3)}
 .alertcard{border:1px solid rgba(251,113,133,.5);background:rgba(251,113,133,.07);border-radius:14px;padding:13px;margin-bottom:10px}
@@ -263,9 +281,9 @@ nav{flex:0 0 auto;z-index:30;display:flex;justify-content:center;padding:0 16px}
 .tabbar{display:flex;gap:2px;padding:7px;border-radius:20px;width:100%;max-width:488px;
   margin:0 0 calc(14px + env(safe-area-inset-bottom,0px));
   background:rgba(10,16,38,.85);border:1px solid var(--line2);backdrop-filter:blur(16px);box-shadow:0 10px 40px rgba(0,0,10,.5)}
-.tab{flex:1;border:0;background:transparent;color:var(--muted);border-radius:14px;padding:10px 1px;cursor:pointer;position:relative;
-  display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
-.tab .ic{font-size:1.22rem}
+.tab{flex:1;border:0;background:transparent;color:var(--muted);border-radius:14px;padding:9px 1px;cursor:pointer;position:relative;
+  display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.8rem;font-weight:700}
+.tab .ic{width:23px;height:23px}
 .tab.on{color:var(--cyan);background:rgba(77,227,255,.1);box-shadow:inset 0 0 0 1px rgba(77,227,255,.3)}
 .tab .bdg{position:absolute;top:6px;inset-inline-end:16%;width:10px;height:10px;border-radius:50%;
   background:var(--danger);box-shadow:0 0 10px var(--danger);animation:pulse 1.4s infinite}
@@ -323,7 +341,7 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 /* ---- history filters + expandable detail ---- */
 .fchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .fchips button{border:1px solid var(--line2);background:transparent;color:var(--muted);border-radius:999px;
-  padding:7px 12px;font-size:.78rem;font-weight:700;cursor:pointer;min-height:40px}
+  padding:7px 13px;font-size:.82rem;font-weight:700;cursor:pointer;min-height:44px}
 .fchips button.on{color:#04101c;border-color:transparent}
 .fchips button.on.f-danger{background:var(--danger)}
 .fchips button.on.f-caution{background:var(--caution)}
@@ -331,7 +349,7 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 .fchips button.on.f-ch{background:var(--cyan)}
 .logrow{cursor:pointer;border-radius:10px}
 .logrow[aria-expanded="true"]{background:rgba(77,227,255,.05)}
-.logtime{color:var(--muted);font-size:.72rem;flex:none}
+.logtime{color:var(--muted);font-size:.8rem;flex:none}
 .logdetail{margin:2px 0 12px}
 .liveexpect{background:rgba(77,227,255,.06);border:1px solid rgba(77,227,255,.25);
   border-radius:12px;padding:12px 14px;margin-top:10px;font-size:.86rem;line-height:1.55}
@@ -341,10 +359,51 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 </style>
 </head>
 <body>
+<!-- Icon sprite. Defined once, referenced by <use href="#i-name"> everywhere. Lucide
+     geometry: 24x24 box, 2px stroke, round caps — one family, one weight, so the set
+     reads as a system rather than as whatever each emoji font felt like drawing. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+<symbol id="i-message" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+<symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M22 12h-4M6 12H2M12 6V2M12 22v-4"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-clipboard" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-caution" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M21.8 10A10 10 0 1 1 17 3.34"/><path d="m9 11 3 3L22 4"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+<symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9"/><path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.6"/><circle cx="12" cy="9" r="2"/><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47"/><path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1"/><path d="M9.5 18h5"/><path d="m8 22 4-11 4 11"/></symbol>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></symbol>
+<symbol id="i-alarm" viewBox="0 0 24 24"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+<symbol id="i-type" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></symbol>
+<symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.36 5.64a9 9 0 0 1 0 12.72"/></symbol>
+<symbol id="i-device" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-dna" viewBox="0 0 24 24"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5 15 9l7 1-5 4.9 1.2 7L12 18.6 5.8 21.9 7 14.9 2 10l7-1z"/></symbol>
+</defs></svg>
 <canvas id="stars"></canvas>
 <div id="app">
   <header>
-    <div class="logo"><span class="shield" aria-hidden="true">🛡</span><span>Fraud<span class="grad">Safe</span></span></div>
+    <div class="logo"><span class="shield" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><use href="#i-shield"/></svg></span><span>Fraud<span class="grad">Safe</span></span></div>
     <div class="spacer"></div>
     <div class="orb" id="aiOrb" role="status"><span class="dot" aria-hidden="true"></span><span id="aiOrbTxt">…</span></div>
     <button class="langbtn" id="langBtn" onclick="toggleLang()" aria-label="English / עברית">עב</button>
@@ -374,6 +433,12 @@ document.addEventListener("visibilitychange",()=>{if(REDUCED)return;
   if(document.hidden){cancelAnimationFrame(starsRaf);starsRaf=null;}
   else if(!starsRaf)starsLoop();});
 
+/* ================= icons ================= */
+/* One reference into the sprite above. Always aria-hidden: an icon here is never the
+   accessible name — the adjacent text or the control's own aria-label carries that, so
+   a screen reader announces "Block", not "prohibited sign, Block". */
+const ic=(n,c)=>`<svg class="i${c?" "+c:""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
+
 /* ================= i18n ================= */
 let lang=localStorage.getItem("fs_lang")||"en";
 const T={
@@ -389,7 +454,7 @@ const T={
   phSocial:"Paste the DM / social-media message here…",
   phSender:"Sender (optional): phone / email / handle",phCaller:"Caller number (optional)",
   listen:"Listen to a live call",stopListen:"Stop listening & scan",noMic:"Live listening isn't supported in this browser — type what the caller said.",
-  initScan:"Initiate scan",scanning:"Deep scan in progress",regSetup:"Setting up your protection…",
+  initScan:"Check for scams",scanning:"Deep scan in progress",regSetup:"Setting up your protection…",
   dropzone:"Tap to add a screenshot or photo",
   safe:"All clear",caution:"Be careful",danger:"Threat detected",risk:"risk",
   actionT:"What to do now",trace:"Signal trace",block:"Block",report:"Report",fine:"It was fine",readAloud:"Read aloud",
@@ -405,7 +470,7 @@ const T={
   covTitle:"Engine coverage",covFam:"fraud families",covSince:"tracked since",covInd:"self-learned indicators",covObs:"messages reviewed",
   logTitle:"Scan history",logEmpty:"Nothing scanned yet.\nEverything you check appears here with its full reasoning.",
   searchPh:"Search by sender, word, or type…",noMatches:"No matching scans.",
-  sysTitle:"System core",aiOn:"AI deep-scan online",aiOff:"AI offline — engine mode",
+  sysTitle:"Settings",aiOn:"AI deep-scan online",aiOff:"AI offline — engine mode",
   bigText:"Large text",language:"Language: English",deviceName:"This device's name",save:"Save",
   secTitle:"Data protection",sec1:"Encryption at rest",sec2:"Access control",sec3:"Abuse protection",
   sec1v:"All logs & family data encrypted (AES)",sec2v:"Per-device secret token",sec3v:"Rate-limited API",
@@ -476,7 +541,7 @@ const T={
   phSocial:"הדבק כאן את ההודעה מהרשת החברתית…",
   phSender:"שולח (רשות): טלפון / אימייל / כינוי",phCaller:"מספר המתקשר (רשות)",
   listen:"האזן לשיחה חיה",stopListen:"עצור האזנה וסרוק",noMic:"האזנה חיה לא נתמכת בדפדפן זה — הקלד את מה שהמתקשר אמר.",
-  initScan:"הפעל סריקה",scanning:"סריקת עומק מתבצעת",regSetup:"מכינים את ההגנה שלך…",
+  initScan:"בדוק אם זו הונאה",scanning:"סריקת עומק מתבצעת",regSetup:"מכינים את ההגנה שלך…",
   dropzone:"הקש כדי להוסיף צילום מסך או תמונה",
   safe:"הכול נקי",caution:"היזהר",danger:"זוהה איום",risk:"סיכון",
   actionT:"מה לעשות עכשיו",trace:"עקבות האיתות",block:"חסום",report:"דווח",fine:"זה היה בסדר",readAloud:"הקרא בקול",
@@ -492,7 +557,7 @@ const T={
   covTitle:"כיסוי המנוע",covFam:"משפחות הונאה",covSince:"במעקב מאז",covInd:"אינדיקטורים שנלמדו",covObs:"הודעות שנסקרו",
   logTitle:"היסטוריית סריקות",logEmpty:"עוד לא נסרק דבר.\nכל מה שתבדוק יופיע כאן עם הנימוק המלא.",
   searchPh:"חפש לפי שולח, מילה או סוג…",noMatches:"אין סריקות תואמות.",
-  sysTitle:"ליבת המערכת",aiOn:"סריקת AI מקוונת",aiOff:"AI כבוי — מצב מנוע",
+  sysTitle:"הגדרות",aiOn:"סריקת AI מקוונת",aiOff:"AI כבוי — מצב מנוע",
   bigText:"טקסט גדול",language:"שפה: עברית",deviceName:"שם המכשיר הזה",save:"שמור",
   secTitle:"הגנת מידע",sec1:"הצפנה במנוחה",sec2:"בקרת גישה",sec3:"הגנה מניצול",
   sec1v:"כל היומנים ונתוני המשפחה מוצפנים (AES)",sec2v:"אסימון סודי לכל מכשיר",sec3v:"הגבלת קצב ל-API",
@@ -737,21 +802,21 @@ function initShieldEvents(){
     // view a tapped Android alert opens (not just a toast). Fall back to the
     // legacy toast when only the old payload (v.risk, no risk_level) is present.
     if(v&&(v.risk_level||v.plain_explanation)){renderVerdictDetail(v);maybeNotify(v);}
-    else toast(`${v&&v.risk==="danger"?"⚠":"◈"} ${t("liveWarn")}${v&&v.app?" · "+v.app:""}`);
+    else toast(`${v&&v.risk==="danger"?"⚠":"•"} ${t("liveWarn")}${v&&v.app?" · "+v.app:""}`);
   });}catch(e){}
 }
 
 /* ================= state ================= */
 let tab="scan",scanType="text",lastImage=null,lastVerdict=null,lastContent="",alertCount=0;
-const CH={text:{ic:"💬",c:"var(--ch-text)"},email:{ic:"✉️",c:"var(--ch-email)"},url:{ic:"🔗",c:"var(--ch-url)"},
-          call:{ic:"📞",c:"var(--ch-call)"},social:{ic:"📱",c:"var(--ch-social)"},image:{ic:"📸",c:"var(--ch-image)"}};
+const CH={text:{ic:"message",c:"var(--ch-text)"},email:{ic:"mail",c:"var(--ch-email)"},url:{ic:"link",c:"var(--ch-url)"},
+          call:{ic:"phone",c:"var(--ch-call)"},social:{ic:"at",c:"var(--ch-social)"},image:{ic:"camera",c:"var(--ch-image)"}};
 const chChip=ch=>{const m=CH[ch]||CH.text;
-  return `<span class="chch" style="color:${m.c};border-color:${m.c}">${m.ic} ${esc(t("ch_"+ch))}</span>`;};
+  return `<span class="chch" style="color:${m.c};border-color:${m.c}">${ic(m.ic)} ${esc(t("ch_"+ch))}</span>`;};
 
 /* ================= screens ================= */
 function heroCard(st){return `
   <div class="card hero">
-    <div class="halo" aria-hidden="true">🛡</div>
+    <div class="halo" aria-hidden="true">${ic("shield","i-lg")}</div>
     <h1>${t("heroTitle")}</h1>
     <p class="muted">${t("heroSub")}</p>
     <div class="statrow">
@@ -768,7 +833,7 @@ async function scanScreen(){
   const segs=Object.keys(CH).map(k=>{const m=CH[k];const on=k===scanType;
     return `<button class="${on?'on':''}" aria-pressed="${on}" aria-label="${t("ch_"+k)}"
       style="${on?`border-color:${m.c};color:${m.c};background:rgba(120,160,255,.10)`:""}"
-      onclick="setType('${k}')"><span class="ci" aria-hidden="true">${m.ic}</span><span class="cl">${t("ch_"+k)}</span></button>`;}).join("");
+      onclick="setType('${k}')">${ic(m.ic,"ci")}<span class="cl">${t("ch_"+k)}</span></button>`;}).join("");
   const samples=(SAMPLES[lang][scanType]||[]);
   const chips=samples.length?`<div class="chips">${samples.map((s,i)=>
     `<button onclick="fillSample(${i})">${esc(s[0])}</button>`).join("")}<span class="tiny muted" style="align-self:center">${t("sampleT")}</span></div>`:"";
@@ -778,19 +843,19 @@ async function scanScreen(){
     <div class="chan">${segs}</div>
     ${scanType==="image"?`
       <div class="dropzone" role="button" tabindex="0" aria-label="${t("dropzone")}"
-        onclick="document.getElementById('file').click()" onkeydown="togKey(event,this)"><div id="dz">📸 ${t("dropzone")}</div></div>
+        onclick="document.getElementById('file').click()" onkeydown="togKey(event,this)"><div id="dz">${ic("camera")} ${t("dropzone")}</div></div>
       <input type="file" id="file" accept="image/*" hidden onchange="pickImage(this)">`:`
-      ${scanType==="call"?`<button class="micbtn" id="mic" onclick="toggleListen()">🎙 ${t("listen")}</button>`:""}
+      ${scanType==="call"?`<button class="micbtn" id="mic" onclick="toggleListen()">${ic("mic")} ${t("listen")}</button>`:""}
       <div class="field"><textarea id="content" placeholder="${t(PH[scanType])}" aria-label="${t(PH[scanType])}"
         onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runScan()"></textarea>
       <div class="inputbar">
-        <button onclick="pasteContent()"><span aria-hidden="true">📋</span> ${t("paste")}</button>
-        <button onclick="clearContent()"><span aria-hidden="true">✕</span> ${t("clear")}</button>
+        <button onclick="pasteContent()">${ic("clipboard")} ${t("paste")}</button>
+        <button onclick="clearContent()">${ic("x")} ${t("clear")}</button>
       </div></div>
       <div class="field"><input type="text" id="sender" placeholder="${scanType==='call'?t('phCaller'):t('phSender')}"
         aria-label="${scanType==='call'?t('phCaller'):t('phSender')}" onkeydown="if(event.key==='Enter')runScan()"></div>
       ${chips}`}
-    <button class="scanbtn" id="go" onclick="runScan()">⌖ ${t("initScan")}</button>
+    <button class="scanbtn" id="go" onclick="runScan()">${ic("scan","i-lg")} ${t("initScan")}</button>
     <div id="result"></div>
   </div>`;}
 
@@ -805,11 +870,11 @@ async function familyScreen(){
       <p class="muted" style="line-height:1.6;margin-bottom:14px">${t("famNone")}</p>
       <div class="field"><input type="text" id="myName" placeholder="${t("yourName")}" aria-label="${t("yourName")}" value="${esc(d.device_name||"")}"></div>
       <div class="field"><input type="text" id="famName" placeholder="${t("famName")}" aria-label="${t("famName")}"></div>
-      <button class="fbtn primary" onclick="createFamily()">🛡 ${t("createFam")}</button>
+      <button class="fbtn primary" onclick="createFamily()">${ic("shield")} ${t("createFam")}</button>
       <p class="muted tiny" style="text-align:center;margin:14px 0 6px">${t("orJoin")}</p>
       <div class="field"><input type="text" id="joinCode" placeholder="${t("joinCode")}" aria-label="${t("joinCode")}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"
         onkeydown="if(event.key==='Enter')joinFamily()"></div>
-      <button class="fbtn" onclick="joinFamily()">🔗 ${t("joinFam")}</button>
+      <button class="fbtn" onclick="joinFamily()">${ic("link")} ${t("joinFam")}</button>
     </div>`;}
 
   const isHead=f.role==="head";
@@ -824,12 +889,12 @@ async function familyScreen(){
           <span class="n2">${m.threats} ${t("threats").toLowerCase()}</span>
           <span class="n3">${m.blocked} ${t("blocked").toLowerCase()}</span></div>
       </div>
-      <span class="rolechip ${m.role==='head'?'head':'member'}">${m.role==='head'?'🛡 '+t("guardian"):t("family")}</span>
+      <span class="rolechip ${m.role==='head'?'head':'member'}">${m.role==='head'?ic("shield")+' '+t("guardian"):t("family")}</span>
     </div>`).join("");
 
   const alertsHtml=isHead?`
     <div class="card" style="border-color:rgba(251,113,133,.4)">
-      <h2 style="color:var(--danger)">🚨 ${t("alerts")}</h2>
+      <h2 style="color:var(--danger)">${ic("alarm")} ${t("alerts")}</h2>
       <p class="muted tiny" style="margin-bottom:10px">${t("alertsSub")}</p>
       ${(f.alerts||[]).length?f.alerts.map(a=>`
         <div class="alertcard">
@@ -841,7 +906,7 @@ async function familyScreen(){
           ${a.target?`<div class="tiny" style="margin-top:6px;color:var(--danger);font-weight:700">${esc(a.target)}</div>`:""}
           <div class="tiny muted" style="margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.preview)}</div>
           <div class="abtns">
-            ${a.target?`<button class="stopbtn" onclick="stopAttack('${esc(a.id)}','${esc(a.target).replace(/'/g,"\\'")}')">🛡 ${t("stopAtk")}</button>`:""}
+            ${a.target?`<button class="stopbtn" onclick="stopAttack('${esc(a.id)}','${esc(a.target).replace(/'/g,"\\'")}')">${ic("shield")} ${t("stopAtk")}</button>`:""}
             <button class="dis" onclick="dismissAlert('${esc(a.id)}')">${t("dismiss")}</button>
           </div>
         </div>`).join(""):`<div class="empty tiny">${t("noAlerts")}</div>`}
@@ -857,21 +922,21 @@ async function familyScreen(){
 
   const noticesHtml=(f.notices||[]).length?`
     <div class="card"><h2>${t("noticesT")}</h2>
-      ${f.notices.map(n=>`<div class="notice"><span>🛡</span><span><b>${esc(n.target)}</b> — ${t("noticeTxt")} <b>${esc(n.by)}</b></span></div>`).join("")}
+      ${f.notices.map(n=>`<div class="notice"><span>${ic("shield")}</span><span><b>${esc(n.target)}</b> — ${t("noticeTxt")} <b>${esc(n.by)}</b></span></div>`).join("")}
     </div>`:"";
 
   const shieldHtml=isHead?`
     <div class="card"><h2>${t("famShield")}</h2>
       <div class="field"><input type="text" id="famBlockTarget" placeholder="${t("manualBlock")}" aria-label="${t("manualBlock")}"
         onkeydown="if(event.key==='Enter')famBlockManual()"></div>
-      <button class="fbtn" style="color:var(--danger);border-color:rgba(251,113,133,.4)" onclick="famBlockManual()">🚫 ${t("blockFam")}</button>
+      <button class="fbtn" style="color:var(--danger);border-color:rgba(251,113,133,.4)" onclick="famBlockManual()">${ic("ban")} ${t("blockFam")}</button>
       ${(f.blocklist||[]).map(b=>`<div class="row"><span class="sig danger"></span>
         <div class="g"><div class="t">${esc(b.target)}</div><div class="s">${t("blockedBy")} ${esc(b.by)}</div></div></div>`).join("")}
     </div>`:"";
 
   return `
   <div class="card">
-    <h2>✦ ${esc(f.name)} <span class="rolechip ${isHead?'head':'member'}">${isHead?'🛡 '+t("guardian"):t("family")}</span></h2>
+    <h2>${ic("star")} ${esc(f.name)} <span class="rolechip${isHead?'head':'member'}">${isHead?ic("shield")+' '+t("guardian"):t("family")}</span></h2>
     <div class="statrow" style="margin-top:4px">
       <div class="stat c-threat"><b>${f.tally.threats}</b><span>${t("famTally")}</span></div>
       <div class="stat c-scan"><b>${f.tally.checked}</b><span>${t("famChecked")}</span></div>
@@ -954,7 +1019,7 @@ function logBodyHTML(){
   const rchip=k=>`<button class="${logRisk.has(k)?'on f-'+k:''}" aria-pressed="${logRisk.has(k)}"
     onclick="togRiskF('${k}')">${t("flt_"+k)} (${counts[k]||0})</button>`;
   const cchip=k=>chCounts[k]?`<button class="${logCh.has(k)?'on f-ch':''}" aria-pressed="${logCh.has(k)}"
-    onclick="togChF('${k}')"><span aria-hidden="true">${CH[k].ic}</span> ${t("ch_"+k)} (${chCounts[k]})</button>`:"";
+    onclick="togChF('${k}')">${ic(CH[k].ic)} ${t("ch_"+k)} (${chCounts[k]})</button>`:"";
   return `<div class="fchips">${["danger","caution","safe"].map(rchip).join("")}</div>
     <div class="fchips">${Object.keys(CH).map(cchip).join("")}</div>
     <p class="tiny muted" style="margin-bottom:6px">${t("fltHint")}</p>
@@ -977,37 +1042,37 @@ async function logScreen(){
   if(!logCache.length) return `<div class="card"><h2>${t("logTitle")}</h2>
     <div class="empty">${esc(t("logEmpty")).replace("\n","<br>")}</div></div>`;
   return `<div class="card"><h2>${t("logTitle")}</h2>
-    <div class="field"><input type="text" id="logSearch" placeholder="🔍 ${t("searchPh")}" aria-label="${t("searchPh")}"
+    <div class="field"><input type="text" id="logSearch" placeholder="${t("searchPh")}" aria-label="${t("searchPh")}"
       oninput="filterLog()" value="${esc(logQuery)}" autocapitalize="off"></div>
     <div id="logBody">${logBodyHTML()}</div></div>`;}
 
 function liveRow(icon,title,sub,on,fn){
   return `<div class="opt" style="align-items:flex-start">
-    <span style="font-size:1.2rem">${icon}</span>
+    ${icon}
     <div class="sp"><div style="font-weight:600">${title}</div><div class="tiny muted">${sub}</div></div>
     ${on?`<span class="rolechip member" style="background:rgba(52,211,153,.14);color:var(--safe);border-color:rgba(52,211,153,.4)">${t("liveOn")}</span>`
         :`<button class="langbtn" style="color:var(--cyan)" onclick="${fn}">${t("liveGrant")}</button>`}</div>`;
 }
 async function liveCard(){
   if(!Shield())return "";           // browser / non-native: no live layer
-  if(!API){return `<div class="card"><h2>🛰 ${t("liveTitle")}</h2><p class="muted tiny">${t("liveNeedConn")}</p></div>`;}
+  if(!API){return `<div class="card"><h2>${ic("server")} ${t("liveTitle")}</h2><p class="muted tiny">${t("liveNeedConn")}</p></div>`;}
   await configureShield();
   const st=await shieldStatus()||{};
   const master=!!st.enabled;
   const reachable=await api("/api/health");
   return `<div class="card" style="border-color:rgba(77,227,255,.35)">
-    <h2 style="color:var(--cyan)">🛰 ${t("liveTitle")}</h2>
+    <h2 style="color:var(--cyan)">${ic("server")} ${t("liveTitle")}</h2>
     <p class="muted tiny" style="margin-bottom:6px">${t("liveSub")}</p>
     <div class="liveexpect">${t("liveExpect")}</div>
-    <div class="opt" style="margin-top:6px"><span>⚡ ${t("liveMaster")}</span><span class="sp"></span>
+    <div class="opt" style="margin-top:6px"><span>${ic("zap")} ${t("liveMaster")}</span><span class="sp"></span>
       <div class="toggle ${master?'on':''}" role="switch" tabindex="0" aria-checked="${master}"
         aria-label="${t("liveMaster")}" onclick="toggleLive(${master?0:1})" onkeydown="togKey(event,this)"></div></div>
     ${master?`
       ${!reachable?`<div class="livewarn">${t("liveOffline")}</div>`:""}
-      ${liveRow("💬",t("liveNotif"),t("liveNotifSub"),st.notifAccess,"grantNotif()")}
-      ${liveRow("📞",t("liveCall"),t("liveCallSub"),st.callScreen,"grantCall()")}
-      ${!st.canPostNotif?liveRow("🔔","Warnings","Allow FraudSafe to show scam warnings",false,"grantNotifPost()"):""}
-      <button class="fbtn" style="margin-top:12px" onclick="testLive()">🔔 ${t("liveTest")}</button>
+      ${liveRow(ic("message"),t("liveNotif"),t("liveNotifSub"),st.notifAccess,"grantNotif()")}
+      ${liveRow(ic("phone"),t("liveCall"),t("liveCallSub"),st.callScreen,"grantCall()")}
+      ${!st.canPostNotif?liveRow(ic("bell"),"Warnings","Allow FraudSafe to show scam warnings",false,"grantNotifPost()"):""}
+      <button class="fbtn" style="margin-top:12px" onclick="testLive()">${ic("bell")} ${t("liveTest")}</button>
       <div class="liveexpect" style="background:none;border-color:var(--line)">${t("liveTestHint")}</div>
       <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("livePrivacy")}</p>`:""}
   </div>`;
@@ -1041,31 +1106,31 @@ async function sysScreen(){
   let fp="";
   if(Shield()){try{const r=await Shield().getAppFingerprint();fp=(r&&r.sha256)||"";}catch(e){}}
   return `<div class="card"><h2>${t("sysTitle")}</h2>
-    <div class="opt"><span>${h&&h.llm_enabled?"🟢 "+t("aiOn"):"⚪ "+t("aiOff")}</span></div>
-    <div class="opt"><span>🌐 ${t("language")}</span><span class="sp"></span>
+    <div class="opt"><span>${h&&h.llm_enabled?ic("zap")+" "+t("aiOn"):ic("chip")+" "+t("aiOff")}</span></div>
+    <div class="opt"><span>${ic("globe")} ${t("language")}</span><span class="sp"></span>
       <button class="langbtn" onclick="toggleLang()">${lang==="he"?"English":"עברית"}</button></div>
-    <div class="opt"><span>🔍 ${t("bigText")}</span><span class="sp"></span>
+    <div class="opt"><span>${ic("type")} ${t("bigText")}</span><span class="sp"></span>
       <div class="toggle ${big?'on':''}" role="switch" tabindex="0" aria-checked="${big}"
         aria-label="${t("bigText")}" onclick="toggleBig(this)" onkeydown="togKey(event,this)"></div></div>
-    <div class="opt" style="align-items:flex-start"><span style="font-size:1.2rem" aria-hidden="true">🔊</span>
+    <div class="opt" style="align-items:flex-start">${ic("volume")}
       <div class="sp"><div style="font-weight:600">${t("voiceAuto")}</div><div class="tiny muted">${t("voiceAutoSub")}</div></div>
       <div class="toggle ${voiceAuto?'on':''}" role="switch" tabindex="0" aria-checked="${voiceAuto}"
         aria-label="${t("voiceAuto")}" onclick="toggleVoice(this)" onkeydown="togKey(event,this)"></div></div>
-    <div class="opt"><span>📟 ${t("deviceName")}</span><span class="sp"></span>
+    <div class="opt"><span>${ic("device")} ${t("deviceName")}</span><span class="sp"></span>
       <input type="text" id="devName" value="${esc(dev?dev.name:"")}" aria-label="${t("deviceName")}" style="max-width:160px;min-height:48px;padding:10px 12px;font-size:.9rem">
       <button class="langbtn" onclick="saveName()">${t("save")}</button></div>
-    ${NATIVE?`<div class="opt"><span>🛰 ${t("serverAddr")}</span><span class="sp"></span>
+    ${NATIVE?`<div class="opt"><span>${ic("server")} ${t("serverAddr")}</span><span class="sp"></span>
       <input type="text" id="srvAddr2" value="${esc(API)}" aria-label="${t("serverAddr")}" style="max-width:170px;padding:8px 10px;font-size:.85rem"
         autocapitalize="off" autocorrect="off" spellcheck="false">
       <button class="langbtn" onclick="saveServer()">${t("save")}</button></div>`:""}
   </div>
   ${live}
-  <div class="card seccard"><h2 style="color:var(--safe)">🔐 ${t("secTitle")}</h2>
-    <div class="kv"><span>${t("sec1")}</span><b>${sec.data_at_rest==="encrypted_at_rest"?"✓ "+t("sec1v"):"⚠ reduced"}</b></div>
-    <div class="kv"><span>${t("sec2")}</span><b>✓ ${t("sec2v")}</b></div>
-    <div class="kv"><span>${t("sec3")}</span><b>✓ ${t("sec3v")}</b></div>
+  <div class="card seccard"><h2 style="color:var(--safe)">${ic("lock")} ${t("secTitle")}</h2>
+    <div class="kv"><span>${t("sec1")}</span><b>${sec.data_at_rest==="encrypted_at_rest"?ic("check")+" "+t("sec1v"):ic("warn")+" reduced"}</b></div>
+    <div class="kv"><span>${t("sec2")}</span><b>${ic("check")} ${t("sec2v")}</b></div>
+    <div class="kv"><span>${t("sec3")}</span><b>${ic("check")} ${t("sec3v")}</b></div>
     ${fp?`<div class="kv" style="flex-direction:column;align-items:flex-start;gap:4px"><span>${t("appFp")}</span>
-      <b style="font-size:.6rem;word-break:break-all;color:var(--cyan);text-align:start">${esc(fp)}</b></div>
+      <b style="font-size:.8rem;word-break:break-all;color:var(--cyan);text-align:start">${esc(fp)}</b></div>
       <p class="tiny muted" style="margin-top:6px;line-height:1.5">${t("appFpNote")}</p>`:""}
     <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("secNote")}</p>
   </div>
@@ -1095,7 +1160,7 @@ async function pasteContent(){const c=document.getElementById("content");if(!c)r
 function clearContent(){const c=document.getElementById("content");if(c){c.value="";c.focus();}}
 function pickImage(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();
   rd.onload=()=>{lastImage=rd.result;const dz=document.getElementById("dz");
-    dz.textContent="📸";const img=document.createElement("img");img.src=rd.result;dz.appendChild(img);};
+    dz.innerHTML=ic("camera");const img=document.createElement("img");img.src=rd.result;dz.appendChild(img);};
   rd.readAsDataURL(f);}
 
 /* live call listening (Web Speech API) */
@@ -1114,9 +1179,9 @@ function toggleListen(){
       if(r.isFinal)finals+=r[0].transcript+" ";else inter+=r[0].transcript;}
     ta.value=(base+finals+inter).trim();};
   rec.onend=()=>{listening=false;const b=document.getElementById("mic");
-    if(b){b.classList.remove("live");b.innerHTML="🎙 "+t("listen");}};
+    if(b){b.classList.remove("live");b.innerHTML=ic("mic")+" "+t("listen");}};
   rec.onerror=()=>{listening=false;};
-  try{rec.start();listening=true;btn.classList.add("live");btn.innerHTML="⏹ "+t("stopListen");}
+  try{rec.start();listening=true;btn.classList.add("live");btn.innerHTML=ic("stop")+" "+t("stopListen");}
   catch(e){toast(t("noMic"));}
 }
 
@@ -1245,9 +1310,9 @@ function verdictHTML(v){
   const lvl=["safe","caution","danger"].includes(v.risk_level)?v.risk_level:"caution";
   const pct=Math.round((v.confidence||0)*100);
   const col=lvl==="danger"?"var(--danger)":lvl==="caution"?"var(--caution)":"var(--safe)";
-  const icon=lvl==="danger"?"⚠":lvl==="caution"?"◈":"✓";
+  const icon=lvl==="danger"?ic("warn"):lvl==="caution"?ic("caution"):ic("check");
   const ev=lvl!=="safe"?traceHTML(v):"";
-  const fam=v.fraud_family_name?`<span class="famchip">🧬 ${esc(v.fraud_family_name)}${v.family_since?` · ${t("famSince")} ${esc(v.family_since)}`:""}</span>`:"";
+  const fam=v.fraud_family_name?`<span class="famchip">${ic("dna")} ${esc(v.fraud_family_name)}${v.family_since?` · ${t("famSince")} ${esc(v.family_since)}`:""}</span>`:"";
   // role=alert + aria-atomic makes a screen reader announce the whole verdict
   // (risk level, why, and what to do) the instant it appears.
   const spoken=`${t(lvl)}. ${v.plain_explanation}. ${v.recommended_action||""}`;
@@ -1257,22 +1322,22 @@ function verdictHTML(v){
       <div class="inner" aria-hidden="true"><div style="text-align:center"><b style="color:${col}">${pct}%</b><span>${t("risk")}</span></div></div></div>
     <div class="badge ${lvl}">${icon} ${t(lvl)}</div>
     <p class="explain">${esc(v.plain_explanation)}</p>
-    <button class="langbtn" style="margin:0 auto 12px;display:inline-flex;gap:6px;align-items:center" onclick="speakVerdict()" aria-label="${t("readAloud")}">🔊 ${t("readAloud")}</button>
-    ${v.recommended_action?`<div class="action a-${lvl}"><span class="ar">➤</span><span><b>${t("actionT")}:</b> ${esc(v.recommended_action)}</span></div>`:""}
+    <button class="langbtn" style="margin:0 auto 12px;display:inline-flex;gap:6px;align-items:center" onclick="speakVerdict()" aria-label="${t("readAloud")}">${ic("volume")} ${t("readAloud")}</button>
+    ${v.recommended_action?`<div class="action a-${lvl}"><span class="ar">${ic("arrow")}</span><span><b>${t("actionT")}:</b> ${esc(v.recommended_action)}</span></div>`:""}
     ${fam}
-    ${ev?`<div class="evbox"><h2 style="font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:6px 0">${t("trace")}</h2><ul>${ev}</ul></div>`:""}
+    ${ev?`<div class="evbox"><h2 style="font-size:.85rem;color:var(--muted);margin:6px 0">${t("trace")}</h2><ul>${ev}</ul></div>`:""}
     ${lvl!=="safe"?`<div class="vbtns">
-      <button class="warn" onclick="doBlock()">🚫 ${t("block")}</button>
-      <button class="warn" onclick="doReport()">📡 ${t("report")}</button>
-      <button class="ok" onclick="doFine()">✓ ${t("fine")}</button></div>
-    <button class="fbtn" onclick="shareVerdict()"><span aria-hidden="true">📤</span> ${t("shareWarn")}</button>`:""}
-    <div class="fbbox" data-vid="${esc(v.id)}"><details><summary class="fbsum">${esc(t("fbGive"))}</summary>
+      <button class="warn" onclick="doBlock()">${ic("ban")} ${t("block")}</button>
+      <button class="warn" onclick="doReport()">${ic("flag")} ${t("report")}</button>
+      <button class="ok" onclick="doFine()">${ic("check")} ${t("fine")}</button></div>
+    <button class="fbtn" onclick="shareVerdict()">${ic("share")} ${t("shareWarn")}</button>`:""}
+    <div class="fbbox" data-vid="${esc(v.id)}"><details><summary class="fbsum">${ic("message")}${esc(t("fbGive"))}</summary>
       <div class="fbrow">
         <button class="ok" onclick="doAlertFeedback('safe',this)">${esc(t("fbSafe"))}</button>
         <button class="warn" onclick="doAlertFeedback('scam',this)">${esc(t("fbScam"))}</button></div>
       <input class="fbnote" type="text" maxlength="2000" placeholder="${esc(t("fbNotePh"))}" aria-label="${esc(t("fbNotePh"))}">
       <p class="fbhint tiny muted">${esc(t("fbHint"))}</p></details></div>
-    <div class="locus">${v.decision_locus==="cloud_escalated"?"☁ "+t("cloud"):"⬡ "+t("onDevice")}</div>
+    <div class="locus">${v.decision_locus==="cloud_escalated"?ic("cloud")+" "+t("cloud"):ic("chip")+" "+t("onDevice")}</div>
   </div>`;}
 
 async function doBlock(){if(!lastVerdict)return;
@@ -1375,12 +1440,12 @@ async function saveServer(){
 /* PM layout: the 95% flow is Scan → History → Family. Engine internals moved
    into Settings; the demo "Radar" tab is gone (community feed returns there
    only when real data exists — see engineSection). */
-const TABS=[["scan","⌖"],["log","🗂"],["family","✦"],["sys","⚙"]];
+const TABS=[["scan","scan"],["log","history"],["family","users"],["sys","settings"]];
 const screens={scan:scanScreen,log:logScreen,family:familyScreen,sys:sysScreen};
-function renderTabs(){document.getElementById("tabbar").innerHTML=TABS.map(([k,ic])=>
+function renderTabs(){document.getElementById("tabbar").innerHTML=TABS.map(([k,icn])=>
   `<button class="tab ${k===tab?'on':''}" onclick="go('${k}')" aria-current="${k===tab?'page':'false'}"
     aria-label="${t(k)}${(k==="family"&&alertCount>0)?`, ${alertCount} ${t("a11y_alertsBadge")}`:""}">
-    <span class="ic" aria-hidden="true">${ic}</span>${t(k)}
+    ${ic(icn,"ic")}${t(k)}
    ${(k==="family"&&alertCount>0)?'<span class="bdg" aria-hidden="true"></span>':""}</button>`).join("");}
 function go(k){tab=k;stopListening();renderTabs();render();}
 async function render(){const el=document.getElementById("screen");
@@ -1391,7 +1456,7 @@ async function render(){const el=document.getElementById("screen");
 /* first-run on Android: point the app at your FraudSafe server */
 function connectScreen(){return `
   <div class="card hero">
-    <div class="halo">🛰</div>
+    <div class="halo">${ic("server","i-lg")}</div>
     <h1>${t("connTitle")}</h1>
     <p class="muted" style="line-height:1.6;margin-top:6px">${t("connSub")}</p>
   </div>
@@ -1399,7 +1464,7 @@ function connectScreen(){return `
     <h2>${t("serverAddr")}</h2>
     <div class="field"><input type="text" id="srvAddr" placeholder="${t("connPh")}" aria-label="${t("serverAddr")}" value="${esc(API)}"
       autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')doConnect()"></div>
-    <button class="fbtn primary" onclick="doConnect()">🛰 ${t("connBtn")}</button>
+    <button class="fbtn primary" onclick="doConnect()">${ic("server")} ${t("connBtn")}</button>
     <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("connHint")}</p>
   </div>`;}
 async function doConnect(){

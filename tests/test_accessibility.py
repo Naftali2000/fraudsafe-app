@@ -36,6 +36,11 @@ APP = ROOT / "frontend" / "app.html"
 AA_NORMAL = 4.5          # body text
 AA_LARGE = 3.0           # >=18.66px bold or >=24px, and non-text UI components (1.4.11)
 
+# Project floor for any literal font size. Not a WCAG number — WCAG sets no absolute minimum,
+# which is precisely why the scale needs a rule of its own here. 0.8rem is 12.8px at the default
+# root and scales with the in-app large-text control.
+MIN_REM = 0.8
+
 
 # ---- colour maths -----------------------------------------------------------
 def _srgb_to_linear(c: float) -> float:
@@ -208,6 +213,35 @@ def test_language_and_direction(fails: list[str]) -> None:
         fails.append("no runtime lang switch — the announced language never changes with the UI")
 
 
+def test_minimum_font_size(fails: list[str]) -> None:
+    """No text below MIN_REM, anywhere.
+
+    This gate checked contrast, names, focus, scaling and direction — and never once checked how
+    BIG the text actually was. Nothing defended the type scale, and it had drifted to a floor of
+    .6rem: the channel picker labels (Message / Email / Link / Call / Social / Image) rendered at
+    9.6px, the bottom-nav labels at 10.2px, in an app whose stated audience is seniors reading a
+    phone at arm's length. WCAG has no absolute minimum size, which is exactly why this needs a
+    project rule rather than a standards citation.
+
+    Sizes are declared in rem so the in-app large-text control (--fs) scales all of them together;
+    a px declaration is checked against the same threshold at the 16px default root.
+    """
+    html = APP.read_text(encoding="utf-8")
+    small: list[str] = []
+    for m in re.finditer(r"font-size\s*:\s*([^;}\"']+)", html):
+        raw = m.group(1).strip()
+        if rem := re.fullmatch(r"(\d*\.?\d+)rem", raw):
+            if (v := float(rem.group(1))) < MIN_REM:
+                small.append(f"{raw} = {v * 16:.1f}px")
+        elif px := re.fullmatch(r"(\d*\.?\d+)px", raw):
+            if (v := float(px.group(1))) < MIN_REM * 16:
+                small.append(f"{raw}")
+        # Anything else (var(), clamp(), inherit, keywords) is not a literal size to police.
+    if small:
+        fails.append(f"{len(small)} font-size declaration(s) below the {MIN_REM}rem "
+                     f"({MIN_REM * 16:.1f}px) floor: {sorted(set(small))}")
+
+
 def test_motion_preference_respected(fails: list[str]) -> None:
     html = APP.read_text(encoding="utf-8")
     if "prefers-reduced-motion" not in html:
@@ -221,6 +255,7 @@ CHECKS = [
     ("visible focus indicator", test_visible_focus_indicator),
     ("high-contrast mode supported", test_high_contrast_mode_supported),
     ("text scaling supported", test_text_scaling_supported),
+    ("minimum font size", test_minimum_font_size),
     ("language and direction", test_language_and_direction),
     ("reduced motion respected", test_motion_preference_respected),
 ]

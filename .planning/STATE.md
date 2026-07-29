@@ -85,6 +85,7 @@ Full context handoff: `.planning/HANDOFF.md`
 |----|------|------|--------|
 | 260721-1m0 | Bump `cryptography` 48.0.1 → 49.0.0 (defense-in-depth; Fernet at-rest) | 2026-07-21 | ✅ complete — pushed (14e4dc4); CI green on Python 3.12 (run 29783414944) |
 | 260725-jn3 | Fix adaptive `u:https:` URL-indicator scheme-junk collapse (P0-5 / D7-DEFER-1) | 2026-07-25 | ✅ complete — local (aed7956); eval byte-identical, gates green; D7-DEFER-1 closed |
+| 260729-t4u | UI legibility + icon pass on `app.html` (type floor, de-uppercase, 109 emoji → SVG sprite, plain-language CTA, new font-size gate) | 2026-07-29 | ✅ complete — a11y gate 9/9 (new `test_minimum_font_size`, negative-tested), verdict-quality ok, eval_harness PASS; 36 geometry measurements clean. **Found not fixed:** `.toggle` is 52×30, below the 48dp floor (explicit pre-existing exemption in the a11y CSS block) |
 
 ## Performance Metrics
 
