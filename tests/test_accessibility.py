@@ -135,6 +135,53 @@ def test_text_contrast_meets_aa(fails: list[str]) -> None:
                          f"colour is how a frightened user reads the verdict at a glance")
 
 
+def _light_palette(html: str) -> dict[str, str]:
+    """The :root overrides inside @media (prefers-color-scheme: light)."""
+    m = re.search(r"@media\s*\(prefers-color-scheme\s*:\s*light\)\s*\{\s*:root\s*\{(.*?)\}", html, re.S)
+    if not m:
+        return {}
+    return {a.group(1): a.group(2).strip()
+            for a in re.finditer(r"(--[\w-]+)\s*:\s*([^;]+);", m.group(1))}
+
+
+def test_light_theme_contrast_meets_aa(fails: list[str]) -> None:
+    """The light theme is a whole second palette, and it was gated by nothing.
+
+    _palette() reads the first :root only, so every check above measured the DARK theme and
+    silently ignored light. That gap is not academic: the dark risk colours are unusable on
+    white — #34D399 measures about 1.6:1 there — so a light theme built by inverting the
+    surfaces and keeping the accents would have shipped an unreadable verdict colour with a
+    green gate. The risk colour is how someone who cannot comfortably read the body text
+    reads the verdict, so it is the last thing that may quietly fail.
+
+    Tokens the light block does not override inherit the dark value, which is exactly the
+    accident being guarded against — so resolve the same way the browser does.
+    """
+    html = APP.read_text(encoding="utf-8")
+    dark, light = _palette(html), _light_palette(html)
+    if not light:
+        fails.append("no @media (prefers-color-scheme: light) :root block — the app is dark-only, "
+                     "or the light palette moved and this check no longer sees it")
+        return
+    resolved = {**dark, **light}
+    bg = _hex(resolved.get("--bg", "")) or (255, 255, 255)
+    for name, minimum in (("--text", AA_NORMAL), ("--muted", AA_NORMAL),
+                          ("--safe", AA_LARGE), ("--caution", AA_LARGE), ("--danger", AA_LARGE),
+                          ("--accent", AA_LARGE)):
+        raw = resolved.get(name)
+        if not raw:
+            fails.append(f"light palette is missing {name}")
+            continue
+        fg = _colour(raw, bg)
+        if not fg:
+            continue
+        ratio = contrast(fg, bg)
+        if ratio < minimum:
+            inherited = "" if name in light else "  (inherited from the dark palette — override it)"
+            fails.append(f"light theme: {name} ({raw}) on --bg is {ratio:.2f}:1, below "
+                         f"{minimum}:1{inherited}")
+
+
 def test_interactive_controls_have_accessible_names(fails: list[str]) -> None:
     """A button a screen reader announces as just 'button' is unusable."""
     html = APP.read_text(encoding="utf-8")
@@ -292,7 +339,8 @@ def test_motion_preference_respected(fails: list[str]) -> None:
 
 
 CHECKS = [
-    ("text contrast meets AA", test_text_contrast_meets_aa),
+    ("text contrast meets AA (dark)", test_text_contrast_meets_aa),
+    ("text contrast meets AA (light)", test_light_theme_contrast_meets_aa),
     ("controls have accessible names", test_interactive_controls_have_accessible_names),
     ("no positive tabindex", test_no_positive_tabindex),
     ("visible focus indicator", test_visible_focus_indicator),

@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#030614">
+<meta name="theme-color" content="#0B0F1A" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <title>FraudSafe — Scam Shield</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icon-192.png">
@@ -18,18 +19,51 @@
 <script defer src="/static/detection/engine.js"></script>
 <style>
 :root{
-  /* Panels are more opaque than they look like they need to be, on purpose: it lets .card drop
-     backdrop-filter. A blur() behind every card costs a backdrop snapshot + blur EVERY FRAME
-     of every scroll, which is the classic Android-WebView scroll-jank source and is paid on the
-     oldest phone, not the newest. Two fixed elements still blur (header, tab bar) — those are
-     two nodes that never scroll, not N cards that do. */
-  --bg:#030614; --panel:rgba(16,24,52,.82); --panel2:rgba(22,32,66,.86);
-  --line:rgba(120,160,255,.16); --line2:rgba(120,160,255,.3);
-  --text:#e8eeff; --muted:#8b9bc7;
-  --cyan:#4de3ff; --violet:#8b7bff; --safe:#34d399; --caution:#fbbf24; --danger:#fb7185;
-  --ch-text:#4de3ff; --ch-email:#8b7bff; --ch-url:#60a5fa; --ch-call:#fb923c; --ch-social:#f472b6; --ch-image:#34d399;
-  --glow-cyan:0 0 24px rgba(77,227,255,.25); --fs:16px;
-  --grad:linear-gradient(135deg,var(--cyan),var(--violet));
+  color-scheme:dark light;
+  /* Solid surfaces, ONE accent, colour reserved for meaning.
+     Gone: the cyan→violet gradient, the chromatic glow halos, the radial wash and the
+     starfield. Those read as a 2017-19 "security dashboard", and on the phones this ships
+     to they were also the expensive part — a gradient fill and a blurred chromatic shadow
+     both cost more per frame than a flat surface does. Modernising and speeding it up were
+     the same edit.
+
+     --cyan / --violet / --grad / --glow-cyan survive as ALIASES, not as colours: ~29 call
+     sites reference them, and repointing one value is a far smaller and safer change than
+     renaming every use in a 1500-line file. */
+  --bg:#0B0F1A; --panel:#151B29; --panel2:#1C2334;
+  --line:#232B3D; --line2:#333D53;
+  --text:#F2F5FA; --muted:#9AA6BF;
+  --accent:#5B8DEF; --accent-ink:#06122B;
+  --safe:#34D399; --caution:#FBBF24; --danger:#FB7185;
+  --ch-text:#5B8DEF; --ch-email:#8B93F5; --ch-url:#60A5FA; --ch-call:#FB923C; --ch-social:#F472B6; --ch-image:#34D399;
+  --elev:0 1px 2px rgba(0,0,0,.44),0 10px 28px rgba(0,0,0,.3);
+  --r-lg:24px; --r-md:18px; --r-sm:12px;
+  --fs:16px;
+  /* Flat tints. Explicit rgba per theme rather than color-mix(): color-mix is Chrome 111+
+     and this ships to an Android 7-9 WebView, where an unsupported value invalidates the
+     whole declaration and the tint disappears on precisely the phones that can least
+     afford a weaker affordance. */
+  --tint-1:rgba(91,141,239,.09); --tint-2:rgba(91,141,239,.15); --tint-3:rgba(91,141,239,.30);
+  --safe-a:rgba(52,211,153,.11); --caution-a:rgba(251,191,36,.11); --danger-a:rgba(251,113,133,.11);
+  --cyan:var(--accent); --violet:#8B93F5; --grad:var(--accent); --glow-cyan:none;
+}
+/* Light is a real theme, not an inversion. The risk colours in particular had to be
+   RE-PICKED rather than reused: #34D399 on white measures ~1.6:1, so the dark palette's
+   safe/caution/danger would have failed the contrast gate outright — and the risk colour
+   is how someone who cannot comfortably read the body text reads the verdict. */
+@media (prefers-color-scheme:light){
+  :root{
+    --bg:#FFFFFF; --panel:#F6F8FC; --panel2:#EEF2F9;
+    --line:#E3E9F2; --line2:#CFD8E8;
+    --text:#0F1729; --muted:#4A5568;
+    --accent:#1E40AF; --accent-ink:#FFFFFF;
+    --safe:#067647; --caution:#B45309; --danger:#B42318;
+    --ch-text:#1E40AF; --ch-email:#4C3FBF; --ch-url:#1D4ED8; --ch-call:#C2410C; --ch-social:#BE185D; --ch-image:#067647;
+    --elev:0 1px 2px rgba(15,23,41,.09),0 10px 28px rgba(15,23,41,.07);
+    --tint-1:rgba(30,64,175,.06); --tint-2:rgba(30,64,175,.11); --tint-3:rgba(30,64,175,.28);
+    --safe-a:rgba(6,118,71,.09); --caution-a:rgba(180,83,9,.10); --danger-a:rgba(180,35,24,.08);
+    --violet:#4C3FBF;
+  }
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{font-size:var(--fs)}
@@ -61,11 +95,9 @@ body{
   overscroll-behavior:none;         /* no rubber-banding the whole app on a phone */
   -webkit-tap-highlight-color:transparent;   /* replaced by real :active states below */
 }
-body::before{content:"";position:fixed;inset:0;z-index:-2;background:
-  radial-gradient(60% 45% at 20% 0%,rgba(80,60,180,.28),transparent 65%),
-  radial-gradient(50% 40% at 85% 15%,rgba(20,140,200,.18),transparent 60%),
-  radial-gradient(70% 55% at 50% 110%,rgba(120,40,160,.16),transparent 60%),var(--bg);}
-#stars{position:fixed;inset:0;z-index:-1;width:100%;height:100%}
+/* The three-radial purple/teal wash and the starfield canvas that sat on top of it are both
+   gone. They were the loudest part of the old look and bought nothing: a full-viewport
+   multi-stop gradient repaints on every resize, and the canvas ran a rAF loop forever. */
 #app{width:100%;max-width:520px;margin:0 auto;padding:0 16px;
   flex:1 1 auto;min-height:0;              /* min-height:0 lets the child pane actually scroll */
   display:flex;flex-direction:column}
@@ -83,12 +115,11 @@ header{display:flex;align-items:center;gap:12px;flex:0 0 auto;z-index:20;
   background:linear-gradient(180deg,var(--bg) 72%,transparent);backdrop-filter:blur(6px)}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.22em;font-size:1.02rem;text-transform:uppercase}
 .logo .shield{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
-  background:radial-gradient(circle at 30% 30%,rgba(77,227,255,.35),rgba(139,123,255,.2));
-  border:1px solid var(--line2);box-shadow:var(--glow-cyan);font-size:17px}
+  background:var(--panel2);border:1px solid var(--line2);color:var(--accent);font-size:17px}
 .logo .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .spacer{flex:1}
 .orb{display:flex;align-items:center;gap:7px;font-size:.85rem;color:var(--muted)}
-.orb .dot{width:9px;height:9px;border-radius:50%;background:var(--safe);box-shadow:0 0 10px var(--safe);animation:pulse 2.4s infinite}
+.orb .dot{width:9px;height:9px;border-radius:50%;background:var(--safe);animation:pulse 2.4s infinite}
 .orb.off .dot{background:var(--muted);box-shadow:none;animation:none}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 .langbtn{border:1px solid var(--line2);background:var(--panel);color:var(--text);border-radius:10px;
@@ -151,8 +182,8 @@ header{display:flex;align-items:center;gap:12px;flex:0 0 auto;z-index:20;
 .row:nth-child(4){animation-delay:.09s} .row:nth-child(n+5){animation-delay:.12s}
 
 /* ---- cards / common ---- */
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px 16px;
-  margin-bottom:11px;box-shadow:0 3px 14px rgba(0,0,10,.22)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 18px;
+  margin-bottom:13px;box-shadow:var(--elev)}
 .card h2{font-size:.85rem;color:var(--muted);margin-bottom:11px;
   display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-weight:700}
 .card h2::before{content:"";width:12px;height:2px;border-radius:2px;background:var(--grad);opacity:.8}
@@ -160,18 +191,18 @@ header{display:flex;align-items:center;gap:12px;flex:0 0 auto;z-index:20;
 button{font-family:inherit}
 
 /* ---- hero ---- */
-.hero{text-align:center;padding:18px 16px 16px}
+.hero{text-align:center;padding:24px 16px 20px}
 .hero .halo{width:66px;height:66px;margin:0 auto 9px;border-radius:50%;position:relative;display:grid;place-items:center;font-size:28px;
-  background:radial-gradient(circle at 35% 30%,rgba(77,227,255,.25),rgba(10,14,34,.6));border:1px solid var(--line2);box-shadow:var(--glow-cyan)}
-.hero .halo::before,.hero .halo::after{content:"";position:absolute;inset:-8px;border-radius:50%;
-  border:1px solid rgba(77,227,255,.25);border-top-color:transparent;border-bottom-color:transparent;animation:spin 9s linear infinite}
-.hero .halo::after{inset:-16px;border-color:rgba(139,123,255,.18);border-left-color:transparent;border-right-color:transparent;animation-duration:14s;animation-direction:reverse}
+  background:var(--panel2);border:1px solid var(--line2);color:var(--accent)}
+/* Two counter-rotating dashed rings used to orbit the hero shield, forever. Deleted:
+   it is the single most dated object in the file, and two infinite transform animations
+   kept a compositor layer alive on a screen where nothing is happening. */
 @keyframes spin{to{transform:rotate(360deg)}}
-.hero h1{font-size:1.16rem;margin-bottom:3px}
-.hero .muted{font-size:.86rem;line-height:1.4}
+.hero h1{font-size:1.5rem;font-weight:700;letter-spacing:-.015em;margin-bottom:6px}
+.hero .muted{font-size:.95rem;line-height:1.5}
 .statrow{display:flex;gap:8px;margin-top:13px}
 .stat{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:9px 6px;text-align:center}
-.stat b{display:block;font-size:1.15rem}
+.stat b{display:block;font-size:1.35rem;font-weight:700}
 .stat.c-scan b{color:var(--cyan)} .stat.c-threat b{color:var(--danger)} .stat.c-block b{color:var(--caution)}
 .stat span{font-size:.8rem;color:var(--muted)}
 
@@ -186,25 +217,25 @@ button{font-family:inherit}
    reasoning that bigger targets beat a tidy single row "for the shaky hands this app is built
    for". That reasoning was right; it just stopped one breakpoint short. */
 .chan{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
-.chan button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
-  border:1px solid var(--line2);background:var(--panel2);color:var(--muted);border-radius:12px;
-  padding:10px 4px;min-height:64px;font-weight:700;cursor:pointer;transition:.15s;line-height:1.15}
+.chan button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:var(--r-md);
+  padding:12px 4px;min-height:68px;font-weight:600;cursor:pointer;transition:.15s;line-height:1.15}
 .chan button .ci{width:1.375rem;height:1.375rem}
 .chan button .cl{font-size:.8rem;text-align:center}
 .chan button.on{color:var(--text);border-width:1.5px}
-textarea,input[type=text]{width:100%;background:rgba(6,10,26,.7);border:1px solid var(--line);border-radius:13px;color:var(--text);
+textarea,input[type=text]{width:100%;background:var(--panel2);border:1.5px solid var(--line);border-radius:var(--r-md);color:var(--text);
   padding:13px;font-size:1rem;font-family:inherit;resize:vertical;outline:none;transition:border .2s,box-shadow .2s}
-textarea:focus,input[type=text]:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(77,227,255,.12)}
+textarea:focus,input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--tint-3)}
 textarea{min-height:98px}
 .field{margin-bottom:10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
 .chips button{border:1px solid var(--line2);background:transparent;color:var(--cyan);border-radius:999px;padding:7px 13px;font-size:.8rem;cursor:pointer}
-.chips button:active{background:rgba(77,227,255,.12)}
+.chips button:active{background:var(--tint-2)}
 /* Not uppercase. This is the one control the app exists for, and it is read by someone who is
    frightened — sentence case at 1.08rem reads faster than tracked-out caps at 1.02rem. */
-.scanbtn{width:100%;border:0;border-radius:14px;padding:15px;font-size:1.08rem;font-weight:800;
+.scanbtn{width:100%;border:0;border-radius:var(--r-md);padding:16px;font-size:1.1rem;font-weight:700;
   display:flex;align-items:center;justify-content:center;gap:9px;
-  background:var(--grad);color:#04101c;cursor:pointer;box-shadow:0 4px 20px rgba(77,227,255,.28);transition:transform .12s,box-shadow .2s}
+  background:var(--accent);color:var(--accent-ink);cursor:pointer;box-shadow:var(--elev);transition:transform .12s,box-shadow .2s}
 .scanbtn:active{transform:scale(.98)}
 .scanbtn:disabled{opacity:.5;box-shadow:none}
 .dropzone{border:1.5px dashed var(--line2);border-radius:16px;padding:26px;text-align:center;color:var(--muted);cursor:pointer;margin-bottom:12px}
@@ -222,10 +253,10 @@ textarea{min-height:98px}
 .scanning p{font-size:.9rem;color:var(--muted);animation:pulse 1.4s infinite}
 
 /* ---- verdict (risk-tinted container) ---- */
-.verdict{text-align:center;border-radius:16px;padding:16px 14px;margin-top:14px;border:1px solid var(--line)}
-.verdict.v-danger{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.06);box-shadow:0 0 34px rgba(251,113,133,.16)}
-.verdict.v-caution{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.05);box-shadow:0 0 30px rgba(251,191,36,.12)}
-.verdict.v-safe{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.05);box-shadow:0 0 30px rgba(52,211,153,.12)}
+.verdict{text-align:center;border-radius:var(--r-lg);padding:20px 16px;margin-top:16px;border:1.5px solid var(--line)}
+.verdict.v-danger{border-color:var(--danger);background:var(--danger-a);box-shadow:var(--elev)}
+.verdict.v-caution{border-color:var(--caution);background:var(--caution-a);box-shadow:var(--elev)}
+.verdict.v-safe{border-color:var(--safe);background:var(--safe-a);box-shadow:var(--elev)}
 @property --gp{syntax:"<percentage>";inherits:false;initial-value:0%}
 @keyframes gsweep{from{--gp:0%}}
 /* The ring sweeps up to the score. Where @property is unsupported (an old WebView) the keyframe
@@ -236,7 +267,7 @@ textarea{min-height:98px}
   background:conic-gradient(var(--gc,var(--cyan)) var(--gp,0%),rgba(120,160,255,.12) 0);
   animation:riseIn .3s cubic-bezier(.22,1,.36,1) backwards,gsweep .85s cubic-bezier(.22,1,.36,1)}
 .gauge .inner{width:102px;height:102px;border-radius:50%;background:rgba(5,9,24,.92);display:grid;place-items:center}
-.gauge b{font-size:1.5rem;display:block}
+.gauge b{font-size:1.75rem;font-weight:700;display:block}
 .gauge span{font-size:.8rem;color:var(--muted)}
 /* The ONE place uppercase survives this pass: a single short risk word, where emphasis is the
    message. Tracking is cut .14em -> .06em so it still reads as a word, not as spaced letters. */
@@ -244,7 +275,7 @@ textarea{min-height:98px}
 .badge.safe{background:rgba(52,211,153,.14);color:var(--safe);border:1px solid rgba(52,211,153,.4)}
 .badge.caution{background:rgba(251,191,36,.13);color:var(--caution);border:1px solid rgba(251,191,36,.4)}
 .badge.danger{background:rgba(251,113,133,.14);color:var(--danger);border:1px solid rgba(251,113,133,.45);animation:pulse 1.8s infinite}
-.explain{font-size:1.05rem;line-height:1.55;margin:6px 0 14px}
+.explain{font-size:1.15rem;line-height:1.55;margin:8px 0 16px}
 .action{display:flex;gap:10px;text-align:start;border-radius:14px;padding:14px;font-weight:600;line-height:1.5}
 .action.a-danger{background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.4)}
 .action.a-danger .ar{color:var(--danger)}
@@ -257,8 +288,8 @@ textarea{min-height:98px}
 .evbox{text-align:start;margin-top:14px}
 .evbox li{list-style:none;display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);line-height:1.45;font-size:.92rem}
 .evbox li .w{flex:none;margin-top:5px;width:9px;height:9px;border-radius:50%}
-.w.hi{background:var(--danger);box-shadow:0 0 8px var(--danger)}
-.w.mid{background:var(--caution);box-shadow:0 0 8px var(--caution)}
+.w.hi{background:var(--danger)}
+.w.mid{background:var(--caution)}
 .w.lo{background:var(--violet)}
 .vbtns{display:flex;gap:8px;margin-top:16px}
 .vbtns button{flex:1;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:13px;padding:12px 6px;font-weight:700;cursor:pointer;font-size:.86rem}
@@ -279,9 +310,9 @@ textarea{min-height:98px}
 .row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}
 .row .sig{width:10px;height:10px;border-radius:50%;margin-top:6px;flex:none}
-.sig.danger{background:var(--danger);box-shadow:0 0 10px var(--danger)}
-.sig.caution{background:var(--caution);box-shadow:0 0 10px var(--caution)}
-.sig.safe{background:var(--safe);box-shadow:0 0 10px var(--safe)}
+.sig.danger{background:var(--danger)}
+.sig.caution{background:var(--caution)}
+.sig.safe{background:var(--safe)}
 .row .g{flex:1;min-width:0}
 .row .t{font-weight:600;line-height:1.4}
 .row .s{color:var(--muted);font-size:.8rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -292,25 +323,25 @@ textarea{min-height:98px}
 
 /* ---- family ---- */
 .codebox{background:rgba(6,10,26,.7);border:1px dashed var(--line2);border-radius:14px;padding:14px;text-align:center;margin:10px 0}
-.codebox b{font-size:1.6rem;letter-spacing:.5em;color:var(--cyan);text-shadow:0 0 14px rgba(77,227,255,.4)}
+.codebox b{font-size:1.7rem;letter-spacing:.4em;color:var(--accent)}
 .rolechip{border-radius:999px;padding:4px 11px;font-size:.8rem;font-weight:700}
 .rolechip.head{background:rgba(251,191,36,.14);color:var(--caution);border:1px solid rgba(251,191,36,.4)}
-.rolechip.member{background:rgba(77,227,255,.1);color:var(--cyan);border:1px solid rgba(77,227,255,.3)}
+.rolechip.member{background:var(--tint-1);color:var(--accent);border:1px solid var(--tint-3)}
 .alertcard{border:1px solid rgba(251,113,133,.5);background:rgba(251,113,133,.07);border-radius:14px;padding:13px;margin-bottom:10px}
 .alertcard .t{font-weight:700}
 .abtns{display:flex;gap:8px;margin-top:10px}
 .abtns button{flex:1;border-radius:11px;padding:10px 6px;font-weight:700;cursor:pointer;font-size:.84rem}
-.abtns .stopbtn{border:0;background:linear-gradient(135deg,#fb7185,#f43f5e);color:#fff;box-shadow:0 0 18px rgba(251,113,133,.35)}
+.abtns .stopbtn{border:0;background:var(--danger);color:var(--accent-ink);box-shadow:var(--elev)}
 .abtns .dis{border:1px solid var(--line2);background:transparent;color:var(--muted)}
 .mrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
 .mrow:first-of-type{border-top:0}
 .mrow .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none;
-  background:radial-gradient(circle at 30% 30%,rgba(77,227,255,.3),rgba(139,123,255,.18));border:1px solid var(--line2)}
+  background:var(--panel2);color:var(--accent);border:1px solid var(--line2)}
 .mrow .nums{display:flex;gap:10px;font-size:.8rem;font-weight:700}
 .mrow .nums .n1{color:var(--cyan)} .mrow .nums .n2{color:var(--danger)} .mrow .nums .n3{color:var(--caution)}
-.fbtn{width:100%;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:13px;
+.fbtn{width:100%;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:var(--r-md);
   padding:13px;font-weight:700;cursor:pointer;font-size:.95rem;margin-top:8px}
-.fbtn.primary{border:0;background:var(--grad);color:#04101c;box-shadow:var(--glow-cyan)}
+.fbtn.primary{border:0;background:var(--accent);color:var(--accent-ink);box-shadow:var(--elev)}
 .notice{display:flex;gap:10px;align-items:flex-start;background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.35);
   border-radius:12px;padding:11px;margin-bottom:8px;font-size:.9rem;line-height:1.45}
 
@@ -320,8 +351,8 @@ textarea{min-height:98px}
 .opt .sp{flex:1}
 .toggle{width:52px;height:30px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);position:relative;cursor:pointer}
 .toggle::after{content:"";position:absolute;top:3px;inset-inline-start:4px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:.2s}
-.toggle.on{background:rgba(77,227,255,.2);border-color:var(--cyan)}
-.toggle.on::after{inset-inline-start:24px;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.toggle.on{background:var(--tint-2);border-color:var(--accent)}
+.toggle.on::after{inset-inline-start:24px;background:var(--accent)}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:.92rem}
 .kv:first-of-type{border-top:0}
 .kv b{color:var(--cyan);text-align:end}
@@ -333,20 +364,20 @@ textarea{min-height:98px}
    the tab bar covering content: it now occupies real space instead of floating over an
    area the content had to guess the size of. It keeps its floating-pill look. */
 nav{flex:0 0 auto;z-index:30;display:flex;justify-content:center;padding:0 16px}
-.tabbar{display:flex;gap:2px;padding:7px;border-radius:20px;width:100%;max-width:488px;
+.tabbar{display:flex;gap:2px;padding:7px;border-radius:var(--r-lg);width:100%;max-width:488px;
   margin:0 0 calc(14px + env(safe-area-inset-bottom,0px));
-  background:rgba(10,16,38,.85);border:1px solid var(--line2);backdrop-filter:blur(16px);box-shadow:0 10px 40px rgba(0,0,10,.5)}
+  background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(16px);box-shadow:var(--elev)}
 .tab{flex:1;border:0;background:transparent;color:var(--muted);border-radius:14px;padding:9px 1px;cursor:pointer;position:relative;
   display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.8rem;font-weight:700}
 .tab .ic{width:1.45rem;height:1.45rem}
-.tab.on{color:var(--cyan);background:rgba(77,227,255,.1);box-shadow:inset 0 0 0 1px rgba(77,227,255,.3)}
+.tab.on{color:var(--accent);background:var(--tint-2);box-shadow:inset 0 0 0 1px var(--tint-3)}
 .tab .bdg{position:absolute;top:6px;inset-inline-end:16%;width:10px;height:10px;border-radius:50%;
-  background:var(--danger);box-shadow:0 0 10px var(--danger);animation:pulse 1.4s infinite}
+  background:var(--danger);animation:pulse 1.4s infinite}
 
 /* Clears the tab bar on real hardware too: the bare 100px ignored the gesture-area inset,
    so on a gesture-bar handset the toast landed on top of the navigation. */
-.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:rgba(10,18,40,.95);border:1px solid var(--line2);
-  color:var(--text);padding:12px 20px;border-radius:14px;z-index:60;box-shadow:var(--glow-cyan);animation:pop .25s;max-width:86%}
+.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);
+  color:var(--text);padding:12px 20px;border-radius:var(--r-md);z-index:60;box-shadow:var(--elev);animation:pop .25s;max-width:86%}
 @keyframes pop{from{opacity:0;transform:translateX(-50%) translateY(10px)}}
 html[dir=rtl] .logo{letter-spacing:.06em}
 
@@ -382,7 +413,6 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
     --muted:#c8d6f5;
     --safe:#5ef0b0; --caution:#ffd24a; --danger:#ff92a3;
   }
-  body::before{display:none}                      /* remove the decorative glow wash */
   .card,.verdict,.opt{backdrop-filter:none}
   .card,.verdict{border-width:2px}
   *:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
@@ -391,22 +421,22 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 .inputbar{display:flex;gap:8px;margin-top:8px}
 .inputbar button{flex:1;border:1px solid var(--line2);background:var(--panel2);color:var(--text);
   border-radius:11px;padding:9px 12px;font-weight:700;cursor:pointer;font-size:.88rem}
-.inputbar button:active{background:rgba(77,227,255,.1)}
+.inputbar button:active{background:var(--tint-1)}
 
 /* ---- history filters + expandable detail ---- */
 .fchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .fchips button{border:1px solid var(--line2);background:transparent;color:var(--muted);border-radius:999px;
   padding:7px 13px;font-size:.82rem;font-weight:700;cursor:pointer;min-height:44px}
-.fchips button.on{color:#04101c;border-color:transparent}
+.fchips button.on{color:var(--accent-ink);border-color:transparent}
 .fchips button.on.f-danger{background:var(--danger)}
 .fchips button.on.f-caution{background:var(--caution)}
 .fchips button.on.f-safe{background:var(--safe)}
 .fchips button.on.f-ch{background:var(--cyan)}
 .logrow{cursor:pointer;border-radius:10px}
-.logrow[aria-expanded="true"]{background:rgba(77,227,255,.05)}
+.logrow[aria-expanded="true"]{background:var(--tint-1)}
 .logtime{color:var(--muted);font-size:.8rem;flex:none}
 .logdetail{margin:2px 0 12px}
-.liveexpect{background:rgba(77,227,255,.06);border:1px solid rgba(77,227,255,.25);
+.liveexpect{background:var(--tint-1);border:1px solid var(--tint-3);
   border-radius:12px;padding:12px 14px;margin-top:10px;font-size:.86rem;line-height:1.55}
 .liveexpect b{color:var(--cyan)}
 .livewarn{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.4);
@@ -454,7 +484,6 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 <symbol id="i-chip" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></symbol>
 <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5 15 9l7 1-5 4.9 1.2 7L12 18.6 5.8 21.9 7 14.9 2 10l7-1z"/></symbol>
 </defs></svg>
-<canvas id="stars"></canvas>
 <div id="app">
   <header>
     <div class="logo"><span class="shield" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><use href="#i-shield"/></svg></span><span>Fraud<span class="grad">Safe</span></span></div>
@@ -467,33 +496,12 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 <nav><div class="tabbar" id="tabbar"></div></nav>
 
 <script>
-/* ================= starfield ================= */
-/* Twinkling is skipped for users who prefer reduced motion (a static sky is
-   drawn once instead), and the animation pauses whenever the app is hidden
-   so it never drains the battery in the background. */
+/* The starfield lived here: a <canvas>, ~180 twinkling stars, and a requestAnimationFrame
+   loop that ran for as long as the app was open. It is deleted rather than tuned. It was
+   the most recognisable piece of the old look and the single largest ongoing main-thread
+   cost, and a fraud-protection app for frightened people does not need a space background.
+   REDUCED stays — revealInPane() and the haptics both still depend on it. */
 const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
-/* The twinkle is decoration, and it was costing a full canvas clear plus up to 180 arc fills
-   EVERY FRAME, for as long as the app is open — paid on the oldest phone in the house, not the
-   newest. On a modest device the sky is now painted ONCE and left alone: the look survives, the
-   perpetual main-thread competition with scrolling does not. Both signals are advisory and may be
-   undefined, hence the explicit guards; when unknown we assume capable and animate. */
-const LOWEND=(navigator.deviceMemory>0&&navigator.deviceMemory<=4)
-          ||(navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=4);
-const STATIC_SKY=REDUCED||LOWEND;
-const cv=document.getElementById("stars"),cx=cv.getContext("2d");let stars=[],starsRaf=null;
-function seedStars(){cv.width=innerWidth;cv.height=innerHeight;stars=Array.from({length:Math.min(LOWEND?70:140,innerWidth/4)},()=>({
-  x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.4+.3,tw:Math.random()*Math.PI*2,sp:.02+Math.random()*.05}));}
-function paintStars(twinkle){cx.clearRect(0,0,cv.width,cv.height);
-  for(const s of stars){const a=twinkle?.35+.5*Math.abs(Math.sin(s.tw+=s.sp)):.55;cx.globalAlpha=a;cx.fillStyle="#cfe4ff";
-    cx.beginPath();cx.arc(s.x,s.y,s.r,0,7);cx.fill();}
-  cx.globalAlpha=1;}
-function starsLoop(){paintStars(true);starsRaf=requestAnimationFrame(starsLoop);}
-addEventListener("resize",()=>{seedStars();if(STATIC_SKY)paintStars(false);});
-seedStars();
-if(STATIC_SKY)paintStars(false);else starsLoop();
-document.addEventListener("visibilitychange",()=>{if(STATIC_SKY)return;
-  if(document.hidden){cancelAnimationFrame(starsRaf);starsRaf=null;}
-  else if(!starsRaf)starsLoop();});
 
 /* ================= icons ================= */
 /* One reference into the sprite above. Always aria-hidden: an icon here is never the
@@ -1122,7 +1130,7 @@ async function liveCard(){
   const st=await shieldStatus()||{};
   const master=!!st.enabled;
   const reachable=await api("/api/health");
-  return `<div class="card" style="border-color:rgba(77,227,255,.35)">
+  return `<div class="card" style="border-color:var(--tint-3)">
     <h2 style="color:var(--cyan)">${ic("server")} ${t("liveTitle")}</h2>
     <p class="muted tiny" style="margin-bottom:6px">${t("liveSub")}</p>
     <div class="liveexpect">${t("liveExpect")}</div>
