@@ -18,7 +18,12 @@
 <script defer src="/static/detection/engine.js"></script>
 <style>
 :root{
-  --bg:#030614; --panel:rgba(16,24,52,.55); --panel2:rgba(22,32,66,.65);
+  /* Panels are more opaque than they look like they need to be, on purpose: it lets .card drop
+     backdrop-filter. A blur() behind every card costs a backdrop snapshot + blur EVERY FRAME
+     of every scroll, which is the classic Android-WebView scroll-jank source and is paid on the
+     oldest phone, not the newest. Two fixed elements still blur (header, tab bar) — those are
+     two nodes that never scroll, not N cards that do. */
+  --bg:#030614; --panel:rgba(16,24,52,.82); --panel2:rgba(22,32,66,.86);
   --line:rgba(120,160,255,.16); --line2:rgba(120,160,255,.3);
   --text:#e8eeff; --muted:#8b9bc7;
   --cyan:#4de3ff; --violet:#8b7bff; --safe:#34d399; --caution:#fbbf24; --danger:#fb7185;
@@ -118,9 +123,36 @@ header{display:flex;align-items:center;gap:12px;flex:0 0 auto;z-index:20;
 /* The exception: a fixed-px decorative circle does not grow, so its icon must not either. */
 .halo .i{width:30px;height:30px}
 
+/* ---- motion ---------------------------------------------------------------
+   Entrance motion is pure CSS, keyed off elements being inserted by innerHTML.
+   Deliberately not the View Transitions API: it does not exist on the Android
+   7-9 WebView this app targets, so it would animate only for the users who
+   least need help following a change.
+
+   Only opacity and transform are animated — both composite on the GPU and skip
+   layout entirely, which is the difference between "smooth" and "smooth on a
+   2017 phone". Nothing here is load-bearing: the reduced-motion block below
+   kills every animation with !important and the final state is the natural
+   state, so a user who never sees a frame of this still sees the correct UI. */
+@keyframes riseIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+#screen>*{animation:riseIn .26s cubic-bezier(.22,1,.36,1) backwards}
+#screen>*:nth-child(2){animation-delay:.045s}
+#screen>*:nth-child(3){animation-delay:.09s}
+#screen>*:nth-child(n+4){animation-delay:.13s}
+/* The verdict is read top-down by someone frightened, so it arrives in that order:
+   risk, then the reason, then what to do. Staged reveal is attention direction, not decoration. */
+.verdict>*{animation:riseIn .3s cubic-bezier(.22,1,.36,1) backwards}
+.verdict>*:nth-child(2){animation-delay:.07s}
+.verdict>*:nth-child(3){animation-delay:.14s}
+.verdict>*:nth-child(n+4){animation-delay:.2s}
+/* Capped: an un-capped stagger on a long history list would take seconds to settle. */
+.row:nth-child(-n+8){animation:riseIn .24s ease-out backwards}
+.row:nth-child(2){animation-delay:.03s} .row:nth-child(3){animation-delay:.06s}
+.row:nth-child(4){animation-delay:.09s} .row:nth-child(n+5){animation-delay:.12s}
+
 /* ---- cards / common ---- */
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px 16px;
-  backdrop-filter:blur(10px);margin-bottom:11px;box-shadow:0 3px 14px rgba(0,0,10,.22)}
+  margin-bottom:11px;box-shadow:0 3px 14px rgba(0,0,10,.22)}
 .card h2{font-size:.85rem;color:var(--muted);margin-bottom:11px;
   display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-weight:700}
 .card h2::before{content:"";width:12px;height:2px;border-radius:2px;background:var(--grad);opacity:.8}
@@ -194,7 +226,15 @@ textarea{min-height:98px}
 .verdict.v-danger{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.06);box-shadow:0 0 34px rgba(251,113,133,.16)}
 .verdict.v-caution{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.05);box-shadow:0 0 30px rgba(251,191,36,.12)}
 .verdict.v-safe{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.05);box-shadow:0 0 30px rgba(52,211,153,.12)}
-.gauge{width:128px;height:128px;border-radius:50%;margin:4px auto 12px;display:grid;place-items:center}
+@property --gp{syntax:"<percentage>";inherits:false;initial-value:0%}
+@keyframes gsweep{from{--gp:0%}}
+/* The ring sweeps up to the score. Where @property is unsupported (an old WebView) the keyframe
+   cannot interpolate and the ring simply appears at its final value. That direction matters: the
+   inline --gp IS the truth and the sweep is only an enhancement on top of it, because a ring that
+   could rest at 0% on a DANGER verdict would be actively lying to the person reading it. */
+.gauge{width:128px;height:128px;border-radius:50%;margin:4px auto 12px;display:grid;place-items:center;
+  background:conic-gradient(var(--gc,var(--cyan)) var(--gp,0%),rgba(120,160,255,.12) 0);
+  animation:riseIn .3s cubic-bezier(.22,1,.36,1) backwards,gsweep .85s cubic-bezier(.22,1,.36,1)}
 .gauge .inner{width:102px;height:102px;border-radius:50%;background:rgba(5,9,24,.92);display:grid;place-items:center}
 .gauge b{font-size:1.5rem;display:block}
 .gauge span{font-size:.8rem;color:var(--muted)}
@@ -432,18 +472,26 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
    drawn once instead), and the animation pauses whenever the app is hidden
    so it never drains the battery in the background. */
 const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* The twinkle is decoration, and it was costing a full canvas clear plus up to 180 arc fills
+   EVERY FRAME, for as long as the app is open — paid on the oldest phone in the house, not the
+   newest. On a modest device the sky is now painted ONCE and left alone: the look survives, the
+   perpetual main-thread competition with scrolling does not. Both signals are advisory and may be
+   undefined, hence the explicit guards; when unknown we assume capable and animate. */
+const LOWEND=(navigator.deviceMemory>0&&navigator.deviceMemory<=4)
+          ||(navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=4);
+const STATIC_SKY=REDUCED||LOWEND;
 const cv=document.getElementById("stars"),cx=cv.getContext("2d");let stars=[],starsRaf=null;
-function seedStars(){cv.width=innerWidth;cv.height=innerHeight;stars=Array.from({length:Math.min(180,innerWidth/4)},()=>({
+function seedStars(){cv.width=innerWidth;cv.height=innerHeight;stars=Array.from({length:Math.min(LOWEND?70:140,innerWidth/4)},()=>({
   x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.4+.3,tw:Math.random()*Math.PI*2,sp:.02+Math.random()*.05}));}
 function paintStars(twinkle){cx.clearRect(0,0,cv.width,cv.height);
   for(const s of stars){const a=twinkle?.35+.5*Math.abs(Math.sin(s.tw+=s.sp)):.55;cx.globalAlpha=a;cx.fillStyle="#cfe4ff";
     cx.beginPath();cx.arc(s.x,s.y,s.r,0,7);cx.fill();}
   cx.globalAlpha=1;}
 function starsLoop(){paintStars(true);starsRaf=requestAnimationFrame(starsLoop);}
-addEventListener("resize",()=>{seedStars();if(REDUCED)paintStars(false);});
+addEventListener("resize",()=>{seedStars();if(STATIC_SKY)paintStars(false);});
 seedStars();
-if(REDUCED)paintStars(false);else starsLoop();
-document.addEventListener("visibilitychange",()=>{if(REDUCED)return;
+if(STATIC_SKY)paintStars(false);else starsLoop();
+document.addEventListener("visibilitychange",()=>{if(STATIC_SKY)return;
   if(document.hidden){cancelAnimationFrame(starsRaf);starsRaf=null;}
   else if(!starsRaf)starsLoop();});
 
@@ -1332,7 +1380,7 @@ function verdictHTML(v){
   const spoken=`${t(lvl)}. ${v.plain_explanation}. ${v.recommended_action||""}`;
   return `<div class="verdict v-${lvl}" role="alert" aria-atomic="true" aria-label="${esc(spoken)}">
     ${chChip(v.channel)}
-    <div class="gauge" role="img" aria-label="${pct}% ${t("risk")}" style="background:conic-gradient(${col} ${pct}%,rgba(120,160,255,.12) 0)">
+    <div class="gauge" role="img" aria-label="${pct}% ${t("risk")}" style="--gc:${col};--gp:${pct}%">
       <div class="inner" aria-hidden="true"><div style="text-align:center"><b style="color:${col}">${pct}%</b><span>${t("risk")}</span></div></div></div>
     <div class="badge ${lvl}">${icon} ${t(lvl)}</div>
     <p class="explain">${esc(v.plain_explanation)}</p>
