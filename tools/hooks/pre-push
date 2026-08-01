@@ -1,0 +1,87 @@
+#!/bin/sh
+# FraudSafe pre-push gate.
+#
+# WHY THIS EXISTS
+# GitHub reports "5 of 5 required status checks are expected" on master, but pushes from an
+# account with ruleset bypass land anyway — the remote prints "Bypassed rule violations" and
+# the code is on master, and deployed by Render, BEFORE any check has run. Branch protection
+# is therefore advisory for exactly the person who pushes most often.
+#
+# The real fix is to remove the bypass role in GitHub → Settings → Rules → Rulesets. This hook
+# is the belt to that braces: it runs the gates locally so a push cannot leave this machine
+# with a known-failing gate, whether or not the remote would have stopped it.
+#
+# It deliberately does NOT run the whole CI matrix. It runs the deterministic, fast, and
+# genuinely local gates. Skipped on purpose:
+#   * tests/audit_deps.py — fails locally on Python 3.14 only, because train-tier
+#     onnxruntime-extensions has no 3.14 wheel. CI runs 3.12 and is green. Running it here
+#     would train everyone to pass --no-verify, which is worse than not running it.
+#   * Postgres/Redis-backed suites — they skip loudly without a database; CI has the services.
+#
+# Install (once per clone):    git config core.hooksPath tools/hooks
+# Deliberate override:         FRAUDSAFE_SKIP_PREPUSH=1 git push
+#   (an env var, not --no-verify, so bypassing is a decision someone typed on purpose)
+
+set -e
+
+if [ "$FRAUDSAFE_SKIP_PREPUSH" = "1" ]; then
+  echo "pre-push: SKIPPED via FRAUDSAFE_SKIP_PREPUSH=1"
+  exit 0
+fi
+
+# Only guard pushes that actually update master.
+guard=0
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in refs/heads/master|refs/heads/main) guard=1 ;; esac
+done
+[ "$guard" = "1" ] || exit 0
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root" || exit 1
+
+PY=py
+command -v py >/dev/null 2>&1 || PY=python
+
+echo "pre-push: running the local gate set (override: FRAUDSAFE_SKIP_PREPUSH=1)"
+fail=0
+run() {
+  printf '  %-42s' "$1"
+  if out=$($PY "$2" 2>&1); then
+    echo "ok"
+  else
+    echo "FAIL"
+    printf '%s\n' "$out" | tail -15 | sed 's/^/      /'
+    fail=1
+  fi
+}
+
+run "accessibility (WCAG mechanical)"   tests/test_accessibility.py
+run "verdict quality"                   tests/test_verdict_quality.py
+run "eval harness (FPR + recall)"       tests/eval_harness.py
+run "CI coverage (no orphan suites)"    tools/check_ci_coverage.py
+run "detection + security"              tests/test_detection.py
+
+# Advisory only: the committed APK is what installed phones actually run, and it is a separate
+# artifact from the served PWA. A frontend change that never reaches the APK is invisible on
+# every already-installed device — which looks exactly like "the deploy did nothing".
+# NOT a blocker: the APK is ~5MB of permanent git history per rebuild, so it is a deliberate
+# act, not something to do on every push.
+range=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo "")
+if [ -n "$range" ]; then
+  changed=$(git diff --name-only "$range"..HEAD 2>/dev/null || echo "")
+  case "$changed" in
+    *frontend/*)
+      case "$changed" in
+        *frontend/FraudSafe.apk*) : ;;
+        *) echo "  NOTE: frontend/ changed but frontend/FraudSafe.apk did not."
+           echo "        Installed phones will not see this. Rebuild:  cd android-app && npm run apk" ;;
+      esac ;;
+  esac
+fi
+
+if [ "$fail" != "0" ]; then
+  echo "pre-push: BLOCKED — fix the gate(s) above, or FRAUDSAFE_SKIP_PREPUSH=1 to override deliberately."
+  exit 1
+fi
+echo "pre-push: all local gates green"
+exit 0
