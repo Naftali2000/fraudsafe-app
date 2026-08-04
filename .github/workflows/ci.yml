@@ -197,6 +197,7 @@ jobs:
           python tests/test_feed_licenses.py
           python tests/test_feed_refresh.py
           python tests/test_rdap_intel.py
+          python tests/test_bare_host_urls.py
 
       - name: Run Phase-6 LLM-tier suites (governance, injection hardening, vision, redis seam)
         run: |

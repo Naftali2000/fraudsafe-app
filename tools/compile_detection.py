@@ -505,7 +505,7 @@ def _build_host_lists(doc: dict) -> dict[str, list[str]]:
     does, never a Python-only literal (DATA-05).
     """
     out: dict[str, list[str]] = {}
-    for key in ("shared_hosts", "high_trust_allowlist"):
+    for key in ("shared_hosts", "high_trust_allowlist", "bare_host_tlds"):
         names = [str(h).lower() for h in (doc.get(key) or [])]
         seen: set[str] = set()
         for name in names:
@@ -890,6 +890,12 @@ def emit_python(model: dict) -> str:
     out.append("# (DATA-05) — edit detection-data/indicators.yaml, never this file.")
     out.append("SHARED_HOSTS = %s\n" % _pyval(model["host_lists"]["shared_hosts"]))
     out.append("HIGH_TRUST_ALLOWLIST = %s\n" % _pyval(model["host_lists"]["high_trust_allowlist"]))
+    out.append("# BARE_HOST_TLDS (FIX-7): the TLDs under which url_intel reads a SCHEMELESS host")
+    out.append("# in running text as a link. NOT the Public Suffix List and not the IANA root")
+    out.append("# zone — an unlisted TLD just means the bare host is not extracted, which is the")
+    out.append("# pre-FIX-7 behaviour, so a stale list degrades to the status quo, never to a")
+    out.append("# false alarm. Shared with the JS engine so the phone reads links the same way.")
+    out.append("BARE_HOST_TLDS = %s\n" % _pyval(model["host_lists"]["bare_host_tlds"]))
     out.append("# ---- anti-evasion normalization (detection-data/normalize.yaml) ----------")
     out.append("# Keys are escaped codepoints on purpose — a table of look-alike characters")
     out.append("# written with literal look-alikes cannot be reviewed.")
@@ -1093,6 +1099,11 @@ def emit_js(model: dict) -> str:
     lines.append("  const SHARED_HOSTS = %s;" % _jsval(model["host_lists"]["shared_hosts"], 1))
     lines.append("  const HIGH_TRUST_ALLOWLIST = %s;"
                  % _jsval(model["host_lists"]["high_trust_allowlist"], 1))
+    lines.append("  // BARE_HOST_TLDS (FIX-7): TLDs under which a SCHEMELESS host in running text")
+    lines.append("  // is read as a link. Shared so the phone extracts the same links the server")
+    lines.append("  // does; an unlisted TLD simply means the bare host is skipped (fails safe).")
+    lines.append("  const BARE_HOST_TLDS = %s;"
+                 % _jsval(model["host_lists"]["bare_host_tlds"], 1))
     lines.append("")
     norm = model["normalize"]
     lines.append("  // Anti-evasion tables, compiled from the SAME detection-data/normalize.yaml")
@@ -1125,7 +1136,7 @@ def emit_js(model: dict) -> str:
     lines.append("  return deepFreeze({ SOURCE_VERSIONS, FAMILIES, FAMILY_BY_ID, PAYMENT_RAILS,")
     lines.append("    RAIL_WEIGHT, RAIL_TEXT, INDICATORS, TACTIC_SIGNALS, TACTIC_META,")
     lines.append("    SENDER_BRANDS, URL_BRANDS, SHARED_HOSTS, HIGH_TRUST_ALLOWLIST,")
-    lines.append("    NORMALIZE, CATEGORIES });")
+    lines.append("    BARE_HOST_TLDS, NORMALIZE, CATEGORIES });")
     lines.append("})();")
     lines.append("")
     lines.append("if (typeof module !== \"undefined\" && module.exports) {")
@@ -1285,6 +1296,10 @@ def emit_calibration(cal: dict, parity_bytes: bytes) -> str:
         "feed_sharedhost_cap": float(fitted["feed_sharedhost_cap"]),
         "rdap_weight": float(fitted["rdap_weight"]),
         "rdap_young_days": float(fitted["rdap_young_days"]),
+        # FIX-7: the schemeless-host discount. url_intel.analyze_url() and
+        # feed_intel.signal() scale every signal derived from a bare host by this,
+        # so an inferred, untappable link weighs less than a written-out one.
+        "bare_host_cap": float(fitted["bare_host_cap"]),
     }
     ruleset_version = "rs_" + hashlib.sha256(parity_bytes).hexdigest()[:12]
     canonical = json.dumps(
