@@ -141,6 +141,14 @@ jobs:
           python tests/test_security_hardening.py
           python tests/test_schema_contracts.py
 
+      # The URL the Play Console listing points at. It renders PRIVACY-POLICY.md straight from
+      # the deployed tree so the published policy cannot drift from the running app — which is
+      # exactly how it drifted before (it claimed no third-party sharing while the RDAP lookup
+      # was live). This guards the route, the file being the source, and the two claims that
+      # were previously wrong.
+      - name: Privacy-policy page gate (the Play Console privacy URL)
+        run: python tests/test_privacy_page.py
+
       - name: Run detection-knowledge suites (compact ML, adaptive URL, corpus, landscape)
         run: |
           python tests/test_ml_signal.py

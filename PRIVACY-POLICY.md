@@ -41,14 +41,37 @@ verdict.
   the phone number only.
 - It does **not** read your stored message history, contacts, photos, or files.
   Live protection sees only new incoming notifications/messages as they arrive.
-- It does **not** sell, share, or send your data to any third party or
-  advertiser. Data goes only to your own FraudSafe server.
+- It does **not** sell your data, and does **not** send your messages, your
+  contacts, or anything identifying you to any third party or advertiser.
+  Your messages go only to your own FraudSafe server.
+- **One exception, and it is a small one.** When a message contains a link,
+  FraudSafe asks a public domain registry how recently that website address was
+  created — brand-new addresses are one of the strongest scam signals there is.
+  Only the **website address itself** is asked about (for example
+  `example.com`), never the message, never the rest of the link, and never
+  anything about who received it. The registry sees a question from your
+  server, not from your phone, so it cannot tell which person the link was
+  sent to. Your server operator can switch this check off entirely by setting
+  `FRAUDSAFE_RDAP_DISABLED=1`; scam detection continues without it.
 
 ## Storage and security
 
 - Scan results are stored **only on your FraudSafe server**, **encrypted at
-  rest** (AES). Only a short preview (max 140 characters) of a scanned message
-  is retained, so verdicts remain reviewable; full message bodies are not kept.
+  rest** (AES). A short preview (max 140 characters) of a scanned message is
+  retained so verdicts remain reviewable; **full message bodies are never
+  kept**, and a message found to be safe keeps no text at all.
+- **How FraudSafe learns.** When a message is judged a scam with high
+  confidence, the server also keeps the details that make that scam
+  recognisable next time: pairs of words, the website addresses, crypto wallet
+  addresses, @handles and phone numbers that appeared **in the scam message**,
+  plus a rough shape of how it was written. When a message is judged clearly
+  safe, only individual words are counted, and nothing else. Messages the
+  engine is unsure about teach it nothing.
+
+  These details are pooled together across everything the server has ever seen —
+  they are not filed against you, and the original messages cannot be
+  reconstructed from them. But they are kept, in your own database, encrypted,
+  and they are more than the short preview above. They never leave your server.
 - All communication with the server uses your device's private access token.
 - **Family sharing**: if you join a family, the family guardian sees **threat
   summaries** from members' devices (sender, channel, risk level, short
@@ -75,6 +98,38 @@ Questions: naftaliatz@gmail.com
   "Phone number" — purpose: **App functionality / Fraud prevention, security,
   and compliance**.
 - **Is data encrypted in transit?** Yes. **At rest?** Yes.
-- **Is data shared with third parties?** No.
+- **Is data shared with third parties?** **No** — and here is the reasoning, so
+  nobody has to re-derive it at review time.
+
+  The one outbound transfer is the RDAP lookup described above: when a scanned
+  message contains a link, the server asks a public domain registry about that
+  website address. Play's Data safety guidance lists four things that are **not**
+  "sharing", and this falls squarely under the fourth — *transferring user data
+  that has been fully anonymized so that it can no longer be associated with an
+  individual user*:
+
+  - the query leaves from **the server, not the phone**, so every user's lookups
+    arrive from one shared IP;
+  - it carries a bare domain name — no user id, no device id, no account, no
+    session, nothing that could re-identify anyone;
+  - a public domain name is not one of Play's enumerated data types, and it is
+    **not** "Web browsing history" either — the user never visited the site, they
+    were sent a link to it.
+
+  **The architecture is what makes "No" true, so do not change it casually.**
+  Moving this lookup on-device would expose each user's own IP to the registry,
+  the anonymization exclusion would no longer apply, and this answer would have
+  to change. If you ever want the question closed outright, set
+  `FRAUDSAFE_RDAP_DISABLED=1` — nothing derived from a message leaves the server
+  at all, at the cost of the newly-registered-domain corroborator.
+
+  The privacy policy above still describes the lookup in plain language. That is
+  deliberate: disclosing more than the form strictly requires costs nothing and
+  is the right posture for an app whose users are the people least able to
+  evaluate this for themselves.
+
+  *(History: this entry read a flat "No" while the policy text claimed data went
+  only to your own server. Both predated the RDAP signal and neither was
+  revisited. Answer re-derived and both corrected 2026-08-04.)*
 - **Can users request deletion?** Yes (via the server operator).
 - **Is collection required?** Optional (live protection is user-enabled).

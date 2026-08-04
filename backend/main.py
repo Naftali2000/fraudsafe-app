@@ -11,8 +11,10 @@ through the consent-based family endpoints.
 from __future__ import annotations
 
 import hmac
+import html
 import logging
 import os
+import re
 import time
 from pathlib import Path
 
@@ -35,7 +37,7 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -730,6 +732,141 @@ def service_worker():
     # Must be served from the root so it can control the whole app scope.
     return FileResponse(FRONTEND_DIR / "sw.js", media_type="application/javascript",
                         headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+# ---- privacy policy, served from the deployed source (Play requirement) ----
+# Google Play requires a publicly reachable privacy-policy URL. Hosting it separately
+# (a Doc, a Pages site) is how the published policy drifts away from the app that is
+# actually running — which already happened here: it claimed data went only to your own
+# server while the RDAP domain lookup was live. Serving PRIVACY-POLICY.md straight out of
+# the deployed tree makes that drift impossible: the policy IS the code's policy, and a
+# correction ships with the same deploy that changes the behaviour.
+#
+# Unauthenticated and uncached by design — a reviewer, an app-store listing, and a
+# frightened user's relative must all be able to open it with no account and no JS.
+_POLICY_FILE = Path(__file__).resolve().parent.parent / "PRIVACY-POLICY.md"
+
+# A deliberately SMALL markdown subset — headings, bullets, bold, emphasis, inline code,
+# links, rules. The input is a file we commit, never user input, but it is escaped first
+# regardless so this can never become an injection surface if that ever stops being true.
+# Anything unrecognised falls through as plain text: a future table would look plain
+# rather than break the page, which is the right failure for a legal document.
+_MD_INLINE = (
+    (re.compile(r"\*\*(.+?)\*\*"), r"<strong>\1</strong>"),
+    (re.compile(r"`([^`]+)`"), r"<code>\1</code>"),
+    (re.compile(r"\[([^\]]+)\]\(([^)]+)\)"), r'<a href="\2">\1</a>'),
+    (re.compile(r"(?<![*\w])\*([^*]+)\*(?![*\w])"), r"<em>\1</em>"),
+    # _emphasis_ — the lookarounds keep it off snake_case env vars like FRAUDSAFE_CLOUD_AI,
+    # where the inner underscores are always flanked by word characters.
+    (re.compile(r"(?<![\w_])_([^_]+)_(?![\w_])"), r"<em>\1</em>"),
+)
+
+
+def _md_inline(s: str) -> str:
+    for pat, rep in _MD_INLINE:
+        s = pat.sub(rep, s)
+    return s
+
+
+def _render_policy(md: str) -> str:
+    """Markdown subset -> HTML.
+
+    The load-bearing detail is SOFT WRAPS: PRIVACY-POLICY.md is hard-wrapped at ~75
+    columns, and markdown joins consecutive non-blank lines into one paragraph. Treating
+    each source line as its own <p> renders a legal document as a column of orphaned
+    half-sentences — which is what the first cut of this did.
+    """
+    out: list[str] = []
+    items: list[list[str]] = []      # the open <ul>'s items; each is a list of paragraphs
+    para: list[str] = []             # the open paragraph's soft-wrapped source lines
+
+    def flush_para() -> None:
+        nonlocal para
+        if not para:
+            return
+        text = _md_inline(" ".join(para))
+        para = []
+        if items:
+            items[-1].append(text)   # belongs to the open list item, not the document
+        else:
+            out.append(f"<p>{text}</p>")
+
+    def flush_list() -> None:
+        nonlocal items
+        if not items:
+            return
+        out.append("<ul>")
+        for paras in items:
+            lead, rest = (paras[0] if paras else ""), paras[1:]
+            # Continuations render INSIDE the <li> — a <p> as a direct child of <ul>
+            # is invalid HTML and browsers reflow it out of the list.
+            out.append(f"<li>{lead}" + "".join(f'<p class="cont">{p}</p>' for p in rest) + "</li>")
+        out.append("</ul>")              # omit this and the browser swallows the rest of the page
+        items = []
+
+    for raw in md.splitlines():
+        line = html.escape(raw.rstrip())
+        stripped = line.strip()
+        if not stripped:                                   # blank: ends a paragraph, not a list
+            flush_para()
+            continue
+        heading = re.match(r"^(#{1,6})\s+(.*)$", stripped)
+        if heading:
+            flush_para(); flush_list()
+            lvl = min(len(heading.group(1)) + 1, 6)         # h1 is reserved for the page title
+            out.append(f"<h{lvl}>{_md_inline(heading.group(2))}</h{lvl}>")
+            continue
+        if re.fullmatch(r"-{3,}", stripped):                # a rule, not a bullet (no space after -)
+            flush_para(); flush_list()
+            out.append("<hr>")
+            continue
+        bullet = re.match(r"^[-*]\s+(.*)$", stripped)
+        if bullet:
+            flush_para()
+            items.append([])
+            para.append(bullet.group(1))
+            continue
+        if items and not para and not raw.startswith("  "):
+            flush_list()                                    # un-indented line after a blank ends the list
+        para.append(stripped)
+    flush_para()
+    flush_list()
+    return "\n".join(out)
+
+
+_POLICY_CSS = (
+    "body{max-width:44rem;margin:0 auto;padding:2rem 1.25rem 4rem;"
+    "font:16px/1.65 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#12151a;background:#fff}"
+    "h1{font-size:1.9rem;line-height:1.25;margin:0 0 .25em}"
+    "h2{font-size:1.3rem;margin:2em 0 .5em;padding-top:.6em;border-top:1px solid #e3e6ea}"
+    "h3{font-size:1.05rem;margin:1.5em 0 .4em}"
+    "ul{padding-left:1.3em}li{margin:.45em 0}"
+    "p.cont{margin:.45em 0 .9em 1.3em;color:#3d454f}"
+    "code{background:#f0f2f5;padding:.12em .35em;border-radius:4px;font-size:.9em}"
+    "hr{border:0;border-top:1px solid #e3e6ea;margin:2.5em 0}"
+    "a{color:#0b5cd5}"
+    "@media(prefers-color-scheme:dark){body{background:#0f1216;color:#e6e9ee}"
+    "h2,hr{border-color:#2a3038}p.cont{color:#a8b1bd}code{background:#1b2027}a{color:#7fb2ff}}"
+)
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy_policy():
+    """The public privacy-policy URL for the Play Console listing.
+
+    404s rather than inventing text if the file is missing — a privacy policy that
+    silently degrades to something other than the committed one is worse than none.
+    """
+    try:
+        md = _POLICY_FILE.read_text("utf-8")
+    except OSError:
+        raise HTTPException(status_code=404, detail="Privacy policy unavailable.")
+    body = _render_policy(md)
+    return HTMLResponse(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        f"<title>FraudSafe — Privacy Policy</title><style>{_POLICY_CSS}</style>"
+        f"</head><body>{body}</body></html>")
 
 
 if FRONTEND_DIR.exists():
