@@ -148,6 +148,52 @@ def test_ownership_gate_on_user_action(fails: list[str]) -> None:
         fails.append("verdict_family_for must return None for a non-owning device")
 
 
+def test_history_hides_safe_but_the_counter_still_counts(fails: list[str]) -> None:
+    """History is what needs acting on. The counter is proof of work. They are not the same list.
+
+    Filtering happens on READ, and this check exists to keep it that way. Dropping safe rows at
+    WRITE time is the obvious implementation and it is wrong: stats() tallies the same table, so
+    the home screen's "Scanned" figure would quietly have become "threats found" under an
+    unchanged label, and someone using the app constantly would see a number saying they had
+    barely used it.
+
+    Third assertion, easy to lose in a refactor: a safe verdict must retain NO content_preview.
+    That field is ~140 characters of whatever was pasted; for a benign message it is a fragment
+    of ordinary private correspondence with no protective value, and nothing ever re-reads it.
+    The row survives only because the counter reads it, and a counter does not need the text.
+    """
+    from backend import repository, store
+    dbtest.reset_schema()
+    did = store.register_device("Historian")["device_id"]
+    store.add_log(_verdict(risk_level="safe", confidence=0.05,
+                           content_preview="see you at dinner tonight"), did)
+    store.add_log(_verdict(risk_level="caution", confidence=0.50,
+                           content_preview="odd link from the bank"), did)
+    store.add_log(_verdict(risk_level="danger", confidence=0.95,
+                           content_preview="send gift cards now"), did)
+
+    levels = sorted((r.get("verdict") or {}).get("risk_level") for r in store.get_log(did))
+    if "safe" in levels:
+        fails.append(f"get_log must EXCLUDE safe verdicts — history is for what needs acting "
+                     f"on; got {levels}")
+    elif levels != ["caution", "danger"]:
+        fails.append(f"get_log must keep caution + danger; got {levels}")
+
+    checked = store.stats(did).get("checked")
+    if checked != 3:
+        fails.append(f"stats must still count EVERY scan including safe (that is what 'Scanned' "
+                     f"claims); expected 3, got {checked}")
+
+    stored = store._run(lambda: repository.list_log(store._scope(did)))
+    safe_rows = [r for r in stored if (r.get("verdict") or {}).get("risk_level") == "safe"]
+    if not safe_rows:
+        fails.append("the safe row must still be STORED — the counter reads it; it is only "
+                     "hidden from history")
+    elif safe_rows[0]["verdict"].get("content_preview"):
+        fails.append("a safe verdict must store an EMPTY content_preview, got "
+                     f"{safe_rows[0]['verdict']['content_preview']!r}")
+
+
 def test_log_cap_is_enforced(fails: list[str]) -> None:
     """The global retention cap (JSON store: log[:1000]) still trims oldest-first."""
     from backend import repository, store
@@ -246,6 +292,7 @@ CHECKS = [
     ("family roles + guardian view", test_family_roles_and_guardian_view),
     ("should_alert gates guardian alert", test_should_alert_gates_the_guardian_alert),
     ("ownership gate on user action", test_ownership_gate_on_user_action),
+    ("history hides safe, counter counts it", test_history_hides_safe_but_the_counter_still_counts),
     ("audit-log cap enforced", test_log_cap_is_enforced),
     ("review-queue cap + consent purge", test_review_queue_cap_and_consent_purge),
     ("leave_family behavior preserved", test_leave_family_preserves_documented_behavior),
