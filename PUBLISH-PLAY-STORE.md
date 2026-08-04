@@ -39,6 +39,42 @@ When Google's review asks you to declare the sensitive access, use:
   `android-app/android/app/build/outputs/bundle/release/app-release.aab`
 - Rebuild anytime with: `android-app\build-release.bat`
 
+**Built and verified 2026-08-04** — 3.14 MB, signed
+`CN=FraudSafe, OU=Family Shield, O=FraudSafe, C=IL`
+(`957854d70f3f4cf6…`), carrying the current UI byte-for-byte and all three
+on-device detection artifacts.
+
+---
+
+## ⚠ Read this before you tell the family to install from Play
+
+**Moving to Play costs every phone its registration and scan history, once.**
+
+The APK currently served at `/static/FraudSafe.apk` is signed with the Android
+**debug** key (`3c4a478df79a…`). The Play build is signed with your **upload**
+key (`957854d70f3f…`). Android refuses to install an app over one signed by a
+different certificate — that is the whole point of app signing, and there is no
+way around it.
+
+So the first Play install is a **fresh install**, not an update:
+
+- the phone must **uninstall** the sideloaded FraudSafe first;
+- it registers as a **new device** and gets a new token;
+- its scan history and family membership do not come with it. The old rows stay
+  in the database, orphaned, attached to a device id nothing holds any more;
+- whoever set up the family will need to re-share the **6-letter join code**.
+
+This is unavoidable and it is a one-time cost, but do it deliberately:
+
+1. Do the Play rollout **before** the family accumulates history worth keeping,
+   or accept losing what is there.
+2. Tell each person it will look like a brand-new app and they will have to join
+   the family again — otherwise a confused relative sees an empty app and
+   assumes it is broken, which is exactly the trust damage this product exists
+   to avoid.
+3. After the switch, `/static/FraudSafe.apk` is no longer the update channel.
+   Play is. Keep serving it only until every phone has moved over.
+
 ## Step-by-step
 
 ### 1. Create a Google Play developer account (~15 min, $25 one-time)
