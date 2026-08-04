@@ -81,10 +81,20 @@ MAX_ENTRIES = 500_000                   # URLhaus cache entry cap — bound memo
 HTTP_TIMEOUT = 30.0                     # hard per-request timeout (s); a hung feed never blocks the loop
 REFRESH_SECONDS = 6 * 3600             # daemon cadence — 6 h; the store.py time.sleep idiom, no scheduler
 
-# ---- URLhaus export (A5 — verify path + CSV columns against a live sample at build time) ----
-# abuse.ch mandates a per-request Auth-Key (sent as a header, kept out of URLs/logs — T-05-08). CSV cols:
-# id,dateadded,url,url_status,last_online,threat,tags,urlhaus_link,reporter.
-_URLHAUS_EXPORT_URL = "https://urlhaus-api.abuse.ch/v2/files/exports/recent.csv"
+# ---- URLhaus export (A5 — path + CSV columns VERIFIED against a live sample 2026-08-04) ----
+# abuse.ch mandates a per-request Auth-Key (sent as a header, kept out of URLs/logs — T-05-08). CSV cols,
+# confirmed against the live dump: id,dateadded,url,url_status,last_online,threat,tags,urlhaus_link,reporter.
+#
+# THIS URL WAS WRONG UNTIL 2026-08-04 and the mistake was invisible for a whole phase. It read
+# `/v2/files/exports/recent.csv`, which 404s — on URLhaus "files" means malware PAYLOADS, not URLs, so the
+# path was plausible-looking but never real. `_get` turns any 4xx into None (correctly — that is the
+# keep-last-good contract), `_fetch_urlhaus` turns None into a skip, and `refresh_once` returns False, so
+# production reported feeds:"loading" version 0 forever with perfectly valid secrets. Nothing caught it
+# because every test monkeypatches `_get`, so no test ever dereferences this constant.
+#
+# If you change it again, curl it FIRST: a wrong path 404s without an Auth-Key, a right path 401s. That
+# one-line check is the whole difference between a working feed and a silent no-op.
+_URLHAUS_EXPORT_URL = "https://urlhaus-api.abuse.ch/downloads/csv_recent/"
 _MAX_AGE_DAYS = CALIBRATION["feed_max_age_days"]         # prune URLhaus entries older than this (D-06 bound)
 
 # ---- Web Risk Update API (opt-in; local hash-prefix DB) ----------------------
@@ -94,6 +104,27 @@ _WEBRISK_PREFIX_LEN = 4                                  # 4-byte prefixes — m
 WEBRISK_MAX_DIFF_ENTRIES = 1 << 20                      # 1,048,576 — bound a single diff (DoS)
 WEBRISK_MAX_DB_ENTRIES = 1 << 20                        # 1,048,576 — bound the whole local DB (DoS)
 _WEBRISK_STATE_FILE = "webrisk_state.json"              # persists versionToken + prefixes across cycles
+
+
+# ---- last-cycle status (honest diagnosability, surfaced by /api/health) ------
+# Why this exists: every failure mode in this module degrades to the SAME observable — FEEDS stays
+# empty, so /api/health reports feeds:"loading" version 0. That is correct behaviour and a terrible
+# diagnostic: a missing signing key, a missing URLhaus key, a rejected key, a dead URL and a
+# signature/pin mismatch are externally identical. Distinguishing them cost a full source trace once
+# (the wrong-URL bug above); this makes it a glance instead. Mirrors security.rate_limit_detail().
+#
+# NEVER put a secret, a key fragment, or a fetched URL in here — it is served unauthenticated.
+_last_status = "not run yet"
+
+
+def _set_status(status: str) -> None:
+    global _last_status
+    _last_status = status
+
+
+def last_refresh_status() -> str:
+    """The outcome of the most recent refresh_once() — a short, secret-free phrase for /api/health."""
+    return _last_status
 
 
 # ---- SSRF/DoS-bounded HTTPS GET ---------------------------------------------
@@ -305,9 +336,15 @@ def refresh_once() -> bool:
     any missing key / fetch failure / signing error — the whole thing degrades, never raises."""
     sk_b64 = os.environ.get("FEED_SIGNING_KEY")
     if not sk_b64:
+        _set_status("FEED_SIGNING_KEY not set — cannot sign a bundle")
         return False                                     # no signing key -> keep last-good (T-05-08)
     url_hashes = _fetch_urlhaus()
     if url_hashes is None:
+        # Split the two causes: an unset Auth-Key is an ops omission, a failed fetch is a live problem
+        # (bad key -> 401, throttled -> 429, wrong path -> 404). Both look identical without this.
+        _set_status("URLHAUS_AUTH_KEY not set — urlhaus fetch skipped"
+                    if not os.environ.get("URLHAUS_AUTH_KEY")
+                    else "urlhaus fetch failed or returned no usable rows")
         return False                                     # URLhaus unavailable -> keep last-good (never wipe)
     state = _read_webrisk_state()
     prev_prefixes = frozenset(base64.b64decode(p) for p in state.get("prefixes", []))
@@ -317,6 +354,7 @@ def refresh_once() -> bool:
     try:
         sig = bundle.sign_bundle(new_bundle, sk_b64)
     except Exception:
+        _set_status("FEED_SIGNING_KEY is not a valid base64 Ed25519 private key")
         return False                                     # malformed signing key -> keep last-good (no crash)
     try:
         bundle.write_bundle(new_bundle, sig, DATA_DIR)   # atomic publish so 05-07 can serve it same-origin
@@ -324,7 +362,15 @@ def refresh_once() -> bool:
         pass                                             # a publish failure still allows the in-memory swap
     # verify-before-swap. In production the pin is a placeholder until the 05-07 re-pin, so this returns
     # False (keep last-good) BY DESIGN; a matching pin (tests / post-re-pin) swaps the newer bundle in.
-    return bundle.load_and_swap(bundle.canonical(new_bundle), sig)
+    swapped = bundle.load_and_swap(bundle.canonical(new_bundle), sig)
+    # A False here means the freshly-signed bundle did not verify against PINNED_PUBKEY_B64 — i.e. the
+    # FEED_SIGNING_KEY secret and the committed pin are halves of DIFFERENT keypairs. That is the one
+    # failure the operator cannot diagnose from outside, so name it explicitly.
+    _set_status(f"ok — swapped bundle version {FEEDS.version} ({len(url_hashes)} urlhaus entries)"
+                if swapped
+                else "bundle signed but REJECTED by the pinned public key — "
+                     "FEED_SIGNING_KEY does not match PINNED_PUBKEY_B64")
+    return swapped
 
 
 # ---- daemon (NOT started at import — 05-07 wires startup) -------------------

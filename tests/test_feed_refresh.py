@@ -449,6 +449,92 @@ def test_import_does_not_start_daemon():
         "the refresh daemon must not be started at import time (opt-in only)"
 
 
+# =============================================================================
+# (11) last_refresh_status names the ACTUAL blocker, not just "it didn't work"
+# =============================================================================
+def test_last_refresh_status_distinguishes_failure_modes():
+    """Every failure in refresh_once() leaves FEEDS empty, so /api/health shows feeds:"loading" for all
+    of them. That ambiguity is how a 404ing URLhaus URL survived a whole phase in production with
+    perfectly valid secrets. last_refresh_status() must name WHICH blocker is in force — in particular
+    the signing-key/pin mismatch, which is otherwise undiagnosable from outside the process."""
+    saved = _save_keys()
+    snap = _snapshot_feeds()
+    orig_get = refresh._get
+    orig_dir = refresh.DATA_DIR
+    orig_pin = bundle.PINNED_PUBKEY_B64
+    url = "https://evil-drop.example/landing"
+    try:
+        # (a) no signing key -> names FEED_SIGNING_KEY
+        for k in _KEYS:
+            os.environ.pop(k, None)
+        refresh.refresh_once()
+        assert "FEED_SIGNING_KEY" in refresh.last_refresh_status(), \
+            f"a missing signing key must be named, got: {refresh.last_refresh_status()}"
+
+        # (b) signing key present but no URLhaus key -> names URLHAUS_AUTH_KEY, not the signing key
+        os.environ["FEED_SIGNING_KEY"] = _SK_B64
+        refresh.refresh_once()
+        status_b = refresh.last_refresh_status()
+        assert "URLHAUS_AUTH_KEY" in status_b, \
+            f"a missing urlhaus key must be named, got: {status_b}"
+
+        # (c) both keys + a matching pin -> reports success and the entry count
+        _fresh_data_dir()
+        _reset_feeds()
+        _pin_test_key()
+        os.environ["URLHAUS_AUTH_KEY"] = "test-auth-key"
+        os.environ.pop("WEBRISK_API_KEY", None)
+        csv_text = _csv_fixture([(url, _da(3))])
+        refresh._get = lambda u, **kw: csv_text if "abuse.ch" in u else None
+        assert refresh.refresh_once() is True, "sanity: the mocked refresh must swap"
+        assert refresh.last_refresh_status().startswith("ok"), \
+            f"a successful swap must report ok, got: {refresh.last_refresh_status()}"
+
+        # (d) the undiagnosable one: a VALID signature against the WRONG pin. The bundle signs fine and
+        #     is published, but load_and_swap refuses it — externally identical to every other failure.
+        _fresh_data_dir()
+        _reset_feeds()
+        _other_priv, other_pub = _gen_keypair()
+        bundle.PINNED_PUBKEY_B64 = other_pub          # pin a DIFFERENT keypair's public half
+        assert refresh.refresh_once() is False, "a bundle signed by the wrong key must not swap"
+        status_d = refresh.last_refresh_status()
+        assert "FEED_SIGNING_KEY" in status_d and "PINNED_PUBKEY_B64" in status_d, \
+            f"a key/pin mismatch must name both halves, got: {status_d}"
+        assert FEEDS.version == 0, "a refused bundle must leave FEEDS untouched"
+    finally:
+        refresh._get = orig_get
+        refresh.DATA_DIR = orig_dir
+        bundle.PINNED_PUBKEY_B64 = orig_pin
+        _restore_feeds(snap)
+        _restore_keys(saved)
+
+
+# =============================================================================
+# (12) the status line must never carry secret material
+# =============================================================================
+def test_last_refresh_status_leaks_no_secrets():
+    """/api/health is unauthenticated, so the status phrase is public. It may name WHICH env var is the
+    blocker; it must never echo a key's VALUE."""
+    saved = _save_keys()
+    snap = _snapshot_feeds()
+    orig_get = refresh._get
+    secret_auth = "SUPER-SECRET-URLHAUS-VALUE"
+    try:
+        _reset_feeds()
+        os.environ["FEED_SIGNING_KEY"] = _SK_B64
+        os.environ["URLHAUS_AUTH_KEY"] = secret_auth
+        refresh._get = lambda u, **kw: None            # fetch fails -> the "failed" branch
+        refresh.refresh_once()
+        status = refresh.last_refresh_status()
+        assert secret_auth not in status, f"the Auth-Key value must never appear in /api/health: {status}"
+        assert _SK_B64 not in status, f"the signing key must never appear in /api/health: {status}"
+        assert "urlhaus fetch failed" in status, f"a live fetch failure must be named, got: {status}"
+    finally:
+        refresh._get = orig_get
+        _restore_feeds(snap)
+        _restore_keys(saved)
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     failed = 0

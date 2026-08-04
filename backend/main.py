@@ -286,8 +286,13 @@ def health(x_device_id: str | None = Header(None), x_device_token: str | None = 
             # string. feeds:"unconfigured" is the LOUD flag that PINNED_PUBKEY_B64 is
             # still the placeholder — a forgotten 05-07 re-pin is a degraded status,
             # never a silent empty-cache-forever no-op (T-05-10).
+            # `detail` is the last refresh cycle's outcome in words. `status` alone cannot tell a
+            # missing signing key from a missing URLhaus key from a key/pin mismatch — all three sit
+            # at "loading" forever — which is exactly how a dead feed URL survived a whole phase
+            # unnoticed. Secret-free by construction (see refresh._set_status).
             "feeds": {"version": FEEDS.version, "built_at": built_at,
-                      "age_hours": age_hours, "status": feed_status}}
+                      "age_hours": age_hours, "status": feed_status,
+                      "detail": feed_refresh.last_refresh_status()}}
 
 
 # ---- analysis ---------------------------------------------------------------
