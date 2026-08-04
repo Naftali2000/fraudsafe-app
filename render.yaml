@@ -6,10 +6,26 @@ services:
     # `plan: free`. Two costs are accepted deliberately, and neither is the one that made
     # production unsafe:
     #
-    #   1. SLEEPS after ~15 min idle; the first request then takes ~1 min to wake. The app
-    #      falls back to the on-device engine when the server is unreachable, so a sleeping
-    #      server degrades to the offline rules-only subset rather than failing — but that IS
-    #      a degraded verdict, and it is the strongest argument for `starter` later.
+    #   1. MAY SLEEP after ~15 min idle. The "first request then takes ~1 min to wake" figure
+    #      that used to stand here was never measured and DID NOT REPRODUCE: two independent
+    #      trials against https://fraudsafe.onrender.com/api/health after a deliberate 17-minute
+    #      idle returned 200 in 333 ms and 267 ms, the first being identical to its own warm
+    #      follow-up (333 ms). So do not plan around a cold-start penalty on this evidence; if
+    #      one is ever observed, record the measurement here rather than restoring the guess.
+    #      Two trials cannot prove the service never sleeps — only that no wake-up cost was
+    #      observed when it was actually looked for.
+    #
+    #      The sentence that followed it — "the app falls back to the on-device engine when the
+    #      server is unreachable" — is TRUE ONLY OF THE FOREGROUND PWA. It is FALSE for the
+    #      Android live-protection services, and that is the part that matters when the phone
+    #      is not in the user's hand. Scanner.java contains ZERO references to the on-device
+    #      engine: when the server cannot be reached, post() returns null (or throws into a
+    #      bare `catch (Exception ignored)`) and scan() simply RETURNS at line 79. No verdict,
+    #      no notification, no error — the message is silently not checked, which to the person
+    #      being scammed is indistinguishable from "nothing was wrong". The full compiled
+    #      engine already ships inside the APK at assets/public/static/detection/ and no
+    #      background service loads it. Tracked as FIX-11; do not treat OFFLINE-01 as covering
+    #      the background path until it does.
     #   2. NO PERSISTENT DISK. This is safe now, and was not before, for one specific reason:
     #      the encryption key regenerating per deploy was never a disk problem — it was
     #      FRAUDSAFE_SECRET being UNSET, which made security.py fall back to a key FILE under
