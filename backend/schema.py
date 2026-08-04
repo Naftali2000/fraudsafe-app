@@ -154,6 +154,15 @@ class ConsentRequest(BaseModel):
     training_capture: bool
 
 
+class DeleteAccountRequest(BaseModel):
+    """Erase this device and everything it owns. Irreversible.
+
+    `confirm` must be explicitly true. A valid device token alone is NOT taken as intent to
+    erase: the token rides on every request this app makes, so an accidental or replayed call
+    would otherwise be indistinguishable from a deliberate one — and there is no undo."""
+    confirm: bool = Field(..., description="Must be true. Guards an irreversible action.")
+
+
 class ContributeRequest(BaseModel):
     """An explicit 'add this message to the training set' submission. Sanitized
     (control chars stripped) and capped by the validator below, which truncates

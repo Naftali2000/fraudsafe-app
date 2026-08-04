@@ -221,6 +221,62 @@ def leave_family(device_id: str) -> None:
         _update_device(device_id, family_id=None, role=None)
 
 
+def delete_device_data(device_id: str) -> dict:
+    """Erase a device and everything it owns (data-subject erasure / Play listing requirement).
+
+    Order matters and is the whole reason this is a compound operation rather than one DELETE:
+    the family exit runs FIRST, while the device row still exists, because `leave_family`
+    promotes a new head and rewrites the family payload — and it needs `_update_device` to
+    succeed to do that. Purging the device first would strand the family with a `head` id
+    pointing at a row that no longer exists, which `family_view` would then read as a family
+    with no guardian.
+
+    `_lock` is an RLock, so re-entering it via leave_family() is safe and keeps the exit and
+    the purge atomic within this process (the same guarantee the other compound flows have).
+
+    Returns per-table removal counts. Idempotent: deleting an already-deleted device removes
+    nothing and reports zeroes rather than raising, so a client that retries after a dropped
+    response does not get an error for succeeding twice.
+    """
+    with _lock:
+        if not device_id:
+            raise ValueError("device_id required")
+        leave_family(device_id)          # no-op when the device is not in a family
+        counts = _run(lambda: repository.purge_device(device_id))
+    return counts
+
+
+def export_device_data(device_id: str) -> dict:
+    """Everything held about a device, for the access-rights half of the same obligation.
+
+    Deliberately built from the SAME scope the API reads use (`_scope`), so an export cannot
+    show a user something the product would not otherwise let them see, and cannot miss
+    something it would. Content is decrypted here because it is being handed to the person it
+    belongs to — this is the one place that is the correct thing to do.
+    """
+    with _lock:
+        dev = _device(device_id)
+        if not dev:
+            raise ValueError("unknown device")
+        scope = _scope(device_id)
+        fam = _family_of(device_id)
+        return {
+            "exported_at": time.time(),
+            "device": {k: v for k, v in dev.items() if k != "token_hash"},
+            "history": _run(lambda: repository.list_log(scope)),
+            "blocklist": _run(lambda: repository.list_blocks(scope)),
+            "reports": _run(lambda: repository.list_reports(scope)),
+            "family": ({"id": fam["id"], "name": fam["name"], "role": dev.get("role"),
+                        "member_count": len(fam.get("members") or [])} if fam else None),
+            "not_included": [
+                "Pooled anonymous learning. Once at least five different devices report the "
+                "same scam indicator, it becomes part of a shared anonymous total with no "
+                "record of who contributed. There is nothing left that identifies you, so "
+                "there is nothing to show you here or to delete.",
+            ],
+        }
+
+
 def family_block(head_id: str, target: str, alert_id: str | None = None) -> dict:
     """Head-only: block a sender/number/link for the entire family and notify
     every member. This is the guardian's 'stop the attack' action."""
