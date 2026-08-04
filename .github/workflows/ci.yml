@@ -94,6 +94,27 @@ jobs:
       - name: Run detection + security tests (blocks merge on failure)
         run: python tests/test_detection.py
 
+      # The one action a user is given must fit the scam AND the channel. verdict-quality
+      # already checks the prose is short, calm and jargon-free; nothing checked it was
+      # ACTIONABLE, so a phone-call scam was told "don't tap any link" and an email-only one
+      # was told "hang up now". Database-free, so it sits beside the detection tests.
+      - name: Run action coherence gate (advice fits the scam and the channel)
+        run: python tests/test_action_coherence.py
+
+      # Held-out evaluation on a corpus the ruleset was never fitted against, plus the
+      # contamination wall. This does NOT assert the 4% tuning budget — it ratchets against a
+      # recorded baseline, so it fails only when a change makes held-out performance worse.
+      # The tuning budget stays in eval_harness.py, which remains sacred and untouched.
+      - name: Run held-out eval (ratchet + contamination wall)
+        run: python tests/test_holdout_eval.py
+
+      # The same "a gate is wired in the same commit or it is not a gate" rule, applied one
+      # level up. check_ci_coverage enforces it for test suites; this enforces it for the
+      # requirement tracker, which is where the drift kept happening — four different
+      # completion figures across four files, and LEARN-03 ticked while the code contradicted it.
+      - name: Check the requirement tracker agrees with itself
+        run: python tools/check_requirements_coverage.py
+
       - name: Run Postgres store parity tests (interface, at-rest, caps, ownership)
         run: python tests/test_store_postgres.py
 
@@ -120,6 +141,19 @@ jobs:
           python tests/test_migration.py
           python tests/test_tenant_isolation.py
           python tests/test_fail_closed_crypto.py
+
+      # Data-subject rights (erasure + access). Sits in this REQUIRED job because a delete
+      # that silently leaves rows behind is a broken privacy promise with no symptom, and
+      # because the coverage check inside it is what stops a future device-scoped table
+      # from escaping deletion unnoticed.
+      - name: Run data-subject rights suite (erasure completeness, tenant safety, export scope)
+        run: python tests/test_account_deletion.py
+
+      # Guardian blocking must protect a member, never isolate them. In this required job
+      # because the failure it guards is a safeguarding one: a blocked bare WORD used to
+      # flag every message containing it as an attack, permanently and invisibly.
+      - name: Run guardian safeguards suite (block scope, visibility, unblock, bounds)
+        run: python tests/test_guardian_safeguards.py
 
       # Phase-9 stateless-tier guarantees: limits hold across instances AND across a restart.
       - name: Run Phase-9 stateless-tier suites (shared limits + shared detection state)

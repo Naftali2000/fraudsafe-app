@@ -594,6 +594,17 @@ const T={
   connFail:"Couldn't reach a FraudSafe server at that address. Check the address and that the server is running.",
   insecureHttp:"⚠ For your safety, a public server must use https:// — a plain http:// address would send your codes and login token in the clear. Add https:// (local home addresses may use http://).",
   serverAddr:"Server address",connHint:"The address is shown in the black window when the server starts.",
+  dataTitle:"Your information",
+  dataSub:"Everything FraudSafe keeps about you. It is yours — you can take a copy or remove all of it.",
+  dataExport:"Get a copy",dataExportBusy:"Preparing…",dataExported:"Saved to your downloads.",
+  dataDelete:"Delete everything",
+  dataConfirmT:"Delete everything?",
+  dataConfirmB:"This removes your scan history, your blocked senders, your reports, and this device. It cannot be undone, and FraudSafe will stop protecting this phone until you set it up again.",
+  dataConfirmFam:"You are the family guardian. Your family will continue, and another member becomes the guardian.",
+  dataConfirmYes:"Yes, delete it all",dataConfirmNo:"Keep my information",
+  dataDeleting:"Deleting…",dataDeleted:"Your information has been deleted.",
+  dataFail:"That didn't work. Your information has not been changed.",
+  dataKept:"One thing is not included: once at least five different people report the same scam, it becomes part of a shared anonymous total with no record of who reported it. Nothing there identifies you, so there is nothing to show or remove.",
   liveTitle:"Live protection",
   liveSub:"Scan incoming messages and calls automatically, the moment they arrive — across every app.",
   liveMaster:"Live auto-scan",
@@ -679,6 +690,17 @@ const T={
   connFail:"לא ניתן להגיע לשרת FraudSafe בכתובת הזו. בדוק את הכתובת ושהשרת פועל.",
   insecureHttp:"⚠ לבטיחותך, שרת ציבורי חייב https:// — כתובת http:// רגילה תשלח את הקודים ואסימון ההתחברות שלך גלויים. הוסף https:// (כתובת בית מקומית יכולה להשתמש ב-http://).",
   serverAddr:"כתובת השרת",connHint:"הכתובת מוצגת בחלון השחור כשהשרת עולה.",
+  dataTitle:"המידע שלך",
+  dataSub:"כל מה ש‑FraudSafe שומר עליך. זה שלך — אפשר לקבל עותק או למחוק הכול.",
+  dataExport:"קבלת עותק",dataExportBusy:"מכין…",dataExported:"נשמר בהורדות שלך.",
+  dataDelete:"מחיקת הכול",
+  dataConfirmT:"למחוק הכול?",
+  dataConfirmB:"הפעולה תמחק את היסטוריית הבדיקות, השולחים החסומים, הדיווחים שלך והמכשיר הזה. אי אפשר לבטל אותה, ו‑FraudSafe יפסיק להגן על הטלפון הזה עד שתגדיר אותו מחדש.",
+  dataConfirmFam:"אתה המגן של המשפחה. המשפחה תמשיך להתקיים, ובן משפחה אחר יהפוך למגן.",
+  dataConfirmYes:"כן, למחוק הכול",dataConfirmNo:"להשאיר את המידע שלי",
+  dataDeleting:"מוחק…",dataDeleted:"המידע שלך נמחק.",
+  dataFail:"הפעולה לא הצליחה. לא בוצע שינוי במידע שלך.",
+  dataKept:"דבר אחד לא נכלל: כשלפחות חמישה אנשים שונים מדווחים על אותה הונאה, היא הופכת לחלק מספירה אנונימית משותפת ללא תיעוד של מי דיווח. אין שם דבר שמזהה אותך, ולכן אין מה להציג או למחוק.",
   liveTitle:"הגנה חיה",
   liveSub:"סרוק הודעות ושיחות נכנסות אוטומטית, ברגע שהן מגיעות — בכל האפליקציות.",
   liveMaster:"סריקה אוטומטית חיה",
@@ -1162,6 +1184,67 @@ async function liveCard(){
       <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("livePrivacy")}</p>`:""}
   </div>`;
 }
+// ---- your information: export + erasure (data-subject rights) ----
+// Two steps on purpose. The first tap only ASKS; nothing is sent until the second. This is
+// irreversible and the people this app is built for are exactly the people a one-tap destructive
+// control hurts most. DEL_HEAD is fetched lazily on the first tap rather than on every settings
+// render, so the common path costs no extra request.
+let DEL_CONFIRM=false,DEL_HEAD=false,DEL_BUSY=false;
+function dataCard(){
+  if(!dev)return "";
+  return `<div class="card"><h2>${ic("lock")} ${t("dataTitle")}</h2>
+    <p class="muted tiny" style="margin-bottom:10px;line-height:1.5">${t("dataSub")}</p>
+    ${DEL_CONFIRM?`
+      <div class="livewarn" role="alertdialog" aria-labelledby="delT" aria-describedby="delB">
+        <div id="delT" style="font-weight:700;margin-bottom:6px">${t("dataConfirmT")}</div>
+        <div id="delB" style="line-height:1.5">${t("dataConfirmB")}</div>
+        ${DEL_HEAD?`<div style="margin-top:8px;line-height:1.5">${t("dataConfirmFam")}</div>`:""}
+      </div>
+      <button class="fbtn primary" style="margin-top:10px" onclick="cancelDelete()">${t("dataConfirmNo")}</button>
+      <button class="fbtn" style="margin-top:8px;color:var(--danger);border-color:var(--danger)"
+        onclick="doDelete()" ${DEL_BUSY?"disabled":""}>
+        ${DEL_BUSY?t("dataDeleting"):t("dataConfirmYes")}</button>`:`
+      <button class="fbtn" onclick="exportMyData()">${ic("share")} ${t("dataExport")}</button>
+      <button class="fbtn" style="margin-top:8px;color:var(--danger);border-color:var(--danger)"
+        onclick="askDelete()">${ic("ban")} ${t("dataDelete")}</button>`}
+    <p class="tiny muted" style="margin-top:12px;line-height:1.5">${t("dataKept")}</p>
+  </div>`;
+}
+async function exportMyData(){
+  toast(t("dataExportBusy"));
+  const r=await api("/api/export-data");
+  if(!r){toast(t("dataFail"));return;}
+  try{
+    const blob=new Blob([JSON.stringify(r,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="fraudsafe-my-data.json";document.body.appendChild(a);a.click();
+    a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    toast(t("dataExported"));
+  }catch(e){toast(t("dataFail"));}
+}
+async function askDelete(){
+  const f=await api("/api/family");
+  // Only warn about guardianship when we actually know it — a wrong warning is worse than none.
+  DEL_HEAD=!!(f&&f.family&&(f.family.members||[]).some(m=>m.is_you&&m.role==="head")
+              &&(f.family.members||[]).length>1);
+  DEL_CONFIRM=true;render();
+}
+function cancelDelete(){DEL_CONFIRM=false;render();}
+async function doDelete(){
+  if(DEL_BUSY)return;
+  DEL_BUSY=true;render();
+  const r=await api("/api/delete-account",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({confirm:true})});
+  DEL_BUSY=false;
+  if(!r||!r.ok){DEL_CONFIRM=false;render();toast(t("dataFail"));return;}
+  // The credential died with the row on the server, so anything still holding it is stale.
+  // Clear local state before re-rendering or the app will keep sending a token that no
+  // longer authenticates and show connection errors instead of a clean, honest fresh start.
+  try{await (Shield()&&Shield().setEnabled({enabled:false}));}catch(e){}
+  dev=null;localStorage.removeItem("fs_dev");
+  DEL_CONFIRM=false;DEL_HEAD=false;alertCount=0;
+  toast(t("dataDeleted"));renderTabs();render();
+}
 async function toggleLive(on){
   if(on)ensureNotifyPermission();   // request browser-notif permission within the click gesture
   const s=Shield();if(!s)return;try{await s.setEnabled({enabled:!!on});}catch(e){}
@@ -1210,6 +1293,7 @@ async function sysScreen(){
       <button class="langbtn" onclick="saveServer()">${t("save")}</button></div>`:""}
   </div>
   ${live}
+  ${dataCard()}
   <div class="card seccard"><h2 style="color:var(--safe)">${ic("lock")} ${t("secTitle")}</h2>
     <div class="kv"><span>${t("sec1")}</span><b>${sec.data_at_rest==="encrypted_at_rest"?ic("check")+" "+t("sec1v"):ic("warn")+" reduced"}</b></div>
     <div class="kv"><span>${t("sec2")}</span><b>${ic("check")} ${t("sec2v")}</b></div>

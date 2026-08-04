@@ -84,7 +84,7 @@
     {
       "id": "booking_travel",
       "base_weight": 0.42,
-      "action": "impersonation:bank",
+      "action": "deception:fake_offer",
       "patterns_py": [
         "\\b(your (booking|reservation) (will be|has been) (cancell?ed|suspended)|(booking|airbnb|expedia|hotels?)\\.?com?.{0,30}(verify|confirm) (your )?(card|payment)|property (has )?requested (additional )?verification|confirm your (stay|reservation) within \\d+ hours)\\b",
         "ההזמנה שלך (תבוטל|בוטלה)|אמת את (הכרטיס|התשלום).{0,20}הזמנה"
@@ -169,7 +169,7 @@
     {
       "id": "deepfake_voice",
       "base_weight": 0.45,
-      "action": "impersonation:bank",
+      "action": "impersonation:voice",
       "patterns_py": [
         "\\b(it'?s me,? .{0,15}(mum|dad|son|daughter|boss)|you (must )?recognise my voice|i can'?t talk long|i'?m in (trouble|an accident) .{0,20}(send|need) money)\\b"
       ],
@@ -183,7 +183,7 @@
     {
       "id": "fake_invoice_saas",
       "base_weight": 0.34,
-      "action": "remote_access",
+      "action": "payment_redirection",
       "patterns_py": [
         "\\b(your (subscription|licen[cs]e|domain|antivirus|membership) (will|has) (auto[- ]?)?(renew|expire)|invoice (attached|for renewal)|(geek ?squad|norton|mcafee|paypal) .{0,20}(renewal|charged|\\$\\d+)|to cancel .{0,15}call \\+?\\d)\\b",
         "\\b(if you (did not|didn'?t) (make|authori[sz]e|recogni[sz]e|place)[^.]{0,40}call [^.]{0,15}\\d{3}|to (dispute|cancel|refund)[^.]{0,20}call [^.]{0,12}\\d{3})"
@@ -200,7 +200,7 @@
     {
       "id": "family_emergency",
       "base_weight": 0.45,
-      "action": "impersonation:bank",
+      "action": "crisis:family_emergency",
       "patterns_py": [
         "\\b(grandma|grandpa|nan|mum|mom|dad)\\b.{0,30}(it'?s me|new number|in trouble|accident|arrested|hospital|bail|need money|don'?t tell)\\b",
         "\\b(it'?s|this is) your (grandson|granddaughter|grandchild|son|daughter|niece|nephew)\\b",
@@ -483,7 +483,7 @@
     {
       "id": "loyalty_points",
       "base_weight": 0.34,
-      "action": "impersonation:bank",
+      "action": "deception:fake_offer",
       "patterns_py": [
         "\\b(your (points|miles|rewards|cashback) (are|will) expir|redeem your \\d+[, ]?\\d* (points|miles)|loyalty (points|reward) .{0,15}(expire|claim)|(amex|airline|credit card) (points|miles) .{0,15}(expire|redeem now))\\b"
       ],
@@ -511,7 +511,7 @@
     {
       "id": "phantom_hacker",
       "base_weight": 0.5,
-      "action": "impersonation:bank",
+      "action": "impersonation:bank_call",
       "patterns_py": [
         "\\b(your|the) (computer|pc|laptop|device|system|network)\\b.{0,40}\\b(compromis\\w*|hack\\w*|infect\\w*|breach\\w*|at risk)\\b.{0,90}\\b(bank|savings|accounts?|funds|money|assets)\\b.{0,90}\\b(federal|fbi|treasury|government|homeland security|law enforcement)\\b",
         "\\b(move|transfer|wire|send|deposit|convert)\\b.{0,60}(?:\\b(safe|secure|protected|protective)\\w*\\b.{0,20}\\b(government|federal|treasury|fbi)\\b|\\b(government|federal|treasury|fbi)\\b.{0,20}\\b(safe|secure|protected|protective)\\w*\\b).{0,25}\\baccount\\b",
@@ -634,7 +634,7 @@
     {
       "id": "quishing_qr",
       "base_weight": 0.4,
-      "action": "_danger",
+      "action": "qr_code",
       "patterns_py": [
         "\\b(scan (the|this) qr( ?code)?|scan to (pay|verify|park|confirm|log ?in)|qr code (to|for) (payment|parking|penalty|refund))\\b"
       ],
@@ -648,7 +648,7 @@
     {
       "id": "ransomware_lure",
       "base_weight": 0.4,
-      "action": "_danger",
+      "action": "malware_file",
       "patterns_py": [
         "\\b(open the attach(ed|ment)|enable (macros|content|editing)|view (your )?(invoice|document|voicemail|fax) .{0,15}attach|your (files|documents) (have been|are) encrypted|download to (view|unlock))\\b"
       ],
@@ -718,7 +718,7 @@
     {
       "id": "safe_account",
       "base_weight": 0.55,
-      "action": "impersonation:bank",
+      "action": "impersonation:bank_call",
       "patterns_py": [
         "\\b(move|transfer|send) (your )?(money|funds|savings|balance|cash) to (a|the|this|our|your)?\\s?(new )?(safe|secure|holding|protected|different) account\\b",
         "\\btransfer (your )?(money|funds|savings|balance) (for your )?(safety|security|protection)\\b",
@@ -821,7 +821,7 @@
     {
       "id": "subscription_trap",
       "base_weight": 0.28,
-      "action": "_caution",
+      "action": "deception:fake_offer",
       "patterns_py": [
         "\\b(free trial .{0,20}(just pay|shipping)|you will be (auto[- ]?)?(billed|charged) .{0,15}(unless|after)|cancel any ?time .{0,15}(before|within)|risk[- ]?free trial|only pay (postage|shipping))\\b"
       ],
@@ -918,7 +918,7 @@
     {
       "id": "virtual_kidnapping",
       "base_weight": 0.55,
-      "action": "payment_redirection",
+      "action": "crisis:kidnapping",
       "patterns_py": [
         "\\bwe (have|took|are holding|'?ve got) your (son|daughter|child|kid|wife|husband|mother|father|mom|dad|grand(son|daughter|child))\\b",
         "\\bif you (ever )?want to see (him|her|them|your \\w+) (again|alive)\\b",

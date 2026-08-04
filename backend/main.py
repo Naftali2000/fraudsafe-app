@@ -44,7 +44,7 @@ from pydantic import BaseModel
 from .schema import (
     AnalyzeRequest, BlockRequest, ReportRequest, FeedbackRequest,
     RegisterRequest, RenameRequest, ConsentRequest, ContributeRequest,
-    AlertFeedbackRequest,
+    AlertFeedbackRequest, DeleteAccountRequest,
     FamilyCreateRequest, FamilyJoinRequest, FamilyBlockRequest, AlertActionRequest,
 )
 from .detection import orchestrator, review_capture
@@ -567,12 +567,66 @@ def family_block(req: FamilyBlockRequest, request: Request,
     return {"ok": True, "family": store.family_view(dev["id"])}
 
 
+@app.post("/api/family/unblock")
+def family_unblock(req: FamilyBlockRequest, request: Request,
+                   x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    """Remove a family block. Deliberately NOT head-only.
+
+    `family_block` is the guardian's power to restrict what reaches a member; this is the
+    member's route back. Without it a block is permanent and, until now, invisible to the
+    person living under it — which in a product for vulnerable adults turns a protection
+    feature into an isolation one. The removal raises a notice, so the guardian sees it:
+    neither blocking nor unblocking happens silently.
+    """
+    dev = _auth(request, x_device_id, x_device_token)
+    try:
+        store.family_unblock(dev["id"], req.target)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"ok": True, "family": store.family_view(dev["id"])}
+
+
 @app.post("/api/family/dismiss")
 def family_dismiss(req: AlertActionRequest, request: Request,
                    x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
     dev = _auth(request, x_device_id, x_device_token)
     store.dismiss_alert(dev["id"], req.alert_id)
     return {"ok": True, "family": store.family_view(dev["id"])}
+
+
+# ---- data-subject rights (access + erasure) ----------------------------------
+# The privacy policy promises deletion; until now there was no route that performed it, and
+# a listing on Google Play requires one. Both endpoints are scoped by `_auth()` to the
+# calling device, so neither can reach another tenant's data.
+@app.get("/api/export-data")
+def export_data(request: Request,
+                x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    """Everything held about the calling device, decrypted, for the person it belongs to."""
+    dev = _auth(request, x_device_id, x_device_token)
+    try:
+        return store.export_device_data(dev["id"])
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.post("/api/delete-account")
+def delete_account(req: DeleteAccountRequest, request: Request,
+                   x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    """Erase this device and every row it owns. Irreversible.
+
+    Requires `confirm: true` on top of a valid token — see DeleteAccountRequest for why the
+    token alone is not treated as intent. Returns per-table removal counts so the caller can
+    show the user what actually went, rather than an unfalsifiable "done".
+
+    The device's credential dies with its row, so the token in the caller's hand stops working
+    the moment this returns; the client must clear its local credentials and return to the
+    unregistered state.
+    """
+    dev = _auth(request, x_device_id, x_device_token)
+    if not req.confirm:
+        raise HTTPException(status_code=400, detail="Confirmation required to delete your data.")
+    removed = store.delete_device_data(dev["id"])
+    return {"ok": True, "removed": removed}
 
 
 # ---- public, non-personal endpoints --------------------------------------------
