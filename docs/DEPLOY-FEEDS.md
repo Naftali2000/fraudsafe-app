@@ -12,8 +12,11 @@ deploy the feed layer.
 
 ## The three secrets (all free)
 
-Set these in the Render dashboard → the **`fraudsafe-app`** service → **Environment** (same place as
+Set these in the Render dashboard → the **`fraudsafe`** service → **Environment** (same place as
 `FRAUDSAFE_SECRET`).
+
+> This said `fraudsafe-app` until 2026-08-04. That service is **suspended** and its host 404s —
+> the live one is `fraudsafe`. Confirm with `curl -s https://fraudsafe.onrender.com/api/health`.
 
 ### 1. `FEED_SIGNING_KEY` — the bundle signing key (self-generated, free)
 

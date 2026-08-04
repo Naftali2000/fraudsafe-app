@@ -77,10 +77,10 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 
 ### Offline-First Distribution & Accessibility (OFFLINE)
 
-- [ ] **OFFLINE-01**: The on-device engine (single-source rules + compact ML + cached signed feed snapshot) produces a full explainable verdict with no network
-- [ ] **OFFLINE-02**: The shared eval corpus runs against both the Python and JS engines in CI and proves identical risk-tier parity for a sampled case set
+- [x] **OFFLINE-01**: The on-device engine (single-source rules + compact ML + cached signed feed snapshot) produces a full explainable verdict with no network — *closed `6f55fc8`; box ticked 2026-08-04 after verifying `frontend/detection/engine.js` is loaded at `app.html:19` and `localScan` is the no-network fallback at `app.html:1361`. SC1 was amended to the rules-only subset the parity gate defends: the ML head and the feed snapshot stay server-side (recorded as a deferred sub-item, not a silent gap).*
+- [x] **OFFLINE-02**: The shared eval corpus runs against both the Python and JS engines in CI and proves identical risk-tier parity for a sampled case set — *box ticked 2026-08-04 after verifying `node tools/parity_eval.mjs` actually runs at `ci.yml:333`, inside a REQUIRED check. This gate previously existed while running in no job at all — the reason "a gate is wired into a job in the same commit or it is not a gate" is a standing rule here.*
 - [ ] **OFFLINE-03**: Feeds and rulesets sync to devices as signed, version-pinned bundles; unsigned or downgrade bundles are refused, and an on-device bundle older than N days surfaces an honest staleness note
-- [ ] **OFFLINE-04**: Android integrates CallScreeningService and in-place SMS handling (SCOPE CHANGE 2026-07-26: the iOS Share-sheet extension is REMOVED from this milestone — no Mac/Xcode available; Android + the PWA are the shipping surfaces. Revisit if/when Apple hardware exists.)
+- [x] **OFFLINE-04**: Android integrates CallScreeningService and in-place SMS handling (SCOPE CHANGE 2026-07-26: the iOS Share-sheet extension is REMOVED from this milestone — no Mac/Xcode available; Android + the PWA are the shipping surfaces. Revisit if/when Apple hardware exists.) — *box ticked 2026-08-04 after verifying `CallScreener.java` exists and is registered in `AndroidManifest.xml:52` against the `android.telecom.CallScreeningService` action. Behavioural check on an Android 7–9 handset is part of the Step-5 on-device pass.*
 - [ ] **OFFLINE-05**: Large-text and high-contrast modes, full RTL polish, and screen-reader labels on every verdict element are audited against WCAG 2.2 AA
 
 ## v2 Requirements
@@ -158,11 +158,11 @@ Which phases cover which requirements. Filled during roadmap creation.
 | BACKEND-06 | Phase 8 | Complete |
 | BACKEND-04 | Phase 9 | Complete |
 | BACKEND-05 | Phase 9 | Complete |
-| OFFLINE-01 | Phase 10 | Pending |
-| OFFLINE-02 | Phase 10 | Pending |
-| OFFLINE-03 | Phase 10 | Pending |
-| OFFLINE-04 | Phase 10 | Pending |
-| OFFLINE-05 | Phase 10 | Pending |
+| OFFLINE-01 | Phase 10 | Complete |
+| OFFLINE-02 | Phase 10 | Complete |
+| OFFLINE-03 | Phase 10 | Pending — feed pipeline unblocked by `ff3b70a`; needs the bundle-version watermark decision |
+| OFFLINE-04 | Phase 10 | Complete |
+| OFFLINE-05 | Phase 10 | Pending — code-complete, needs the on-device pass |
 
 **Coverage:**
 

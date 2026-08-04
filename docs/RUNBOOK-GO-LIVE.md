@@ -84,7 +84,15 @@ curl -s https://fraudsafe.onrender.com/api/health
 |---|---|---|
 | `store_status` | `unconfigured` | **`ok`** |
 | `security.key_source` | `file` | **`env`** |
-| `security.rate_limit` | `local_only` | anything else |
+| `security.rate_limit` | `local_only` | **`shared`** — but read the warning first |
+
+> ⚠ **`rate_limit` reports `local_only` on a cold start even when Redis is perfectly healthy.**
+> `security._rate_limit_backend` initialises to `"local_only"` ("redis not contacted yet") and only
+> flips to `"shared"` once a Redis window is *actually used*. `/api/health` is not rate-limited, so
+> it never triggers that flip itself — on a freshly-woken free-tier instance, checking health as
+> your first request will always show `local_only`. Hit a rate-limited endpoint first (any
+> `/api/*` data route, or `/api/feed-bundle`), then re-check. This cost a real misdiagnosis on
+> 2026-08-04.
 
 If `store_status` is still `unconfigured`, the service didn't pick up `FRAUDSAFE_DATABASE_URL` —
 check the service's **Environment** tab, then **Manual Deploy → Clear build cache & deploy**.
@@ -102,18 +110,22 @@ check the service's **Environment** tab, then **Manual Deploy → Clear build ca
 
 ## Step 3 — Stop pushes bypassing the required checks
 
-Every push currently prints `remote: Bypassed rule violations` and lands **before** the five
-required checks run — so master updates, and Render deploys, unverified. Branch protection is
-advisory for exactly the account that pushes most.
+## ✅ ALREADY DONE — verified 2026-08-04. Nothing to do here.
 
-1. GitHub → repo → **Settings** → **Rules** → **Rulesets**.
-2. Open the ruleset targeting `master`.
-3. Find **Bypass list**.
-4. Remove **Repository admin** (and **Organization admin** / any app or role listed).
-5. **Save changes**.
+`master` enforces its checks against everyone, including you:
 
-Verify by pushing anything — the `Bypassed rule violations` line should be gone, and the push
-should be *rejected* until the checks pass.
+```bash
+gh api repos/Naftali2000/fraudsafe-app/branches/master/protection
+```
+
+reports `enforce_admins.enabled: true`, five required status checks, and `allow_force_pushes:
+false`. A direct push to `master` is rejected — which is why everything now lands via a PR.
+
+> **The steps that used to be here described a screen this repo does not have.** They said to open
+> **Settings → Rules → Rulesets** and clear the bypass list. `gh api repos/.../rulesets` returns
+> `[]` — there are no rulesets. Protection here is *classic* branch protection, where the
+> equivalent knob is `enforce_admins`, and it is already on. Following the old steps meant hunting
+> for an empty screen and concluding something was broken.
 
 > A local guard already exists (`tools/hooks/pre-push`) and runs the gates before a push leaves
 > your machine. That is the belt; this step is the braces. Install per clone with
@@ -121,12 +133,23 @@ should be *rejected* until the checks pass.
 
 ---
 
-## Step 4 — Feed signing keypair (unblocks OFFLINE-03)
+## Step 4 — Feed secrets (unblocks OFFLINE-03)
 
-`/api/health` reports `feeds: "unconfigured"` because the verifier still ships a deliberately
-non-functional placeholder pin, which rejects every bundle.
+**This step needs TWO secrets, not one.** With only `FEED_SIGNING_KEY` set, `_fetch_urlhaus()`
+returns `None` and `refresh_once()` still does nothing — `/api/health` sits at
+`feeds: "loading"` forever and looks exactly like a signing problem. Do 4a–4c *and* 4d.
+
+> **Already done on this deployment (2026-08-04):** both secrets are set and the pin is committed
+> (`6ed48a5`). The feed was still dead afterwards for a third reason — `_URLHAUS_EXPORT_URL`
+> pointed at a path that 404s — fixed in `ff3b70a`. If you are re-doing this on a fresh
+> deployment, follow every sub-step below.
 
 ### 4a. Generate
+
+**Skip this if a `FEED_SIGNING_KEY` already exists for this deployment.** Generating a new keypair
+mints a *different* public half, so the committed `PINNED_PUBKEY_B64` stops matching and every
+bundle is silently refused. To check an existing key against the committed pin, derive its public
+half and compare — do not guess.
 
 ```bash
 py tools/feed_keys.py gen
@@ -167,15 +190,47 @@ PINNED_PUBKEY_B64 = "<base64 PUBLIC key>"
 Leave `PLACEHOLDER_PUBKEY_B64` on line 67 exactly as it is — it is the sentinel
 `is_pin_configured()` compares against.
 
+`master` is protected, so this lands as a PR, not a push:
+
 ```bash
-git add backend/feeds/bundle.py
-git commit -m "feat(feeds): re-pin the feed verifier public key [URL-01/02]"
-git push
+git checkout -b feat/repin-feed-pubkey && git add backend/feeds/bundle.py && git commit -m "feat(feeds): re-pin the feed verifier public key [URL-01/02]" && git push -u origin feat/repin-feed-pubkey
 ```
 
-### 4d. Verify
+Then `gh pr create --body-file <path>`. Use `--body-file`, never an inline `--body` — PowerShell
+mangles multi-line inline bodies.
 
-`/api/health` should stop reporting `feeds: "unconfigured"`.
+### 4d. `URLHAUS_AUTH_KEY` — the other required secret
+
+Register a free account and create an Auth-Key: <https://urlhaus.abuse.ch/api/>
+
+Render → the **`fraudsafe`** service → **Environment** → **Add Environment Variable**:
+
+- Key: `URLHAUS_AUTH_KEY`
+- Value: the Auth-Key
+
+**Save Changes** (this redeploys). Without this the feed cannot work no matter how correct the
+signing key is.
+
+`WEBRISK_API_KEY` is genuinely optional — it degrades to an empty prefix set without blocking the
+swap, and it costs a Google Cloud project with a billing account on file. Add it later if you want
+the extra coverage.
+
+### 4e. Verify
+
+```bash
+curl -s https://fraudsafe.onrender.com/api/health
+```
+
+Want `feeds.status: "ok"`, a `version` of 1 or more, and `feeds.detail` starting `ok —`.
+
+`feeds.detail` names the actual blocker when it is not ok — read it rather than guessing:
+
+| `detail` | meaning |
+|---|---|
+| `FEED_SIGNING_KEY not set …` | 4b was skipped |
+| `URLHAUS_AUTH_KEY not set …` | 4d was skipped |
+| `urlhaus fetch failed …` | key rejected (401), throttled (429), or the export URL is wrong |
+| `bundle signed but REJECTED by the pinned public key …` | the secret and the committed pin are halves of **different** keypairs — regenerate and re-pin |
 
 Full background: `docs/DEPLOY-FEEDS.md`.
 
