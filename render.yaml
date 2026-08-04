@@ -21,7 +21,16 @@ services:
     # To go always-on: set `plan: starter` and re-add a `disk:` block (name/mountPath/sizeGB).
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    # The migration runs at boot, not from a shell. Render's Shell tab is a PAID feature, so on
+    # `plan: free` there is no way to run `alembic upgrade head` by hand — and the alternative,
+    # connecting to the database from a laptop, means passing its password around.
+    # `alembic upgrade head` is idempotent: it applies only revisions not already recorded, so
+    # every subsequent boot is a no-op costing a few hundred ms. Free tier runs ONE instance, so
+    # there is no concurrent-migration race to worry about.
+    # It is chained with && deliberately: if the migration fails the app does NOT start. That
+    # matches the standing rule here — production refuses to boot rather than serve from a store
+    # it cannot vouch for (BACKEND-06).
+    startCommand: alembic upgrade head && uvicorn backend.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
       - key: PYTHON_VERSION
