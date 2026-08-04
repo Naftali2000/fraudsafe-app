@@ -66,7 +66,15 @@ families:
       - pattern: '\b(processing fee|release fee|claim fee|handling charge) .{0,20}(prize|winnings)\b'
         flags: [i]
         target: [raw, normalized]
-      - pattern: 'זכית(?![א-ת])|זכייה|הגרלה|פרס.{0,10}(כספי|גדול)?|ממש את הפרס|דמי\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?'
+      # פרס ("prize") carries the explicit D-07 Hebrew boundary, and an optional
+      # attached prefix letter, because the previous form `פרס.{0,10}(כספי|גדול)?` had
+      # its whole tail optional and so collapsed to the bare 3-letter SUBSTRING פרס.
+      # That matched inside ordinary unrelated words — פרסומת ("advertisement"),
+      # פרסום ("publication"), אפרסם ("I will publish") — so a Hebrew sextortion threat
+      # ("...אפרסם את זה לכל אנשי הקשר שלך") was attributed to the LOTTERY family, and
+      # any Hebrew message mentioning an advert was one signal into a prize scam. This
+      # is the same idiom זכית(?![א-ת]) on this very line already uses.
+      - pattern: 'זכית(?![א-ת])|זכייה|הגרלה|(?<![א-ת])[הבלמושכ]?פרס(ים)?(?![א-ת])|ממש את הפרס|דמי\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?'
         flags: [i]
         target: [raw, normalized]
     action: 'lottery_prize'
@@ -202,6 +210,20 @@ families:
       - pattern: '\byour (identity|ssn|social security number|id number?) (was|has been) (used|linked|involved|compromised) in\b'
         flags: [i]
         target: [raw, normalized]
+      # HEBREW COVERAGE (FIX-9). Deliberately the most conservative of this batch: the
+      # Israeli bodies named here — רשות המסים, ביטוח לאומי, ההוצאה לפועל — send real
+      # messages to exactly this audience, and the Hebrew benign slice is 35 cases, so
+      # ONE false alarm is 2.9% of the whole budget. The body name alone therefore
+      # proves nothing and never matches on its own; it must be paired with an
+      # enforcement or payment demand, in that order, within a short window.
+      - pattern: '(רשות המסים|מס הכנסה|מס ערך מוסף|ביטוח לאומי|ההוצאה לפועל|רשות האכיפה|רשות המכס|המכס)\S*(\s+\S+){0,6}\s?(צו מעצר|עיקול|הליכים משפטיים|חוב לתשלום|קנס|לשלם באופן מיידי|תשלום מיידי|יינקטו|ננקוט)'
+        flags: [i]
+        target: [raw, normalized]
+      # The enforcement threat on its own, which is a scam frame regardless of which
+      # body is claimed: an arrest warrant is never announced by SMS.
+      - pattern: '(צו מעצר|צו הבאה|הליך פלילי נגדך|תביעה פלילית נגדך)'
+        flags: [i]
+        target: [raw, normalized]
     action: 'impersonation:government'
     evidence:
       en: 'It pretends to be the tax office. It threatens a fine or arrest unless you pay now. Real offices never do this.'
@@ -221,6 +243,27 @@ families:
         flags: [i]
         target: [raw, normalized]
       - pattern: '\b(your (computer|device|pc) (is|has been) (infected|hacked|compromised|at risk)|virus detected|suspicious activity on your (device|computer)|error codes?|call (this|the) number (now|immediately|urgently|to (cancel|fix|verify|refund))|your subscription .{0,20}(renew(ed|s|al)?|auto[- ]?renew(ed|s|al)?|charged))\b'
+        flags: [i]
+        target: [raw, normalized]
+      # HEBREW COVERAGE (FIX-9) — mirrors the two English patterns above: the support
+      # impersonation itself, and the "your machine is compromised" alarm that gets a
+      # senior to install remote-access software. Both halves are conjunctions (a brand
+      # WITH a support word; a device word WITH a compromise verb) so ordinary Hebrew
+      # about a slow computer stays silent.
+      - pattern: '(תמיכה טכנית|התמיכה הטכנית|מחלקת התמיכה|שירות לקוחות)\S*(\s+\S+){0,2}\s?(של )?(מיקרוסופט|מייקרוסופט|אפל|גוגל|windows|microsoft|apple)|(מיקרוסופט|מייקרוסופט|אפל)\S*(\s+\S+){0,2}\s?(תמיכה|אבטחה|טכנאי)'
+        flags: [i]
+        target: [raw, normalized]
+      # The compromise claim must be paired with an ACTION DEMAND, within a bounded
+      # window. The first draft matched the claim alone and was MEASURED to break a
+      # deliberate hard negative in test_detection.py — "המחשב שלך נפרץ במתקפת סייבר.
+      # דיווחנו על כך למשטרה ואין צורך בפעולה מצדך" ("your computer was breached in a
+      # cyber attack; we reported it to the police and no action is needed from you"),
+      # a genuine breach notice that must stay SAFE. At base_weight 0.5 this family is
+      # above critical_weight, so a claim-only pattern puts a full-strength scam warning
+      # on a routine notification. This is the same subtraction phantom_hacker's
+      # three-part rule already encodes: the compromised machine is not the con, the
+      # thing you are told to DO about it is.
+      - pattern: '(המחשב|המכשיר|הטלפון|הנייד) שלך (נפרץ|נדבק|נגוע|בסכנה|הותקף|נחשף)(\s+\S+){0,12}\s?(התקשר|חייג|התקן|הורד|לחץ|היכנס|צור קשר|שלם|תשלם|אנידסק|anydesk|teamviewer|גישה מרחוק|שיתוף מסך)|(זוהה|נמצא|התגלה)\S*(\s+\S+){0,2}\s?(וירוס|נוזקה|תוכנה זדונית)(\s+\S+){0,12}\s?(התקשר|חייג|התקן|הורד|לחץ|שלם|תשלם|גישה מרחוק)'
         flags: [i]
         target: [raw, normalized]
     action: 'remote_access'
@@ -389,6 +432,17 @@ families:
       - pattern: '\b(read (out|me)?.{0,20}code|share (the|your) code|what(''?s| is) the code|tell me the.{0,15}code|confirm the code (we|i) (sent|texted)|the code (we|i) (just )?(sent|texted)|do not share this code with anyone .{0,30}(unless|but))\b'
         flags: [i]
         target: [raw, normalized]
+      # HEBREW COVERAGE (FIX-9). This family carried a Hebrew EXAMPLE below and no
+      # Hebrew pattern, so it did not match its own documented case: that example
+      # resolved to family=None. It still scored danger off the otp RAIL, which is why
+      # no recall metric ever showed it — but the family is what supplies the scam's
+      # NAME, its tailored action and its evidence sentence, so the Hebrew user got the
+      # generic version of all three. A SOLICITATION verb is required, exactly as in the
+      # English pattern and the otp rail, so a genuine inbound "הקוד שלך הוא 1234"
+      # (here is your code) does not match.
+      - pattern: '(מסור|תמסור|תן|תגיד|הקרא|תקריא|שלח|תשלח|העבר|תעביר|אמור)\S*( לי| לנו)?(\s+\S+){0,3}\s?(את )?ה?קוד|(מה|מהו) הקוד ש(שלחנו|קיבלת|נשלח)'
+        flags: [i]
+        target: [raw, normalized]
     examples:
       - lang: en
         text: 'I am calling from the bank''s security team. To cancel the suspicious charge, please read me the code we just texted you.'
@@ -433,6 +487,24 @@ families:
       rails: [crypto, p2p_app, gift_card]
     match:
       - pattern: '\b(i (have|recorded|filmed) .{0,20}(video|footage|webcam)|i know your password|i(''?ve| have) been watching|pay .{0,15}(bitcoin|btc|cash ?app|venmo|zelle|gift ?cards?) .{0,15}(or|otherwise|in \d+)|i will (send|leak|expose|release|post|share) .{0,30}(to (all )?your (contacts|friends|family|followers)|video|school)|(or|otherwise) i(''?ll| will)? (send|post|share|leak|expose) .{0,40}(followers|school|contacts|friends|family))\b'
+        flags: [i]
+        target: [raw, normalized]
+      # HEBREW COVERAGE (FIX-9) — the two halves of the English pattern: possession of
+      # compromising material, and the threat to publish it to the victim's contacts.
+      #
+      # NOTE THE ABSENCE OF תמונות ("photos"). The first draft included it and was
+      # MEASURED to break a deliberate hard negative in the benign corpus — "יש לי את
+      # התמונות שלך מהמסיבה, אביא לך אותן מחר לבית הספר" ("I have your photos from the
+      # party, I'll bring them to school tomorrow") — taking HE FPR 2.9% -> 5.7%, over
+      # budget, on a single case. The English pattern above lists video/footage/webcam
+      # and pointedly NOT "photos", for exactly this reason; the Hebrew draft was more
+      # permissive than the English it was supposed to mirror. Possession of a PHOTO is
+      # ordinary life. financial_sextortion_minor still catches the photo phrasing in
+      # Hebrew, because there it is paired with a payment demand.
+      - pattern: '(יש לי|השגתי|צילמתי|הקלטתי|תיעדתי)\S*(\s+\S+){0,3}\s?(סרטון|וידאו|הקלטה|צילומי מצלמה)|(פרצתי|נכנסתי)\S*(\s+\S+){0,2}\s?(למצלמה|למחשב שלך|לטלפון שלך)'
+        flags: [i]
+        target: [raw, normalized]
+      - pattern: '(אפרסם|אשלח|אעביר|אפיץ|אשתף)\S*(\s+\S+){0,4}\s?(לכל|לאנשי הקשר|לרשימת הקשר|לחברים שלך|למשפחה שלך|לכולם)'
         flags: [i]
         target: [raw, normalized]
     action: 'extortion'
@@ -712,6 +784,40 @@ families:
         flags: [i]
         target: [raw, normalized]
       - pattern: '(בתך|בנך|הילד שלך|הילדה שלך) (אצלנו|בידינו)|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב'
+        flags: [i]
+        target: [raw, normalized]
+      # HEBREW COVERAGE (FIX-9). The four English patterns above cover the hold claim,
+      # the "see them again" threat, the ransom demand AND the police warning; the one
+      # Hebrew pattern covered only the first two, and only in two phrasings. Measured,
+      # that gap was total: "אנחנו מחזיקים את אשתך. אל תערב את המשטרה. תשלם כופר מיד"
+      # ("we are holding your wife, don't involve the police, pay a ransom now") scored
+      # 0.000 and SAFE, while its word-for-word English twin scored 0.917 DANGER. A
+      # family that exists in one language is not a family that exists.
+      #
+      # Each pattern below is a CONJUNCTION of two parts, deliberately, because the
+      # Hebrew benign slice is thin (35 cases) and a single-word Hebrew trigger is how
+      # this budget gets spent. The one exception is the police warning, which is
+      # standalone in Hebrew exactly as it already is in English above — telling
+      # somebody not to contact the police is not something a legitimate message does.
+      #
+      # 1. "we kidnapped / took / are holding your <relative>"
+      - pattern: '(חטפנו|תפסנו|לקחנו|מחזיקים)( את)? (הבן|הבת|הילד|הילדה|הנכד|הנכדה|אשתך|בעלך|אמא|אבא|אח|אחות)'
+        flags: [i]
+        target: [raw, normalized]
+      # 2. "your <relative> is with us / in our hands" — the definite forms the existing
+      #    pattern misses (הבן שלך beside בנך), plus grandchildren and spouses.
+      - pattern: '(הבן|הבת|הילד|הילדה|הנכד|הנכדה|האח|האחות) שלך (אצלנו|בידינו|נמצא אצלנו|נמצאת אצלנו)'
+        flags: [i]
+        target: [raw, normalized]
+      # 3. "don't call / turn to / report to / involve the police" — the direct Hebrew
+      #    counterpart of the standalone English police pattern above, plus the
+      #    conditional phrasing ("if you go to the police...") the threats actually use.
+      - pattern: 'אל ת(תקשר|פנה|דווח|ערב|יידע)\S*( את|ל)?\s?(ה)?משטרה|אם (תפנה|תתקשר|תדווח)\S*\s?(ל)?(ה)?משטרה'
+        flags: [i]
+        target: [raw, normalized]
+      # 4. "pay / send / transfer a ransom" — כופר is paired with a payment verb rather
+      #    than matched alone, because the bare word also carries unrelated senses.
+      - pattern: '(שלם|תשלם|לשלם|שלח|תשלח|העבר|תעביר|נדרש|דורשים)\S*(\s+\S+){0,3}\s?כופר|דמי כופר'
         flags: [i]
         target: [raw, normalized]
     action: 'crisis:kidnapping'

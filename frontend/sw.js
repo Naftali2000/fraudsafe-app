@@ -2,7 +2,11 @@
    Navigations (the app HTML) are network-first so deployed updates reach
    users immediately; static assets are cache-first; API calls always go to
    the network so verdicts are never stale. */
-const CACHE = "fraudsafe-v29";   // v29: "Your information" card - export + erasure (FIX-1). v28: + feed_client.js (OFFLINE-03)
+// The compiled taxonomy/calibration artifacts are precached, so a taxonomy change that
+// does not bump this string leaves an installed PWA scoring offline with the OLD rules.
+// v30 (FIX-7) and v31 (FIX-12) are claimed by sibling branches off master; these are
+// independent PRs, so each takes its own version and whichever lands last still bumps.
+const CACHE = "fraudsafe-v32";   // v32: Hebrew coverage for five critical families, recompiled taxonomy (FIX-9). v31: light-theme contrast + tap target (FIX-12). v30: recompiled detection artifacts (FIX-7). v29: "Your information" card - export + erasure (FIX-1). v28: + feed_client.js (OFFLINE-03)
 const SHELL = [
   "/",
   "/manifest.webmanifest",

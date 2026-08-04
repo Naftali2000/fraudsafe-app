@@ -596,7 +596,9 @@ FAMILIES = [
             r"\b(arrest warrant|court (summons|order)|deportation|outstanding (tax|fine|debt))\b",
             r"\b(irs|hmrc|tax office|social security|national insurance|customs|benefits? office)\b.{0,45}(pay|owe|fine|penalt|arrest|warrant|immediately|press \d|verify|click|suspend|legal action|gift ?card|back tax)",
             r"\b((missed|failed to (appear|report) for) jury (duty|service)|bench warrant|failure to appear.{0,30}(warrant|fine|bond))\b",
-            r"\byour (identity|ssn|social security number|id number?) (was|has been) (used|linked|involved|compromised) in\b"
+            r"\byour (identity|ssn|social security number|id number?) (was|has been) (used|linked|involved|compromised) in\b",
+            r"(רשות המסים|מס הכנסה|מס ערך מוסף|ביטוח לאומי|ההוצאה לפועל|רשות האכיפה|רשות המכס|המכס)\S*(\s+\S+){0,6}\s?(צו מעצר|עיקול|הליכים משפטיים|חוב לתשלום|קנס|לשלם באופן מיידי|תשלום מיידי|יינקטו|ננקוט)",
+            '(צו מעצר|צו הבאה|הליך פלילי נגדך|תביעה פלילית נגדך)'
         ],
         'match': [
             {
@@ -616,6 +618,16 @@ FAMILIES = [
             },
             {
                 'pattern': r"\byour (identity|ssn|social security number|id number?) (was|has been) (used|linked|involved|compromised) in\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(רשות המסים|מס הכנסה|מס ערך מוסף|ביטוח לאומי|ההוצאה לפועל|רשות האכיפה|רשות המכס|המכס)\S*(\s+\S+){0,6}\s?(צו מעצר|עיקול|הליכים משפטיים|חוב לתשלום|קנס|לשלם באופן מיידי|תשלום מיידי|יינקטו|ננקוט)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': '(צו מעצר|צו הבאה|הליך פלילי נגדך|תביעה פלילית נגדך)',
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -1037,7 +1049,7 @@ FAMILIES = [
         'patterns': [
             r"\b(you('?ve| have) won|winning notification|lucky winner|claim your (prize|winnings|reward)|lottery|sweepstake|raffle|ballot|promo(tion)? draw|microsoft award|coca[- ]?cola award)\b",
             r"\b(processing fee|release fee|claim fee|handling charge) .{0,20}(prize|winnings)\b",
-            r"זכית(?![א-ת])|זכייה|הגרלה|פרס.{0,10}(כספי|גדול)?|ממש את הפרס|דמי\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?"
+            r"זכית(?![א-ת])|זכייה|הגרלה|(?<![א-ת])[הבלמושכ]?פרס(ים)?(?![א-ת])|ממש את הפרס|דמי\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?"
         ],
         'match': [
             {
@@ -1051,7 +1063,7 @@ FAMILIES = [
                 'target': ['raw', 'normalized']
             },
             {
-                'pattern': r"זכית(?![א-ת])|זכייה|הגרלה|פרס.{0,10}(כספי|גדול)?|ממש את הפרס|דמי\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?",
+                'pattern': r"זכית(?![א-ת])|זכייה|הגרלה|(?<![א-ת])[הבלמושכ]?פרס(ים)?(?![א-ת])|ממש את הפרס|דמי\s?(טיפול|מימוש|שחרור).{0,15}(פרס|זכייה)?",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -1113,11 +1125,17 @@ FAMILIES = [
         'class': 'fraud',
         'base_weight': 0.55,
         'patterns': [
-            r"\b(read (out|me)?.{0,20}code|share (the|your) code|what('?s| is) the code|tell me the.{0,15}code|confirm the code (we|i) (sent|texted)|the code (we|i) (just )?(sent|texted)|do not share this code with anyone .{0,30}(unless|but))\b"
+            r"\b(read (out|me)?.{0,20}code|share (the|your) code|what('?s| is) the code|tell me the.{0,15}code|confirm the code (we|i) (sent|texted)|the code (we|i) (just )?(sent|texted)|do not share this code with anyone .{0,30}(unless|but))\b",
+            r"(מסור|תמסור|תן|תגיד|הקרא|תקריא|שלח|תשלח|העבר|תעביר|אמור)\S*( לי| לנו)?(\s+\S+){0,3}\s?(את )?ה?קוד|(מה|מהו) הקוד ש(שלחנו|קיבלת|נשלח)"
         ],
         'match': [
             {
                 'pattern': r"\b(read (out|me)?.{0,20}code|share (the|your) code|what('?s| is) the code|tell me the.{0,15}code|confirm the code (we|i) (sent|texted)|the code (we|i) (just )?(sent|texted)|do not share this code with anyone .{0,30}(unless|but))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(מסור|תמסור|תן|תגיד|הקרא|תקריא|שלח|תשלח|העבר|תעביר|אמור)\S*( לי| לנו)?(\s+\S+){0,3}\s?(את )?ה?קוד|(מה|מהו) הקוד ש(שלחנו|קיבלת|נשלח)",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -1734,11 +1752,23 @@ FAMILIES = [
         'class': 'fraud',
         'base_weight': 0.5,
         'patterns': [
-            r"\b(i (have|recorded|filmed) .{0,20}(video|footage|webcam)|i know your password|i('?ve| have) been watching|pay .{0,15}(bitcoin|btc|cash ?app|venmo|zelle|gift ?cards?) .{0,15}(or|otherwise|in \d+)|i will (send|leak|expose|release|post|share) .{0,30}(to (all )?your (contacts|friends|family|followers)|video|school)|(or|otherwise) i('?ll| will)? (send|post|share|leak|expose) .{0,40}(followers|school|contacts|friends|family))\b"
+            r"\b(i (have|recorded|filmed) .{0,20}(video|footage|webcam)|i know your password|i('?ve| have) been watching|pay .{0,15}(bitcoin|btc|cash ?app|venmo|zelle|gift ?cards?) .{0,15}(or|otherwise|in \d+)|i will (send|leak|expose|release|post|share) .{0,30}(to (all )?your (contacts|friends|family|followers)|video|school)|(or|otherwise) i('?ll| will)? (send|post|share|leak|expose) .{0,40}(followers|school|contacts|friends|family))\b",
+            r"(יש לי|השגתי|צילמתי|הקלטתי|תיעדתי)\S*(\s+\S+){0,3}\s?(סרטון|וידאו|הקלטה|צילומי מצלמה)|(פרצתי|נכנסתי)\S*(\s+\S+){0,2}\s?(למצלמה|למחשב שלך|לטלפון שלך)",
+            r"(אפרסם|אשלח|אעביר|אפיץ|אשתף)\S*(\s+\S+){0,4}\s?(לכל|לאנשי הקשר|לרשימת הקשר|לחברים שלך|למשפחה שלך|לכולם)"
         ],
         'match': [
             {
                 'pattern': r"\b(i (have|recorded|filmed) .{0,20}(video|footage|webcam)|i know your password|i('?ve| have) been watching|pay .{0,15}(bitcoin|btc|cash ?app|venmo|zelle|gift ?cards?) .{0,15}(or|otherwise|in \d+)|i will (send|leak|expose|release|post|share) .{0,30}(to (all )?your (contacts|friends|family|followers)|video|school)|(or|otherwise) i('?ll| will)? (send|post|share|leak|expose) .{0,40}(followers|school|contacts|friends|family))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(יש לי|השגתי|צילמתי|הקלטתי|תיעדתי)\S*(\s+\S+){0,3}\s?(סרטון|וידאו|הקלטה|צילומי מצלמה)|(פרצתי|נכנסתי)\S*(\s+\S+){0,2}\s?(למצלמה|למחשב שלך|לטלפון שלך)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(אפרסם|אשלח|אעביר|אפיץ|אשתף)\S*(\s+\S+){0,4}\s?(לכל|לאנשי הקשר|לרשימת הקשר|לחברים שלך|למשפחה שלך|לכולם)",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -2000,7 +2030,9 @@ FAMILIES = [
         'base_weight': 0.5,
         'patterns': [
             r"\b(microsoft|windows|apple) (support|security|technician|team)\b",
-            r"\b(your (computer|device|pc) (is|has been) (infected|hacked|compromised|at risk)|virus detected|suspicious activity on your (device|computer)|error codes?|call (this|the) number (now|immediately|urgently|to (cancel|fix|verify|refund))|your subscription .{0,20}(renew(ed|s|al)?|auto[- ]?renew(ed|s|al)?|charged))\b"
+            r"\b(your (computer|device|pc) (is|has been) (infected|hacked|compromised|at risk)|virus detected|suspicious activity on your (device|computer)|error codes?|call (this|the) number (now|immediately|urgently|to (cancel|fix|verify|refund))|your subscription .{0,20}(renew(ed|s|al)?|auto[- ]?renew(ed|s|al)?|charged))\b",
+            r"(תמיכה טכנית|התמיכה הטכנית|מחלקת התמיכה|שירות לקוחות)\S*(\s+\S+){0,2}\s?(של )?(מיקרוסופט|מייקרוסופט|אפל|גוגל|windows|microsoft|apple)|(מיקרוסופט|מייקרוסופט|אפל)\S*(\s+\S+){0,2}\s?(תמיכה|אבטחה|טכנאי)",
+            r"(המחשב|המכשיר|הטלפון|הנייד) שלך (נפרץ|נדבק|נגוע|בסכנה|הותקף|נחשף)(\s+\S+){0,12}\s?(התקשר|חייג|התקן|הורד|לחץ|היכנס|צור קשר|שלם|תשלם|אנידסק|anydesk|teamviewer|גישה מרחוק|שיתוף מסך)|(זוהה|נמצא|התגלה)\S*(\s+\S+){0,2}\s?(וירוס|נוזקה|תוכנה זדונית)(\s+\S+){0,12}\s?(התקשר|חייג|התקן|הורד|לחץ|שלם|תשלם|גישה מרחוק)"
         ],
         'match': [
             {
@@ -2010,6 +2042,16 @@ FAMILIES = [
             },
             {
                 'pattern': r"\b(your (computer|device|pc) (is|has been) (infected|hacked|compromised|at risk)|virus detected|suspicious activity on your (device|computer)|error codes?|call (this|the) number (now|immediately|urgently|to (cancel|fix|verify|refund))|your subscription .{0,20}(renew(ed|s|al)?|auto[- ]?renew(ed|s|al)?|charged))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(תמיכה טכנית|התמיכה הטכנית|מחלקת התמיכה|שירות לקוחות)\S*(\s+\S+){0,2}\s?(של )?(מיקרוסופט|מייקרוסופט|אפל|גוגל|windows|microsoft|apple)|(מיקרוסופט|מייקרוסופט|אפל)\S*(\s+\S+){0,2}\s?(תמיכה|אבטחה|טכנאי)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(המחשב|המכשיר|הטלפון|הנייד) שלך (נפרץ|נדבק|נגוע|בסכנה|הותקף|נחשף)(\s+\S+){0,12}\s?(התקשר|חייג|התקן|הורד|לחץ|היכנס|צור קשר|שלם|תשלם|אנידסק|anydesk|teamviewer|גישה מרחוק|שיתוף מסך)|(זוהה|נמצא|התגלה)\S*(\s+\S+){0,2}\s?(וירוס|נוזקה|תוכנה זדונית)(\s+\S+){0,12}\s?(התקשר|חייג|התקן|הורד|לחץ|שלם|תשלם|גישה מרחוק)",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -2126,7 +2168,11 @@ FAMILIES = [
             r"\bif you (ever )?want to see (him|her|them|your \w+) (again|alive)\b",
             r"\b(pay|send) (the |a )?ransom\b",
             r"\b(don'?t|do not) (call|contact|tell|involve) the (police|cops|authorities)\b",
-            '(בתך|בנך|הילד שלך|הילדה שלך) (אצלנו|בידינו)|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב'
+            '(בתך|בנך|הילד שלך|הילדה שלך) (אצלנו|בידינו)|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב',
+            '(חטפנו|תפסנו|לקחנו|מחזיקים)( את)? (הבן|הבת|הילד|הילדה|הנכד|הנכדה|אשתך|בעלך|אמא|אבא|אח|אחות)',
+            '(הבן|הבת|הילד|הילדה|הנכד|הנכדה|האח|האחות) שלך (אצלנו|בידינו|נמצא אצלנו|נמצאת אצלנו)',
+            r"אל ת(תקשר|פנה|דווח|ערב|יידע)\S*( את|ל)?\s?(ה)?משטרה|אם (תפנה|תתקשר|תדווח)\S*\s?(ל)?(ה)?משטרה",
+            r"(שלם|תשלם|לשלם|שלח|תשלח|העבר|תעביר|נדרש|דורשים)\S*(\s+\S+){0,3}\s?כופר|דמי כופר"
         ],
         'match': [
             {
@@ -2151,6 +2197,26 @@ FAMILIES = [
             },
             {
                 'pattern': '(בתך|בנך|הילד שלך|הילדה שלך) (אצלנו|בידינו)|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': '(חטפנו|תפסנו|לקחנו|מחזיקים)( את)? (הבן|הבת|הילד|הילדה|הנכד|הנכדה|אשתך|בעלך|אמא|אבא|אח|אחות)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': '(הבן|הבת|הילד|הילדה|הנכד|הנכדה|האח|האחות) שלך (אצלנו|בידינו|נמצא אצלנו|נמצאת אצלנו)',
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"אל ת(תקשר|פנה|דווח|ערב|יידע)\S*( את|ל)?\s?(ה)?משטרה|אם (תפנה|תתקשר|תדווח)\S*\s?(ל)?(ה)?משטרה",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(שלם|תשלם|לשלם|שלח|תשלח|העבר|תעביר|נדרש|דורשים)\S*(\s+\S+){0,3}\s?כופר|דמי כופר",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
