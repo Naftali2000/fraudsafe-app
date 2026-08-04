@@ -3,16 +3,21 @@ fastapi==0.138.1
 uvicorn[standard]==0.49.0
 pydantic==2.13.4
 anthropic==0.112.0
-# Fernet at-rest encryption (backend/security.py, store.py). Pinned 49.0.0
-# (Jun 2026) as defense-in-depth over the 48.0.1 floor: adds CVE-2026-39892
-# (buffer overflow), CVE-2026-34073 (name-constraint bypass), binary-curve
-# fixes, and OpenSSL 3.5.6. History: 48.0.1 was the *earliest* release clearing
-# the advisories that blocked the pip-audit gate (D-ITEM-1) against the old
-# 45.0.7 pin — PYSEC-2026-36 (CRITICAL, fixed 46.0.7) and GHSA-537c-gmf6-5ccf
-# (HIGH, fixed 48.0.1, which set the floor); it also cleared the two MODERATE
-# notes (PYSEC-2026-35 / -2141, fixed 46.0.6 / 46.0.5). Ships abi3 wheels, so
-# it installs on CI Python 3.12 and local 3.14 alike.
-cryptography==49.0.0
+# Fernet at-rest encryption (backend/security.py, store.py). Pinned 50.0.0
+# (Aug 2026), REQUIRED not optional: CVE-2026-69247 (HIGH) lands against 49.0.0
+# and 50.0.0 is the fix version. The dependency-audit gate went red on it on
+# 2026-08-04 having been green on 08-01 — the advisory was published in between,
+# so this is the gate working exactly as intended rather than a regression.
+# This package is the most security-critical pin in the file: it is the Fernet
+# encryption protecting family data at rest, so it does not get to sit on a HIGH.
+# History: 49.0.0 (Jun 2026) added CVE-2026-39892 (buffer overflow),
+# CVE-2026-34073 (name-constraint bypass), binary-curve fixes and OpenSSL 3.5.6.
+# Before that 48.0.1 was the *earliest* release clearing the advisories blocking
+# the pip-audit gate (D-ITEM-1) against the old 45.0.7 pin — PYSEC-2026-36
+# (CRITICAL, fixed 46.0.7) and GHSA-537c-gmf6-5ccf (HIGH, fixed 48.0.1, which set
+# the floor) — plus the two MODERATE notes (PYSEC-2026-35 / -2141, fixed 46.0.6 /
+# 46.0.5). Ships abi3 wheels, so it installs on CI Python 3.12 and local 3.14 alike.
+cryptography==50.0.0
 
 # Compact-ML runtime signal (Phase 4, CALIB-03/04). onnxruntime runs the bundled, offline
 # word-TF-IDF scam classifier (backend/detection/_models/ml_signal_tfidf.onnx — a TfidfVectorizer +
