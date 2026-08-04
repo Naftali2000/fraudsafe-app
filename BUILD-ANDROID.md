@@ -3,7 +3,7 @@
 The Android app lives in `android-app/`. It is a **Capacitor** wrapper around the same
 UI in `frontend/app.html` (one source of truth — no duplicated code). The app runs on
 the phone and connects to your FraudSafe **server**: the computer running `start.bat`
-on your Wi-Fi, or a hosted deployment (Render/Docker).
+on your Wi-Fi, or a hosted deployment (Render).
 
 On first launch the app shows a **"Connect your shield"** screen — enter the server
 address once (e.g. `192.168.1.20:8000`, shown in the black window when the server
@@ -42,7 +42,7 @@ Then Run/Build again in Android Studio.
 ## Notes & current limitations
 
 - **Server required**: family sync inherently needs a shared server. For use outside
-  your home Wi-Fi, deploy the backend (render.yaml / Dockerfile are ready) and set
+  your home Wi-Fi, deploy the backend (`render.yaml` is ready) and set
   `FRAUDSAFE_SECRET` in the environment; enter the https address in the app.
 - **Live call listening**: the RECORD_AUDIO permission is declared, but Android's
   WebView does not ship the Web Speech API, so the 🎙 button falls back to "type what

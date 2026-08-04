@@ -58,7 +58,8 @@ rules-only subset.
 > and living in a separate Render project called "Production" — which is why it never showed
 > up under Blueprints or in the ungrouped-services list. It never had a database; that was the
 > whole problem. It is now suspended, `fraudsafe-app.onrender.com` returns 404, and nothing
-> depends on it. The `Dockerfile` it deployed from is now unused by anything.
+> depends on it. The `Dockerfile` it deployed from was deleted on 2026-08-04, along with
+> `.dockerignore` — nothing referenced either.
 >
 > Use whatever URL Render shows you for the blueprint's web service, and make sure the phones
 > point at the same one.
