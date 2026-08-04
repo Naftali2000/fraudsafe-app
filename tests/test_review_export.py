@@ -42,6 +42,10 @@ os.environ["FRAUDSAFE_DATA_DIR"] = tempfile.mkdtemp(prefix="fraudsafe-export-tes
 os.environ.pop("ANTHROPIC_API_KEY", None)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+# Phase 8 (BACKEND-01): this suite exercises REAL store operations, which are now
+# Postgres-backed. It skips loudly without FRAUDSAFE_DATABASE_URL; CI always sets one.
+import dbtest                                          # noqa: E402
+
 from backend import store                              # noqa: E402
 import tools.review_queue as rq                         # noqa: E402
 from tests.corpus import ALLOWED_PROVENANCE            # noqa: E402
@@ -188,6 +192,14 @@ CHECKS = [
 
 
 def run() -> int:
+    # Loud skip without Postgres, matching every other store-touching suite (Phase 8 / D-02). This
+    # suite drives the REAL review queue, so it needs a database — but it used to CRASH with
+    # DatabaseNotConfigured instead of skipping, which made it the one permanent red in a local
+    # full-suite run and trained the eye to ignore a failing test. Its own docstring already says it
+    # mirrors tests/test_capture_queue.py; this is the part that was missing.
+    if not dbtest.available():
+        return dbtest.skip("test_review_export")
+    dbtest.reset_schema()
     fails: list[str] = []
     for name, check in CHECKS:
         before = len(fails)
