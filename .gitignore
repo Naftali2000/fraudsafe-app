@@ -42,6 +42,12 @@ android-app/android/.idea/
 android-app/*.keystore
 android-app/android/keystore.properties
 
+# Local-only security review — a public-exposure threat model for the live backend, kept out of the
+# repo on purpose (STATE.md records it as "must NEVER be pushed"). Until 2026-08-04 that rule was
+# enforced by nothing but memory: the file was merely UNTRACKED, so a single `git add -A` would have
+# published it. An ignore rule is the enforcement.
+.planning/phases/03.1-app-ux-detection-makeover/03.1-SECURITY.md
+
 
 # Phase-4 ML trainer intermediate artifacts (fp32/int8 onnx, embeddings) — the
 # bundled ml_signal.int8.onnx is committed (via LFS); these scratch files are not.

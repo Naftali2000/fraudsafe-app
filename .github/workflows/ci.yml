@@ -53,9 +53,13 @@ jobs:
       REDIS_URL: redis://localhost:6379/0
 
     steps:
+      # NO lfs: true. The only LFS object in this repo is the 118 MB e5 embedder
+      # ml_signal.int8.onnx, which Phase 4 SIDELINED — nothing loads it. The model that IS served,
+      # _models/ml_signal_tfidf.onnx (~250 KB), is deliberately excluded from LFS in .gitattributes,
+      # so it arrives with a plain checkout. Pulling LFS here fetched 118 MB per job, in three jobs,
+      # for a file no code opens — ~353 MB per run against a 1 GB/month quota, i.e. under three runs
+      # a month. If a future job genuinely needs the e5 model, add lfs: true to THAT job only.
       - uses: actions/checkout@v7
-        with:
-          lfs: true   # pull the bundled compact-ML .onnx (git-LFS) so the fused engine is exercised
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -172,9 +176,8 @@ jobs:
     name: "Eval harness — FPR & per-language recall budgets"
     runs-on: ubuntu-latest
     steps:
+      # NO lfs: true — see the detection-tests job. The served model is not an LFS object.
       - uses: actions/checkout@v7
-        with:
-          lfs: true   # pull the bundled compact-ML .onnx (git-LFS) so the fused ml is measured
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -234,9 +237,10 @@ jobs:
     name: "Detection-data drift gate (SSOT ↔ generated)"
     runs-on: ubuntu-latest
     steps:
+      # NO lfs: true — see the detection-tests job. This was a leftover from when this job ran
+      # train_ml_signal.py --check against the sidelined e5 model; the hash-verify step below now
+      # checks the SERVED model, which is not an LFS object ("no extensions, no LFS" — see there).
       - uses: actions/checkout@v7
-        with:
-          lfs: true   # pull the bundled compact-ML .onnx (git-LFS) for the hash-verify + cap re-fit
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -298,8 +302,9 @@ jobs:
       # failing on every run from Phase 4 onward: that script builds the SIDELINED e5 embedder and
       # imports onnxruntime_extensions at module scope, but Phase 4 moved that package to
       # requirements-train.txt while CI installs only requirements.txt -> ModuleNotFoundError.
-      # Because this job is not a REQUIRED check, the board went red without blocking any merge and
-      # the SSOT-integrity gate silently stopped protecting anything. Verifying the live model needs
+      # Because this job was not a REQUIRED check AT THE TIME, the board went red without blocking any
+      # merge and the SSOT-integrity gate silently stopped protecting anything. (It IS required now —
+      # all five jobs have been required checks on master since 2026-07-26.) Verifying the live model needs
       # no extensions, no LFS, and no training stack.
       - name: Hash-verify the bundled compact-ML model (drift gate)
         run: python tools/check_ml_model.py
