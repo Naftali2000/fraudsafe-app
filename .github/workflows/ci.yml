@@ -375,6 +375,18 @@ jobs:
           python tools/export_parity_cases.py
           node tools/parity_eval.mjs
 
+      # The URL brand-impersonation layer specifically, because the tier gate above CANNOT
+      # see it go dead. That gate is one-sided by design — it fails on the device being MORE
+      # alarmed and merely counts the reverse as "server stronger", which is also what a
+      # missing ML head and absent live feeds look like. engine.js iterated URL_BRANDS as if
+      # the entries were objects when they are plain strings, so the whole layer `continue`d
+      # on every brand and never fired once in its shipped life, hidden inside that expected
+      # gap with CI green. This suite compares the two implementations directly: host parsing,
+      # the tables hand-copied from url_intel.py (weights, ccSLDs, homoglyph order), and the
+      # §5/§6 signals themselves — EN and HE sentences included.
+      - name: On-device URL brand impersonation — §5/§6 parity with url_intel.py
+        run: python tests/test_js_url_brand_parity.py
+
       # OFFLINE-03 — the on-device signed-feed client. Both suites drive the REAL
       # frontend/detection/feed_client.js under node with real Ed25519, so they belong in the one
       # job that has Node, and they SKIP (loudly, and pointlessly) anywhere that does not.
