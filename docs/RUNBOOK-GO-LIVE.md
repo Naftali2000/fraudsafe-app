@@ -53,32 +53,31 @@ rules-only subset.
    - `fraudsafe-db` — Postgres, free
 5. Give the blueprint any name → **Apply**.
 
-> **If a service named `fraudsafe` already exists**, Render will either adopt it or create
-> `fraudsafe-app`. The live host today is **`fraudsafe-app.onrender.com`** — Render suffixes a
-> taken name. Whichever it ends up as, use the URL Render shows you, and make sure the phones
+> **The live host is `fraudsafe.onrender.com`.** History, because it caused real confusion:
+> an older service called `fraudsafe-app` existed first, built by hand from the `Dockerfile`
+> and living in a separate Render project called "Production" — which is why it never showed
+> up under Blueprints or in the ungrouped-services list. It never had a database; that was the
+> whole problem. It is now suspended, `fraudsafe-app.onrender.com` returns 404, and nothing
+> depends on it. The `Dockerfile` it deployed from is now unused by anything.
+>
+> Use whatever URL Render shows you for the blueprint's web service, and make sure the phones
 > point at the same one.
 
 Wait for all three to go green. This creates `FRAUDSAFE_SECRET` and `FRAUDSAFE_METRICS_TOKEN`
 (generated once) and injects `FRAUDSAFE_DATABASE_URL` and `REDIS_URL` from the new resources.
 
-### 2b. Apply the database schema — do not skip this
+### 2b. The database schema — nothing to do
 
-The database exists but is empty. Until the schema is applied, every store operation fails
-*loudly*, which is by design but looks like an outage.
+Earlier revisions of this runbook said to run `alembic upgrade head` from the service's
+**Shell** tab. **That does not work on free tier — Render's Shell is a paid feature.**
 
-1. Open the **`fraudsafe` web service** → **Shell** tab.
-2. Run once:
-
-```bash
-alembic upgrade head
-```
-
-Expect a few `Running upgrade …` lines and no traceback.
+The migration now runs automatically at boot (`startCommand` in `render.yaml`). It is
+idempotent, so it applies once and is a no-op on every later start. There is no step here.
 
 ### 2c. Verify
 
 ```bash
-curl -s https://fraudsafe-app.onrender.com/api/health
+curl -s https://fraudsafe.onrender.com/api/health
 ```
 
 | Field | Before | Want |
@@ -191,7 +190,7 @@ Closes OFFLINE-04 and OFFLINE-05.
 On the phone, open:
 
 ```
-https://fraudsafe-app.onrender.com/static/FraudSafe.apk
+https://fraudsafe.onrender.com/static/FraudSafe.apk
 ```
 
 Tap it. Android will ask to allow installs from your browser — allow it. **It installs over the
@@ -225,7 +224,7 @@ Report anything that looks wrong and I'll fix it.
 ## Done state
 
 ```bash
-curl -s https://fraudsafe-app.onrender.com/api/health
+curl -s https://fraudsafe.onrender.com/api/health
 ```
 
 ```json

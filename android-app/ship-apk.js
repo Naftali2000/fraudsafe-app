@@ -68,4 +68,4 @@ fs.copyFileSync(BUILT, DEST);
 const kb = (fs.statSync(DEST).size / 1024 / 1024).toFixed(2);
 console.log(`ship-apk: frontend/FraudSafe.apk updated (${kb} MB)` + (fresh ? `, cert ${fresh.slice(0, 12)}… unchanged` : ""));
 console.log("          commit it explicitly:  git add frontend/FraudSafe.apk");
-console.log("          phones install from:   https://fraudsafe-app.onrender.com/static/FraudSafe.apk");
+console.log("          phones install from:   https://fraudsafe.onrender.com/static/FraudSafe.apk");
