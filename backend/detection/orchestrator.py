@@ -246,7 +246,7 @@ def analyze(req: AnalyzeRequest, observe: bool = True, device_id: str | None = N
     # verdict is fully computed, never the verdict itself.
     if observe:
         try:
-            ADAPTIVE.observe(text, level, confidence, family)
+            ADAPTIVE.observe(text, level, confidence, family, device_id=device_id)
         except Exception:
             pass
 
