@@ -17,6 +17,7 @@
 <script defer src="/static/detection/_generated/taxonomy.js"></script>
 <script defer src="/static/detection/_generated/calibration.js"></script>
 <script defer src="/static/detection/engine.js"></script>
+<script defer src="/static/detection/feed_client.js"></script>
 <style>
 :root{
   color-scheme:dark light;
@@ -565,6 +566,7 @@ const T={
   fbNotePh:"Add a note (optional)",fbThanks:"Thanks — a person will review this",fbHint:"A person reviews your feedback — it won't instantly change the app.",
   offline:"Can't reach the engine. Check that the server is running.",
   lsNote:"⚡ Quick offline check (server unreachable). Reconnect for full analysis.",
+  feedStale:"🕗 Its threat list is {n} days old. Reconnect to update it.",
   lsSafe:"No obvious scam signs in this quick offline check. Stay careful — reconnect for a full scan.",
   lsAction:"Don't tap links, reply, or share codes/money until you've verified through a number you already trust.",
   /* The per-signal offline reasons that used to live here are gone: the on-device
@@ -652,6 +654,7 @@ const T={
   fbNotePh:"הוסף הערה (לא חובה)",fbThanks:"תודה — אדם יבדוק את זה",fbHint:"אדם בודק את המשוב שלך — זה לא ישנה את האפליקציה מיד.",
   offline:"אין חיבור למנוע. ודא שהשרת פועל.",
   lsNote:"⚡ בדיקה מהירה במצב לא מקוון (השרת לא זמין). התחבר מחדש לניתוח מלא.",
+  feedStale:"🕗 רשימת האיומים שלו בת {n} ימים. התחבר מחדש כדי לעדכן אותה.",
   lsSafe:"לא נמצאו סימני הונאה ברורים בבדיקה המהירה. הישאר זהיר — התחבר מחדש לסריקה מלאה.",
   lsAction:"אל תלחץ על קישורים, אל תגיב ואל תשתף קודים או כסף עד שתאמת דרך מספר שאתה כבר סומך עליו.",
   /* Hebrew offline reasons likewise come from the SSOT (explainHe / he) now. */
@@ -1364,7 +1367,10 @@ async function runScan(){
   if(!v||!v.risk_level){res.innerHTML=`<div class="empty">${t("offline")}</div>`;return;}
   lastVerdict=v;
   const offline=v.decision_locus==="on_device_offline";
-  res.innerHTML=(offline?`<div class="livewarn">${t("lsNote")}</div>`:"")+verdictHTML(v);
+  // OFFLINE-03: when the device answered alone, say how old its threat list is. A stale list is
+  // still useful, but presenting it with full confidence is the dishonest option — and silence
+  // reads as confidence. Only shown offline; online the server's live feed already answered.
+  res.innerHTML=(offline?`<div class="livewarn">${t("lsNote")}</div>`+feedStaleHTML():"")+verdictHTML(v);
   revealInPane(res);
   // A felt verdict: distinct vibration per risk level (skipped for reduced motion).
   if(navigator.vibrate&&!REDUCED)navigator.vibrate(
@@ -1642,6 +1648,26 @@ function ensureNotifyPermission(){
   try{if(Notification.permission==="default")Notification.requestPermission();}catch(e){}
 }
 
+/* ---- signed threat-feed sync (OFFLINE-03) ---------------------------------
+   Restore the last-good bundle, then try for a newer one. Both are fire-and-forget: the feed is a
+   bonus corroborator, so a failure here must never delay boot or a verdict. feed_client refuses
+   anything it cannot verify against the pinned key, so the worst case is the device keeps the
+   rules-only engine it has always had. */
+async function syncThreatFeed(){
+  const F=globalThis.FRAUDSAFE_FEED;if(!F)return;
+  try{await F.restore();}catch(e){}
+  try{await F.sync(API||"");}catch(e){}
+}
+
+/* The honest staleness note (OFFLINE-03). Empty string when the list is fresh, absent, or the
+   client never loaded — a banner that appears when nothing is wrong trains people to ignore it. */
+function feedStaleHTML(){
+  const F=globalThis.FRAUDSAFE_FEED;if(!F)return"";
+  let s;try{s=F.state();}catch(e){return"";}
+  if(s.status!=="stale"||s.age_days==null)return"";
+  return`<div class="livewarn">${t("feedStale").replace("{n}",Math.floor(s.age_days))}</div>`;
+}
+
 /* ================= boot ================= */
 async function boot(){
   applyLang();renderTabs();
@@ -1656,6 +1682,7 @@ async function boot(){
     const r=await api("/api/refresh",{method:"POST"});
     if(r&&r.token){dev.token=r.token;localStorage.setItem("fs_dev",JSON.stringify(dev));configureShield();}
   }
+  syncThreatFeed();                       // OFFLINE-03 — deliberately not awaited
   pollAlerts();setInterval(pollAlerts,45000);
   // Hand the native live-protection services this device's server + token.
   if(API&&dev){configureShield();initShieldEvents();}
