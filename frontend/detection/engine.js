@@ -208,6 +208,50 @@
 
   const URL_RE = /(?:https?:\/\/|www\.)[^\s<>"')]+/gi;
 
+  // Schemeless ("bare") hosts — the JS half of FIX-7, mirroring url_intel.py so the phone
+  // reads `pay at leumi-verify.click/il` as a link exactly as the server does. Same three
+  // guards, same order, same data (TAX.BARE_HOST_TLDS is compiled from the SSOT): a real
+  // TLD, a LOWERCASE one, and a plausible label shape. Getting this wrong in the permissive
+  // direction is a device-side false alarm with no network to check against, which the
+  // parity gate treats as a hard failure — hence the guards, not a looser regex.
+  const BARE_HOST_RE =
+    /(?:^|[^\w@.\-/])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})(\/[^\s<>"')]*)?/gi;
+  const BARE_TLDS = new Set(TAX.BARE_HOST_TLDS || []);
+  const BARE_CAP = Number(CAL.bare_host_cap);
+
+  function bareHostOk(host) {
+    const labels = host.split(".");
+    if (labels.length < 2) return false;
+    const tld = labels[labels.length - 1];
+    if (tld !== tld.toLowerCase() || !BARE_TLDS.has(tld)) return false;
+    if (/^\d+$/.test(labels[labels.length - 2])) return false;
+    return labels.every((l) => l.length > 0 && l.length <= 63 &&
+                               !l.startsWith("-") && !l.endsWith("-"));
+  }
+
+  /** Every link in `text` as [url, isBare]; explicit spans block bare re-reporting. */
+  function findUrlsTagged(text) {
+    const t = String(text || "");
+    const out = [];
+    const taken = [];
+    URL_RE.lastIndex = 0;
+    let m;
+    while ((m = URL_RE.exec(t)) !== null) {
+      out.push([m[0], false]);
+      taken.push([m.index, m.index + m[0].length]);
+    }
+    BARE_HOST_RE.lastIndex = 0;
+    while ((m = BARE_HOST_RE.exec(t)) !== null) {
+      const host = m[1];
+      const s = m.index + m[0].indexOf(host);
+      const e = s + host.length + (m[2] ? m[2].length : 0);
+      if (taken.some(([ts, te]) => s < te && ts < e)) continue;
+      if (!bareHostOk(host)) continue;
+      out.push([host + (m[2] || ""), true]);
+    }
+    return out;
+  }
+
   function urlHost(u) {
     // Strip the scheme FIRST, then take the host — the inverted order is what produced the
     // `u:https:` class of bug on the server side.
@@ -215,8 +259,7 @@
   }
 
   function urlSignals(text, signals) {
-    const found = String(text || "").match(URL_RE) || [];
-    for (const u of found) {
+    for (const [u, bare] of findUrlsTagged(text)) {
       const host = urlHost(u);
       if (!host) continue;
       if ((TAX.HIGH_TRUST_ALLOWLIST || []).some((d) => host === d || host.endsWith("." + d))) continue;
@@ -228,7 +271,9 @@
         if (legit) continue;
         // The brand's name appears in a host that is NOT one of its real domains — impersonation.
         if (host.indexOf(name) !== -1) {
-          signals.push({ detector: "url:brand_impersonation", weight: 0.55, host: host });
+          // A schemeless host is discounted by bare_host_cap, same as the server (FIX-7).
+          const w = bare ? Math.round(0.55 * BARE_CAP * 1000) / 1000 : 0.55;
+          signals.push({ detector: "url:brand_impersonation", weight: w, host: host });
           break;
         }
       }
