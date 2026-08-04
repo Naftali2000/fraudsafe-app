@@ -349,10 +349,20 @@ textarea{min-height:98px}
 .opt{display:flex;align-items:center;gap:10px;padding:13px 0;border-top:1px solid var(--line)}
 .opt:first-of-type{border-top:0}
 .opt .sp{flex:1}
-.toggle{width:52px;height:30px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);position:relative;cursor:pointer}
-.toggle::after{content:"";position:absolute;top:3px;inset-inline-start:4px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:.2s}
-.toggle.on{background:var(--tint-2);border-color:var(--accent)}
-.toggle.on::after{inset-inline-start:24px;background:var(--accent)}
+/* The switch was the last control under Android's 48dp floor: a 52x30 box, and it sat inside
+   the accessibility block as an explicit exemption while everything around it was raised.
+   30px is a hard target for the shaky hands this app is built for.
+   The pill still LOOKS 52x30 — a chunkier switch would read wrong next to the rows — but the
+   element itself is now the 48dp touch target and the pill is drawn by ::before inside it.
+   Doing it this way rather than with a transparent overflowing overlay keeps the tappable
+   area equal to the element's own box, so it is measurable: getBoundingClientRect reports
+   what a thumb actually gets, which an ::before spilling outside the parent would not. */
+.toggle{width:56px;height:48px;min-height:48px;border:0;background:none;padding:0;position:relative;cursor:pointer}
+.toggle::before{content:"";position:absolute;top:9px;inset-inline-start:2px;width:52px;height:30px;
+  border-radius:999px;border:1px solid var(--line2);background:var(--panel2);transition:.2s}
+.toggle::after{content:"";position:absolute;top:12px;inset-inline-start:6px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:.2s}
+.toggle.on::before{background:var(--tint-2);border-color:var(--accent)}
+.toggle.on::after{inset-inline-start:26px;background:var(--accent)}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:.92rem}
 .kv:first-of-type{border-top:0}
 .kv b{color:var(--cyan);text-align:end}
@@ -388,7 +398,7 @@ html[dir=rtl] .logo{letter-spacing:.06em}
 .langbtn,.chips button,.inputbar button{min-height:48px}
 .langbtn{min-width:48px}
 .tab{min-height:48px}
-.toggle{min-height:30px}
+.toggle{min-height:48px}   /* was 30px — the one control that never met the floor */
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px;border-radius:8px}
 /* The tap-highlight was turned off for the shell, so every control states its own press.
    Without this the app feels dead on touch — the one thing "fluid" actually means here. */
