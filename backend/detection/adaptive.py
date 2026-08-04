@@ -94,6 +94,24 @@ DECAY = 0.9  # applied to false-positive indicators
 # this layer's ENTIRE safety budget; do not lower it "because eval is green".
 CORROBORATION_K = 5
 
+# SUPPRESSION threshold — the mirror image of CORROBORATION_K, and the reason this
+# constant exists at all.
+#
+# Until this was added, raising a weight needed 5 distinct devices and LOWERING one
+# needed a single device. LEARN-03 says corroboration is required "before ANY detection
+# weight moves"; a decay moves a weight and a deletion moves it to zero, so the old
+# suppression path did not meet the requirement it was marked complete against.
+#
+# The asymmetry mattered far more than the promotion side it mirrored, because
+# suppression is the direction an ATTACKER wants: ~14 "this was fine" calls from one
+# device erased indicators five separate devices had built, fleet-wide (MODEL is a
+# process-global), irreversibly, and invisibly — eval_harness runs on a PRISTINE model
+# by design, so no gate could ever see it.
+#
+# Held equal to CORROBORATION_K deliberately: it must cost at least as much to unteach
+# something as it cost to teach it. Lowering this re-opens the hole.
+SUPPRESSION_K = CORROBORATION_K
+
 # Self-observation (learning from every scanned message, not just reports) uses
 # a gentler rate and a lower ceiling so unconfirmed verdicts can never dominate
 # what users explicitly confirmed.
@@ -183,6 +201,9 @@ class AdaptiveModel:
         self._lock = threading.RLock()
         self.weights: dict[str, float] = {}      # indicator -> learned weight (promoted)
         self.pending: dict[str, list] = {}       # indicator -> distinct report hashes awaiting corroboration
+        # indicator -> distinct device pseudonyms asking to SUPPRESS it. Exactly the same
+        # shape and gate as `pending` above, in the opposite direction (see SUPPRESSION_K).
+        self.suppress_pending: dict[str, list] = {}
         self.vocab: dict[str, int] = {}          # scam-token -> times seen
         self.benign_vocab: dict[str, int] = {}   # benign-token -> times seen
         self.campaigns: list[dict] = []          # active campaign clusters
@@ -278,6 +299,14 @@ class AdaptiveModel:
         self.pending = {k: [v for v in vs if isinstance(v, str) and _PSEUDO_RE.match(v)]
                         for k, vs in self.pending.items() if isinstance(vs, list)}
         self.pending = {k: v for k, v in self.pending.items() if v}
+        # Suppression votes get the SAME shape guard. New field, so there is no legacy to
+        # migrate — the filter is here because a malformed or hostile payload must not be
+        # able to inject votes that are not well-formed device pseudonyms, which is exactly
+        # how the k-gate would be cheapened without anything looking wrong.
+        sp = d.get("suppress_pending", {})
+        self.suppress_pending = {k: [v for v in vs if isinstance(v, str) and _PSEUDO_RE.match(v)]
+                                 for k, vs in sp.items() if isinstance(vs, list)}
+        self.suppress_pending = {k: v for k, v in self.suppress_pending.items() if v}
         self.vocab = d.get("vocab", {})
         self.benign_vocab = d.get("benign_vocab", {})
         self.campaigns = d.get("campaigns", [])
@@ -297,8 +326,11 @@ class AdaptiveModel:
             self.benign_vocab = dict(top)
         if len(self.pending) > 6000:
             self.pending = dict(list(self.pending.items())[-4000:])
+        if len(self.suppress_pending) > 6000:
+            self.suppress_pending = dict(list(self.suppress_pending.items())[-4000:])
         state = {
             "weights": self.weights, "pending": self.pending,
+            "suppress_pending": self.suppress_pending,
             "vocab": self.vocab, "benign_vocab": self.benign_vocab,
             "campaigns": self.campaigns[-100:],
             # FEED plane (D-07): both reporter ledgers. Keys are constrained to SSOT
@@ -388,21 +420,58 @@ class AdaptiveModel:
         distinct pseudonym (D-04/D-05). Without threading device_id every correction
         would collapse to the fixed salted('dev:') pseudonym, letting a feedback
         call donate a free 5th reporter (T-07-18). This method holds _lock and
-        ingest_report re-acquires it, which is why _lock is an RLock (see __init__)."""
+        ingest_report re-acquires it, which is why _lock is an RLock (see __init__).
+
+        SUPPRESSION IS NOW GATED THE SAME WAY (SUPPRESSION_K). It previously was not:
+        `device_id` arrived here and was simply unused on this branch, so one device
+        could decay and delete indicators that five devices had built. Each decay step
+        now costs SUPPRESSION_K distinct devices, so fully erasing a corroborated
+        indicator costs repeated rounds of five — the same price it cost to teach.
+        """
         with self._lock:
             if not was_fine:
                 self.ingest_report(text, device_id=device_id)
                 return
+            # Same salted identity the promotion path uses, so one device is worth exactly
+            # one vote here too, however many times it calls. Call-time import: review_capture
+            # imports from this module at its top (see ingest_report).
+            from . import review_capture
+            pseudo = review_capture.salted("dev:" + (device_id or ""))
             for ind in _indicators(text):
-                if ind in self.weights:
-                    self.weights[ind] *= DECAY
-                    if self.weights[ind] < 0.03:
-                        del self.weights[ind]
+                if ind not in self.weights:
+                    continue
+                if not self._suppression_corroborated(ind, pseudo):
+                    continue                                  # vote recorded, weight untouched
+                self.weights[ind] *= DECAY
+                if self.weights[ind] < 0.03:
+                    del self.weights[ind]
+            # Counted even when no weight moved: this is a record of how often users said
+            # "this was fine", which is a false-positive signal worth keeping regardless of
+            # whether it reached the corroboration bar.
             self.false_positives += 1
             self._save()
 
+    def _suppression_corroborated(self, ind: str, pseudo: str) -> bool:
+        """Record one device's vote to suppress `ind`. True once SUPPRESSION_K distinct devices agree.
+
+        Deliberately a mirror of the promotion gate in ingest_report, down to the dedup-by-set
+        idiom and the [-64:] bound: membership in a set is what makes one device worth exactly
+        one vote no matter how many messages or repeats it sends. On reaching the threshold the
+        votes are CLEARED, so each further decay step must be corroborated afresh rather than
+        leaving a spent quorum that lets a single later call finish the job.
+
+        Caller must hold self._lock.
+        """
+        seen = set(self.suppress_pending.get(ind, []))
+        seen.add(pseudo)
+        self.suppress_pending[ind] = list(seen)[-64:]
+        if len(seen) >= SUPPRESSION_K:
+            self.suppress_pending.pop(ind, None)
+            return True
+        return False
+
     def observe(self, text: str, risk_level: str, confidence: float,
-                family: str | None = None) -> None:
+                family: str | None = None, device_id: str | None = None) -> None:
         """Learn (cautiously) from EVERY message the system reviews, so the model
         evolves without waiting for explicit reports:
 
@@ -439,12 +508,23 @@ class AdaptiveModel:
             elif risk_level == "safe" and confidence <= OBSERVE_SAFE_CONF:
                 for tok in _tokens(text):
                     self.benign_vocab[tok] = self.benign_vocab.get(tok, 0) + 1
-                # tokens common in benign traffic shouldn't stay scam indicators
+                # Tokens common in benign traffic shouldn't stay scam indicators — but this
+                # is the CHEAPEST suppression vector in the whole model and it used to be
+                # completely ungated: observe() had no device_id at all, so ordinary
+                # /api/analyze traffic moved weights with no consent gate and no attribution.
+                # Sending a few benign-looking messages was a quieter attack than the
+                # feedback endpoint, because it needs no verdict to own and leaves no report.
+                # It now takes the SAME corroboration as every other weight move.
+                from . import review_capture
+                pseudo = review_capture.salted("dev:" + (device_id or ""))
                 for ind in _indicators(text):
-                    if ind.startswith("t:") and ind in self.weights:
-                        self.weights[ind] *= DECAY
-                        if self.weights[ind] < 0.03:
-                            del self.weights[ind]
+                    if not (ind.startswith("t:") and ind in self.weights):
+                        continue
+                    if not self._suppression_corroborated(ind, pseudo):
+                        continue
+                    self.weights[ind] *= DECAY
+                    if self.weights[ind] < 0.03:
+                        del self.weights[ind]
             # persist every ~10 observations to limit disk churn
             if self.messages_observed % 10 == 0:
                 self._save()

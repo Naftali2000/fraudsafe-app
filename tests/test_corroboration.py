@@ -205,6 +205,105 @@ def test_legacy_pending_discarded_on_load():
     assert "t:zephyrquux" in m.weights, "the 5th genuinely-distinct device promotes (non-vacuity)"
 
 
+# ---- the OTHER direction: suppression must cost the same (SUPPRESSION_K) -----
+# Until this section existed, raising a weight took 5 distinct devices and LOWERING one
+# took a single device. That asymmetry was the exploitable half: suppression is the
+# direction an attacker wants, MODEL is a process-global so the damage is fleet-wide, and
+# eval_harness runs on a pristine model by design so no gate could ever observe it.
+def _promoted(m, text=GEN_TEXT, ind=None):
+    """Promote one indicator the legitimate way — 5 distinct devices — and return it."""
+    ind = ind or _generic_ind()
+    for i in range(adaptive.CORROBORATION_K):
+        m.ingest_report(text, device_id=f"builder-{i}")
+    assert ind in m.weights, "non-vacuity: 5 distinct devices must promote the indicator"
+    return ind
+
+
+def test_one_device_cannot_erase_what_five_built():
+    """THE EXPLOIT, proven closed: ~14 'this was fine' calls from one device used to
+    decay an indicator past the 0.03 floor and delete it outright."""
+    m = _pristine()
+    ind = _promoted(m)
+    before = m.weights[ind]
+    for _ in range(40):                      # far beyond the ~14 that used to suffice
+        m.ingest_feedback(GEN_TEXT, True, device_id="attacker")
+    assert ind in m.weights, "one device must NOT be able to delete a corroborated indicator"
+    assert m.weights[ind] == before, \
+        f"one device must NOT move a corroborated weight ({before} -> {m.weights[ind]})"
+
+
+def test_five_distinct_devices_can_suppress():
+    """Non-vacuity — the gate must not simply break legitimate false-positive correction."""
+    m = _pristine()
+    ind = _promoted(m)
+    before = m.weights[ind]
+    for i in range(adaptive.SUPPRESSION_K):
+        m.ingest_feedback(GEN_TEXT, True, device_id=f"corrector-{i}")
+    assert m.weights[ind] < before, \
+        "SUPPRESSION_K distinct devices SHOULD decay the weight (legitimate correction)"
+
+
+def test_each_decay_step_needs_a_fresh_quorum():
+    """Reaching the bar clears the votes, so a spent quorum cannot let one later call
+    finish the job — erasing costs repeated rounds of five, as building did."""
+    m = _pristine()
+    ind = _promoted(m)
+    for i in range(adaptive.SUPPRESSION_K):
+        m.ingest_feedback(GEN_TEXT, True, device_id=f"corrector-{i}")
+    after_first = m.weights[ind]
+    m.ingest_feedback(GEN_TEXT, True, device_id="corrector-0")
+    assert m.weights[ind] == after_first, \
+        "a single further call after a spent quorum must not decay again"
+
+
+def test_observe_safe_path_is_gated():
+    """The cheaper vector: observe() had NO device_id at all, so ordinary /api/analyze
+    traffic moved weights with no consent gate and no attribution — quieter than the
+    feedback endpoint because it needs no verdict to own and leaves no report."""
+    m = _pristine()
+    ind = _promoted(m)
+    before = m.weights[ind]
+    for _ in range(40):
+        m.observe(GEN_TEXT, "safe", 0.05, device_id="attacker")
+    assert ind in m.weights, "ambient safe traffic from ONE device must not delete an indicator"
+    assert m.weights[ind] == before, \
+        f"ambient safe traffic from ONE device must not move a weight ({before} -> {m.weights[ind]})"
+
+
+def test_observe_five_distinct_devices_can_decay():
+    """Non-vacuity for the ambient path: genuine cross-device benign traffic still
+    self-corrects a token that keeps showing up in harmless mail."""
+    m = _pristine()
+    ind = _promoted(m)
+    before = m.weights[ind]
+    for i in range(adaptive.SUPPRESSION_K):
+        m.observe(GEN_TEXT, "safe", 0.05, device_id=f"benign-{i}")
+    assert m.weights[ind] < before, \
+        "SUPPRESSION_K distinct devices observing it as benign SHOULD decay it"
+
+
+def test_suppression_votes_survive_reload_and_reject_junk():
+    """Votes persist (a restart must not reset the bar to zero) and malformed entries are
+    dropped — junk votes would cheapen the k-gate with nothing looking wrong."""
+    m = _pristine()
+    ind = _promoted(m)
+    for i in range(adaptive.SUPPRESSION_K - 1):          # one short of the bar
+        m.ingest_feedback(GEN_TEXT, True, device_id=f"corrector-{i}")
+    assert len(m.suppress_pending.get(ind, [])) == adaptive.SUPPRESSION_K - 1
+
+    m._save()
+    reloaded = adaptive.AdaptiveModel()
+    assert len(reloaded.suppress_pending.get(ind, [])) == adaptive.SUPPRESSION_K - 1, \
+        "suppression votes must survive a restart, or the bar silently resets"
+
+    reloaded.suppress_pending[ind] = reloaded.suppress_pending[ind] + ["not-a-pseudonym", 42]
+    reloaded._save()
+    clean = adaptive.AdaptiveModel()
+    assert all(isinstance(v, str) and adaptive._PSEUDO_RE.match(v)
+               for v in clean.suppress_pending.get(ind, [])), \
+        "malformed suppression votes must be discarded on load"
+
+
 # ---- dual entry (run() for standalone, def test_* for pytest) ---------------
 def run() -> int:
     tests = [
@@ -214,6 +313,12 @@ def run() -> int:
         test_template_indicator_gated,
         test_feedback_path_one_pseudonym,
         test_legacy_pending_discarded_on_load,
+        test_one_device_cannot_erase_what_five_built,
+        test_five_distinct_devices_can_suppress,
+        test_each_decay_step_needs_a_fresh_quorum,
+        test_observe_safe_path_is_gated,
+        test_observe_five_distinct_devices_can_decay,
+        test_suppression_votes_survive_reload_and_reject_junk,
     ]
     failures = 0
     for t in tests:
