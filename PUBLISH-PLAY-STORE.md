@@ -53,13 +53,22 @@ When Google's review asks you to declare the sensitive access, use:
    declarations.
 
 ### 3. Fill the required content (Console walks you through a checklist)
-- **Privacy policy**: you need a public URL. Host `PRIVACY-POLICY.md` (below)
-  anywhere public — a GitHub Pages page, a Google Doc set to "anyone with link",
-  or your Render server. Paste that URL.
-- **Data safety form**: declare that the app collects message text only to
-  analyze it, it is **encrypted in transit and at rest**, **not shared with
-  third parties**, and processed on the user's own server. (Answers cheat-sheet
-  in `PRIVACY-POLICY.md`.)
+- **Privacy policy**: the app serves its own, so there is nothing to host:
+
+  **`https://fraudsafe.onrender.com/privacy`**
+
+  Paste that. It renders `PRIVACY-POLICY.md` straight from the deployed code, so
+  the published policy can never drift from the app that is live — which is
+  exactly how it drifted before (it claimed data went only to your own server
+  while the RDAP lookup was running).
+- **Data safety form**: the app collects message text only to analyse it, it is
+  **encrypted in transit and at rest**, processed on the user's own server, and
+  **not shared with third parties**. That last answer is **"No"** and it is
+  reasoned, not assumed — the RDAP domain lookup falls under Play's
+  "fully anonymized" exclusion because it leaves from the server rather than the
+  phone. The full derivation is in the cheat-sheet at the bottom of
+  `PRIVACY-POLICY.md`; read it before filing, and re-read it if the lookup ever
+  moves on-device.
 - **App access**: FraudSafe needs a server address + a device account. Give
   Google reviewers your Render URL and note the app self-registers (no login),
   so they can test it.

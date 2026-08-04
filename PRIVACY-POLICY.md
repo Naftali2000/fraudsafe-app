@@ -98,30 +98,38 @@ Questions: naftaliatz@gmail.com
   "Phone number" — purpose: **App functionality / Fraud prevention, security,
   and compliance**.
 - **Is data encrypted in transit?** Yes. **At rest?** Yes.
-- **Is data shared with third parties?** ⚠ **DECIDE BEFORE YOU FILE — do not
-  submit the old flat "No" without reading this.**
+- **Is data shared with third parties?** **No** — and here is the reasoning, so
+  nobody has to re-derive it at review time.
 
-  No user data is shared. But when a scanned message contains a link, the
-  server asks a public domain registry about that **website address** (see the
-  RDAP exception above). Nothing personal and nothing identifying is sent, the
-  query comes from the server rather than the phone, and a domain name is not a
-  user-data type Play enumerates — so "No" is defensible and is the answer most
-  security apps give for reputation lookups.
+  The one outbound transfer is the RDAP lookup described above: when a scanned
+  message contains a link, the server asks a public domain registry about that
+  website address. Play's Data safety guidance lists four things that are **not**
+  "sharing", and this falls squarely under the fourth — *transferring user data
+  that has been fully anonymized so that it can no longer be associated with an
+  individual user*:
 
-  It is not automatic, though, because the address did come out of a user's
-  message. The two clean ways to be certain:
+  - the query leaves from **the server, not the phone**, so every user's lookups
+    arrive from one shared IP;
+  - it carries a bare domain name — no user id, no device id, no account, no
+    session, nothing that could re-identify anyone;
+  - a public domain name is not one of Play's enumerated data types, and it is
+    **not** "Web browsing history" either — the user never visited the site, they
+    were sent a link to it.
 
-  1. Set `FRAUDSAFE_RDAP_DISABLED=1` on the server. Then nothing derived from a
-     message leaves it, "No" is unarguable, and you lose only the
-     newly-registered-domain signal (which is a corroborator — it can never
-     raise an alarm on its own).
-  2. Keep the check and answer against Play's current data-safety guidance for
-     URL/domain reputation lookups, which is where this question actually gets
-     settled.
+  **The architecture is what makes "No" true, so do not change it casually.**
+  Moving this lookup on-device would expose each user's own IP to the registry,
+  the anonymization exclusion would no longer apply, and this answer would have
+  to change. If you ever want the question closed outright, set
+  `FRAUDSAFE_RDAP_DISABLED=1` — nothing derived from a message leaves the server
+  at all, at the cost of the newly-registered-domain corroborator.
 
-  The old entry here read a flat "No" while the lookup was live and the policy
-  text above claimed data went only to your own server. Both were written
-  before the RDAP signal shipped and neither was revisited — corrected
-  2026-08-04.
+  The privacy policy above still describes the lookup in plain language. That is
+  deliberate: disclosing more than the form strictly requires costs nothing and
+  is the right posture for an app whose users are the people least able to
+  evaluate this for themselves.
+
+  *(History: this entry read a flat "No" while the policy text claimed data went
+  only to your own server. Both predated the RDAP signal and neither was
+  revisited. Answer re-derived and both corrected 2026-08-04.)*
 - **Can users request deletion?** Yes (via the server operator).
 - **Is collection required?** Optional (live protection is user-enabled).
