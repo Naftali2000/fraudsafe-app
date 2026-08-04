@@ -2,7 +2,7 @@
    Navigations (the app HTML) are network-first so deployed updates reach
    users immediately; static assets are cache-first; API calls always go to
    the network so verdicts are never stale. */
-const CACHE = "fraudsafe-v27";   // v27: corrected livePrivacy disclosure (EN+HE) — must not serve stale
+const CACHE = "fraudsafe-v28";   // v28: + feed_client.js (OFFLINE-03). v27 corrected the livePrivacy disclosure
 const SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -16,6 +16,9 @@ const SHELL = [
   "/static/detection/_generated/taxonomy.js",
   "/static/detection/_generated/calibration.js",
   "/static/detection/engine.js",
+  // OFFLINE-03. Precached for the same reason as the engine: the signed threat bundle is read from
+  // localStorage with no network, so the code that verifies and reads it has to be here too.
+  "/static/detection/feed_client.js",
 ];
 
 self.addEventListener("install", (e) => {

@@ -340,6 +340,22 @@ jobs:
           python tools/export_parity_cases.py
           node tools/parity_eval.mjs
 
+      # OFFLINE-03 — the on-device signed-feed client. Both suites drive the REAL
+      # frontend/detection/feed_client.js under node with real Ed25519, so they belong in the one
+      # job that has Node, and they SKIP (loudly, and pointlessly) anywhere that does not.
+      #
+      # Two silent failure modes are what these defend:
+      #   - the PIN drifting from backend/feeds/bundle.py, which makes every device refuse every
+      #     bundle forever — indistinguishable from simply being offline, so nothing reports it;
+      #   - the URL hash drifting from feed_intel._url_hash, which makes every lookup miss while
+      #     the device reports a healthy, verified feed. Wrong-but-confident is the worst outcome
+      #     available here, so the corpus includes the cases where `new URL()` diverges from
+      #     Python's urlparse (dot segments, percent-escapes, IPv6 brackets).
+      - name: On-device feed client — pin + URL-hash parity, and OFFLINE-03 behaviour
+        run: |
+          python tests/test_feed_client_parity.py
+          python tests/test_feed_client.py
+
       # The four REQUIRED status checks on master (detection-tests, eval-harness,
       # verdict-quality, dependency-audit) are UNCHANGED by this addition. This
       # detection-data-drift job remains the SSOT-integrity gate; the still-open
