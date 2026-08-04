@@ -148,7 +148,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "linguisticIndicators": [],
       "tactics": ["urgency", "fear", "authority"],
       "aliases": [],
-      "action": "impersonation:bank",
+      "action": "deception:fake_offer",
       "explainEn": "A fake booking-cancellation notice (often sent through hacked hotel accounts) asks you to 're-verify' your card. Pay only inside the official app or site.",
       "explainHe": "הודעת ביטול-הזמנה מזויפת (לרוב דרך חשבונות מלון פרוצים) מבקשת 'לאמת מחדש' את הכרטיס. שלם רק בתוך האפליקציה או האתר הרשמיים."
     },
@@ -268,7 +268,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "linguisticIndicators": [],
       "tactics": ["fear", "urgency", "trust_build", "secrecy"],
       "aliases": [],
-      "action": "impersonation:bank",
+      "action": "impersonation:voice",
       "explainEn": "Scammers can now clone a loved one's or boss's voice from seconds of audio. If a call demands urgent money, hang up and call the real person back.",
       "explainHe": "רמאים יכולים כעת לשכפל קול של אדם אהוב או בוס משניות של אודיו. אם שיחה דורשת כסף דחוף, נתק והתקשר חזרה לאדם האמיתי."
     },
@@ -292,7 +292,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "linguisticIndicators": [],
       "tactics": ["fear", "authority"],
       "aliases": [],
-      "action": "remote_access",
+      "action": "payment_redirection",
       "explainEn": "A fake invoice says you've been charged for a renewal you don't recognise, with a number to 'cancel' that leads to a scammer. Don't call it.",
       "explainHe": "חשבונית מזויפת אומרת שחויבת על חידוש שאינך מזהה, עם מספר 'לביטול' שמוביל לרמאי. אל תתקשר אליו."
     },
@@ -316,7 +316,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "linguisticIndicators": [],
       "tactics": ["fear", "urgency", "secrecy", "trust_build"],
       "aliases": [],
-      "action": "impersonation:bank",
+      "action": "crisis:family_emergency",
       "explainEn": "Someone claims to be a relative in trouble on a 'new number' needing money fast and secretly. Call your family member on their real number to check.",
       "explainHe": "מישהו טוען שהוא קרוב משפחה בצרה מ'מספר חדש' שזקוק לכסף מהר ובסתר. התקשר לבן המשפחה במספר האמיתי שלו כדי לבדוק."
     },
@@ -628,7 +628,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "linguisticIndicators": [],
       "tactics": ["urgency", "reward", "scarcity"],
       "aliases": [],
-      "action": "impersonation:bank",
+      "action": "deception:fake_offer",
       "explainEn": "It warns your points or miles are about to expire and links to a fake redemption page to steal your login. Check in the real app, not via the link.",
       "explainHe": "מזהיר שהנקודות או המיילים שלך עומדים לפוג ומקשר לעמוד מימוש מזויף לגניבת ההתחברות. בדוק באפליקציה האמיתית, לא דרך הקישור."
     },
@@ -676,7 +676,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "linguisticIndicators": [],
       "tactics": ["authority", "fear", "secrecy", "urgency"],
       "aliases": [],
-      "action": "impersonation:bank",
+      "action": "impersonation:bank_call",
       "explainEn": "A fake support agent, a fake bank officer and a fake government agent take turns telling you your savings are at risk, so that you move the money yourself. No real agency ever asks for this.",
       "explainHe": "מתחזה לתמיכה טכנית, אחריו מתחזה לנציג הבנק ואחריו מתחזה לגורם ממשלתי, כולם אומרים שהחסכונות שלך בסכנה כדי שתעביר את הכסף בעצמך. אף גוף אמיתי לא מבקש זאת."
     },
@@ -820,7 +820,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "linguisticIndicators": [],
       "tactics": ["authority", "urgency"],
       "aliases": [],
-      "action": "_danger",
+      "action": "qr_code",
       "explainEn": "It asks you to scan a QR code that leads to a fake payment or login page. Don't scan QR codes from texts, emails, or stickers on machines.",
       "explainHe": "זה מבקש שתסרוק קוד QR שמוביל לעמוד תשלום או התחברות מזויף. אל תסרוק קודי QR מהודעות, אימיילים או מדבקות על מכונות."
     },
@@ -844,7 +844,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "linguisticIndicators": [],
       "tactics": ["urgency", "authority"],
       "aliases": [],
-      "action": "_danger",
+      "action": "malware_file",
       "explainEn": "It pushes you to open a file you did not expect. Opening it can put a virus on your device. Do not open it.",
       "explainHe": "זה דוחף אותך לפתוח קובץ מצורף או להפעיל מאקרו — דרך נפוצה להתקין תוכנה זדונית או כופרה. אל תפתח קבצים מצורפים לא צפויים."
     },
@@ -964,7 +964,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "linguisticIndicators": [],
       "tactics": ["authority", "fear", "urgency", "secrecy"],
       "aliases": [],
-      "action": "impersonation:bank",
+      "action": "impersonation:bank_call",
       "explainEn": "Someone posing as your bank or police says your account is compromised and tells you to move your money to a 'safe account'. That account is theirs. Banks never do this.",
       "explainHe": "מישהו שמתחזה לבנק או למשטרה אומר שהחשבון שלך נפרץ ומורה להעביר כסף ל'חשבון בטוח'. החשבון הזה שלהם. בנקים לעולם לא עושים זאת."
     },
@@ -1084,7 +1084,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "linguisticIndicators": [],
       "tactics": ["reward", "scarcity"],
       "aliases": [],
-      "action": "_caution",
+      "action": "deception:fake_offer",
       "explainEn": "A 'free' trial quietly enrols you in recurring charges. Read the small print before entering card details.",
       "explainHe": "ניסיון 'חינם' רושם אותך בשקט לחיובים חוזרים. קרא את האותיות הקטנות לפני הזנת פרטי כרטיס."
     },
@@ -1204,7 +1204,7 @@ const FRAUDSAFE_TAXONOMY = (function () {
       "linguisticIndicators": [],
       "tactics": ["fear", "urgency", "secrecy"],
       "aliases": [],
-      "action": "payment_redirection",
+      "action": "crisis:kidnapping",
       "explainEn": "A caller claims they are holding a loved one and demands money right now. These calls are staged to cause panic — your loved one is almost always safe. Call them directly on their own number.",
       "explainHe": "מתקשר טוען שהוא מחזיק באדם יקר לך ודורש כסף מיד. השיחות האלה מבוימות כדי ליצור בהלה — יקירך כמעט תמיד בטוח. התקשר אליו ישירות למספר שלו."
     },

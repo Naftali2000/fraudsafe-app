@@ -63,6 +63,20 @@ ACTIONS = {
         # highest possible cost.
         "crisis:sextortion_minor": "Not your fault. You're not in trouble. Don't pay. Keep the messages. Tell a trusted adult now, and report it at report.cybertip.org.",
         "delivery_parcel": "Don't tap the link or pay a fee. Check directly on the courier's official app or website.",
+        # ---- channel-aware actions -------------------------------------------------
+        # These exist because an action has to be something the reader can actually DO
+        # on the channel they are on. Telling someone in a phone call "don't tap any
+        # link" names nothing they can see; telling someone reading an email to "hang
+        # up now" names nothing they can do. Both used to happen — deepfake_voice (a
+        # call) and fake_invoice_saas (an email) shared bank/remote-access text written
+        # for the other medium. tests/test_action_coherence.py now fails the build on it.
+        "impersonation:voice": "Hang up. Call the person or company back on a number you already have — never one they just gave you.",
+        "impersonation:bank_call": "No real bank or police officer will ask you to move your money. Hang up and call your bank on the number on your card.",
+        "crisis:family_emergency": "Don't send money or gift cards. Hang up and call your relative on a number you already have. Tell someone you trust.",
+        "crisis:kidnapping": "Don't send money. Ask them something only your family would know, and get someone else to call your relative right now. Then call the police.",
+        "deception:fake_offer": "Don't tap the link or enter any details. Open the company's own app, or type their address yourself, and check there.",
+        "qr_code": "Don't scan the code. If it says it is from a company, open their app or type their address yourself.",
+        "malware_file": "Don't open the attachment and don't allow anything it asks for. Delete the message.",
         "urgency": "Slow down. The urgency is the trick. Verify through a channel you already trust before acting.",
         "_danger": "Don't tap any link, reply, or share details. Verify through a number or app you already trust.",
         "_caution": "Be careful. Don't tap links or share details until you've verified who this really is.",
@@ -83,6 +97,13 @@ ACTIONS = {
         # no other number is given and none is guessed.
         "crisis:sextortion_minor": "זו לא אשמתך ואתה לא בצרות. אל תשלם. אל תמחק את ההודעות. ספר עכשיו למבוגר שאתה סומך עליו, והתקשרו יחד למוקד 105.",
         "delivery_parcel": "אל תלחץ על הקישור ואל תשלם עמלה. בדוק ישירות באפליקציה או באתר הרשמי של חברת המשלוחים.",
+        "impersonation:voice": "נתק. התקשר חזרה לאדם או לחברה במספר שכבר יש לך — לעולם לא במספר שהם נתנו לך עכשיו.",
+        "impersonation:bank_call": "שום בנק אמיתי ושום שוטר אמיתי לא יבקש ממך להעביר כסף. נתק והתקשר לבנק שלך במספר שמופיע על הכרטיס.",
+        "crisis:family_emergency": "אל תשלח כסף ואל תקנה כרטיסי מתנה. נתק והתקשר לקרוב שלך במספר שכבר יש לך. ספר למישהו שאתה סומך עליו.",
+        "crisis:kidnapping": "אל תשלח כסף. שאל שאלה שרק המשפחה שלך יודעת את התשובה עליה, ובקש ממישהו אחר להתקשר לקרוב שלך עכשיו. אחר כך התקשר למשטרה.",
+        "deception:fake_offer": "אל תלחץ על הקישור ואל תמלא פרטים. פתח את האפליקציה של החברה, או הקלד את הכתובת שלה בעצמך, ובדוק שם.",
+        "qr_code": "אל תסרוק את הקוד. אם כתוב שהוא מחברה מוכרת, פתח את האפליקציה שלה או הקלד את הכתובת בעצמך.",
+        "malware_file": "אל תפתח את הקובץ המצורף ואל תאשר שום דבר שהוא מבקש. מחק את ההודעה.",
         "urgency": "האט. הדחיפות היא הטריק. אמת דרך ערוץ שאתה כבר סומך עליו לפני שתפעל.",
         "_danger": "אל תלחץ על קישור, אל תגיב ואל תשתף פרטים. אמת דרך מספר או אפליקציה שאתה כבר סומך עליו.",
         "_caution": "היזהר. אל תלחץ על קישורים ואל תשתף פרטים עד שתאמת מי זה באמת.",

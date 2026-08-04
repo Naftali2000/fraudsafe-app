@@ -227,7 +227,7 @@ FAMILIES = [
         'aliases': [],
         'examples': [],
         'variants': [],
-        'action': 'impersonation:bank',
+        'action': 'deception:fake_offer',
         'explain_en': "A fake booking-cancellation notice (often sent through hacked hotel accounts) asks you to 're-verify' your card. Pay only inside the official app or site.",
         'explain_he': "הודעת ביטול-הזמנה מזויפת (לרוב דרך חשבונות מלון פרוצים) מבקשת 'לאמת מחדש' את הכרטיס. שלם רק בתוך האפליקציה או האתר הרשמיים."
     },
@@ -416,7 +416,7 @@ FAMILIES = [
         'aliases': [],
         'examples': [],
         'variants': [],
-        'action': 'impersonation:bank',
+        'action': 'impersonation:voice',
         'explain_en': "Scammers can now clone a loved one's or boss's voice from seconds of audio. If a call demands urgent money, hang up and call the real person back.",
         'explain_he': 'רמאים יכולים כעת לשכפל קול של אדם אהוב או בוס משניות של אודיו. אם שיחה דורשת כסף דחוף, נתק והתקשר חזרה לאדם האמיתי.'
     },
@@ -455,7 +455,7 @@ FAMILIES = [
         'aliases': [],
         'examples': [],
         'variants': [],
-        'action': 'remote_access',
+        'action': 'payment_redirection',
         'explain_en': "A fake invoice says you've been charged for a renewal you don't recognise, with a number to 'cancel' that leads to a scammer. Don't call it.",
         'explain_he': "חשבונית מזויפת אומרת שחויבת על חידוש שאינך מזהה, עם מספר 'לביטול' שמוביל לרמאי. אל תתקשר אליו."
     },
@@ -512,7 +512,7 @@ FAMILIES = [
         'aliases': [],
         'examples': [],
         'variants': [],
-        'action': 'impersonation:bank',
+        'action': 'crisis:family_emergency',
         'explain_en': "Someone claims to be a relative in trouble on a 'new number' needing money fast and secretly. Call your family member on their real number to check.",
         'explain_he': "מישהו טוען שהוא קרוב משפחה בצרה מ'מספר חדש' שזקוק לכסף מהר ובסתר. התקשר לבן המשפחה במספר האמיתי שלו כדי לבדוק."
     },
@@ -1096,7 +1096,7 @@ FAMILIES = [
         'aliases': [],
         'examples': [],
         'variants': [],
-        'action': 'impersonation:bank',
+        'action': 'deception:fake_offer',
         'explain_en': 'It warns your points or miles are about to expire and links to a fake redemption page to steal your login. Check in the real app, not via the link.',
         'explain_he': 'מזהיר שהנקודות או המיילים שלך עומדים לפוג ומקשר לעמוד מימוש מזויף לגניבת ההתחברות. בדוק באפליקציה האמיתית, לא דרך הקישור.'
     },
@@ -1212,7 +1212,7 @@ FAMILIES = [
             }
         ],
         'variants': [],
-        'action': 'impersonation:bank',
+        'action': 'impersonation:bank_call',
         'explain_en': 'A fake support agent, a fake bank officer and a fake government agent take turns telling you your savings are at risk, so that you move the money yourself. No real agency ever asks for this.',
         'explain_he': 'מתחזה לתמיכה טכנית, אחריו מתחזה לנציג הבנק ואחריו מתחזה לגורם ממשלתי, כולם אומרים שהחסכונות שלך בסכנה כדי שתעביר את הכסף בעצמך. אף גוף אמיתי לא מבקש זאת.'
     },
@@ -1464,7 +1464,7 @@ FAMILIES = [
         'aliases': [],
         'examples': [],
         'variants': [],
-        'action': '_danger',
+        'action': 'qr_code',
         'explain_en': "It asks you to scan a QR code that leads to a fake payment or login page. Don't scan QR codes from texts, emails, or stickers on machines.",
         'explain_he': 'זה מבקש שתסרוק קוד QR שמוביל לעמוד תשלום או התחברות מזויף. אל תסרוק קודי QR מהודעות, אימיילים או מדבקות על מכונות.'
     },
@@ -1497,7 +1497,7 @@ FAMILIES = [
         'aliases': [],
         'examples': [],
         'variants': [],
-        'action': '_danger',
+        'action': 'malware_file',
         'explain_en': 'It pushes you to open a file you did not expect. Opening it can put a virus on your device. Do not open it.',
         'explain_he': 'זה דוחף אותך לפתוח קובץ מצורף או להפעיל מאקרו — דרך נפוצה להתקין תוכנה זדונית או כופרה. אל תפתח קבצים מצורפים לא צפויים.'
     },
@@ -1717,7 +1717,7 @@ FAMILIES = [
             }
         ],
         'variants': [],
-        'action': 'impersonation:bank',
+        'action': 'impersonation:bank_call',
         'explain_en': "Someone posing as your bank or police says your account is compromised and tells you to move your money to a 'safe account'. That account is theirs. Banks never do this.",
         'explain_he': "מישהו שמתחזה לבנק או למשטרה אומר שהחשבון שלך נפרץ ומורה להעביר כסף ל'חשבון בטוח'. החשבון הזה שלהם. בנקים לעולם לא עושים זאת."
     },
@@ -1919,7 +1919,7 @@ FAMILIES = [
         'aliases': [],
         'examples': [],
         'variants': [],
-        'action': '_caution',
+        'action': 'deception:fake_offer',
         'explain_en': "A 'free' trial quietly enrols you in recurring charges. Read the small print before entering card details.",
         'explain_he': "ניסיון 'חינם' רושם אותך בשקט לחיובים חוזרים. קרא את האותיות הקטנות לפני הזנת פרטי כרטיס."
     },
@@ -2162,7 +2162,7 @@ FAMILIES = [
         'aliases': [],
         'examples': [],
         'variants': [],
-        'action': 'payment_redirection',
+        'action': 'crisis:kidnapping',
         'explain_en': 'A caller claims they are holding a loved one and demands money right now. These calls are staged to cause panic — your loved one is almost always safe. Call them directly on their own number.',
         'explain_he': 'מתקשר טוען שהוא מחזיק באדם יקר לך ודורש כסף מיד. השיחות האלה מבוימות כדי ליצור בהלה — יקירך כמעט תמיד בטוח. התקשר אליו ישירות למספר שלו.'
     },
