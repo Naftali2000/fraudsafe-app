@@ -30,11 +30,15 @@ prepared: `render.yaml` describes the whole deployment.
    service name in `render.yaml` — `https://<service-name>.onrender.com`.
 
    > **Copy the real address off the Render dashboard; do not assume it.** Service names
-   > are global on Render, so if `fraudsafe` is already taken yours arrives with a suffix
-   > (the maintainer's own instance is **`https://fraudsafe-app.onrender.com`**, not
-   > `fraudsafe.onrender.com`, for exactly this reason). Pointing a phone at the wrong
-   > host looks identical to the server being down — the app falls back to the on-device
-   > engine and every verdict is quietly the offline subset.
+   > are global on Render, so if `fraudsafe` is already taken yours arrives with a suffix.
+   > Pointing a phone at the wrong host looks identical to the server being down — the app
+   > falls back to the on-device engine and every verdict is quietly the offline subset.
+   >
+   > The maintainer's own instance is **`https://fraudsafe.onrender.com`**. It was
+   > `fraudsafe-app.onrender.com` until 2026-08-04; that older hand-built service is now
+   > **suspended and returns 404**, and this file named it as the live host until the same
+   > date. Which is the point of the paragraph above: verify with
+   > `curl -s https://<host>/api/health` rather than trusting any host written down here.
 
 Security is already handled: the deployment auto-generates `FRAUDSAFE_SECRET`
 (the encryption key for all stored data), every device registers with its own
@@ -95,7 +99,7 @@ installed app in place (same signing key), keeping each device's registration an
 > would not hand to a stranger.
 
 Then enter **your** Render address from step 5 on the Connect screen (e.g.
-`fraudsafe-app.onrender.com` — no port needed, `https://` is added for you). That's it:
+`fraudsafe.onrender.com` — no port needed, `https://` is added for you). That's it:
 each phone is its own device, families join with the 6-letter code, guardians get alerts.
 
 If the phone shows the offline-verdict banner on every scan, the address is wrong or the

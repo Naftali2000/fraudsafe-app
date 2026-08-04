@@ -30,7 +30,15 @@ SSRF + DoS BOUNDS (T-05-04 / T-05-06). `_get` fetches ONLY the fixed, allow-list
 `ALLOWED_FETCH_HOSTS`, is HTTPS-only, disables redirects (so a response cannot bounce us off-allowlist),
 enforces a hard timeout, and streams with a `MAX_DOWNLOAD_BYTES` cap. The URLhaus parse is bounded by
 `MAX_ENTRIES`, the Web Risk diff by `maxDatabaseEntries`/`maxDiffEntries`. A user-supplied URL is NEVER
-fetched server-side. Secrets are sent as headers / query params, never logged, never on the data disk.
+fetched server-side. Secrets are never logged and never touch the data disk.
+
+SECRETS IN URLs — an honest correction. This used to claim secrets travel "as headers / query params",
+implying they stay out of request paths. They cannot: abuse.ch's v2 export takes the Auth-Key as a PATH
+SEGMENT (`/v2/files/exports/<AUTH-KEY>/recent.csv`), and there is no header form of that endpoint. The
+claim is corrected rather than left as a comforting fiction. What holds instead: no code path prints a
+fetch URL — `_get` swallows exceptions without echoing the request, the /api/health status phrases are
+fixed strings that never interpolate a URL, and the key is `quote()`d so it cannot reshape the path.
+See the SECRET-IN-URL note on `_URLHAUS_EXPORT_TEMPLATE` before adding any logging here.
 
 NOT STARTED AT IMPORT. Importing this module starts nothing — `start_refresh_daemon()` is called by the
 server startup wiring in 05-07, and the eval harness never imports it. Importing with no env keys does
@@ -46,7 +54,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 # ---- guarded optional HTTP client (degrade, never crash the app) ------------
 # httpx is present via `anthropic`, but guard the import like security.py's crypto guard so a stripped
@@ -71,30 +79,51 @@ DATA_DIR = Path(os.environ.get("FRAUDSAFE_DATA_DIR", Path(__file__).resolve().pa
 # ---- fetch allow-list + transport bounds (SSRF / DoS — T-05-04 / T-05-06) ----
 # The ONLY hosts this job may ever contact. A host outside this set is refused before any request is
 # issued (SSRF guard); a user-supplied URL is never fetched server-side.
+# Keep this set MINIMAL: an entry no code fetches is not free, it is trust granted for nothing.
+# `datalake.abuse.ch` was removed 2026-08-04 — it was allow-listed for a bulk export this module
+# never requested, so it only ever widened the SSRF boundary.
 ALLOWED_FETCH_HOSTS = frozenset({
-    "urlhaus-api.abuse.ch",     # URLhaus API / exports
-    "datalake.abuse.ch",        # URLhaus bulk datalake exports
-    "webrisk.googleapis.com",   # Google Web Risk Update API
+    "urlhaus-api.abuse.ch",     # URLhaus API / exports (_URLHAUS_EXPORT_URL)
+    "webrisk.googleapis.com",   # Google Web Risk Update API (_WEBRISK_DIFF_URL)
 })
 MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024   # 64 MiB hard stream cap — refuse a giant/looping download (DoS)
 MAX_ENTRIES = 500_000                   # URLhaus cache entry cap — bound memory even on a hostile dump
 HTTP_TIMEOUT = 30.0                     # hard per-request timeout (s); a hung feed never blocks the loop
 REFRESH_SECONDS = 6 * 3600             # daemon cadence — 6 h; the store.py time.sleep idiom, no scheduler
 
-# ---- URLhaus export (A5 — path + CSV columns VERIFIED against a live sample 2026-08-04) ----
-# abuse.ch mandates a per-request Auth-Key (sent as a header, kept out of URLs/logs — T-05-08). CSV cols,
-# confirmed against the live dump: id,dateadded,url,url_status,last_online,threat,tags,urlhaus_link,reporter.
+# ---- URLhaus export (A5 — endpoint + CSV columns VERIFIED against the live service 2026-08-04) ----
+# CSV cols, confirmed against the live dump:
+#   id,dateadded,url,url_status,last_online,threat,tags,urlhaus_link,reporter
 #
-# THIS URL WAS WRONG UNTIL 2026-08-04 and the mistake was invisible for a whole phase. It read
-# `/v2/files/exports/recent.csv`, which 404s — on URLhaus "files" means malware PAYLOADS, not URLs, so the
-# path was plausible-looking but never real. `_get` turns any 4xx into None (correctly — that is the
-# keep-last-good contract), `_fetch_urlhaus` turns None into a skip, and `refresh_once` returns False, so
-# production reported feeds:"loading" version 0 forever with perfectly valid secrets. Nothing caught it
-# because every test monkeypatches `_get`, so no test ever dereferences this constant.
+# THE AUTH-KEY GOES IN THE PATH, NOT IN A HEADER. That is abuse.ch's design, not a choice here — the
+# v2 export endpoint is literally /v2/files/exports/<AUTH-KEY>/recent.csv. Probed against the live
+# service, which distinguishes the two failure modes precisely:
 #
-# If you change it again, curl it FIRST: a wrong path 404s without an Auth-Key, a right path 401s. That
-# one-line check is the whole difference between a working feed and a silent no-op.
-_URLHAUS_EXPORT_URL = "https://urlhaus-api.abuse.ch/downloads/csv_recent/"
+#   404 {"status":404,"message":"page not found"}      /v2/files/exports/recent.csv   <- no key segment
+#   401 {"status":401,"message":"Invalid auth token"}  /v2/files/exports/<bogus>/…    <- shape is right
+#   404                                                /v2/urls/exports/<bogus>/…     <- "files", not "urls"
+#
+# ("files" here is abuse.ch's own naming for this export; it is the URL list, despite the word.)
+#
+# HISTORY, because this cost a phase. The constant shipped as /v2/files/exports/recent.csv — the right
+# endpoint family with the key segment simply missing — and the key was sent as an `Auth-Key` header
+# instead. That 404s. `_get` turns any 4xx into None (correctly — the keep-last-good contract),
+# `_fetch_urlhaus` turns None into a skip, `refresh_once` returns False, so production reported
+# feeds:"loading" version 0 forever with entirely valid secrets. A first fix on 2026-08-04 moved it to
+# /downloads/csv_recent/ with the header retained; that endpoint exists but answers a header-based key
+# with 401 {"error":"Unauthorized"}, so it merely swapped one silent failure for another. Only the
+# path-embedded form works. No test can catch any of this: every case monkeypatches `_get`, so nothing
+# ever dereferences this constant.
+#
+# If you change it again, curl it FIRST with a bogus key — 404 means the shape is wrong, 401 means the
+# shape is right. That one check is the whole difference between a working feed and a silent no-op.
+#
+# SECRET-IN-URL. The key is now inside the request URL, so the T-05-08 "secrets never in URLs" property
+# no longer holds for this one request and cannot be made to hold — the API requires it. Nothing here
+# logs a URL: `_get` swallows exceptions without echoing the request, `_set_status` never interpolates
+# a URL, and `/api/health` serves only those fixed phrases. KEEP IT THAT WAY — any future logging,
+# tracing or error-reporting that prints the fetch URL leaks the Auth-Key.
+_URLHAUS_EXPORT_TEMPLATE = "https://urlhaus-api.abuse.ch/v2/files/exports/{auth_key}/recent.csv"
 _MAX_AGE_DAYS = CALIBRATION["feed_max_age_days"]         # prune URLhaus entries older than this (D-06 bound)
 
 # ---- Web Risk Update API (opt-in; local hash-prefix DB) ----------------------
@@ -202,10 +231,12 @@ def _fetch_urlhaus() -> dict[str, float] | None:
     """Fetch + parse + prune the URLhaus export, or None to SKIP (keep last-good). None is returned when
     the Auth-Key is absent (opt-in), the fetch fails/throttles, or the parse yields nothing (never wipe
     the cache with an empty bundle) — the Pitfall-5 graceful-degradation contract."""
-    key = os.environ.get("URLHAUS_AUTH_KEY")
+    key = (os.environ.get("URLHAUS_AUTH_KEY") or "").strip()
     if not key:
         return None                                      # opt-in: no Auth-Key -> skip (keep last-good)
-    text = _get(_URLHAUS_EXPORT_URL, headers={"Auth-Key": key})
+    # quote() so a key containing a URL-special character cannot alter the path shape; safe="" so even
+    # a "/" is escaped rather than silently redirecting the request at a different endpoint.
+    text = _get(_URLHAUS_EXPORT_TEMPLATE.format(auth_key=quote(key, safe="")))
     if text is None:
         return None                                      # fetch failed / rate-limited -> keep last-good
     pruned = _prune_stale(_parse_urlhaus_csv(text))
@@ -321,9 +352,23 @@ def _update_webrisk(prev_token: str, prev_prefixes: frozenset) -> tuple[frozense
 
 # ---- build + sign + verify-swap ---------------------------------------------
 def _build_bundle(url_hashes: dict[str, float], webrisk_prefixes: list[str]) -> dict:
-    """Assemble the versioned bundle dict (version = FEEDS.version + 1 so the swap is monotonic)."""
+    """Assemble the versioned bundle dict. The version must be monotonic ACROSS RESTARTS, not just
+    within a process.
+
+    It used to be `FEEDS.version + 1`, which is monotonic only while the process lives. FEEDS starts
+    empty at version 0 on every boot, nothing reloads bundle.json at startup, and the free Render
+    plan has no disk and sleeps after ~15 min idle — so in production every cold start republished
+    **version 1**, forever. Inert while nothing consumes the bundle, but OFFLINE-03 specifies a
+    client that REFUSES DOWNGRADES: it would accept version 1 once and then reject every later
+    bundle, silently, with fresher content each time. Refusing a downgrade is correct behaviour, so
+    nothing would look broken.
+
+    A unix timestamp is monotonic across restarts with no persistence at all, which is why it beats
+    a stored counter here (there is nowhere durable to store one on this plan). The max() keeps the
+    sequence strictly increasing even if the wall clock steps backwards (NTP), since load_and_swap
+    requires STRICTLY greater and an equal-or-lower version is refused as a replay/rollback."""
     return {
-        "version": FEEDS.version + 1,
+        "version": max(FEEDS.version + 1, int(time.time())),
         "built_at": time.time(),
         "url_hashes": url_hashes,
         "webrisk_prefixes": webrisk_prefixes,

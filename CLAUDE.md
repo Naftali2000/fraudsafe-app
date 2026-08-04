@@ -26,7 +26,7 @@ FraudSafe is a consumer-grade, AI-powered fraud-protection guardian for phones. 
 
 ## Languages & Runtime
 
-- **Python 3.12** — backend (Render pins `PYTHON_VERSION=3.12.4` in `render.yaml`; Docker uses `python:3.12-slim` in `Dockerfile`).
+- **Python 3.12** — backend (Render pins `PYTHON_VERSION=3.12.4` in `render.yaml`; CI runs 3.12, local dev is 3.14).
 - **JavaScript/HTML/CSS** — frontend is a single-file PWA (`frontend/app.html`) with service worker (`frontend/sw.js`) and web manifest (`frontend/manifest.webmanifest`). No frontend build step, no npm at repo root.
 - **Node.js (tooling only)** — used in `android-app/` for Capacitor CLI scripts; Java/Gradle underneath for the Android build.
 
@@ -62,12 +62,12 @@ FraudSafe is a consumer-grade, AI-powered fraud-protection guardian for phones. 
 - `FRAUDSAFE_SECRET` — string used to derive the Fernet encryption key; falls back to a generated key file.
 - `FRAUDSAFE_DATA_DIR` — data directory (Render mounts persistent disk at `/var/data`).
 - `FRAUDSAFE_MODEL` (default `claude-haiku-4-5-20251001`), `FRAUDSAFE_MODEL_HARD` (default `claude-sonnet-4-6`), `FRAUDSAFE_VISION_MODEL` — model selection.
-- `PORT` — server port (Docker default 8000).
+- `PORT` — server port (Render injects it; `Procfile`/local default 8000).
 
 ## Deployment & CI
 
 - **Render** — `render.yaml`: python web service, `uvicorn backend.main:app`, health check `/api/health`, 1 GB persistent disk at `/var/data`, generated `FRAUDSAFE_SECRET`.
-- **Docker** — `Dockerfile` (python:3.12-slim); `.dockerignore` present.
+- **Docker** — REMOVED 2026-08-04. `render.yaml` deploys with `runtime: python`, and neither CI nor `Procfile` ever referenced Docker; the only service built from the `Dockerfile` was the hand-built `fraudsafe-app` instance, now suspended.
 - **Heroku-style** — `Procfile` with the same uvicorn command.
 - **Local launchers** — `start.bat` (Windows), `start.command` (macOS).
 - **GitHub Actions** — `.github/workflows/ci.yml`: Python 3.12, five independently-named blocking jobs (`detection-tests`, `eval-harness`, `verdict-quality`, `dependency-audit`, `detection-data-drift`). **All five** are configured as required status checks on `master` (see `docs/branch-protection.md`), so a failing gate blocks merge. `dependency-audit` runs `tests/audit_deps.py` — fail-closed (D-06): non-zero exit on HIGH/CRITICAL CVEs and on UNKNOWN severity.
@@ -229,7 +229,7 @@ FraudSafe is a consumer-grade, AI-powered fraud-protection guardian for phones. 
 ## Deployment
 
 - Render (`render.yaml`): uvicorn web service, persistent disk at `/var/data`, generated `FRAUDSAFE_SECRET`, cloud AI off by default.
-- Docker (`Dockerfile`) and Heroku-style `Procfile` also present.
+- Heroku-style `Procfile` also present. (The `Dockerfile` was removed 2026-08-04 — unused by CI, `render.yaml` and `Procfile` alike.)
 - Android APK: `android-app/package.json` scripts (`npm run apk`) → copy-www → cap sync → gradle assemble; signing keystore in repo.
 
 <!-- GSD:architecture-end -->
