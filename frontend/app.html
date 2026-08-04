@@ -548,7 +548,7 @@ const T={
   notEnoughData:"Not enough community reports yet — check back soon.",axisFamily:"scam type",axisTactic:"tactic",asToday:"today",asWeek:"this week",asMonth:"this month",asOlder:"earlier",
   campTitle:"Live campaign clusters",campSub:"Groups of similar scams the system linked together on its own.",
   covTitle:"Engine coverage",covFam:"fraud families",covSince:"tracked since",covInd:"self-learned indicators",covObs:"messages reviewed",
-  logTitle:"Scan history",logEmpty:"Nothing scanned yet.\nEverything you check appears here with its full reasoning.",
+  logTitle:"Needs your attention",logEmpty:"Nothing needs your attention.\nOnly risky messages are kept here. Safe ones are not saved.",
   searchPh:"Search by sender, word, or type…",noMatches:"No matching scans.",
   sysTitle:"Settings",aiOn:"AI deep-scan online",aiOff:"AI offline — engine mode",
   bigText:"Large text",language:"Language: English",deviceName:"This device's name",save:"Save",
@@ -635,7 +635,7 @@ const T={
   notEnoughData:"עדיין אין מספיק דיווחים קהילתיים — בדקו שוב בקרוב.",axisFamily:"סוג הונאה",axisTactic:"טקטיקה",asToday:"היום",asWeek:"השבוע",asMonth:"החודש",asOlder:"מוקדם יותר",
   campTitle:"אשכולות מתקפה חיים",campSub:"קבוצות של הונאות דומות שהמערכת קישרה בעצמה.",
   covTitle:"כיסוי המנוע",covFam:"משפחות הונאה",covSince:"במעקב מאז",covInd:"אינדיקטורים שנלמדו",covObs:"הודעות שנסקרו",
-  logTitle:"היסטוריית סריקות",logEmpty:"עוד לא נסרק דבר.\nכל מה שתבדוק יופיע כאן עם הנימוק המלא.",
+  logTitle:"דורש תשומת לב",logEmpty:"אין מה שדורש תשומת לב.\nרק הודעות מסוכנות נשמרות כאן. הודעות בטוחות לא נשמרות.",
   searchPh:"חפש לפי שולח, מילה או סוג…",noMatches:"אין סריקות תואמות.",
   sysTitle:"הגדרות",aiOn:"סריקת AI מקוונת",aiOff:"AI כבוי — מצב מנוע",
   bigText:"טקסט גדול",language:"שפה: עברית",deviceName:"שם המכשיר הזה",save:"שמור",
@@ -1100,7 +1100,9 @@ function logBodyHTML(){
     onclick="togRiskF('${k}')">${t("flt_"+k)} (${counts[k]||0})</button>`;
   const cchip=k=>chCounts[k]?`<button class="${logCh.has(k)?'on f-ch':''}" aria-pressed="${logCh.has(k)}"
     onclick="togChF('${k}')">${ic(CH[k].ic)} ${t("ch_"+k)} (${chCounts[k]})</button>`:"";
-  return `<div class="fchips">${["danger","caution","safe"].map(rchip).join("")}</div>
+  /* No "safe" chip: the server no longer returns safe verdicts here, so it would always read
+     "Safe (0)" and filter to an empty list — a control that can only disappoint. */
+  return `<div class="fchips">${["danger","caution"].map(rchip).join("")}</div>
     <div class="fchips">${Object.keys(CH).map(cchip).join("")}</div>
     <p class="tiny muted" style="margin-bottom:6px">${t("fltHint")}</p>
     <div id="logRows">${logRows()}</div>`;

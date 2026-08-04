@@ -360,7 +360,15 @@ def blocked_match(device_id: str, sender: str | None, content: str) -> str | Non
 # ---- audit log --------------------------------------------------------------
 def add_log(verdict: Verdict, device_id: str | None = None) -> None:
     with _lock:
-        entry = LogEntry(verdict=verdict).model_dump()
+        # A safe verdict keeps NO message text. content_preview is ~140 characters of whatever
+        # the person pasted, and for a benign message that is a fragment of ordinary private
+        # correspondence with no protective value: the row is never shown in history (get_log
+        # filters it) and nothing re-reads the preview of a safe scan. It is retained only so
+        # the "Scanned" counter stays honest, and a counter does not need the text.
+        # The verdict RETURNED to the caller is untouched — the person still sees their own
+        # message echoed in the result on screen; it just is not what we keep.
+        stored = verdict.model_copy(update={"content_preview": ""}) if verdict.risk_level == "safe" else verdict
+        entry = LogEntry(verdict=stored).model_dump()
         entry["device_id"] = device_id
         _run(lambda: repository.add_log_entry(entry, device_id, verdict.id, verdict.created_at))
         # Single-source alert policy (D-04): the guardian family-alert gates on the
@@ -399,11 +407,27 @@ def verdict_family_for(verdict_id: str, device_id: str | None = None) -> str | N
 
 
 def get_log(device_id: str | None = None) -> list:
-    return _run(lambda: repository.list_log(_scope(device_id)))
+    """The history feed — CAUTION and DANGER only.
+
+    History is a list of things to act on, not a log of everything. A person who checks a dozen
+    harmless messages a day would otherwise have to scroll past them to find the one that
+    mattered, which is the opposite of what this screen is for, and it gets worse the longer
+    they use the app — the pile-up penalises the careful user.
+
+    Filtered on READ, not dropped on write, and the distinction is deliberate:
+      * stats() below still counts every scan, so the "Scanned" figure on the home screen stays
+        truthful. Dropping safe rows at write time would have quietly turned that counter into
+        "threats found" while still calling itself "Scanned".
+      * a safe row keeps no message text either way — add_log() blanks the preview (see there).
+    """
+    return [e for e in _run(lambda: repository.list_log(_scope(device_id)))
+            if (e.get("verdict") or {}).get("risk_level") != "safe"]
 
 
 def stats(device_id: str) -> dict:
     # Scoped to this device in SQL — no other tenant's rows are read to be discarded.
+    # Deliberately NOT filtered like get_log(): this counts everything the device has checked,
+    # which is what "Scanned" claims to mean.
     return _tally(_run(lambda: repository.list_log(_scope(device_id))), device_id)
 
 
