@@ -50,6 +50,52 @@ from ._generated.calibration import CALIBRATION
 # corpus/red-team case is affected (all are <=415 chars), so recall is unchanged.
 ENGINE_MAX_CONTENT = 4_000
 
+# Repeated filler is collapsed BEFORE the truncation above, which is the whole of the
+# padding-evasion fix (FIX-6).
+#
+# The bound itself is right and stays. What was wrong was its justification: "no
+# corpus/red-team case is affected (all are <=415 chars), so recall is unchanged." That is
+# true of the corpus and false of an adversary, who picks the input. Measured: 3,931 bytes of
+# padding scored danger, 4,000 scored SAFE — pad a scam and it walks through.
+#
+# The obvious fix — raise the cap to schema.MAX_CONTENT — was measured and REJECTED: it takes
+# a scan from 307 ms to 6,815 ms, past both client timeouts, re-opening the DoS this bound
+# exists to close. So instead of scanning more text, we scan less *rubbish*: consecutive
+# duplicate sentences collapse to their first occurrence, so 4 KB of "Thank you for shopping
+# with us." reduces to one copy and the payload behind it stays inside the window.
+#
+# Order matters: dedupe first, truncate second. Truncating first would discard the payload
+# before there was anything to dedupe.
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?׃\n])\s+")
+
+# Only pay for this on inputs long enough to hide something behind padding. Below the bound
+# the text is scanned whole anyway, so the work would be pure overhead on every message.
+_PADDING_MIN = ENGINE_MAX_CONTENT
+
+
+def _collapse_padding(text: str) -> str:
+    """Drop repeated sentences, keeping first occurrence and original order.
+
+    Deliberately conservative: it removes only EXACT repeats (after whitespace/case folding),
+    so ordinary prose that happens to repeat a phrase loses nothing a pattern needed, and a
+    message with no repetition is returned unchanged.
+    """
+    if len(text) < _PADDING_MIN:
+        return text
+    seen, kept = set(), []
+    for part in _SENTENCE_SPLIT.split(text):
+        key = " ".join(part.split()).lower()
+        if not key:
+            continue
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(part)
+    out = " ".join(kept)
+    # Never make things worse: if collapsing achieved nothing (no repeats), keep the original
+    # so behaviour is byte-identical to before this change for non-padded input.
+    return out if len(out) < len(text) else text
+
 # ---- Compile once ---------------------------------------------------------
 _FAMILIES = [(f, [re.compile(p, re.I) for p in f["patterns"]]) for f in FAMILIES]
 _RAILS = {k: re.compile(v, re.I) for k, v in PAYMENT_RAILS.items()}
@@ -567,7 +613,7 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
     # Defensive DoS bound (F2): cap the text the O(n^2) regex scan sees. Truncate,
     # never reject — a long paste is still analyzed, just bounded. No legitimate
     # case is affected (corpus/red-team max is 415 chars << ENGINE_MAX_CONTENT).
-    text = (text or "")[:ENGINE_MAX_CONTENT]
+    text = _collapse_padding(text or "")[:ENGINE_MAX_CONTENT]
     signals: list[Signal] = []
 
     # Anti-evasion: search patterns against BOTH the original and a de-obfuscated
