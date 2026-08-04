@@ -65,7 +65,7 @@ from . import FEEDS
 # Render secret). Do NOT bake a real key in here. While the pin is this placeholder, verify_and_load
 # rejects every real bundle and is_pin_configured() reports False -> feeds:"unconfigured" in /api/health.
 PLACEHOLDER_PUBKEY_B64 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="   # PLACEHOLDER — re-pinned in 05-07
-PINNED_PUBKEY_B64 = PLACEHOLDER_PUBKEY_B64                                # == placeholder until the 05-07 re-pin
+PINNED_PUBKEY_B64 = "Vw9VzSrd/nQyRhMH+GpyiqJ7EcbCumJSepvgDBpHRi0="        # re-pinned 2026-08-04 (05-07 / URL-01)
 
 # The on-disk file names the refresh job (05-05) publishes and the verifier (05-07) reads.
 BUNDLE_FILE = "bundle.json"
