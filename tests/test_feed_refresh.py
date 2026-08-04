@@ -275,7 +275,7 @@ def test_refresh_once_success():
 
         def _mock_get(u, **kw):
             host = u.split("/")[2] if "//" in u else ""
-            if host in ("urlhaus-api.abuse.ch", "datalake.abuse.ch"):
+            if host == "urlhaus-api.abuse.ch":
                 return csv_text
             return None
 
@@ -283,7 +283,10 @@ def test_refresh_once_success():
         before = FEEDS.version
         swapped = refresh.refresh_once()
         assert swapped is True, "a fully-mocked refresh with a matching pin must swap"
-        assert FEEDS.version == before + 1, "a successful refresh must bump the bundle version"
+        # Strictly-greater, NOT before+1: the version is a unix timestamp so it stays monotonic
+        # across process restarts (FEEDS resets to 0 every boot; a +1 counter republished version 1
+        # forever, which a downgrade-refusing OFFLINE-03 client would reject after the first one).
+        assert FEEDS.version > before, "a successful refresh must bump the bundle version"
         h = feed_intel._url_hash(url)
         assert h in FEEDS.cache, "the fetched URL hash must be in the verdict-path cache"
         assert FEEDS.cache[h] == _expected_ts(da), "the cache must carry the dateadded timestamp"
@@ -321,7 +324,7 @@ def test_refresh_once_populates_webrisk_into_feeds():
             host = u.split("/")[2] if "//" in u else ""
             if host == "webrisk.googleapis.com":
                 return _reset_response([pa, pb], token="wr-1")
-            if host in ("urlhaus-api.abuse.ch", "datalake.abuse.ch"):
+            if host == "urlhaus-api.abuse.ch":
                 return csv_text
             return None
 
@@ -447,6 +450,47 @@ def test_import_does_not_start_daemon():
     names = [t.name for t in threading.enumerate()]
     assert "fraudsafe-feed-refresh" not in names, \
         "the refresh daemon must not be started at import time (opt-in only)"
+
+
+# =============================================================================
+# (13) the bundle version survives a RESTART (OFFLINE-03 downgrade refusal)
+# =============================================================================
+def test_bundle_version_monotonic_across_restart():
+    """FEEDS resets to version 0 on every boot and nothing reloads bundle.json at startup, so a
+    `FEEDS.version + 1` counter republished version 1 after every restart — and on free Render the
+    process dies every ~15 min, so that was ALWAYS. OFFLINE-03 specifies a downgrade-refusing
+    client, which would accept v1 once and then silently reject every fresher bundle forever.
+
+    Simulate the restart (reset FEEDS to 0, as a boot does) and assert the SECOND bundle still
+    outranks the first."""
+    saved = _save_keys()
+    snap = _snapshot_feeds()
+    orig_get = refresh._get
+    orig_dir = refresh.DATA_DIR
+    try:
+        _fresh_data_dir()
+        _reset_feeds()
+        _pin_test_key()
+        os.environ["FEED_SIGNING_KEY"] = _SK_B64
+        os.environ["URLHAUS_AUTH_KEY"] = "test-auth-key"
+        os.environ.pop("WEBRISK_API_KEY", None)
+        csv_text = _csv_fixture([("https://evil-drop.example/a", _da(2))])
+        refresh._get = lambda u, **kw: csv_text if "abuse.ch" in u else None
+
+        assert refresh.refresh_once() is True, "sanity: first refresh must swap"
+        first = FEEDS.version
+        assert first > 1, f"the version must not be a from-zero counter, got {first}"
+
+        _reset_feeds()                      # <- this is what a process restart does
+        assert FEEDS.version == 0, "sanity: a restart drops the in-memory version to 0"
+        assert refresh.refresh_once() is True, "the post-restart refresh must swap"
+        assert FEEDS.version >= first, \
+            f"a restart must not roll the published version backwards ({FEEDS.version} < {first})"
+    finally:
+        refresh._get = orig_get
+        refresh.DATA_DIR = orig_dir
+        _restore_feeds(snap)
+        _restore_keys(saved)
 
 
 # =============================================================================

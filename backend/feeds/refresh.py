@@ -71,10 +71,12 @@ DATA_DIR = Path(os.environ.get("FRAUDSAFE_DATA_DIR", Path(__file__).resolve().pa
 # ---- fetch allow-list + transport bounds (SSRF / DoS — T-05-04 / T-05-06) ----
 # The ONLY hosts this job may ever contact. A host outside this set is refused before any request is
 # issued (SSRF guard); a user-supplied URL is never fetched server-side.
+# Keep this set MINIMAL: an entry no code fetches is not free, it is trust granted for nothing.
+# `datalake.abuse.ch` was removed 2026-08-04 — it was allow-listed for a bulk export this module
+# never requested, so it only ever widened the SSRF boundary.
 ALLOWED_FETCH_HOSTS = frozenset({
-    "urlhaus-api.abuse.ch",     # URLhaus API / exports
-    "datalake.abuse.ch",        # URLhaus bulk datalake exports
-    "webrisk.googleapis.com",   # Google Web Risk Update API
+    "urlhaus-api.abuse.ch",     # URLhaus API / exports (_URLHAUS_EXPORT_URL)
+    "webrisk.googleapis.com",   # Google Web Risk Update API (_WEBRISK_DIFF_URL)
 })
 MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024   # 64 MiB hard stream cap — refuse a giant/looping download (DoS)
 MAX_ENTRIES = 500_000                   # URLhaus cache entry cap — bound memory even on a hostile dump
@@ -321,9 +323,23 @@ def _update_webrisk(prev_token: str, prev_prefixes: frozenset) -> tuple[frozense
 
 # ---- build + sign + verify-swap ---------------------------------------------
 def _build_bundle(url_hashes: dict[str, float], webrisk_prefixes: list[str]) -> dict:
-    """Assemble the versioned bundle dict (version = FEEDS.version + 1 so the swap is monotonic)."""
+    """Assemble the versioned bundle dict. The version must be monotonic ACROSS RESTARTS, not just
+    within a process.
+
+    It used to be `FEEDS.version + 1`, which is monotonic only while the process lives. FEEDS starts
+    empty at version 0 on every boot, nothing reloads bundle.json at startup, and the free Render
+    plan has no disk and sleeps after ~15 min idle — so in production every cold start republished
+    **version 1**, forever. Inert while nothing consumes the bundle, but OFFLINE-03 specifies a
+    client that REFUSES DOWNGRADES: it would accept version 1 once and then reject every later
+    bundle, silently, with fresher content each time. Refusing a downgrade is correct behaviour, so
+    nothing would look broken.
+
+    A unix timestamp is monotonic across restarts with no persistence at all, which is why it beats
+    a stored counter here (there is nowhere durable to store one on this plan). The max() keeps the
+    sequence strictly increasing even if the wall clock steps backwards (NTP), since load_and_swap
+    requires STRICTLY greater and an equal-or-lower version is refused as a replay/rollback."""
     return {
-        "version": FEEDS.version + 1,
+        "version": max(FEEDS.version + 1, int(time.time())),
         "built_at": time.time(),
         "url_hashes": url_hashes,
         "webrisk_prefixes": webrisk_prefixes,
