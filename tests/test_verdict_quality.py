@@ -18,7 +18,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 # Isolate any store side effects (adaptive-model write from analyze()) into a
@@ -127,8 +128,57 @@ def check_versions_absent():
     return fails
 
 
+def check_no_raw_scores_in_ui():
+    """CLAUDE.md's standing rule — "no raw scores shown to end users" — applied to the
+    screen the user actually reads.
+
+    This file already enforced the rule on BACKEND copy, and check_versions_absent above
+    even cites it ("the same rule that keeps raw scores out of the UI"). Nothing checked
+    the UI. So the single largest element on the verdict screen — 28px type, the first
+    thing a frightened person sees — rendered `Math.round(v.confidence * 100) + "%"`
+    under the label "risk", and did so underneath a green gate.
+
+    It was also MISLABELLED. v.confidence is how sure the engine is that this is a scam.
+    Presenting it as "84% risk" tells someone their situation is 84% dangerous, which is
+    a different claim, and one no reading of the number supports.
+
+    Checks the rendered template, not the data model: the frontend may legitimately carry
+    confidence in its offline verdict OBJECT (it mirrors the server's schema) — what it
+    must never do is interpolate a score into markup a person reads.
+    """
+    fails = []
+    app = ROOT / "frontend" / "app.html"
+    if not app.exists():                                  # pragma: no cover
+        return [f"{app} not found — cannot check the UI for raw scores"]
+    html = app.read_text(encoding="utf-8")
+    src = re.sub(r"/\*.*?\*/", "", html, flags=re.S)      # comments may DISCUSS the old bug
+    src = re.sub(r"(?m)^\s*//.*$", "", src)
+
+    # 1. No score interpolated into rendered markup.
+    for m in re.finditer(r"\$\{([^}]*)\}", src):
+        expr = m.group(1)
+        if re.search(r"\b(confidence|score|probability)\b", expr):
+            fails.append(f"UI renders a raw score: ${{{expr.strip()[:60]}}}")
+
+    # 2. No percentage rendered as TEXT. Catches the exact shape that shipped (a `pct`
+    #    local built with *100 and printed with a %) even if a future edit renames the
+    #    variable away from "confidence".
+    #
+    #    A percentage used as a CSS VALUE is not a score shown to anyone — `--gp:${x}%`
+    #    is how the gauge ring is filled — so an interpolation preceded by a CSS property
+    #    is skipped. The distinction is the whole point: the ring may encode severity
+    #    visually, it may just not print a number at the user.
+    for m in re.finditer(r"\$\{([^}]*)\}\s*%", src):
+        before = src[max(0, m.start() - 24):m.start()]
+        if re.search(r"[-a-zA-Z]+\s*:\s*$", before):
+            continue                                      # a CSS value, not rendered text
+        fails.append(f"UI renders a bare percentage: ${{{m.group(1).strip()[:60]}}}%")
+    return fails
+
+
 def run() -> int:
-    fails = check_actions() + check_explanations() + check_versions_absent()
+    fails = (check_actions() + check_explanations() + check_versions_absent()
+             + check_no_raw_scores_in_ui())
     if fails:
         print("VERDICT QUALITY FAILURES:")
         for f in fails:
@@ -152,6 +202,10 @@ def test_explanations_quality():
 
 def test_versions_absent():
     assert check_versions_absent() == []
+
+
+def test_no_raw_scores_in_ui():
+    assert check_no_raw_scores_in_ui() == []
 
 
 if __name__ == "__main__":

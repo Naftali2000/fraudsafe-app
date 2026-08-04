@@ -268,8 +268,10 @@ textarea{min-height:98px}
   background:conic-gradient(var(--gc,var(--cyan)) var(--gp,0%),rgba(120,160,255,.12) 0);
   animation:riseIn .3s cubic-bezier(.22,1,.36,1) backwards,gsweep .85s cubic-bezier(.22,1,.36,1)}
 .gauge .inner{width:102px;height:102px;border-radius:50%;background:rgba(5,9,24,.92);display:grid;place-items:center}
-.gauge b{font-size:1.75rem;font-weight:700;display:block}
-.gauge span{font-size:.8rem;color:var(--muted)}
+/* The gauge centre carries the risk ICON, not a number (see verdictHTML). Sized in rem
+   so it follows the large-text control like every other icon in this file. */
+.gauge .gi{display:grid;place-items:center}
+.gauge .gi svg,.gauge .gi .i{width:3rem;height:3rem}
 /* The ONE place uppercase survives this pass: a single short risk word, where emphasis is the
    message. Tracking is cut .14em -> .06em so it still reads as a word, not as spaced letters. */
 .badge{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:9px 20px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:.95rem;margin-bottom:12px}
@@ -1480,7 +1482,20 @@ function traceHTML(v){
 
 function verdictHTML(v){
   const lvl=["safe","caution","danger"].includes(v.risk_level)?v.risk_level:"caution";
-  const pct=Math.round((v.confidence||0)*100);
+  // The gauge ring is filled from the RISK LEVEL, not from v.confidence.
+  //
+  // It used to render `Math.round(v.confidence*100) + "%"` in 28px type under the word
+  // "risk". That was wrong twice over. It broke CLAUDE.md's standing rule — "no raw
+  // scores shown to end users" — which until now was enforced only on backend copy, so
+  // the single largest number on the verdict screen escaped it. And it was MISLABELLED:
+  // v.confidence is how sure the engine is that this is a scam, which is not a
+  // percentage of risk. "84% risk" told a frightened person their situation was 84%
+  // dangerous; it actually meant the engine was 84% confident, and there is no reading
+  // under which a 16%-safe scam is a useful thing to tell someone.
+  //
+  // Three discrete fills, so the ring encodes exactly the thing it is labelled with and
+  // there is no hidden quantity left to misread.
+  const ringPct=lvl==="danger"?100:lvl==="caution"?66:33;
   const col=lvl==="danger"?"var(--danger)":lvl==="caution"?"var(--caution)":"var(--safe)";
   const icon=lvl==="danger"?ic("warn"):lvl==="caution"?ic("caution"):ic("check");
   const ev=lvl!=="safe"?traceHTML(v):"";
@@ -1490,8 +1505,8 @@ function verdictHTML(v){
   const spoken=`${t(lvl)}. ${v.plain_explanation}. ${v.recommended_action||""}`;
   return `<div class="verdict v-${lvl}" role="alert" aria-atomic="true" aria-label="${esc(spoken)}">
     ${chChip(v.channel)}
-    <div class="gauge" role="img" aria-label="${pct}% ${t("risk")}" style="--gc:${col};--gp:${pct}%">
-      <div class="inner" aria-hidden="true"><div style="text-align:center"><b style="color:${col}">${pct}%</b><span>${t("risk")}</span></div></div></div>
+    <div class="gauge" role="img" aria-label="${t(lvl)}" style="--gc:${col};--gp:${ringPct}%">
+      <div class="inner" aria-hidden="true"><span class="gi" style="color:${col}">${icon}</span></div></div>
     <div class="badge ${lvl}">${icon} ${t(lvl)}</div>
     <p class="explain">${esc(v.plain_explanation)}</p>
     <button class="langbtn" style="margin:0 auto 12px;display:inline-flex;gap:6px;align-items:center" onclick="speakVerdict()" aria-label="${t("readAloud")}">${ic("volume")} ${t("readAloud")}</button>

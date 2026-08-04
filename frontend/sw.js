@@ -2,7 +2,11 @@
    Navigations (the app HTML) are network-first so deployed updates reach
    users immediately; static assets are cache-first; API calls always go to
    the network so verdicts are never stale. */
-const CACHE = "fraudsafe-v29";   // v29: "Your information" card - export + erasure (FIX-1). v28: + feed_client.js (OFFLINE-03)
+// "/" (app.html) is precached, so an installed PWA keeps serving the old verdict markup
+// until this string changes. v30/v31/v32 are claimed by the FIX-7 / FIX-12 / FIX-9
+// branches; these are independent PRs off master, so each takes its own version and
+// whichever lands last still bumps.
+const CACHE = "fraudsafe-v33";   // v33: verdict screen no longer prints a raw score (FIX-13). v32: Hebrew critical-family coverage (FIX-9). v31: light-theme contrast + tap target (FIX-12). v30: recompiled detection artifacts (FIX-7). v29: "Your information" card - export + erasure (FIX-1). v28: + feed_client.js (OFFLINE-03)
 const SHELL = [
   "/",
   "/manifest.webmanifest",

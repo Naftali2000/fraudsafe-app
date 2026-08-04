@@ -246,7 +246,11 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Verdict text quality gate — reading level, no jargon, imperative
+      # FIX-13 added the no-raw-scores-in-the-UI check to this suite. The rule is
+      # CLAUDE.md's ("no raw scores shown to end users") and this file already enforced it
+      # on backend copy — but nothing checked the SCREEN, so the largest element on the
+      # verdict page printed a mislabelled confidence score underneath a green gate.
+      - name: Verdict text quality gate — reading level, no jargon, imperative, no raw scores
         run: python tests/test_verdict_quality.py
 
       # Phase-10 OFFLINE-05: mechanical accessibility checks (computed contrast ratios,
