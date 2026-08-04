@@ -521,5 +521,61 @@ async def purge_pending_for(device_id: str) -> int:
             return int(result.rowcount or 0)
 
 
+# ---- erasure (data-subject rights) -------------------------------------------
+async def purge_device(device_id: str) -> dict[str, int]:
+    """Erase every row this device owns, in ONE transaction, and report what was removed.
+
+    The tables are enumerated EXPLICITLY rather than derived from a `device_id` column scan,
+    because a silent miss here is a privacy promise broken with no observable symptom — the
+    delete would report success while leaving rows behind. Adding a device-scoped table
+    without adding it here must therefore fail a test (see tests/test_account_deletion.py,
+    which asserts this list covers every mapper carrying a device_id column).
+
+    NOT covered, deliberately, and this is a real limit rather than an oversight:
+
+      • `adaptive_state` is a single pooled row. A contribution only moves a weight after
+        k=5 DISTINCT devices corroborate it, and what persists is an anonymised fragment
+        with no device attribution — there is nothing to select by, so an individual
+        contribution cannot be unmixed. This is anonymised aggregate, not personal data,
+        which is why erasure does not reach it. The privacy policy says so in those words.
+      • Review-queue captures a human has already CONFIRMED or EXPORTED are left alone by
+        `purge_pending_for`'s existing D-05.1 rule (revocation cannot rewrite a human
+        decision already acted on). `purge_device` deliberately goes further than that and
+        removes ALL of this device's captures regardless of status: D-05.1 governs consent
+        withdrawal for an account that continues to exist, whereas this is erasure of the
+        account itself, and a promise to delete "your data" that silently retains message
+        text would be false.
+    """
+    counts: dict[str, int] = {}
+    async with _session() as s:
+        async with s.begin():
+            for name, model in (("audit_log", LogEntryRow), ("blocklist", BlockItem),
+                                ("reports", ReportItem), ("review_queue", ReviewQueueItem)):
+                res = await s.execute(delete(model).where(model.device_id == device_id))
+                counts[name] = int(res.rowcount or 0)
+            res = await s.execute(delete(Device).where(Device.id == device_id))
+            counts["devices"] = int(res.rowcount or 0)
+    return counts
+
+
+async def device_row_counts(device_id: str) -> dict[str, int]:
+    """How many rows this device still owns, per table. Used by the deletion test to prove
+    erasure actually happened rather than trusting the reported counts."""
+    out: dict[str, int] = {}
+    async with _session() as s:
+        for name, model in (("audit_log", LogEntryRow), ("blocklist", BlockItem),
+                            ("reports", ReportItem), ("review_queue", ReviewQueueItem)):
+            stmt = select(func.count()).select_from(model).where(model.device_id == device_id)
+            out[name] = int((await s.execute(stmt)).scalar_one())
+        stmt = select(func.count()).select_from(Device).where(Device.id == device_id)
+        out["devices"] = int((await s.execute(stmt)).scalar_one())
+    return out
+
+
+# Every mapper that carries a device_id column, so a test can prove purge_device() covers
+# them all. Device is listed separately because its column is the primary key `id`.
+DEVICE_SCOPED_MODELS = (LogEntryRow, BlockItem, ReportItem, ReviewQueueItem)
+
+
 # Back-compat alias for the name this class carried when it was introduced in 08-01.
 RecordCorruptionError = StoreCorruptionError

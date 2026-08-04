@@ -121,6 +121,13 @@ jobs:
           python tests/test_tenant_isolation.py
           python tests/test_fail_closed_crypto.py
 
+      # Data-subject rights (erasure + access). Sits in this REQUIRED job because a delete
+      # that silently leaves rows behind is a broken privacy promise with no symptom, and
+      # because the coverage check inside it is what stops a future device-scoped table
+      # from escaping deletion unnoticed.
+      - name: Run data-subject rights suite (erasure completeness, tenant safety, export scope)
+        run: python tests/test_account_deletion.py
+
       # Phase-9 stateless-tier guarantees: limits hold across instances AND across a restart.
       - name: Run Phase-9 stateless-tier suites (shared limits + shared detection state)
         run: |

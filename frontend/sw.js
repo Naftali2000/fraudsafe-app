@@ -2,7 +2,7 @@
    Navigations (the app HTML) are network-first so deployed updates reach
    users immediately; static assets are cache-first; API calls always go to
    the network so verdicts are never stale. */
-const CACHE = "fraudsafe-v28";   // v28: + feed_client.js (OFFLINE-03). v27 corrected the livePrivacy disclosure
+const CACHE = "fraudsafe-v29";   // v29: "Your information" card - export + erasure (FIX-1). v28: + feed_client.js (OFFLINE-03)
 const SHELL = [
   "/",
   "/manifest.webmanifest",
