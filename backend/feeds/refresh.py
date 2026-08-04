@@ -156,6 +156,36 @@ def last_refresh_status() -> str:
     return _last_status
 
 
+# ---- published bundle, held in MEMORY (what /api/feed-bundle serves) ---------
+# The exact canonical bytes + detached signature of the last bundle that PASSED verify-before-swap.
+#
+# This used to be served off the data disk, and on the free Render plan that silently never worked:
+# there is no mounted disk, so `write_bundle` raised on /var/data and `refresh_once`'s best-effort
+# `except Exception: pass` swallowed it. The in-memory swap still succeeded, so /api/health said
+# feeds:"ok" with 14,697 entries live on the verdict path while /api/feed-bundle returned 404 —
+# server-side detection fine, device distribution dead, and nothing anywhere said so. URL-02 and
+# OFFLINE-03 both hang off that endpoint.
+#
+# Memory is the honest source here: the server already holds everything the endpoint needs, and it
+# removes a disk dependency that a diskless plan cannot satisfy. Set ONLY after load_and_swap returns
+# True, so the bytes served are exactly the bytes that verified against the pinned key — an
+# unverified or rolled-back bundle can never reach a device through this path.
+_published: tuple[bytes, bytes] | None = None
+
+
+def _set_published(bundle_json: bytes, sig: bytes) -> None:
+    global _published
+    _published = (bundle_json, sig)
+
+
+def published_bundle() -> tuple[bytes, bytes] | None:
+    """(canonical_json, detached_sig) of the last VERIFIED bundle, or None before one exists.
+
+    Public feed data, already signed — safe to serve unauthenticated (T-05-01: a consumer re-checks
+    the detached signature over these exact bytes before swapping it in)."""
+    return _published
+
+
 # ---- SSRF/DoS-bounded HTTPS GET ---------------------------------------------
 def _get(url: str, *, params: dict | None = None, headers: dict | None = None) -> str | None:
     """Fetch `url` as text, or return None on ANY refusal/failure (keep last-good). The trust boundary
@@ -401,13 +431,22 @@ def refresh_once() -> bool:
     except Exception:
         _set_status("FEED_SIGNING_KEY is not a valid base64 Ed25519 private key")
         return False                                     # malformed signing key -> keep last-good (no crash)
+    # Best-effort disk copy. NO LONGER LOAD-BEARING: /api/feed-bundle serves from memory (see
+    # `published_bundle`), because on a diskless plan this raises every cycle and the swallow below
+    # made that invisible. Kept because an operator with a disk mounted can inspect the published
+    # bytes, and it costs two lines — but nothing reads it back, including at startup.
     try:
-        bundle.write_bundle(new_bundle, sig, DATA_DIR)   # atomic publish so 05-07 can serve it same-origin
+        bundle.write_bundle(new_bundle, sig, DATA_DIR)
     except Exception:
-        pass                                             # a publish failure still allows the in-memory swap
+        pass                                             # no disk / read-only FS -> memory still serves
     # verify-before-swap. In production the pin is a placeholder until the 05-07 re-pin, so this returns
     # False (keep last-good) BY DESIGN; a matching pin (tests / post-re-pin) swaps the newer bundle in.
-    swapped = bundle.load_and_swap(bundle.canonical(new_bundle), sig)
+    canonical_bytes = bundle.canonical(new_bundle)
+    swapped = bundle.load_and_swap(canonical_bytes, sig)
+    if swapped:
+        # Only AFTER a verified swap. These exact bytes are what the pinned key validated, so a
+        # device re-checking the detached signature over them gets the same answer this server did.
+        _set_published(canonical_bytes, sig)
     # A False here means the freshly-signed bundle did not verify against PINNED_PUBKEY_B64 — i.e. the
     # FEED_SIGNING_KEY secret and the committed pin are halves of DIFFERENT keypairs. That is the one
     # failure the operator cannot diagnose from outside, so name it explicitly.
