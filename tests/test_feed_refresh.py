@@ -453,6 +453,95 @@ def test_import_does_not_start_daemon():
 
 
 # =============================================================================
+# (15) the served bundle lives in MEMORY and never needs a writable disk
+# =============================================================================
+def test_published_bundle_survives_an_unwritable_data_dir():
+    """/api/feed-bundle serves refresh.published_bundle(), not a file.
+
+    It used to serve off DATA_DIR, and on the free Render plan (no mounted disk) write_bundle raised
+    on /var/data every cycle while refresh_once's best-effort `except` swallowed it. The in-memory
+    swap still succeeded, so /api/health said feeds:"ok" with a full cache while the bundle endpoints
+    404'd - server-side detection healthy, device distribution dead, nothing reporting the split.
+    URL-02 and OFFLINE-03 both hang off those endpoints.
+
+    So: point DATA_DIR at an unwritable path and prove the bundle is STILL published."""
+    saved = _save_keys()
+    snap = _snapshot_feeds()
+    orig_get = refresh._get
+    orig_dir = refresh.DATA_DIR
+    orig_pub = refresh._published
+    try:
+        _reset_feeds()
+        refresh._published = None
+        _pin_test_key()
+        os.environ["FEED_SIGNING_KEY"] = _SK_B64
+        os.environ["URLHAUS_AUTH_KEY"] = "test-auth-key"
+        os.environ.pop("WEBRISK_API_KEY", None)
+
+        # A path whose PARENT is a regular file — mkdir(parents=True) cannot succeed here on any OS.
+        blocker = Path(tempfile.mkdtemp(prefix="fraudsafe-nodisk-")) / "not-a-dir"
+        blocker.write_text("this is a file, not a directory", encoding="utf-8")
+        refresh.DATA_DIR = blocker / "bundle-would-go-here"
+
+        csv_text = _csv_fixture([("https://evil-drop.example/x", _da(1))])
+        refresh._get = lambda u, **kw: csv_text if "abuse.ch" in u else None
+
+        assert refresh.refresh_once() is True, "an unwritable DATA_DIR must not stop the in-memory swap"
+        assert not (refresh.DATA_DIR / bundle.BUNDLE_FILE).exists(), \
+            "sanity: this test is meaningless if the disk write actually succeeded"
+
+        pub = refresh.published_bundle()
+        assert pub is not None, "the bundle must be published to memory even with no writable disk"
+        served_json, served_sig = pub
+        # The served bytes must be exactly what the pinned key validated - a device re-checking the
+        # detached signature over them must reach the same verdict this server did.
+        assert bundle.verify_and_load(served_json, served_sig) is not None, \
+            "the served bytes must verify against the pinned public key"
+        assert json.loads(served_json)["version"] == FEEDS.version, \
+            "the served bundle must be the one actually swapped in"
+    finally:
+        refresh._get = orig_get
+        refresh.DATA_DIR = orig_dir
+        refresh._published = orig_pub
+        _restore_feeds(snap)
+        _restore_keys(saved)
+
+
+def test_published_bundle_not_set_when_swap_is_refused():
+    """A bundle that FAILS verify-before-swap must never become servable. The endpoint is
+    unauthenticated, so anything reachable through it is effectively published to every device."""
+    saved = _save_keys()
+    snap = _snapshot_feeds()
+    orig_get = refresh._get
+    orig_dir = refresh.DATA_DIR
+    orig_pin = bundle.PINNED_PUBKEY_B64
+    orig_pub = refresh._published
+    try:
+        _fresh_data_dir()
+        _reset_feeds()
+        refresh._published = None
+        os.environ["FEED_SIGNING_KEY"] = _SK_B64
+        os.environ["URLHAUS_AUTH_KEY"] = "test-auth-key"
+        os.environ.pop("WEBRISK_API_KEY", None)
+        _other_priv, other_pub = _gen_keypair()
+        bundle.PINNED_PUBKEY_B64 = other_pub          # sign with one key, pin a DIFFERENT one
+
+        csv_text = _csv_fixture([("https://evil-drop.example/y", _da(1))])
+        refresh._get = lambda u, **kw: csv_text if "abuse.ch" in u else None
+
+        assert refresh.refresh_once() is False, "a bundle signed by the wrong key must not swap"
+        assert refresh.published_bundle() is None, \
+            "a REFUSED bundle must never be servable from /api/feed-bundle"
+    finally:
+        refresh._get = orig_get
+        refresh.DATA_DIR = orig_dir
+        bundle.PINNED_PUBKEY_B64 = orig_pin
+        refresh._published = orig_pub
+        _restore_feeds(snap)
+        _restore_keys(saved)
+
+
+# =============================================================================
 # (14) the URLhaus request URL carries the Auth-Key as a PATH SEGMENT
 # =============================================================================
 def test_urlhaus_url_embeds_auth_key_in_path():

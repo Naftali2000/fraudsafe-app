@@ -642,17 +642,28 @@ def metrics(request: Request, x_metrics_token: str | None = Header(None)):
 # data), but rate-limited per IP like /api/coverage and 404 until a bundle is built.
 # The RAW signed bytes are served so a consumer (the Phase-10 on-device engine, an
 # external verifier) can re-check the detached Ed25519 signature over the EXACT
-# canonical bytes before swapping the bundle in (T-05-01). DATA_DIR is the feeds
-# package's own dir — the same path the refresh job publishes to.
+# canonical bytes before swapping the bundle in (T-05-01).
+#
+# SERVED FROM MEMORY, not the data disk. These read `feed_refresh.DATA_DIR` until
+# 2026-08-04, which silently never worked on the free Render plan: there is no
+# mounted disk, so the refresh job's `write_bundle` raised on /var/data and its
+# best-effort `except` swallowed it. The in-memory swap still succeeded, so
+# /api/health reported feeds:"ok" with 14,697 live entries while both of these
+# endpoints returned 404 — server-side detection healthy, device distribution
+# dead, and nothing surfaced the split. URL-02 and OFFLINE-03 both depend on
+# these endpoints, so that gap was load-bearing for Phase 10.
+#
+# `published_bundle()` is set ONLY after verify-before-swap succeeds, so what is
+# served here is byte-for-byte what the pinned key validated.
 @app.get("/api/feed-bundle")
 def feed_bundle_json(request: Request):
     ip = request.client.host if request.client else "anon"
     if not security.LIMITER.allow("feed-bundle:" + ip):
         raise HTTPException(status_code=429, detail="Too many requests — slow down.")
-    path = feed_refresh.DATA_DIR / feed_bundle.BUNDLE_FILE
-    if not path.exists():
+    pub = feed_refresh.published_bundle()
+    if pub is None:
         raise HTTPException(status_code=404, detail="No feed bundle available yet.")
-    return FileResponse(path, media_type="application/json")
+    return Response(content=pub[0], media_type="application/json")
 
 
 @app.get("/api/feed-bundle.sig")
@@ -660,10 +671,10 @@ def feed_bundle_signature(request: Request):
     ip = request.client.host if request.client else "anon"
     if not security.LIMITER.allow("feed-bundle-sig:" + ip):
         raise HTTPException(status_code=429, detail="Too many requests — slow down.")
-    path = feed_refresh.DATA_DIR / feed_bundle.SIG_FILE
-    if not path.exists():
+    pub = feed_refresh.published_bundle()
+    if pub is None:
         raise HTTPException(status_code=404, detail="No feed bundle signature available yet.")
-    return FileResponse(path, media_type="application/octet-stream")
+    return Response(content=pub[1], media_type="application/octet-stream")
 
 
 # Community threat radar (LEARN-04/05) - an HONEST, k-anonymous aggregate of the
