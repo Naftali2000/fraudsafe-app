@@ -1,7 +1,67 @@
-# FraudSafe — Handoff (2026-08-04, evening — last updated 18:33)
+# FraudSafe — Handoff (2026-08-04, evening — last updated 22:4x, post-audit)
 
 **Supersedes the morning handoff of the same date.**
-**master: `09436ab`. Production: all green. v1.0 needs one thing — a phone.**
+**master: `36a1295`. Production: all green. 45 of 47 requirements — two open, not one.**
+
+> ### ▲ The headline changed after this file was first written
+>
+> A five-lens audit ran this evening (business, security, detection efficacy, UI, investor),
+> plus QA verification and a meta-review. Six fixes shipped from it. **The single most
+> important thing it found is that the quality signal this project steers by does not measure
+> what it appears to measure**, so read §0 before trusting any number in the rest of this file.
+>
+> **Do not repeat this file's own earlier mistake.** It claimed "46 of 47 complete, the only
+> one open is OFFLINE-05." Both halves were wrong: the tracker said 44, `STATE.md` said 64%,
+> and the progress bar said ~100%. Four self-reports, four directions of drift.
+> `tools/check_requirements_coverage.py` now fails the build on that class of drift.
+
+---
+
+## §0 — READ THIS BEFORE ANY DETECTION WORK
+
+`tests/eval_harness.py` reports ~100% recall and 2% FPR, and every gate is green. Measured on
+100 cases the rules were never fitted against:
+
+| | harness says | actually |
+|---|---|---|
+| recall | ~100% | **58.7%** |
+| critical-family DANGER recall | 100% | **44.1%** |
+| false-positive rate | 2% | **18.9%** |
+
+Both numbers are correct. The gap is *what the harness measures*: ~56% of its corpus was
+written alongside the rules through an add-case-then-edit-the-taxonomy loop, and 41 of 99
+ML-holdout cases had near-duplicates in that model's own training data.
+
+`tests/test_holdout_eval.py` now runs an independently-authored corpus and **ratchets** against
+`tests/holdout/baseline.json` — it fails only when a change makes things worse. The tuning
+budget stays in `eval_harness.py`, which remains sacred and untouched.
+
+**Never fit against the held-out set.** Do that and it stops being held out, and the project is
+back where it started with a prettier number.
+
+### Known-open evasions, recorded rather than papered over
+
+Character-splitting (`gi ft ca rd`, 3-char groups, doubled letters, the Hebrew split) still
+works. **The fix for it was built, measured, and rejected**: joining two-character fragments
+takes Hebrew FPR from 2.9% to **14.3%**, 3.5× over budget, and over-merges so badly
+(`Pl ay gi ft ca rd` → `Playgiftcard`) that it matches *less* than the original, because every
+taxonomy pattern is `\b`-anchored. Restricting it to Latin script did not recover it. A 14.3%
+Hebrew false-alarm rate in the launch market does more damage than the evasion it closes.
+
+---
+
+## §0b — What shipped from the audit (all merged, all deployed)
+
+| PR | |
+|---|---|
+| #11 | **Data deletion + export.** There was no way to delete your data — 33 routes, none of them erasure, while the privacy policy promised it twice. Hard Play blocker. |
+| #12 | **Adaptive suppression corroborated.** Promotion needed 5 distinct devices; suppression needed **one** — ~14 calls erased what five devices built, fleet-wide and CI-invisible. LEARN-03 was ticked while the code contradicted it. |
+| #13 | **Guardian safeguards.** A guardian blocking the 6-char string `police` flagged *every* message mentioning it as `danger 0.95`, permanently, invisibly, with no unblock route. |
+| #14 | **Action/channel coherence.** `deepfake_voice` (a phone call) was told "don't tap any link"; `fake_invoice_saas` (email) was told "hang up now". |
+| #15 | **Held-out corpus + contamination wall + padding evasion.** |
+| #16 | **Requirement tracker reconciled and gated.** |
+
+---
 
 ---
 
@@ -101,7 +161,18 @@ on-device and that answer flips.** Kill switch: `FRAUDSAFE_RDAP_DISABLED=1`.
 
 ## Where the project actually is
 
-**46 of 47 requirements complete.** The only one open is **OFFLINE-05**.
+**45 of 47 requirements complete. TWO are open, not one** — and the tracker now agrees with
+itself, enforced by `tools/check_requirements_coverage.py`.
+
+- **OFFLINE-05** — the on-device accessibility pass. Still needs a phone.
+- **URL-01** — needs **two** live URL feeds. The Web Risk code is complete and real, but
+  `WEBRISK_API_KEY` is unset, so it is inert and **production runs on ONE feed**. Two docs had
+  quietly reclassified the missing half as "genuinely optional", which is how a real gap goes
+  invisible. Close it by setting the key (the Update API is free) or by amending the
+  requirement with a recorded decision — not in prose.
+
+*(URL-02 was in fact complete for a fortnight and simply never ticked. Now closed, with its
+commits cited.)*
 
 | subsystem | state |
 |---|---|
@@ -158,6 +229,14 @@ read it before filing rather than re-deriving it.
 
 ## Today's gotchas — none of them guessable
 
+- **`tools/` had no `__init__.py`, and that broke CI non-deterministically.** Three checks
+  failed with `No module named 'tools.campaign_split'` — note it names the *submodule*, so
+  `tools` resolved fine, just to something else. Without `__init__.py` a directory is only a
+  namespace-package *portion*, and any regular package named `tools` elsewhere on `sys.path`
+  outranks it **regardless of path order**. Identical source passed on master and failed on a
+  branch minutes later, because the outcome depended on the environment rather than the repo.
+  Fixed by adding `tools/__init__.py`. If an import of local code ever fails only in CI, check
+  for a missing `__init__.py` before suspecting anything cleverer.
 - **A 404ing feed URL survived an entire phase.** `_get` turns any 4xx into `None` — correct, that is
   the keep-last-good contract — so a dead endpoint and a quiet feed are the same observable. No test
   could catch it either: every case monkeypatches `_get`, so nothing ever dereferenced the constant.
