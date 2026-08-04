@@ -94,6 +94,13 @@ jobs:
       - name: Run detection + security tests (blocks merge on failure)
         run: python tests/test_detection.py
 
+      # The one action a user is given must fit the scam AND the channel. verdict-quality
+      # already checks the prose is short, calm and jargon-free; nothing checked it was
+      # ACTIONABLE, so a phone-call scam was told "don't tap any link" and an email-only one
+      # was told "hang up now". Database-free, so it sits beside the detection tests.
+      - name: Run action coherence gate (advice fits the scam and the channel)
+        run: python tests/test_action_coherence.py
+
       - name: Run Postgres store parity tests (interface, at-rest, caps, ownership)
         run: python tests/test_store_postgres.py
 

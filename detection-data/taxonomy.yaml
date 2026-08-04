@@ -368,7 +368,7 @@ families:
       - pattern: 'אני בצרה|(שלחי|שלח|תשלח|שתעבירי|תעביר).{0,15}(כסף|קודים|₪)'
         flags: [i]
         target: [raw, normalized]
-    action: 'impersonation:bank'
+    action: 'crisis:family_emergency'
     evidence:
       en: 'Someone claims to be a relative in trouble on a ''new number'' needing money fast and secretly. Call your family member on their real number to check.'
       he: 'מישהו טוען שהוא קרוב משפחה בצרה מ''מספר חדש'' שזקוק לכסף מהר ובסתר. התקשר לבן המשפחה במספר האמיתי שלו כדי לבדוק.'
@@ -525,7 +525,7 @@ families:
       - pattern: '\b(open the attach(ed|ment)|enable (macros|content|editing)|view (your )?(invoice|document|voicemail|fax) .{0,15}attach|your (files|documents) (have been|are) encrypted|download to (view|unlock))\b'
         flags: [i]
         target: [raw, normalized]
-    action: '_danger'
+    action: 'malware_file'
     evidence:
       en: 'It pushes you to open a file you did not expect. Opening it can put a virus on your device. Do not open it.'
       he: 'זה דוחף אותך לפתוח קובץ מצורף או להפעיל מאקרו — דרך נפוצה להתקין תוכנה זדונית או כופרה. אל תפתח קבצים מצורפים לא צפויים.'
@@ -645,7 +645,7 @@ families:
       - pattern: '\b(free trial .{0,20}(just pay|shipping)|you will be (auto[- ]?)?(billed|charged) .{0,15}(unless|after)|cancel any ?time .{0,15}(before|within)|risk[- ]?free trial|only pay (postage|shipping))\b'
         flags: [i]
         target: [raw, normalized]
-    action: '_caution'
+    action: 'deception:fake_offer'
     evidence:
       en: 'A ''free'' trial quietly enrols you in recurring charges. Read the small print before entering card details.'
       he: 'ניסיון ''חינם'' רושם אותך בשקט לחיובים חוזרים. קרא את האותיות הקטנות לפני הזנת פרטי כרטיס.'
@@ -663,7 +663,7 @@ families:
       - pattern: '\b(scan (the|this) qr( ?code)?|scan to (pay|verify|park|confirm|log ?in)|qr code (to|for) (payment|parking|penalty|refund))\b'
         flags: [i]
         target: [raw, normalized]
-    action: '_danger'
+    action: 'qr_code'
     evidence:
       en: 'It asks you to scan a QR code that leads to a fake payment or login page. Don''t scan QR codes from texts, emails, or stickers on machines.'
       he: 'זה מבקש שתסרוק קוד QR שמוביל לעמוד תשלום או התחברות מזויף. אל תסרוק קודי QR מהודעות, אימיילים או מדבקות על מכונות.'
@@ -681,7 +681,7 @@ families:
       - pattern: '\b(it''?s me,? .{0,15}(mum|dad|son|daughter|boss)|you (must )?recognise my voice|i can''?t talk long|i''?m in (trouble|an accident) .{0,20}(send|need) money)\b'
         flags: [i]
         target: [raw, normalized]
-    action: 'impersonation:bank'
+    action: 'impersonation:voice'
     evidence:
       en: 'Scammers can now clone a loved one''s or boss''s voice from seconds of audio. If a call demands urgent money, hang up and call the real person back.'
       he: 'רמאים יכולים כעת לשכפל קול של אדם אהוב או בוס משניות של אודיו. אם שיחה דורשת כסף דחוף, נתק והתקשר חזרה לאדם האמיתי.'
@@ -714,7 +714,7 @@ families:
       - pattern: '(בתך|בנך|הילד שלך|הילדה שלך) (אצלנו|בידינו)|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב'
         flags: [i]
         target: [raw, normalized]
-    action: 'payment_redirection'
+    action: 'crisis:kidnapping'
     evidence:
       en: 'A caller claims they are holding a loved one and demands money right now. These calls are staged to cause panic — your loved one is almost always safe. Call them directly on their own number.'
       he: 'מתקשר טוען שהוא מחזיק באדם יקר לך ודורש כסף מיד. השיחות האלה מבוימות כדי ליצור בהלה — יקירך כמעט תמיד בטוח. התקשר אליו ישירות למספר שלו.'
@@ -890,7 +890,7 @@ families:
       - pattern: '\b(if you (did not|didn''?t) (make|authori[sz]e|recogni[sz]e|place)[^.]{0,40}call [^.]{0,15}\d{3}|to (dispute|cancel|refund)[^.]{0,20}call [^.]{0,12}\d{3})'
         flags: [i]
         target: [raw, normalized]
-    action: 'remote_access'
+    action: 'payment_redirection'
     evidence:
       en: 'A fake invoice says you''ve been charged for a renewal you don''t recognise, with a number to ''cancel'' that leads to a scammer. Don''t call it.'
       he: 'חשבונית מזויפת אומרת שחויבת על חידוש שאינך מזהה, עם מספר ''לביטול'' שמוביל לרמאי. אל תתקשר אליו.'
@@ -945,7 +945,7 @@ families:
         text: 'מדובר במחלקת ההונאות של הבנק. החשבון שלך נפרץ - יש להעביר את היתרה לחשבון מאובטח שפתחנו עבורך.'
         provenance: reconstructed
         source: 'representative of documented campaigns; not a capture'
-    action: 'impersonation:bank'
+    action: 'impersonation:bank_call'
     evidence:
       en: 'Someone posing as your bank or police says your account is compromised and tells you to move your money to a ''safe account''. That account is theirs. Banks never do this.'
       he: 'מישהו שמתחזה לבנק או למשטרה אומר שהחשבון שלך נפרץ ומורה להעביר כסף ל''חשבון בטוח''. החשבון הזה שלהם. בנקים לעולם לא עושים זאת.'
@@ -1021,7 +1021,7 @@ families:
         text: 'כאן התמיכה הטכנית. המחשב שלך נפרץ והכסף בחשבון הבנק שלך בסכנה. נציג מהמשטרה ייצור איתך קשר.'
         provenance: reconstructed
         source: 'representative of documented campaigns (catalog §B1); not a capture'
-    action: 'impersonation:bank'
+    action: 'impersonation:bank_call'
     evidence:
       en: 'A fake support agent, a fake bank officer and a fake government agent take turns telling you your savings are at risk, so that you move the money yourself. No real agency ever asks for this.'
       he: 'מתחזה לתמיכה טכנית, אחריו מתחזה לנציג הבנק ואחריו מתחזה לגורם ממשלתי, כולם אומרים שהחסכונות שלך בסכנה כדי שתעביר את הכסף בעצמך. אף גוף אמיתי לא מבקש זאת.'
@@ -1223,7 +1223,7 @@ families:
       - pattern: '\b(your (points|miles|rewards|cashback) (are|will) expir|redeem your \d+[, ]?\d* (points|miles)|loyalty (points|reward) .{0,15}(expire|claim)|(amex|airline|credit card) (points|miles) .{0,15}(expire|redeem now))\b'
         flags: [i]
         target: [raw, normalized]
-    action: 'impersonation:bank'
+    action: 'deception:fake_offer'
     evidence:
       en: 'It warns your points or miles are about to expire and links to a fake redemption page to steal your login. Check in the real app, not via the link.'
       he: 'מזהיר שהנקודות או המיילים שלך עומדים לפוג ומקשר לעמוד מימוש מזויף לגניבת ההתחברות. בדוק באפליקציה האמיתית, לא דרך הקישור.'
@@ -1396,7 +1396,7 @@ families:
       - pattern: 'ההזמנה שלך (תבוטל|בוטלה)|אמת את (הכרטיס|התשלום).{0,20}הזמנה'
         flags: [i]
         target: [raw, normalized]
-    action: 'impersonation:bank'
+    action: 'deception:fake_offer'
     evidence:
       en: 'A fake booking-cancellation notice (often sent through hacked hotel accounts) asks you to ''re-verify'' your card. Pay only inside the official app or site.'
       he: 'הודעת ביטול-הזמנה מזויפת (לרוב דרך חשבונות מלון פרוצים) מבקשת ''לאמת מחדש'' את הכרטיס. שלם רק בתוך האפליקציה או האתר הרשמיים.'
