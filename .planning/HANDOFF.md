@@ -1,176 +1,297 @@
-# FraudSafe — Handoff (2026-08-04)
+# FraudSafe — Handoff (2026-08-04, evening — last updated 22:4x, post-audit)
 
-**Milestone v1.0: phases 1–9 COMPLETE. Phase 10 is the last one.**
-**Production went from broken to working today.** Four of the five human-only steps are done.
-What remains is a phone.
+**Supersedes the morning handoff of the same date.**
+**master: `36a1295`. Production: all green. 45 of 47 requirements — two open, not one.**
+
+> ### ▲ The headline changed after this file was first written
+>
+> A five-lens audit ran this evening (business, security, detection efficacy, UI, investor),
+> plus QA verification and a meta-review. Six fixes shipped from it. **The single most
+> important thing it found is that the quality signal this project steers by does not measure
+> what it appears to measure**, so read §0 before trusting any number in the rest of this file.
+>
+> **Do not repeat this file's own earlier mistake.** It claimed "46 of 47 complete, the only
+> one open is OFFLINE-05." Both halves were wrong: the tracker said 44, `STATE.md` said 64%,
+> and the progress bar said ~100%. Four self-reports, four directions of drift.
+> `tools/check_requirements_coverage.py` now fails the build on that class of drift.
 
 ---
 
-## ▶ READ THIS FIRST — three things that will trip you up
+## §0 — READ THIS BEFORE ANY DETECTION WORK
 
-### 1. The live host is `https://fraudsafe.onrender.com`
+`tests/eval_harness.py` reports ~100% recall and 2% FPR, and every gate is green. Measured on
+100 cases the rules were never fitted against:
 
-**Not** `fraudsafe-app.onrender.com` — that one is **suspended and returns 404**. Every doc
-predating today says otherwise; they have been corrected, but a stale memory or an old APK may
-not have been.
+| | harness says | actually |
+|---|---|---|
+| recall | ~100% | **58.7%** |
+| critical-family DANGER recall | 100% | **44.1%** |
+| false-positive rate | 2% | **18.9%** |
 
-The old service was a hand-built **Docker** service sitting in a separate Render project called
-**"Production"**, which is why it appeared in neither Blueprints nor the ungrouped-services list
-and looked, for a confusing half-hour, like it did not exist. It never had a database — that was
-the entire problem. `Dockerfile` and `.dockerignore` are now dead code: nothing deploys from them.
+Both numbers are correct. The gap is *what the harness measures*: ~56% of its corpus was
+written alongside the rules through an add-case-then-edit-the-taxonomy loop, and 41 of 99
+ML-holdout cases had near-duplicates in that model's own training data.
 
-### 2. You cannot push to `master` any more
+`tests/test_holdout_eval.py` now runs an independently-authored corpus and **ratchets** against
+`tests/holdout/baseline.json` — it fails only when a change makes things worse. The tuning
+budget stays in `eval_harness.py`, which remains sacred and untouched.
 
-`enforce_admins` is **true** as of today. All five required checks must pass on a commit before
-it can land, and since checks cannot run on a commit that has not been pushed, **direct pushes to
-master are rejected**. Everything goes through a PR:
+**Never fit against the held-out set.** Do that and it stops being held out, and the project is
+back where it started with a prettier number.
+
+### Known-open evasions, recorded rather than papered over
+
+Character-splitting (`gi ft ca rd`, 3-char groups, doubled letters, the Hebrew split) still
+works. **The fix for it was built, measured, and rejected**: joining two-character fragments
+takes Hebrew FPR from 2.9% to **14.3%**, 3.5× over budget, and over-merges so badly
+(`Pl ay gi ft ca rd` → `Playgiftcard`) that it matches *less* than the original, because every
+taxonomy pattern is `\b`-anchored. Restricting it to Latin script did not recover it. A 14.3%
+Hebrew false-alarm rate in the launch market does more damage than the evasion it closes.
+
+---
+
+## §0b — What shipped from the audit (all merged, all deployed)
+
+| PR | |
+|---|---|
+| #11 | **Data deletion + export.** There was no way to delete your data — 33 routes, none of them erasure, while the privacy policy promised it twice. Hard Play blocker. |
+| #12 | **Adaptive suppression corroborated.** Promotion needed 5 distinct devices; suppression needed **one** — ~14 calls erased what five devices built, fleet-wide and CI-invisible. LEARN-03 was ticked while the code contradicted it. |
+| #13 | **Guardian safeguards.** A guardian blocking the 6-char string `police` flagged *every* message mentioning it as `danger 0.95`, permanently, invisibly, with no unblock route. |
+| #14 | **Action/channel coherence.** `deepfake_voice` (a phone call) was told "don't tap any link"; `fake_invoice_saas` (email) was told "hang up now". |
+| #15 | **Held-out corpus + contamination wall + padding evasion.** |
+| #16 | **Requirement tracker reconciled and gated.** |
+
+---
+
+---
+
+## ▶ READ THIS FIRST — five things that will cost you time
+
+### 1. `/api/health` now tells you what is wrong. Read it before theorising.
 
 ```bash
-git checkout -b type/short-name
-git add <explicit paths>            # never -A
-git commit -F - <<'EOF' ... EOF
-git push -u origin type/short-name
-gh pr create --title "…" --body-file <file>    # inline --body gets mangled by PowerShell
-gh pr checks <n> --watch --interval 20
-gh pr merge <n> --squash --delete-branch
+curl -s https://fraudsafe.onrender.com/api/health
 ```
 
-`gh` **is** authenticated now (scopes: gist, read:org, repo, workflow). Use it — CI was unread
-for weeks before this.
+`feeds.detail` names the actual blocker in words. It exists because three separate wrong theories
+about the feed were chased this morning by reading source instead of asking the server:
 
-A local `pre-push` hook also runs the gates before anything leaves the machine
-(`git config core.hooksPath tools/hooks`; override `FRAUDSAFE_SKIP_PREPUSH=1`).
-
-### 3. Two deadlines, neither is money
-
-- **Free Postgres expires ~2026-11-02** (90 days from creation). Hard deadline, data loss at the
-  end. Upgrade, or migrate — Supabase was costed and works; the gotchas are asyncpg vs pgBouncer
-  transaction mode, and external-network latency.
-- **Git LFS quota.** `backend/detection/_models/ml_signal.int8.onnx` is **117.75 MB in LFS**, and
-  `detection-tests` checks out with `lfs: true` — so **every CI run pulls 118 MB** against a free
-  tier of 1 GB/month. Roughly eight runs is the whole quota. **Nothing loads this file**:
-  `ml_signal.py:93` points at `ml_signal_tfidf.onnx` (250 KB); the big one is documented at
-  `ml_signal.py:9` as a *"sidelined alternative"*. Check Settings → Billing → Git LFS Data.
-  Cheapest fix is probably dropping `lfs: true` if no test needs it, not deleting the file.
-
----
-
-## Production state (verified 2026-08-04)
-
-```
-https://fraudsafe.onrender.com/api/health
-  store_status : ok          ← real Postgres. was "unconfigured" since before phase 8
-  key_source   : env         ← FRAUDSAFE_SECRET set. was "file", regenerating each deploy
-  rate_limit   : shared      ← Key Value connected. was "local_only"
-  feeds        : loading     ← pin accepted; was "unconfigured". WATCH THIS (see Open)
-```
-
-Blueprint-managed, everything `plan: free`. **The service sleeps after ~15 min idle**; the first
-request then takes ~50 s. That is waking, not broken — the app falls back to the on-device engine
-meanwhile, so a sleeping server yields a degraded offline-subset verdict rather than silence.
-
-`alembic upgrade head` runs from `startCommand` at boot, **not** from a shell — Render's Shell tab
-is a paid feature and does not exist on free tier. It is idempotent; every later boot is a no-op.
-Chained with `&&` deliberately: a failed migration means the app does not start (BACKEND-06).
-
----
-
-## What shipped today
-
-| | |
+| `feeds.detail` | cause |
 |---|---|
-| `db53348` | Legibility: type floor 0.8rem (labels had drifted to **9.6px**), uppercase/tracking dropped, **109 emoji → 36-symbol SVG sprite**, plain-language CTA, new font-size gate |
-| `1094649` | Fixed a regression from the line above — px-sized icons stopped scaling with the large-text control |
-| `f851ae0` | Smoothness: killed per-card `backdrop-filter` and the perpetual starfield rAF loop; GPU-only entrance motion |
-| `16a5a6d` | **2026 skin**: gradient/glow/starfield gone, one accent, **real light theme**, OS decides |
-| `342cfd9` | APK shipped with a signing-cert guard; `pre-push` hook |
-| `c2f73b3` | **cryptography 49.0.0 → 50.0.0** (CVE-2026-69247, HIGH) |
-| `a633253` | `.toggle` finally meets 48dp; Seraph competitor note written to `.planning/research/` |
-| `e75b327`, `b232faf` | Blueprint fixes: missing `fromService.type`; boot-time migration |
-| `#1`, `#2`, `#3` | Feed pubkey re-pinned · history shows only what needs attention · its regression test |
+| `ok — swapped bundle version N (M urlhaus entries)` | working |
+| `FEED_SIGNING_KEY not set …` | the Render secret is missing |
+| `URLHAUS_AUTH_KEY not set …` | the *other* required secret is missing |
+| `urlhaus fetch failed or returned no usable rows` | key rejected (401), throttled (429), or the export URL is wrong |
+| `bundle signed but REJECTED by the pinned public key …` | the secret and the committed pin are halves of **different** keypairs |
 
-**a11y gate went 8 → 11 checks**, every one negative-tested.
+**`security.rate_limit` is the one field that lies.** It reports `local_only` on a cold start even
+when Redis is perfectly healthy — the global initialises to `local_only` and only flips once a Redis
+window is actually *used*, and `/api/health` is not rate-limited so it never flips itself. On free
+tier, checking health as your first request always shows `local_only`. Hit any rate-limited endpoint
+first, then re-check. This caused a real misdiagnosis today.
 
-**History behaviour changed** (`#2`): `get_log()` returns **caution + danger only**; `stats()`
-still counts **every** scan so the "Scanned" figure stays honest. Safe verdicts store an **empty**
-`content_preview`. Filtering is on READ, not write — dropping rows at write time would silently
-turn "Scanned" into "threats found" under an unchanged label. Pinned by three assertions in
-`test_store_postgres.py`, both failure modes negative-tested.
+### 2. The URLhaus Auth-Key goes in the URL **path**, not a header
+
+```
+https://urlhaus-api.abuse.ch/v2/files/exports/<AUTH-KEY>/recent.csv
+```
+
+This constant has been wrong **twice**. Before changing it, curl it with a **bogus** key:
+
+- **404** → the path shape is wrong
+- **401** → the path shape is right, only the key is rejected
+
+That one check is the whole difference between a working feed and a silent no-op.
+
+The key now travels inside the request URL, because abuse.ch offers no header form. So **nothing may
+log a fetch URL** — `_get` swallows exceptions without echoing the request, and the health strings
+are fixed phrases that never interpolate a URL. Both the module docstring and the constant say so.
+Keep it that way.
+
+### 3. `master` is PR-only, and PowerShell will fight you
+
+`enforce_admins` is on; five required checks must pass; direct pushes are rejected.
+**No approving review is required** — `required_pull_request_reviews` is null on master, so a PR with
+green checks is waiting on nothing but the merge button. `strict: true`, so the branch must also be
+current with master before it will go.
+
+PowerShell has **no heredocs**. Use `git commit -F <file>` and `gh pr create --body-file <file>`,
+never a multi-line inline `-m`/`--body`.
+
+**Write those message files with the Write tool, not `Out-File -Encoding utf8`.** In PowerShell 5.1
+that switch means UTF-8 **with BOM**, and `git commit -F` copies the BOM straight into the commit
+subject — three invisible bytes that no `git log` or diff view will show you. This handoff's own
+first commit carried one. Check with
+`git log -1 --format=%s | Format-Hex | Select -First 1` and look for a leading `EF BB BF`.
+
+**Never round-trip a source file through `Get-Content` → `Set-Content`.** `-Raw` decodes as cp1252,
+so every em-dash and every Hebrew character returns mojibaked, and `-Encoding utf8` writes the damage
+back *plus a BOM*. This silently corrupted `feed_client.js` today — 17 em-dashes destroyed, and the
+tests still passed because the damage was confined to comments. Use Edit/Write, or Python. To repair:
+strip the BOM, then `text.encode("cp1252").decode("utf-8")`.
+
+(PowerShell's *console* also mojibakes UTF-8 output even when the file is fine. Verify with Python
+before believing a file is broken.)
+
+### 4. Moving to Play costs every phone its history, once
+
+| build | certificate |
+|---|---|
+| `/static/FraudSafe.apk` (sideloaded) | `CN=Android Debug` — `3c4a478df79a…` |
+| Play AAB | `CN=FraudSafe` — `957854d70f3f…` |
+
+Android refuses to install across a certificate change. The first Play install is a **fresh** install:
+uninstall required, the device re-registers with a new token, scan history and family membership do
+not follow, and the 6-letter join code must be re-shared.
+
+Unavoidable — that is what app signing is. **Do the OFFLINE-05 on-device pass on the sideloaded build
+first**, or you lose the state you are trying to verify. Full note in `PUBLISH-PLAY-STORE.md`.
+
+### 5. RDAP is the only outbound path carrying anything derived from a user's message
+
+`rdap_intel._lookup()` sends the registrable domain of any link in a scanned message to that TLD's
+public registry, to learn how recently it was registered. It is **on** in production.
+
+Only the domain goes — never the message, the rest of the URL, or anything identifying — and it leaves
+from **the server, not the phone**, so a registry cannot tie it to a person. That architecture is *why*
+the Play data-safety answer is "No" (Google's "fully anonymized" exclusion). **Move this lookup
+on-device and that answer flips.** Kill switch: `FRAUDSAFE_RDAP_DISABLED=1`.
 
 ---
 
-## Open
+## Where the project actually is
 
-1. **On-device pass — the only thing blocking the milestone.** Install from
-   `https://fraudsafe.onrender.com/static/FraudSafe.apk` (installs *over* the existing app; cert
-   `3c4a478df79a…` verified identical each rebuild, so registration and history survive).
-   Verify: **call screening on an Android 7–9 handset** (the old build crashed outright there),
-   offline verdict in airplane mode, tab bar not covering the scan button, **TalkBack** reading
-   order, **200% zoom**, light/dark flip.
-2. **`feeds` was still `loading`, version 0.** The pin is accepted (it was `unconfigured`), but no
-   signed bundle had landed. Re-check; if it stays at 0, look at the refresh daemon.
-3. **The APK is stale** — `app.html` changed after the last build. `cd android-app && npm run ship`
-   (that script verifies the signing cert and **refuses** on mismatch). Server-side behaviour is
-   already live; only the on-device labels lag.
-4. **LFS quota** (above). Highest-value cleanup, real cost attached.
-5. **`/gsd:cleanup`** — `.planning/phases/` is 162 files with the milestone nearly closed.
-6. Then `/gsd:verify-work 10` and close v1.0.
+**45 of 47 requirements complete. TWO are open, not one** — and the tracker now agrees with
+itself, enforced by `tools/check_requirements_coverage.py`.
 
-## Next product work, ranked
+- **OFFLINE-05** — the on-device accessibility pass. Still needs a phone.
+- **URL-01** — needs **two** live URL feeds. The Web Risk code is complete and real, but
+  `WEBRISK_API_KEY` is unset, so it is inert and **production runs on ONE feed**. Two docs had
+  quietly reclassified the missing half as "genuinely optional", which is how a real gap goes
+  invisible. Close it by setting the key (the Update API is free) or by amending the
+  requirement with a recorded decision — not in prose.
 
-1. **Guardian email/SMS alerts** — the biggest real safety gap. Family alerts are in-app only, so
-   a scare at 11pm reaches the guardian in the morning. Data model exists; needs a delivery
-   channel and a provider key.
-2. **Android screen-share / remote-access detection** — the one thing that would make FraudSafe
-   *differentiated* rather than catching up. Unknown caller **+** active `MediaProjection` **+**
-   banking app foregrounded = the remote-access scam in progress. You already run a
-   `CallScreeningService`, so you hold call context nobody else does. See
-   `.planning/research/competitors-seraph.md`.
-3. **Large-text control tops out at ~119%**, where WCAG 1.4.4 wants 200%. At a true 200% the
-   Hebrew tab bar overflows its container by 58px, so the tab bar must wrap or scroll first.
-4. **Surface domain-age and typosquat as plain-language reasons** — the data already exists from
-   phase 5, it just is not user-facing.
+*(URL-02 was in fact complete for a fortnight and simply never ticked. Now closed, with its
+commits cited.)*
+
+| subsystem | state |
+|---|---|
+| Postgres store | `store_status: ok`, encrypted at rest, key from env |
+| Redis / rate limits | `rate_limit: shared` |
+| Threat feed | live — 14,767 URLhaus entries on the verdict path |
+| Signed bundle | served from memory; signature verified independently against the committed pin |
+| On-device sync | OFFLINE-03 done, verified against production |
+| Privacy policy | served at `/privacy` from the deployed tree |
+| Play artifacts | release AAB built, upload-key signed |
+
+Merged today: **#5, #6, #7, #8, #9**. **#10 is this document** — docs-only, all five required checks
+green, no approving review needed. If master is still at `09436ab` when you read this, #10 never got
+merged and you are reading it from the branch.
+
+This morning production had no working database path, no Redis, no stable encryption key, and a
+threat feed that had **never once carried data** since Phase 5 shipped. All four now work.
 
 ---
 
-## Gotchas learned today (each cost real time)
+## What is left
 
-- **`getComputedStyle` on a pseudo-element returns the PREVIOUS state during a CSS transition.**
-  Three consecutive reads came back lagged by one and looked exactly like a broken toggle.
-  Disable transitions before measuring `::before` / `::after`.
-- **`requestAnimationFrame` never fires when the preview pane is hidden** — an `await` on it hangs
-  forever. Same hazard `revealInPane()` exists to dodge.
-- **`em` inside a `<button>` is not what you think.** Buttons do not inherit `font-size`; they keep
-  the UA default (13.333px in Chrome). An em-sized icon there froze at 18.3px at every text
-  setting. **Use rem** for anything that must follow `--fs`.
-- **`color-mix()` is Chrome 111+.** On an Android 7–9 WebView an unsupported value invalidates the
-  whole declaration, so the tint silently vanishes on the phones least able to afford it. Same
-  reasoning rules out the View Transitions API. Explicit per-theme `rgba` tokens instead.
-- **`rndr-id` is a per-REQUEST id**, not per-instance. It is not evidence of two services.
-- **PowerShell `-match` is case-insensitive**, so `"not logged into"` matches `"Logged in"`. That
-  produced a confident, wrong "gh is authenticated".
-- **Node cannot `execFile` a `.bat`** since 18.20/20.12 (EINVAL). Needs `shell:true` **and** quoted
-  paths — the repo path has a space in it.
-- **`gh` + jq via PowerShell mangles quoting.** Pipe to `ConvertFrom-Json` and parse in PowerShell,
-  or use bash.
-- **`gh pr create --body` inline gets mangled too.** Use `--body-file`.
+### 1. The phone — OFFLINE-05. The only thing blocking v1.0.
 
-## Invariants (unchanged, still load-bearing)
+Install from the sideloaded APK (QR at `../fraudsafe-qr.svg`), then six checks:
 
-- Repo root = **`fraudsafe-app/`** (a subdir of the cwd); Windows, `py` launcher (3.14).
-- **`tests/eval_harness.py` stays byte-identical** and its output must not drift. Verify after
-  every detection change: `py tests/eval_harness.py` (FPR ≤4%/lang, critical recall ≥95%).
-- **Never `git add -A` or `git add <dir>`** — `.planning/phases/03.1-…/03.1-SECURITY.md` is
-  intentionally untracked. **Explicit file paths only.**
-- Detection dampers are DATA. Add to `indicators.yaml`, never as `re.compile` literals.
-- **No detection knowledge in `app.html`.** Recompiling `frontend/detection/**` requires bumping
-  `sw.js` `CACHE` in the same commit. Currently **v26**.
-- **A new gate is wired into a CI job in the SAME commit**, or it is not a gate. New suites are
-  enforced by `tools/check_ci_coverage.py`; a gate that is a *tool* is on you.
-- **`.planning/` claims are not evidence.** Grep `.github/workflows/` before trusting a "DONE".
-  This bit three times today alone: the font scale was defended by nothing, the light theme was
-  defended by nothing, and a freshly-written APK cert guard silently degraded to "apksigner not
-  found" — a guard reporting success by not running.
-- Local dev DB: `FRAUDSAFE_DATABASE_URL=postgresql+asyncpg://postgres:fraudsafe_dev@localhost:5432/fraudsafe_test`
-- `audit_deps.py` fails **locally only** on Python 3.14 (train-tier `onnxruntime-extensions` has no
-  3.14 wheel). CI runs 3.12 and is green. Verify with `py -m pip_audit -r requirements.txt`.
+1. **Call screening** — ideally an Android 7–9 handset; the old build crashed outright there.
+2. **Offline verdict** — go online once **first** so the device pulls the signed bundle, then
+   airplane-mode a scan. That is the path OFFLINE-03 now covers.
+3. **Layout** — the tab bar must not cover the "Check for scams" button on any screen.
+4. **TalkBack** — buttons announce as "Block", not "prohibited sign, Block". Listen for whether the
+   *verdict* reads in a sensible order; no automated gate can prove that.
+5. **Large text** — the in-app switch plus Android's own font size at maximum. Nothing clips.
+6. **Light/dark** — both readable, especially the risk colours.
+
+If Android refuses with a **signature error**, stop. Do not uninstall to force it.
+
+### 2. Play Console submission
+
+Everything it needs exists. Privacy URL: `https://fraudsafe.onrender.com/privacy`. The data-safety
+third-party-sharing answer is **No**, with the full derivation at the bottom of `PRIVACY-POLICY.md` —
+read it before filing rather than re-deriving it.
+
+### 3. Optional / deferred
+
+- **`WEBRISK_API_KEY`** — genuinely optional; the bundle carries URLhaus only. Costs a Google Cloud
+  project with billing on file.
+- **`.planning/`** — ~200 files, 11 phase dirs, nothing archived. `/gsd:cleanup` exists.
+- **The 118 MB `ml_signal.int8.onnx`** — CI no longer pulls it (that was ~353 MB per run against a
+  1 GB/month quota), but it is still in LFS history. Purging it is a separate decision.
+- **Free Postgres expires ~2026-11-02** with data loss. A reminder is scheduled for 2026-10-26.
+
+---
+
+## Today's gotchas — none of them guessable
+
+- **`tools/` had no `__init__.py`, and that broke CI non-deterministically.** Three checks
+  failed with `No module named 'tools.campaign_split'` — note it names the *submodule*, so
+  `tools` resolved fine, just to something else. Without `__init__.py` a directory is only a
+  namespace-package *portion*, and any regular package named `tools` elsewhere on `sys.path`
+  outranks it **regardless of path order**. Identical source passed on master and failed on a
+  branch minutes later, because the outcome depended on the environment rather than the repo.
+  Fixed by adding `tools/__init__.py`. If an import of local code ever fails only in CI, check
+  for a missing `__init__.py` before suspecting anything cleverer.
+- **A 404ing feed URL survived an entire phase.** `_get` turns any 4xx into `None` — correct, that is
+  the keep-last-good contract — so a dead endpoint and a quiet feed are the same observable. No test
+  could catch it either: every case monkeypatches `_get`, so nothing ever dereferenced the constant.
+  `feeds.detail` exists because of this.
+- **The bundle version is a unix timestamp, not a counter.** It was `FEEDS.version + 1`, monotonic
+  only within one process — and free tier has no disk and restarts constantly, so production
+  republished **version 1 forever**. A downgrade-refusing OFFLINE-03 client would have accepted one
+  bundle and then silently rejected every later one, each with fresher data than the last.
+- **`/api/feed-bundle` served off a disk that does not exist.** `write_bundle` raised on `/var/data`
+  every cycle into a bare `except: pass` while the in-memory swap succeeded — so health said `ok` with
+  a full cache while the endpoints 404'd. It serves from memory now.
+- **Python's `urlparse(...).hostname` unwraps IPv6 brackets**, so `url_intel._host`'s bracketed branch
+  is unreachable dead code and the server hashes every IPv6 URL to `""`. The JS client mirrors that
+  quirk **deliberately**. Parity with the server is the contract; "being more right" breaks every
+  lookup. The parity gate caught this on its first run.
+- **`new URL()` is not safe for canonicalisation.** It percent-encodes path characters and resolves
+  dot segments where `urlparse` leaves them raw — the runtimes would disagree on exactly the evasive
+  URLs that matter most. The 33-URL corpus in `test_feed_client_parity.py` covers those cases, so
+  swapping the hand parser for `new URL` fails the build.
+- **A gate that skips is not a gate.** The two feed-client suites need Node and skip without it, so
+  they live in `detection-data-drift` — the one job with Node. Confirmed by reading the CI log that
+  they *ran*, not merely that the job was green.
+- **Docs here assert external state confidently and are often wrong.** Today alone: `DEPLOY.md` named
+  a host that 404s (in the very paragraph warning that a wrong host is indistinguishable from an
+  outage), the runbook described a GitHub **Rulesets** screen this repo does not have (protection is
+  classic `enforce_admins`), and `PRIVACY-POLICY.md` claimed no third-party sharing while RDAP was
+  live. All corrected. Treat every claim about a URL, a host, a dashboard screen or an API's shape as
+  a hypothesis with a cheap probe attached.
+
+---
+
+## Standing invariants worth not breaking
+
+- **A gate is wired into a CI job in the same commit, or it is not a gate.**
+  `tools/check_ci_coverage.py` enforces this for suites (39/39 wired); a gate that is a *tool* still
+  has to be wired by hand.
+- **The device trusts the pin, not the server.** `feed_client.js` verifies over the exact served bytes,
+  never a re-serialized parse, and re-verifies on restore — `localStorage` is not a trust boundary. A
+  validly signed *older* bundle is refused: that is an attack, not stale data.
+- **`.planning/phases/03.1-app-ux-detection-makeover/03.1-SECURITY.md` must never be pushed.** Now
+  gitignored; until today it was protected by nothing but nobody typing `git add -A`.
+- **Privacy promises in the docs and the code must match.** `/privacy` renders `PRIVACY-POLICY.md`
+  from the deployed tree specifically so they cannot drift again.
+
+---
+
+## Verification
+
+```bash
+curl -s https://fraudsafe.onrender.com/api/health
+```
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://fraudsafe.onrender.com/api/feed-bundle
+```
+
+Local sweep: **24 passed, 13 skipped** (no local Postgres — CI runs those), **0 failed**.
+`eval_harness` PASS. `check_ci_coverage` 39/39.
