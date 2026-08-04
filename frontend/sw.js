@@ -2,7 +2,11 @@
    Navigations (the app HTML) are network-first so deployed updates reach
    users immediately; static assets are cache-first; API calls always go to
    the network so verdicts are never stale. */
-const CACHE = "fraudsafe-v29";   // v29: "Your information" card - export + erasure (FIX-1). v28: + feed_client.js (OFFLINE-03)
+// "/" (app.html) is precached, so an installed PWA keeps serving the old markup and CSS until
+// this string changes — the light-theme fix below would reach nobody who already installed.
+// v30 is taken by the FIX-7 branch (recompiled detection artifacts); these two are independent
+// PRs off master, so they claim different versions and whichever lands second still bumps.
+const CACHE = "fraudsafe-v31";   // v31: readable gauge + join code in light theme, 48px feedback control (FIX-12). v30: recompiled detection artifacts (FIX-7). v29: "Your information" card - export + erasure (FIX-1). v28: + feed_client.js (OFFLINE-03)
 const SHELL = [
   "/",
   "/manifest.webmanifest",

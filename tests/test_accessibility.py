@@ -8,6 +8,10 @@ What this gate can and cannot prove, stated plainly:
 
   CAN (and does, on every run):
     * colour contrast — computed WCAG 2.x ratios from the actual :root palette, not eyeballed
+    * colour contrast on RENDERED ELEMENTS — literal background surfaces declared in element
+      rules, resolved in BOTH themes, against the foregrounds that actually land on them
+    * no theme-blind surfaces — an opaque literal colour cannot follow the light theme
+    * tap-target size for every interactive control
     * every interactive control has an accessible name (text, aria-label, or title)
     * no positive tabindex (which would break the natural focus order)
     * a visible :focus-visible indicator exists (keyboard users must see where they are)
@@ -44,6 +48,34 @@ MIN_REM = 0.8
 # Icon rules that are allowed to be sized in px, with the reason. An icon centred in a
 # fixed-px decorative circle must NOT scale, because the circle around it does not either.
 ICON_PX_EXEMPT = {".halo .i"}
+
+# Minimum tap target, in CSS px. WCAG 2.2 AA (SC 2.5.8) sets 24x24 and AAA (2.5.5) sets
+# 44x44; Apple's HIG says 44pt and Android's Material says 48dp. This project takes 44 as
+# the floor rather than the AA 24, deliberately: the stated audience is seniors, often with
+# reduced fine-motor control, tapping a phone held at arm's length, and the controls being
+# sized are the ones that dismiss or act on a scam warning. A mis-tap there is not a
+# cosmetic annoyance. Like MIN_REM above, this is a PROJECT rule, not a standards citation,
+# which is exactly why it needs to be written down and enforced rather than assumed.
+MIN_TAP_PX = 44.0
+
+# A CSS line box is font-size x line-height, and `line-height:normal` is ~1.2 for the system
+# UI stack. Used only to estimate the height of a control that sets no explicit height; a
+# control that declares min-height is measured by that instead, so this approximation only
+# ever decides borderline cases for controls that never stated a size at all.
+LINE_BOX = 1.2
+
+# Selectors whose height this gate cannot compute and must not guess at. Each needs a reason.
+TAP_TARGET_EXEMPT: dict[str, str] = {}
+
+# An opaque literal background is theme-blind by construction (see
+# test_no_theme_blind_surfaces). Any exemption needs a reason recorded here.
+SURFACE_LITERAL_EXEMPT: dict[str, str] = {}
+
+# Above this alpha a literal colour DOMINATES whatever is behind it, so the themed page
+# background can no longer show through and the surface stops following the theme. Every
+# legitimate tint in this file sits at <= .14 (a wash over the themed surface); the two
+# theme-blind surfaces this threshold was written to catch sat at .70 and .92.
+SURFACE_DOMINATES_ALPHA = 0.5
 
 
 # ---- colour maths -----------------------------------------------------------
@@ -87,12 +119,23 @@ def _rgba(value: str, backdrop: tuple):
     return _composite(rgb, alpha, backdrop)
 
 
+def _decomment(css: str) -> str:
+    """Strip CSS comments before reading declarations out of a block.
+
+    This file documents its palette heavily, and a comment that explains a token by NAMING it
+    ("/* --sunken: a surface that sits below the card ... */") parsed as a declaration and
+    shadowed the real one with a paragraph of English. The token then resolved to prose, the
+    colour maths silently got None, and the check it fed passed by doing nothing.
+    """
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
 def _palette(html: str) -> dict[str, str]:
     block = re.search(r":root\{(.*?)\}", html, re.S)
     if not block:
         return {}
     return {m.group(1): m.group(2).strip()
-            for m in re.finditer(r"(--[\w-]+)\s*:\s*([^;]+);", block.group(1))}
+            for m in re.finditer(r"(--[\w-]+)\s*:\s*([^;]+);", _decomment(block.group(1)))}
 
 
 def _colour(raw: str, backdrop: tuple):
@@ -141,7 +184,7 @@ def _light_palette(html: str) -> dict[str, str]:
     if not m:
         return {}
     return {a.group(1): a.group(2).strip()
-            for a in re.finditer(r"(--[\w-]+)\s*:\s*([^;]+);", m.group(1))}
+            for a in re.finditer(r"(--[\w-]+)\s*:\s*([^;]+);", _decomment(m.group(1)))}
 
 
 def test_light_theme_contrast_meets_aa(fails: list[str]) -> None:
@@ -180,6 +223,247 @@ def test_light_theme_contrast_meets_aa(fails: list[str]) -> None:
             inherited = "" if name in light else "  (inherited from the dark palette — override it)"
             fails.append(f"light theme: {name} ({raw}) on --bg is {ratio:.2f}:1, below "
                          f"{minimum}:1{inherited}")
+
+
+# ---- CSS parsing shared by the element-level checks -------------------------
+def _css(html: str) -> str:
+    """The stylesheet with comments stripped — prose in a comment mentions px and colours."""
+    block = re.search(r"<style>(.*?)</style>", html, re.S)
+    if not block:
+        return ""
+    return re.sub(r"/\*.*?\*/", "", block.group(1), flags=re.S)
+
+
+def _rules(css: str) -> list[tuple[str, str]]:
+    """(selector, body) for every rule, with grouped selectors split out.
+
+    Splitting matters: `.langbtn,.chips button,.inputbar button{min-height:48px}` is how this
+    file states sizes, so a checker that treats the whole comma list as one opaque selector
+    sees no size for any of the three.
+    """
+    out: list[tuple[str, str]] = []
+    for m in re.finditer(r"([^{}]+)\{([^}]*)\}", css):
+        sel_group, body = m.group(1).strip(), m.group(2)
+        if sel_group.startswith("@") or ":root" in sel_group:
+            continue
+        for sel in (s.strip() for s in sel_group.split(",")):
+            if sel:
+                out.append((sel, body))
+    return out
+
+
+def _decl(body: str, prop: str) -> str | None:
+    m = re.search(rf"(?:^|;)\s*{prop}\s*:\s*([^;]+)", body)
+    return m.group(1).strip() if m else None
+
+
+def _merged(css: str) -> dict[str, dict[str, str]]:
+    """selector -> merged declarations, later rules winning (cascade order for equal specificity)."""
+    out: dict[str, dict[str, str]] = {}
+    for sel, body in _rules(css):
+        bucket = out.setdefault(sel, {})
+        for m in re.finditer(r"([\w-]+)\s*:\s*([^;]+)", body):
+            bucket[m.group(1).strip()] = m.group(2).strip()
+    return out
+
+
+def _px(value: str | None) -> float | None:
+    """A literal length in CSS px. rem is resolved at the 16px default root."""
+    if not value:
+        return None
+    if m := re.fullmatch(r"(\d*\.?\d+)px", value.strip()):
+        return float(m.group(1))
+    if m := re.fullmatch(r"(\d*\.?\d+)rem", value.strip()):
+        return float(m.group(1)) * 16.0
+    return None
+
+
+def _pad_y(body: dict[str, str]) -> float:
+    """Vertical padding in px from the shorthand or the long-hand properties."""
+    top = _px(body.get("padding-top"))
+    bottom = _px(body.get("padding-bottom"))
+    if top is None or bottom is None:
+        if short := body.get("padding"):
+            parts = short.split()
+            if parts:
+                t = _px(parts[0])
+                b = _px(parts[2]) if len(parts) >= 3 else t
+                top = top if top is not None else t
+                bottom = bottom if bottom is not None else b
+    return (top or 0.0) + (bottom or 0.0)
+
+
+# ---- element-level colour + size checks -------------------------------------
+# Literal background colours declared on ELEMENTS (not in :root). The palette checks above
+# read :root only, so an rgba() written straight into an element rule was structurally
+# invisible to this gate — which is how two real failures shipped green: the family join
+# code at 1.15:1 and the gauge percentage at 2.6:1, both in the LIGHT theme, both because a
+# hardcoded dark surface stayed dark while the foreground token flipped to a dark ink.
+_SURFACE_RE = re.compile(r"(?:^|;)\s*background(?:-color)?\s*:\s*(rgba?\([^)]*\)|#[0-9a-fA-F]{3,6})")
+# ...and the same thing written as a token. Resolving these matters as much as the literals:
+# the fix for a theme-blind literal is to REPLACE it with a var(), and if the contrast check
+# only understood literals then fixing a surface would delete the check that was measuring it.
+_SURFACE_VAR_RE = re.compile(r"(?:^|;)\s*background(?:-color)?\s*:\s*var\(\s*(--[\w-]+)\s*\)")
+
+
+def _literal_surfaces(css: str) -> list[tuple[str, str]]:
+    """(selector, literal colour) for every element rule painting a literal background."""
+    found: list[tuple[str, str]] = []
+    for sel, body in _rules(css):
+        for m in _SURFACE_RE.finditer(body):
+            found.append((sel, m.group(1)))
+    return found
+
+
+def _surfaces(css: str, pal: dict[str, str]) -> list[tuple[str, str]]:
+    """(selector, colour) for every element rule painting a background, tokens resolved."""
+    found = _literal_surfaces(css)
+    for sel, body in _rules(css):
+        for m in _SURFACE_VAR_RE.finditer(body):
+            if raw := pal.get(m.group(1)):
+                found.append((sel, raw))
+    return found
+
+
+def _alpha(value: str) -> float:
+    m = re.fullmatch(r"rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)", value.strip())
+    return float(m.group(1)) if m else 1.0
+
+
+def test_no_theme_blind_surfaces(fails: list[str]) -> None:
+    """A surface painted with an opaque LITERAL colour cannot follow the theme.
+
+    This is the structural half of the fix. Every foreground in this app is a custom property
+    that flips between the dark and light palettes; a background written as a literal does
+    not. Put a high-alpha literal behind a themed foreground and one of the two themes is
+    guaranteed to collapse — which is exactly what happened to the gauge percentage and the
+    family join code, both of which were painted onto hardcoded near-black discs and both of
+    which became near-invisible the moment the palette flipped to light ink.
+
+    Checking the ratio alone would only catch the pairs the CSS happens to state. Requiring
+    the SURFACE to be a token catches the whole class, including the gauge, whose foreground
+    is applied at runtime from JS and so appears in no CSS rule at all.
+
+    Translucent tints are fine and deliberately allowed: at <= .14 alpha the themed page
+    still shows through, so the surface tracks the theme. The bar is SURFACE_DOMINATES_ALPHA.
+    """
+    css = _css(APP.read_text(encoding="utf-8"))
+    if not css:
+        fails.append("no <style> block found — cannot check surfaces")
+        return
+    blind = []
+    for sel, raw in _literal_surfaces(css):
+        if sel in SURFACE_LITERAL_EXEMPT:
+            continue
+        if _alpha(raw) >= SURFACE_DOMINATES_ALPHA:
+            blind.append(f"{sel} {{ background: {raw} }}")
+    if blind:
+        fails.append(
+            f"{len(blind)} theme-blind surface(s) — an opaque literal colour stays put while "
+            f"every foreground token flips with the theme, so one theme is guaranteed to lose "
+            f"contrast: {sorted(set(blind))}. Use a custom property defined in BOTH palettes, "
+            f"or add the selector to SURFACE_LITERAL_EXEMPT with a reason.")
+
+
+def test_element_contrast_in_both_themes(fails: list[str]) -> None:
+    """Computed contrast for text painted on an element's own background, in BOTH themes.
+
+    The palette checks measure tokens against --bg. Nothing measured a foreground against the
+    surface it is actually drawn on, so `.codebox b { color: var(--accent) }` sitting on
+    `.codebox { background: rgba(6,10,26,.7) }` read 6.05:1 in dark and 1.15:1 in light — a
+    join code the user is asked to read aloud to their family, effectively invisible — with
+    this gate green.
+
+    Foregrounds are collected from the surface's own rule and from any rule whose selector is
+    a descendant of it, which is how text inside a painted box is written in this file.
+    """
+    html = APP.read_text(encoding="utf-8")
+    css = _css(html)
+    if not css:
+        return
+    dark, light = _palette(html), _light_palette(html)
+    themes = (("dark", dark, _hex(dark.get("--bg", "")) or (11, 15, 26)),
+              ("light", {**dark, **light}, _hex({**dark, **light}.get("--bg", "")) or (255, 255, 255)))
+    merged = _merged(css)
+
+    for theme, pal, page in themes:
+        for sel, raw in _surfaces(css, pal):
+            surface = _colour(raw, page)
+            if not surface:
+                continue
+            # The surface's own text, plus any descendant rule's text.
+            for other_sel, decls in merged.items():
+                if other_sel != sel and not other_sel.startswith(sel + " "):
+                    continue
+                raw_fg = decls.get("color")
+                if not raw_fg:
+                    continue
+                if v := re.fullmatch(r"var\(\s*(--[\w-]+)\s*\)", raw_fg.strip()):
+                    raw_fg = pal.get(v.group(1), "")
+                fg = _colour(raw_fg, surface)
+                if not fg:
+                    continue
+                size = _px(decls.get("font-size"))
+                bar = AA_LARGE if (size or 0) >= 24 else AA_NORMAL
+                ratio = contrast(fg, surface)
+                if ratio < bar:
+                    fails.append(
+                        f"{theme} theme: '{other_sel}' text on '{sel}' ({raw}) is {ratio:.2f}:1, "
+                        f"below {bar}:1")
+
+
+def _interactive(sel: str) -> bool:
+    """Selectors that render something a finger has to hit.
+
+    Only the LAST compound in the selector counts, because that is the element the rule
+    actually sizes. `.chan button` is a tap target; `.chan button .ci` is the icon drawn
+    INSIDE that target and is measured by its own rule, not by the finger. Matching anywhere
+    in the selector instead flagged four icons and a 10px notification dot as undersized
+    controls — noise that would have got the whole check switched off.
+    """
+    if re.search(r"::?(before|after|placeholder|marker|-webkit-[\w-]+)", sel):
+        return False
+    last = re.split(r"[\s>+~]+", sel.strip())[-1]
+    return bool(re.match(r"^(button|summary|a)\b", last) or
+                re.match(r"^\.(fbsum|tab|chip|langbtn|scanbtn|micbtn|fbtn|navbtn)\b", last))
+
+
+def test_tap_targets_meet_minimum(fails: list[str]) -> None:
+    """Every interactive control must be at least MIN_TAP_PX tall.
+
+    This gate is called 'accessibility' and had NO tap-target check at all — the one class of
+    failure its own name most implies. `.fbsum` (the 'was this right?' feedback control) set
+    `font-size:.84rem; padding:4px 0` and nothing else, so it rendered about 24px tall: barely
+    over half the floor, on a control a senior taps to tell the app it got a scam wrong.
+
+    Measured from an explicit min-height/height where one is declared — which is how almost
+    every control in this file already states its size — and otherwise estimated from the line
+    box plus vertical padding. The estimate is only ever consulted for a control that declared
+    no size at all, which is itself the smell being caught.
+    """
+    css = _css(APP.read_text(encoding="utf-8"))
+    if not css:
+        return
+    small = []
+    for sel, decls in _merged(css).items():
+        if not _interactive(sel) or sel in TAP_TARGET_EXEMPT:
+            continue
+        explicit = _px(decls.get("min-height")) or _px(decls.get("height"))
+        if explicit is not None:
+            height, how = explicit, "declared"
+        else:
+            size = _px(decls.get("font-size"))
+            pad = _pad_y(decls)
+            if size is None and pad == 0:
+                continue          # states no size at all — a wrapper/reset, not a control box
+            height = (size or 16.0) * LINE_BOX + pad
+            how = "computed"
+        if height < MIN_TAP_PX:
+            small.append(f"{sel} = {height:.1f}px ({how})")
+    if small:
+        fails.append(f"{len(small)} tap target(s) below the {MIN_TAP_PX:.0f}px floor: "
+                     f"{sorted(set(small))} — set min-height, or add the selector to "
+                     f"TAP_TARGET_EXEMPT with a reason")
 
 
 def test_interactive_controls_have_accessible_names(fails: list[str]) -> None:
@@ -341,6 +625,9 @@ def test_motion_preference_respected(fails: list[str]) -> None:
 CHECKS = [
     ("text contrast meets AA (dark)", test_text_contrast_meets_aa),
     ("text contrast meets AA (light)", test_light_theme_contrast_meets_aa),
+    ("element contrast in both themes", test_element_contrast_in_both_themes),
+    ("no theme-blind surfaces", test_no_theme_blind_surfaces),
+    ("tap targets meet minimum", test_tap_targets_meet_minimum),
     ("controls have accessible names", test_interactive_controls_have_accessible_names),
     ("no positive tabindex", test_no_positive_tabindex),
     ("visible focus indicator", test_visible_focus_indicator),
