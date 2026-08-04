@@ -2,17 +2,27 @@ services:
   - type: web
     name: fraudsafe
     runtime: python
-    # "starter" = always-on 24/7 + persistent disk (family data survives deploys).
-    # Change to "free" to try it at no cost: sleeps after 15 min idle (first
-    # request takes ~1 min to wake) and the disk section must be removed.
-    plan: starter
+    # FREE across the whole blueprint: this service, fraudsafe-kv and fraudsafe-db are all
+    # `plan: free`. Two costs are accepted deliberately, and neither is the one that made
+    # production unsafe:
+    #
+    #   1. SLEEPS after ~15 min idle; the first request then takes ~1 min to wake. The app
+    #      falls back to the on-device engine when the server is unreachable, so a sleeping
+    #      server degrades to the offline rules-only subset rather than failing — but that IS
+    #      a degraded verdict, and it is the strongest argument for `starter` later.
+    #   2. NO PERSISTENT DISK. This is safe now, and was not before, for one specific reason:
+    #      the encryption key regenerating per deploy was never a disk problem — it was
+    #      FRAUDSAFE_SECRET being UNSET, which made security.py fall back to a key FILE under
+    #      FRAUDSAFE_DATA_DIR. With the env var below set (generateValue), the key comes from
+    #      the environment and the disk is irrelevant to it. The store's JSON files are what
+    #      Postgres replaced in Phase 8. The only remaining disk user is the signed feed
+    #      bundle cache, which the refresh daemon re-fetches on boot.
+    #
+    # To go always-on: set `plan: starter` and re-add a `disk:` block (name/mountPath/sizeGB).
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
-    disk:
-      name: fraudsafe-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.4"
