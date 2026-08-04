@@ -108,6 +108,13 @@ jobs:
       - name: Run held-out eval (ratchet + contamination wall)
         run: python tests/test_holdout_eval.py
 
+      # The same "a gate is wired in the same commit or it is not a gate" rule, applied one
+      # level up. check_ci_coverage enforces it for test suites; this enforces it for the
+      # requirement tracker, which is where the drift kept happening — four different
+      # completion figures across four files, and LEARN-03 ticked while the code contradicted it.
+      - name: Check the requirement tracker agrees with itself
+        run: python tools/check_requirements_coverage.py
+
       - name: Run Postgres store parity tests (interface, at-rest, caps, ownership)
         run: python tests/test_store_postgres.py
 
