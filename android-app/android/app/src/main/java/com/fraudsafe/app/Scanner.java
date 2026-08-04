@@ -76,6 +76,27 @@ final class Scanner {
         POOL.execute(() -> {
             try {
                 JSONObject v = post(ctx, channel, sender, content);
+                // FIX-11, UNFIXED — read this before assuming live protection degrades safely.
+                // This return, and the bare `catch (Exception ignored)` below, are the ONLY
+                // handling of an unreachable server: no verdict, no notification, no error.
+                // The message is silently not checked, which to the person being scammed is
+                // indistinguishable from "nothing was wrong". There is no offline fallback on
+                // this path — this class contains zero references to the on-device engine,
+                // even though the full compiled engine ships inside the APK at
+                // assets/public/static/detection/. render.yaml used to claim the app "falls
+                // back to the on-device engine when the server is unreachable"; that is true
+                // of the foreground PWA only, and the claim has been corrected there.
+                //
+                // MEASURED, so the next person does not re-run it: the Render cold start this
+                // was originally ranked "worst finding" on DID NOT REPRODUCE — 200 in 333 ms
+                // after a deliberate 17-minute idle, identical to the warm follow-up. The real
+                // exposure is ordinary unreachability (no signal, dead zone, server down, or
+                // the 6 s connect/read timeouts below on a poor connection), not a sleeping
+                // server. Not fixed here because it cannot be verified without an APK build
+                // and a device, and because the naive fix — warning per unscanned message —
+                // would produce a notification storm on every incoming message while offline;
+                // it needs a throttled "live protection is offline" state, or the bundled
+                // engine actually wired in.
                 if (v == null) return;
                 // D-01/D-04: obey the SERVER single-source alert policy. Only a
                 // high-confidence, non-spam fraud (should_alert) interrupts the person
