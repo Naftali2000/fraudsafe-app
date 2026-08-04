@@ -1,4 +1,4 @@
-# FraudSafe — Handoff (2026-08-04, evening)
+# FraudSafe — Handoff (2026-08-04, evening — last updated 18:33)
 
 **Supersedes the morning handoff of the same date.**
 **master: `09436ab`. Production: all green. v1.0 needs one thing — a phone.**
@@ -51,9 +51,18 @@ Keep it that way.
 ### 3. `master` is PR-only, and PowerShell will fight you
 
 `enforce_admins` is on; five required checks must pass; direct pushes are rejected.
+**No approving review is required** — `required_pull_request_reviews` is null on master, so a PR with
+green checks is waiting on nothing but the merge button. `strict: true`, so the branch must also be
+current with master before it will go.
 
 PowerShell has **no heredocs**. Use `git commit -F <file>` and `gh pr create --body-file <file>`,
 never a multi-line inline `-m`/`--body`.
+
+**Write those message files with the Write tool, not `Out-File -Encoding utf8`.** In PowerShell 5.1
+that switch means UTF-8 **with BOM**, and `git commit -F` copies the BOM straight into the commit
+subject — three invisible bytes that no `git log` or diff view will show you. This handoff's own
+first commit carried one. Check with
+`git log -1 --format=%s | Format-Hex | Select -First 1` and look for a leading `EF BB BF`.
 
 **Never round-trip a source file through `Get-Content` → `Set-Content`.** `-Raw` decodes as cp1252,
 so every em-dash and every Hebrew character returns mojibaked, and `-Encoding utf8` writes the damage
@@ -104,7 +113,9 @@ on-device and that answer flips.** Kill switch: `FRAUDSAFE_RDAP_DISABLED=1`.
 | Privacy policy | served at `/privacy` from the deployed tree |
 | Play artifacts | release AAB built, upload-key signed |
 
-Merged today: **#5, #6, #7, #8, #9**.
+Merged today: **#5, #6, #7, #8, #9**. **#10 is this document** — docs-only, all five required checks
+green, no approving review needed. If master is still at `09436ab` when you read this, #10 never got
+merged and you are reading it from the branch.
 
 This morning production had no working database path, no Redis, no stable encryption key, and a
 threat feed that had **never once carried data** since Phase 5 shipped. All four now work.
