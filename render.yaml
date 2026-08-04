@@ -37,8 +37,10 @@ services:
       # ---- Phase 6 LLM-tier governance (opt-in-off by default; needs FRAUDSAFE_CLOUD_AI=1 + key) ----
       - key: REDIS_URL
         fromService:
-          name: fraudsafe-kv
-          property: connectionString   # internal redis://red-xxxx:6379, injected on blueprint deploy (D-01)
+          type: keyvalue               # REQUIRED by Render alongside name/property — omitting it fails
+          name: fraudsafe-kv           # validation with "services[0].envVars[5].fromService.type empty
+          property: connectionString   # but required". Must match the `type:` of fraudsafe-kv below.
+                                       # internal redis://red-xxxx:6379, injected on deploy (D-01)
       - key: FRAUDSAFE_METRICS_TOKEN
         generateValue: true   # gates the admin GET /api/metrics (Plan 06-05); unset -> endpoint 404s
       - key: FRAUDSAFE_LLM_DAILY_CAP
