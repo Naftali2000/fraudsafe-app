@@ -453,6 +453,50 @@ def test_import_does_not_start_daemon():
 
 
 # =============================================================================
+# (14) the URLhaus request URL carries the Auth-Key as a PATH SEGMENT
+# =============================================================================
+def test_urlhaus_url_embeds_auth_key_in_path():
+    """abuse.ch's v2 export takes the Auth-Key as a path segment, not a header:
+    /v2/files/exports/<AUTH-KEY>/recent.csv. This constant has now been wrong TWICE - first
+    /v2/files/exports/recent.csv with the key in an Auth-Key header (404 "page not found"), then
+    /downloads/csv_recent/ with the same header (401 "Unauthorized"). Both failed silently, because
+    _get turns every 4xx into None and the whole module degrades to "keep last-good".
+
+    No test can catch a bad endpoint by mocking _get - so pin the SHAPE of the URL instead. A wrong
+    path 404s with a bogus key while a right one 401s; that live check is in the constant's comment."""
+    saved = _save_keys()
+    orig_get = refresh._get
+    seen: list[str] = []
+    try:
+        os.environ["URLHAUS_AUTH_KEY"] = "test-key-123"
+
+        def _capture(u, **kw):
+            seen.append(u)
+            assert "headers" not in kw or not (kw.get("headers") or {}), \
+                "the key belongs in the path; a header form of this endpoint does not exist"
+            return None
+
+        refresh._get = _capture
+        refresh._fetch_urlhaus()
+        assert len(seen) == 1, f"expected exactly one urlhaus fetch, got {seen}"
+        url = seen[0]
+        assert url.startswith("https://urlhaus-api.abuse.ch/"), f"wrong host: {url}"
+        assert "/v2/files/exports/test-key-123/recent.csv" in url, \
+            f"the Auth-Key must be a PATH SEGMENT before recent.csv, got: {url}"
+
+        # A key containing URL-special characters must not be able to reshape the path.
+        seen.clear()
+        os.environ["URLHAUS_AUTH_KEY"] = "a/b?c#d"
+        refresh._fetch_urlhaus()
+        assert "a/b?c#d" not in seen[0], f"the key must be percent-encoded, got: {seen[0]}"
+        assert seen[0].endswith("/recent.csv"), \
+            f"an escaped key must leave recent.csv as the final segment, got: {seen[0]}"
+    finally:
+        refresh._get = orig_get
+        _restore_keys(saved)
+
+
+# =============================================================================
 # (13) the bundle version survives a RESTART (OFFLINE-03 downgrade refusal)
 # =============================================================================
 def test_bundle_version_monotonic_across_restart():
