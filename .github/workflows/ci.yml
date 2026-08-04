@@ -121,6 +121,12 @@ jobs:
           python tests/test_tenant_isolation.py
           python tests/test_fail_closed_crypto.py
 
+      # Guardian blocking must protect a member, never isolate them. In this required job
+      # because the failure it guards is a safeguarding one: a blocked bare WORD used to
+      # flag every message containing it as an attack, permanently and invisibly.
+      - name: Run guardian safeguards suite (block scope, visibility, unblock, bounds)
+        run: python tests/test_guardian_safeguards.py
+
       # Phase-9 stateless-tier guarantees: limits hold across instances AND across a restart.
       - name: Run Phase-9 stateless-tier suites (shared limits + shared detection state)
         run: |

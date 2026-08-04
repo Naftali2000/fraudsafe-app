@@ -38,6 +38,7 @@ detection/eval suite offline and database-free.
 from __future__ import annotations
 
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -65,6 +66,11 @@ _lock = threading.RLock()
 
 # Re-exported so callers that referenced store.REVIEW_QUEUE_MAX keep working.
 REVIEW_QUEUE_MAX = repository.REVIEW_QUEUE_MAX
+
+# Hard ceiling on a family blocklist. Every entry is tested against every incoming message,
+# so this bounds per-message work — but the reason it exists is abuse, not performance: an
+# unbounded list lets one guardian accumulate arbitrarily many restrictions on one person.
+FAMILY_BLOCK_MAX = 200
 
 
 def _run(factory):
@@ -233,6 +239,13 @@ def family_block(head_id: str, target: str, alert_id: str | None = None) -> dict
         target = (target or "").strip()
         if not target:
             raise ValueError("empty target")
+        if len(target) < 3:
+            raise ValueError("that block is too short to be a real sender or link")
+        # Bounded: an unbounded family blocklist is both a storage problem and an abuse
+        # vector — every entry is checked against every incoming message, and a guardian
+        # could otherwise accumulate thousands of blocks against one person.
+        if len(fam["blocklist"]) >= FAMILY_BLOCK_MAX:
+            raise ValueError(f"this family already has the maximum of {FAMILY_BLOCK_MAX} blocks")
         head_name = next((m["name"] for m in fam["members"] if m["device_id"] == head_id), "Guardian")
         if not any(b["target"].lower() == target.lower() for b in fam["blocklist"]):
             fam["blocklist"].insert(0, {"target": target, "by": head_name, "ts": time.time()})
@@ -243,6 +256,37 @@ def family_block(head_id: str, target: str, alert_id: str | None = None) -> dict
                 if a["id"] == alert_id:
                     a["stopped"] = True
         _save_family(fam)
+        return fam
+
+
+def family_unblock(device_id: str, target: str) -> dict:
+    """Remove a family block. Available to ANY member, not only the guardian.
+
+    This is the counterweight to `family_block`. A guardian can restrict what reaches a
+    member; without a route back, that restriction is permanent and — before this change —
+    invisible to the person living under it. For a product whose users are vulnerable
+    adults, and whose own research says the most likely abuser is a family member, "the
+    guardian decides what you may receive, forever, and you cannot see it" is not an
+    acceptable default.
+
+    The removal is NOT silent either: it raises a notice, so the guardian sees that a block
+    was lifted and by whom. Symmetry is the point — neither direction happens in the dark.
+    Removing a block a guardian added is a safety-relevant act too (a coerced person could
+    be told to lift one), so it is recorded rather than hidden.
+    """
+    with _lock:
+        fam = _family_of(device_id)
+        if not fam:
+            raise ValueError("not in a family")
+        t = (target or "").strip().lower()
+        before = len(fam["blocklist"])
+        fam["blocklist"] = [b for b in fam["blocklist"] if b["target"].strip().lower() != t]
+        if len(fam["blocklist"]) != before:
+            who = next((m["name"] for m in fam["members"] if m["device_id"] == device_id), "A member")
+            fam["notices"].insert(0, {"target": target, "by": who, "ts": time.time(),
+                                      "action": "unblocked"})
+            fam["notices"] = fam["notices"][:30]
+            _save_family(fam)
         return fam
 
 
@@ -318,7 +362,12 @@ def family_view(device_id: str) -> dict | None:
             "tally": {"checked": total_checked, "threats": total_threats},
             "threats": threats,
             "alerts": [a for a in fam["alerts"] if not a.get("stopped")][:15] if is_head else [],
-            "blocklist": fam["blocklist"][:20] if is_head else [],
+            # Members see the blocklist too. It used to be head-only, which meant a person
+            # could have every message mentioning a given word flagged as an attack without
+            # any way to discover why. What restricts you must be visible to you; the
+            # alerts queue stays head-only because that carries OTHER members' message
+            # previews, which is a genuine privacy reason the blocklist does not have.
+            "blocklist": fam["blocklist"][:FAMILY_BLOCK_MAX],
             "notices": fam["notices"][:10]}
 
 
@@ -337,6 +386,80 @@ def _raise_family_alert(device_id: str, verdict: Verdict) -> None:
 
 
 # ---- blocklist matching (device + family) ----------------------------------
+# A blocked target may be matched against a message BODY only when it is a structured
+# artifact — a domain/link, an email address, an @handle, a phone number or a wallet
+# address. Never a bare word.
+#
+# This is the whole of the guardian-abuse fix, and it is worth being precise about why.
+# The body test used to be `len(target) >= 6 and target in content`. "police" is exactly
+# six characters, so a guardian who blocked that string caused EVERY message their
+# relative received mentioning the police to be returned as danger 0.95 with an alert —
+# permanently, invisibly, and with no way for that person to see or undo it. In a product
+# for vulnerable elderly users, where the abuser is most often a family member, a
+# protection tool that can be turned into an isolation tool is a safeguarding failure,
+# not a tuning problem.
+#
+# Restricting BODY matching to artifacts fixes it structurally rather than by blacklisting
+# words (which is unbounded, locale-specific, and would silently differ between English and
+# Hebrew). A guardian can still block a sender called "police" — that is a legitimate if
+# unwise choice — but it now only affects messages actually FROM that sender, and the
+# member can see it and remove it.
+_ARTIFACT_HOSTISH = re.compile(r"^[a-z0-9][a-z0-9._-]*\.[a-z]{2,}$", re.I)
+_ARTIFACT_HANDLE = re.compile(r"^@[a-z0-9_.]{2,}$", re.I)
+_ARTIFACT_WALLET = re.compile(r"^(0x[a-f0-9]{6,}|[13][a-km-zA-HJ-NP-Z1-9]{20,}|bc1[a-z0-9]{10,})$", re.I)
+# Phone-like runs inside a message body. Mirrors adaptive._PHONE_RE's shape so the two agree
+# on what looks like a number.
+_BODY_PHONE_RE = re.compile(r"\+?\d[\d\s().-]{6,}\d")
+
+
+def _block_artifact(target: str) -> str | None:
+    """Normalised artifact form of `target`, or None when it is not one.
+
+    Phone numbers collapse to their digits so "+972-50-123-4567" and "0501234567" are the
+    same block; everything else is lower-cased. A URL is reduced to its host, so blocking a
+    full link also blocks the domain it points at.
+    """
+    t = (target or "").strip().lower()
+    if not t:
+        return None
+    digits = re.sub(r"\D", "", t)
+    if len(digits) >= 7 and re.fullmatch(r"[+\d\s().-]+", t):
+        # Last NINE digits, not ten. Ten breaks Israeli numbers, which is the market this
+        # ships to: +972-50-123-4567 -> 972501234567, whose last ten is "2501234567" —
+        # carrying a fragment of the country code — while the national form a message
+        # actually contains is "0501234567". Nine is the national significant number in
+        # both forms ("501234567"), so the international and local spellings of the same
+        # phone are recognised as the same block.
+        return "tel:" + digits[-9:]
+    if "@" in t and _ARTIFACT_HOSTISH.match(t.split("@", 1)[-1]):
+        return "mail:" + t                                   # email address
+    if _ARTIFACT_HANDLE.match(t):
+        return "at:" + t
+    if _ARTIFACT_WALLET.match(t):
+        return "wal:" + t
+    host = t
+    if "://" in host:
+        host = host.split("://", 1)[1]
+    host = host.split("/", 1)[0].split("?", 1)[0].strip()
+    if _ARTIFACT_HOSTISH.match(host):
+        return "host:" + host
+    return None
+
+
+def _sender_hit(target_lower: str, sender_lower: str) -> bool:
+    """True when a blocked target matches a SENDER.
+
+    Exact match, or the target appearing in the sender on word boundaries — never a naked
+    substring, which would make the block "bit" fire on a sender called "Bituach Leumi".
+    """
+    if not sender_lower:
+        return False
+    if sender_lower == target_lower:
+        return True
+    return re.search(r"(?<![a-z0-9])" + re.escape(target_lower) + r"(?![a-z0-9])",
+                     sender_lower) is not None
+
+
 def blocked_match(device_id: str, sender: str | None, content: str) -> str | None:
     """Return the blocked target if this message comes from (or contains) a
     sender/link the user or their guardian already blocked."""
@@ -346,13 +469,25 @@ def blocked_match(device_id: str, sender: str | None, content: str) -> str | Non
         targets += [b["target"] for b in fam["blocklist"]]
     s = (sender or "").strip().lower()
     c = (content or "").lower()
+    # Phone-like runs are extracted INDIVIDUALLY rather than by flattening every digit in the
+    # message into one string: concatenating them lets a match straddle two unrelated numbers
+    # (an amount followed by a reference code can spell out someone else's phone), which would
+    # be a false DANGER on a benign message — the failure mode this whole fix exists to avoid.
+    body_phones = {re.sub(r"\D", "", m)[-9:] for m in _BODY_PHONE_RE.findall(c)}
     for t in targets:
         tl = t.strip().lower()
         if not tl:
             continue
-        if s and (s == tl or tl in s):
+        if _sender_hit(tl, s):
             return t
-        if len(tl) >= 6 and tl in c:  # blocked links/handles inside the body
+        art = _block_artifact(tl)
+        if not art:
+            continue                    # bare words never match a message BODY (see above)
+        kind, _, value = art.partition(":")
+        if kind == "tel":
+            if value and value in body_phones:
+                return t
+        elif value and value in c:
             return t
     return None
 

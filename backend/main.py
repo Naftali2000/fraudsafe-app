@@ -567,6 +567,25 @@ def family_block(req: FamilyBlockRequest, request: Request,
     return {"ok": True, "family": store.family_view(dev["id"])}
 
 
+@app.post("/api/family/unblock")
+def family_unblock(req: FamilyBlockRequest, request: Request,
+                   x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    """Remove a family block. Deliberately NOT head-only.
+
+    `family_block` is the guardian's power to restrict what reaches a member; this is the
+    member's route back. Without it a block is permanent and, until now, invisible to the
+    person living under it — which in a product for vulnerable adults turns a protection
+    feature into an isolation one. The removal raises a notice, so the guardian sees it:
+    neither blocking nor unblocking happens silently.
+    """
+    dev = _auth(request, x_device_id, x_device_token)
+    try:
+        store.family_unblock(dev["id"], req.target)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"ok": True, "family": store.family_view(dev["id"])}
+
+
 @app.post("/api/family/dismiss")
 def family_dismiss(req: AlertActionRequest, request: Request,
                    x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
