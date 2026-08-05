@@ -2,7 +2,7 @@
    Navigations (the app HTML) are network-first so deployed updates reach
    users immediately; static assets are cache-first; API calls always go to
    the network so verdicts are never stale. */
-const CACHE = "fraudsafe-v34";   // v34: recovery flow ("I already fell for it") + verdict re-order so the action clears the fold (FIX-13). "/" is precached, so an installed PWA would otherwise keep serving a verdict screen with no way out and the action off-screen. v31/v32/v33 are claimed by the open FIX-12 / FIX-9 / FIX-13-raw-score branches. v30: recompiled detection artifacts + bare-hostname extraction in engine.js (FIX-7) — all three are precached, so an installed PWA would otherwise keep scoring links with the old engine. v29: "Your information" card - export + erasure (FIX-1). v28: + feed_client.js (OFFLINE-03)
+const CACHE = "fraudsafe-v35";   // v35: a11y — readable join code + 48px feedback control, and the gate that catches them (FIX-12). v34: recovery flow + verdict re-order (FIX-13). v30: bare-hostname engine (FIX-7). v29: export + erasure (FIX-1). v28: feed_client.js (OFFLINE-03)
 const SHELL = [
   "/",
   "/manifest.webmanifest",

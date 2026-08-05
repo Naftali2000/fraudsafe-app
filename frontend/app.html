@@ -46,6 +46,13 @@
      afford a weaker affordance. */
   --tint-1:rgba(91,141,239,.09); --tint-2:rgba(91,141,239,.15); --tint-3:rgba(91,141,239,.30);
   --safe-a:rgba(52,211,153,.11); --caution-a:rgba(251,191,36,.11); --danger-a:rgba(251,113,133,.11);
+  /* --sunken: a surface that sits BELOW the card it lives in — the disc at the centre of the
+     risk gauge and the box holding the family join code. It has to be a token, not the
+     literal near-black these two used to hardcode: every foreground in this file flips with
+     the palette and a literal does not, so in the light theme the join code (--accent, dark
+     blue) landed on a hardcoded dark box at 1.15:1 and the gauge percentage at 2.6:1 —
+     unreadable, on the two numbers a user is most likely asked to read out loud. */
+  --sunken:#050918;
   --cyan:var(--accent); --violet:#8B93F5; --grad:var(--accent); --glow-cyan:none;
 }
 /* Light is a real theme, not an inversion. The risk colours in particular had to be
@@ -63,6 +70,9 @@
     --elev:0 1px 2px rgba(15,23,41,.09),0 10px 28px rgba(15,23,41,.07);
     --tint-1:rgba(30,64,175,.06); --tint-2:rgba(30,64,175,.11); --tint-3:rgba(30,64,175,.28);
     --safe-a:rgba(6,118,71,.09); --caution-a:rgba(180,83,9,.10); --danger-a:rgba(180,35,24,.08);
+    /* The light counterpart of --sunken. Slightly darker than --panel2 so the gauge disc and
+       the join-code box still read as recessed, while the dark ink on them stays legible. */
+    --sunken:#E7ECF5;
     --violet:#4C3FBF;
   }
 }
@@ -333,7 +343,14 @@ textarea{min-height:98px}
 .vbtns button.warn{color:var(--danger);border-color:rgba(251,113,133,.4)}
 .vbtns button.ok{color:var(--safe);border-color:rgba(52,211,153,.4)}
 .fbbox{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
-.fbsum{cursor:pointer;font-weight:700;font-size:.84rem;color:var(--muted);padding:4px 0;list-style:none}
+/* min-height matches every other control in this file (48px). This one was 24px: it sets a
+   font size and 4px of padding and nothing else, and a <summary> has no default control box
+   to fall back on. It is the "was this verdict right?" affordance — the one place a senior
+   tells the app it called a real scam safe — so it is the last control that should be hard
+   to hit. display:flex is what makes the min-height actually lay the label out centred
+   rather than leaving it stuck to the top of a taller box. */
+.fbsum{cursor:pointer;font-weight:700;font-size:.84rem;color:var(--muted);padding:4px 0;list-style:none;
+  min-height:48px;display:flex;align-items:center}
 .fbsum::-webkit-details-marker{display:none}
 .fbsum .i{margin-inline-end:6px;vertical-align:-.22em}
 .fbrow{display:flex;gap:8px;margin:10px 0}
@@ -398,7 +415,7 @@ textarea{min-height:98px}
   font-weight:700;border:1px solid}
 
 /* ---- family ---- */
-.codebox{background:rgba(6,10,26,.7);border:1px dashed var(--line2);border-radius:14px;padding:14px;text-align:center;margin:10px 0}
+.codebox{background:var(--sunken);border:1px dashed var(--line2);border-radius:14px;padding:14px;text-align:center;margin:10px 0}
 .codebox b{font-size:1.7rem;letter-spacing:.4em;color:var(--accent)}
 .rolechip{border-radius:999px;padding:4px 11px;font-size:.8rem;font-weight:700}
 .rolechip.head{background:rgba(251,191,36,.14);color:var(--caution);border:1px solid rgba(251,191,36,.4)}
