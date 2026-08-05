@@ -417,9 +417,19 @@
     return Math.round((1 - product) * 1000) / 1000;
   }
 
+  // Family ids whose lone hit must NOT floor the verdict (R3) — the twin of
+  // orchestrator._NO_FLOOR, built from the same compiled `floorEligible` flag so the
+  // rule lives in the data, not in two hand-kept lists. A family matching a SUBJECT
+  // (a debt collector's mandated disclosure, an HMO's own name, a delivery fee) keeps
+  // its weight and still reaches danger once something corroborates it; it just stops
+  // convicting on the topic alone. Note the prefix differs from Python's `taxonomy:` —
+  // this engine emits `family:` — so the twin must be built here, not copied.
+  const NO_FLOOR = new Set(
+    (TAX.FAMILIES || []).filter((f) => f.floorEligible === false).map((f) => "family:" + f.id));
+
   function criticalPresent(signals) {
     const floor = Number(CAL.critical_weight);
-    return signals.some((s) => Number(s.weight) >= floor);
+    return signals.some((s) => Number(s.weight) >= floor && !NO_FLOOR.has(s.detector));
   }
 
   function riskLevel(conf) {
