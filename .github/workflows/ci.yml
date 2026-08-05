@@ -247,7 +247,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Verdict text quality gate — reading level, no jargon, imperative
+      # Also covers the frontend recovery flow's copy (FIX-13), which lives in the T dict in
+      # frontend/app.html rather than backend/i18n.py and so was reachable by no gate at all:
+      # same reading level and jargon bar, an imperative verb in every instruction, EN/HE key
+      # parity, and both routes into the flow still wired. The step name is updated here so the
+      # job does not understate what it blocks on.
+      - name: Verdict + recovery copy gate — reading level, no jargon, imperative, EN/HE parity
         run: python tests/test_verdict_quality.py
 
       # Phase-10 OFFLINE-05: mechanical accessibility checks (computed contrast ratios,

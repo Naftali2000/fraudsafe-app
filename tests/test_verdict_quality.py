@@ -18,7 +18,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT = Path(__file__).resolve().parent.parent
+APP = ROOT / "frontend" / "app.html"
+
+sys.path.insert(0, str(ROOT))
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 # Isolate any store side effects (adaptive-model write from analyze()) into a
@@ -41,6 +44,19 @@ JARGON = ["phishing", "otp", "homoglyph", "typosquat", "adjudicat", "credential"
 IMPERATIVES = ["don't", "do not", "never", "hang up", "call", "stop", "delete",
                "ignore", "verify", "check", "talk", "slow down", "contact",
                "be careful", "don’t", "block", "report", "confirm", "reach"]
+
+# The recovery flow tells someone what to do AFTER the money is gone, so it commands verbs
+# the preventative actions above never needed. Kept as a separate list, deliberately: adding
+# these to IMPERATIVES would loosen check_actions() for every string in backend/i18n.py, and a
+# gate that gets weaker each time a new screen is written stops being a gate.
+RECOVERY_IMPERATIVES = IMPERATIVES + ["freeze", "change", "tell", "ask", "keep", "use", "write",
+                                      "start", "take"]
+
+# Recovery copy that is a heading or a label rather than an instruction. These are held to
+# reading level and jargon like everything else, but not to "contains a command" — "Help" is a
+# tab label, and demanding an imperative verb of it would only produce worse words.
+RECOVERY_LABELS = {"recover", "rcEntry", "rcTitle", "rcReset", "rcMark",
+                   "rcS1t", "rcS2t", "rcS3t", "rcS4t", "rcS5t"}
 
 
 def _syllables(word: str) -> int:
@@ -127,17 +143,100 @@ def check_versions_absent():
     return fails
 
 
+def _recovery_copy(lang: str) -> dict[str, str]:
+    """Pull the recovery strings out of the T dict in frontend/app.html.
+
+    The block is delimited by `/* recovery-copy:start <lang> */` .. `:end <lang> */` markers in
+    the file itself, so the copy stays where a frontend developer edits it and the gate follows
+    it there rather than keeping a second copy that drifts. A missing marker is a FAILURE, not
+    an empty result — the way this check dies quietly is by finding nothing and passing.
+    """
+    html = APP.read_text(encoding="utf-8")
+    m = re.search(rf"recovery-copy:start {lang}\b(.*?)recovery-copy:end {lang}\b", html, re.S)
+    if not m:
+        return {}
+    body = re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.S)      # strip the marker comments
+    return {k: v for k, v in re.findall(r'(\w+)\s*:\s*"((?:[^"\\]|\\.)*)"', body)}
+
+
+def check_recovery_copy():
+    """The "I already fell for it" flow (FIX-13), held to the same bar as the server's actions.
+
+    This is the copy a person reads after the money has already gone, and it is the only screen
+    in the product that tells them to do something rather than not to. It lives in app.html, not
+    in backend/i18n.py, so none of the checks above could see it — and "a gate is wired into a CI
+    job in the same commit, or it is not a gate" (CLAUDE.md).
+
+    EN is held to reading level, jargon and imperative mood. Hebrew is held to key PARITY only:
+    Flesch-Kincaid is an English formula and would report nonsense on Hebrew, but a Hebrew reader
+    silently falling back to an English instruction mid-emergency is exactly the failure worth
+    catching mechanically.
+    """
+    fails = []
+    en, he = _recovery_copy("en"), _recovery_copy("he")
+    if not en:
+        return ["recovery copy: no `recovery-copy:start en` block found in frontend/app.html — "
+                "the flow moved, or the markers were removed and this check now sees nothing"]
+    if not he:
+        return ["recovery copy: no `recovery-copy:start he` block found in frontend/app.html"]
+
+    missing, extra = sorted(set(en) - set(he)), sorted(set(he) - set(en))
+    if missing:
+        fails.append(f"recovery copy: Hebrew is missing {missing} — a Hebrew reader would get "
+                     f"English mid-emergency")
+    if extra:
+        fails.append(f"recovery copy: Hebrew has keys English does not: {extra}")
+
+    for key, text in en.items():
+        if _has_jargon(text):
+            fails.append(f"recovery '{key}' has jargon {_has_jargon(text)}")
+        g = fk_grade(text)
+        if g > 9:
+            fails.append(f"recovery '{key}' reading grade {g:.1f} > 9")
+        if len(re.findall(r"[A-Za-z']+", text)) > 40:
+            fails.append(f"recovery '{key}' too long ({len(text)} chars) to read in a panic")
+        if key in RECOVERY_LABELS:
+            continue
+        if not any(v in text.lower() for v in RECOVERY_IMPERATIVES):
+            fails.append(f"recovery '{key}' has no imperative verb: {text!r}")
+    return fails
+
+
+def check_no_recovery_route_lost():
+    """Both ways in must exist. The flow is worth nothing if it cannot be reached.
+
+    Two entry points, for two different moments: the button on a danger/caution verdict (the
+    person realises mid-verdict that they already did it) and the nav tab (they put the phone
+    down, called the bank, and came back an hour later with no verdict on screen). Losing either
+    one is a silent regression — the screen still renders perfectly, and nobody arrives at it.
+    """
+    fails = []
+    html = APP.read_text(encoding="utf-8")
+    if 'onclick="goRecover()"' not in html:
+        fails.append("no goRecover() entry point in the verdict — the recovery flow is only "
+                     "reachable from the tab bar")
+    if not re.search(r'\["recover"\s*,', html):
+        fails.append("'recover' is not in TABS — the recovery flow is unreachable once the "
+                     "verdict that offered it has scrolled away")
+    if "recover:recoverScreen" not in html.replace(" ", ""):
+        fails.append("the 'recover' tab is not routed to recoverScreen in `screens`")
+    return fails
+
+
 def run() -> int:
-    fails = check_actions() + check_explanations() + check_versions_absent()
+    fails = (check_actions() + check_explanations() + check_versions_absent()
+             + check_recovery_copy() + check_no_recovery_route_lost())
     if fails:
         print("VERDICT QUALITY FAILURES:")
         for f in fails:
             print("  ✗ " + f)
         print(f"\n{len(fails)} issue(s)")
         return 1
-    n = len(i18n.ACTIONS["en"]) + len(FAMILIES) + 2
+    rc = len(_recovery_copy("en"))
+    n = len(i18n.ACTIONS["en"]) + len(FAMILIES) + 2 + rc
     print(f"Verdict quality OK — {n} user-facing strings pass (grade<=8, no jargon, imperative);")
     print("  ruleset_version / model_version confirmed absent from all user copy (D-09/D-12).")
+    print(f"  recovery flow: {rc} strings, EN/HE key parity, and both entry points wired (FIX-13).")
     return 0
 
 
@@ -152,6 +251,14 @@ def test_explanations_quality():
 
 def test_versions_absent():
     assert check_versions_absent() == []
+
+
+def test_recovery_copy_quality():
+    assert check_recovery_copy() == []
+
+
+def test_recovery_is_reachable():
+    assert check_no_recovery_route_lost() == []
 
 
 if __name__ == "__main__":
