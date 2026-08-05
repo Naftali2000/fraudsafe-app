@@ -95,8 +95,22 @@ def _critical_present(signals: list[Signal]) -> bool:
     This changes eligibility for the floor, never the fitted operating point: the
     thresholds stay exactly where `tools/fit_calibration.py` put them (CALIB-01).
     """
-    crit = CALIBRATION["critical_weight"]
-    return any(s.weight >= crit and s.detector not in _NO_FLOOR for s in signals)
+    return max_floor_weight(signals) >= CALIBRATION["critical_weight"]
+
+
+def max_floor_weight(signals: list[Signal]) -> float:
+    """The strongest signal ELIGIBLE to floor the verdict, ignoring the rest.
+
+    Public because it is a seam, for the same reason `score()` is: the offline
+    calibration fitter and `tests/test_calibration.py` both have to reproduce the
+    live risk level, and the moment they re-derive "is anything critical?" as a bare
+    `max(weights) >= critical_weight` they are modelling an engine that no longer
+    exists. That is fit/serve skew, and the drift gate caught exactly that when this
+    rule was introduced. Returning a WEIGHT rather than a boolean keeps the threshold
+    a free variable, so a caller can still ask the question at a different
+    critical_weight than the fitted one.
+    """
+    return max((s.weight for s in signals if s.detector not in _NO_FLOOR), default=0.0)
 
 
 def score(signals: list[Signal]) -> tuple[float, bool]:
