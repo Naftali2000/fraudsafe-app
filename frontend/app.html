@@ -715,6 +715,8 @@ const T={
   searchPh:"Search by sender, word, or type…",noMatches:"No matching scans.",
   sysTitle:"Settings",aiOn:"AI deep-scan online",aiOff:"AI offline — engine mode",
   bigText:"Large text",theme:"Appearance",themeAuto:"Auto",themeLight:"Light",themeDark:"Dark",
+  helpImprove:"Help improve scam detection",
+  helpImproveSub:"When you report a scam, send the message for a human to review. Your name and your contacts' details are removed first. Off by default; turning it off deletes anything still waiting for review.",
   language:"Language: English",deviceName:"This device's name",save:"Save",
   secTitle:"Data protection",sec1:"Encryption at rest",sec2:"Access control",sec3:"Abuse protection",
   sec1v:"All logs & family data encrypted (AES)",sec2v:"Per-device secret token",sec3v:"Rate-limited API",
@@ -836,6 +838,8 @@ const T={
   searchPh:"חפש לפי שולח, מילה או סוג…",noMatches:"אין סריקות תואמות.",
   sysTitle:"הגדרות",aiOn:"סריקת AI מקוונת",aiOff:"AI כבוי — מצב מנוע",
   bigText:"טקסט גדול",theme:"מראה",themeAuto:"אוטומטי",themeLight:"בהיר",themeDark:"כהה",
+  helpImprove:"עזרו לשפר את זיהוי ההונאות",
+  helpImproveSub:"כשאתם מדווחים על הונאה, שלחו את ההודעה לבדיקה של אדם. השם שלכם ופרטי אנשי הקשר שלכם מוסרים קודם. כבוי כברירת מחדל; כיבוי מוחק כל מה שממתין לבדיקה.",
   language:"שפה: עברית",deviceName:"שם המכשיר הזה",save:"שמור",
   secTitle:"הגנת מידע",sec1:"הצפנה במנוחה",sec2:"בקרת גישה",sec3:"הגנה מניצול",
   sec1v:"כל היומנים ונתוני המשפחה מוצפנים (AES)",sec2v:"אסימון סודי לכל מכשיר",sec3v:"הגבלת קצב ל-API",
@@ -924,6 +928,7 @@ function setTheme(v){if(v==="light"||v==="dark")localStorage.setItem("fs_theme",
   else localStorage.removeItem("fs_theme");applyTheme();render();}
 applyTheme();
 let voiceAuto=localStorage.getItem("fs_voice")==="1";
+let trainConsent=localStorage.getItem("fs_train")==="1";
 function toggleLang(){lang=lang==="en"?"he":"en";localStorage.setItem("fs_lang",lang);applyLang();renderTabs();render();syncShieldLang();}
 
 /* samples per channel */
@@ -1486,6 +1491,10 @@ async function sysScreen(){
       <div class="sp"><div style="font-weight:600">${t("voiceAuto")}</div><div class="tiny muted">${t("voiceAutoSub")}</div></div>
       <div class="toggle ${voiceAuto?'on':''}" role="switch" tabindex="0" aria-checked="${voiceAuto}"
         aria-label="${t("voiceAuto")}" onclick="toggleVoice(this)" onkeydown="togKey(event,this)"></div></div>
+    <div class="opt" style="align-items:flex-start">${ic("share")}
+      <div class="sp"><div style="font-weight:600">${t("helpImprove")}</div><div class="tiny muted">${t("helpImproveSub")}</div></div>
+      <div class="toggle ${trainConsent?'on':''}" role="switch" tabindex="0" aria-checked="${trainConsent}"
+        aria-label="${t("helpImprove")}" onclick="toggleTraining(this)" onkeydown="togKey(event,this)"></div></div>
     <div class="opt"><span>${ic("device")} ${t("deviceName")}</span><span class="sp"></span>
       <input type="text" id="devName" value="${esc(dev?dev.name:"")}" aria-label="${t("deviceName")}" style="max-width:160px;min-height:48px;padding:10px 12px;font-size:.9rem">
       <button class="langbtn" onclick="saveName()">${t("save")}</button></div>
@@ -1522,6 +1531,17 @@ function setType(k){scanType=k;stopListening();render();}
 function fillSample(i){const s=SAMPLES[lang][scanType][i];const c=document.getElementById("content");if(c&&s){c.value=s[1];c.focus();}}
 function toggleBig(el){const on=el.classList.toggle("on");document.documentElement.style.setProperty("--fs",on?"19px":"16px");
   localStorage.setItem("fs_big",on?"1":"0");el.setAttribute("aria-checked",on);}
+/* Training-capture consent (LEARN-01). The server is the source of truth — this only
+   mirrors it so the switch renders without a round trip. On failure we roll the local
+   mirror back rather than show an ON switch the server never accepted: a consent
+   control that lies about its own state is worse than no control. Turning it OFF
+   also purges anything still pending review, server-side (D-05.1). */
+function toggleTraining(el){const want=!trainConsent;el.classList.toggle("on",want);el.setAttribute("aria-checked",want);
+  trainConsent=want;localStorage.setItem("fs_train",want?"1":"0");
+  api("/api/consent",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({training_capture:want})}).catch(()=>{
+      trainConsent=!want;localStorage.setItem("fs_train",trainConsent?"1":"0");
+      el.classList.toggle("on",trainConsent);el.setAttribute("aria-checked",trainConsent);});}
 function toggleVoice(el){voiceAuto=el.classList.toggle("on");localStorage.setItem("fs_voice",voiceAuto?"1":"0");
   el.setAttribute("aria-checked",voiceAuto);
   if(voiceAuto&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(t("voiceAuto"));
