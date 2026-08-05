@@ -45,8 +45,10 @@ android-app/android/keystore.properties
 # Local-only security review — a public-exposure threat model for the live backend, kept out of the
 # repo on purpose (STATE.md records it as "must NEVER be pushed"). Until 2026-08-04 that rule was
 # enforced by nothing but memory: the file was merely UNTRACKED, so a single `git add -A` would have
-# published it. An ignore rule is the enforcement.
+# published it. An ignore rule is the enforcement. Both paths are listed because the v1.0 phase
+# archive moved the directory — an ignore rule that names one path stops enforcing on a rename.
 .planning/phases/03.1-app-ux-detection-makeover/03.1-SECURITY.md
+.planning/milestones/v1.0-phases/03.1-app-ux-detection-makeover/03.1-SECURITY.md
 
 
 # Phase-4 ML trainer intermediate artifacts (fp32/int8 onnx, embeddings) — the
