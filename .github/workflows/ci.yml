@@ -189,6 +189,7 @@ jobs:
           python tests/test_adaptive_url_indicator.py
           python tests/test_corpus.py
           python tests/test_landscape_coverage.py
+          python tests/test_hebrew_family_coverage.py
 
       - name: Run Phase-5 URL-intelligence suites (signed bundles, feeds, RDAP, licences)
         run: |
