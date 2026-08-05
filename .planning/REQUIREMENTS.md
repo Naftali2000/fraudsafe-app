@@ -45,7 +45,16 @@ Real beta-issue fixes: a notification-alert policy, Android listener correctness
 
 ### URL Threat Intelligence (URL)
 
-- [ ] **URL-01**: The engine integrates at least two obtainable live URL feeds — URLhaus (bundled) + Google Web Risk (cached live-query) — refreshed by a background job into a local hashed cache (feed set revised 2026-07-22 per Phase-5 CONTEXT D-01/D-08: OpenPhish dropped and Safe Browsing swapped to Web Risk on for-profit licensing grounds; the ≥two-feeds requirement is met by URLhaus + Web Risk) — **STILL OPEN, and deliberately left open (2026-08-04).** The Web Risk code is complete and real (`backend/feeds/refresh.py:_update_webrisk`, `threatLists:computeDiff`, 4-byte prefixes, DoS bounds, state persisted across cycles) but `WEBRISK_API_KEY` is unset, so it is inert and **production runs on ONE feed**. Two docs had reclassified the missing half as "genuinely optional" (`HANDOFF.md`, `docs/RUNBOOK-GO-LIVE.md`), which is how a real gap became invisible: a requirement's second half was downgraded from required to optional in prose, with no amendment and no recorded decision. It is not optional — this requirement is the *only* reason the engine is specified to have feed corroboration at all, and URL-03's "a feed hit alone on a shortener/CDN never yields DANGER" guard leans harder on a single source without it. **To close: set `WEBRISK_API_KEY` (the Update API is free — see `docs/DEPLOY-FEEDS.md`), or amend URL-01 to one feed with a recorded decision. Do not leave it in prose limbo.**
+- [x] **URL-01**: The engine integrates at least **one** obtainable live URL feed — URLhaus — refreshed by a background job into a local hashed cache. **AMENDED 2026-08-05 from two feeds to one, by an explicit owner decision.**
+
+  **The decision.** Google Web Risk requires a Google Cloud project with billing on file. The Update API itself is free, but the owner declined to attach billing pre-launch, with zero users and no revenue. That is a reasonable call and it is recorded as a decision rather than left to drift — this requirement previously read as two feeds while two documents described the second as "genuinely optional", which is how a required thing quietly becomes optional without anyone deciding anything.
+
+  **What is NOT weakened, corrected from an earlier claim in this audit.** URL-03's guard is `feed_sharedhost_cap`, a per-hit discount on shortener/CDN/shared hosts. It never depended on cross-feed corroboration and holds unchanged with one feed.
+
+  **The real residual risk, stated plainly.** Web Risk's list was `SOCIAL_ENGINEERING` — *phishing pages*. URLhaus indexes *malware-distribution* URLs. The dominant threat in this product is a credential-harvesting link inside a scam message, so the absent list is the one closer to the threat model. Expect weaker coverage of phishing URLs specifically. The rules, taxonomy, ML signal and RDAP domain-age signal still score those messages; only the known-bad-URL lookup is thinner.
+
+  **Nothing was deleted.** `backend/feeds/refresh.py:_update_webrisk` remains complete and tested — diff handling, 4-byte prefixes, DoS bounds, state across cycles. Setting `WEBRISK_API_KEY` turns it on with no code change. **Revisit before a Play Store launch**, when real users make phishing coverage worth a billing account.
+
 - [x] **URL-02**: Feeds ship as Ed25519-signed, versioned bundles that the client verifies before swap-in; the verdict path reads the local cache and never blocks on a live feed fetch — **CLOSED 2026-08-04.** Shipped by `cb2746a` (serve the signed bundle from memory) and `09436ab` (OFFLINE-03: `frontend/detection/feed_client.js` verifies Ed25519 over the exact served bytes against the pinned key, refuses anything unverified, refuses any version ≤ the loaded one, and re-verifies on restore). Verified live against production: signature checks over the served 1,181,449 bytes and canonical re-serialization is byte-identical. *The box went unticked for a fortnight after the work landed — which is the drift `tools/check_requirements_coverage.py` now fails the build on.*
 - [x] **URL-03**: A feed hit is one weighted signal with freshness decay and a high-trust-domain allowlist; a feed hit alone on a shortener/CDN/shared host never yields DANGER
 - [x] **URL-04**: RDAP domain-age lookup (via `whodap`) contributes a signal, cached and off the live critical path with a timeout and graceful fallback
@@ -138,7 +147,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | INTENT-01 | Phase 3.1 | Complete |
 | FEEDBACK-01 | Phase 3.1 | Complete |
 | RECALL-01 | Phase 3.1 | Complete |
-| URL-01 | Phase 5 | Pending |
+| URL-01 | Phase 5 | Complete (amended: one feed) |
 | URL-02 | Phase 5 | Complete |
 | URL-03 | Phase 5 | Complete |
 | URL-04 | Phase 5 | Complete |
