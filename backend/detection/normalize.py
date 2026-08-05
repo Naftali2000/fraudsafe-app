@@ -77,18 +77,33 @@ def canonicalize_hebrew_final_forms(text: str) -> str:
 
 def _collapse_spacing(text: str) -> str:
     # join runs of single characters split by a separator: "g.i.f.t" -> "gift"
+    #
+    # The leading negative lookbehind excludes a contraction's tail: without it
+    # "I'm a" collapsed to "I'ma", because the apostrophe puts a word boundary
+    # before the "m" and the rule then saw a single letter, a separator, and
+    # another single letter — the exact shape it exists to join. That corrupted
+    # the normalized copy of ordinary English prose, which then differed from the
+    # raw text and fabricated a `struct:evasion` signal on messages nobody had
+    # obfuscated. Two fixed-width chars, so Python's lookbehind accepts it.
     prev = None
     while prev != text:
         prev = text
-        text = re.sub(r"(?<=\b\w)[ .\-_·•](?=\w\b)", "", text)
+        text = re.sub(r"(?<!['’]\w)(?<=\b\w)[ .\-_·•](?=\w\b)", "", text)
     return text
 
 
 def _deleet(text: str) -> str:
     # only de-leet inside alphanumeric runs so we don't touch prices/phone numbers
+    #
+    # TWO alphabetic characters, not one: a run like "280k" or "60k" is a number
+    # with a unit suffix, and at the one-letter threshold it satisfied "has a
+    # letter" plus "has a leet digit" and came out as "2bok" / "6ok" — garbage
+    # that then read as obfuscation. Every real leet-spelled lure carries at
+    # least two letters ("g1ft", "c4rd", "p4yp4l", "b1tc01n"), so the higher bar
+    # costs no coverage; the evasion regression set pins that.
     def sub(m):
         w = m.group(0)
-        if any(ch.isalpha() for ch in w) and any(ch in _LEET for ch in w):
+        if sum(ch.isalpha() for ch in w) >= 2 and any(ch in _LEET for ch in w):
             return "".join(_LEET.get(ch, ch) for ch in w)
         return w
     return re.sub(r"[A-Za-z0-9@$]{3,}", sub, text)
