@@ -2,43 +2,26 @@
 
 ## ▶ START HERE — the work queue, in order
 
-**v1.0 SHIPPED 2026-08-05 — tag `v1.0`, master `c5622d9` · 47/47 requirements · 45 CI suites green (#19 adds a 46th)**
-**TWO PRs GREEN, WAITING ONLY ON THE MERGE BUTTON: #19 first, then #32.**
+**v1.0 SHIPPED 2026-08-05 — tag `v1.0` · 47/47 requirements · 46 CI suites green · production verified live**
+**The whole close-out sequence is MERGED (#31 close+tag, #19 Hebrew+FP fix, #32 theme toggle, #33 archive, #34 APK v38). Nothing is waiting on anyone.**
 
 Everything below is executable. Sections after this one are reference — read them when a task
 sends you there, not before.
 
 ---
 
-### 1 · Merge PR #19 — Hebrew coverage + its false-positive fix *(one click, five checks green)*
+### ✅ Done 2026-08-05 (recorded so nobody re-does it)
 
-Five critical families gained Hebrew, and the two FP classes the review found were closed on the
-same branch, measured: the lesson recording, the Apple repair reminder and the daycare/grandparent
-phrasings all score SAFE; every pinned Hebrew scam still scores DANGER; EN FPR 2.0%, HE 2.5%,
-recalls 100%; the corpus re-fit moved only corpus_sha256/corpus_n. Branch is current with master.
+1. **PR #19 merged** — five critical families gained Hebrew; the review's two false-positive
+   classes closed on the same branch (lesson recording, Apple repair reminder, daycare/grandparent
+   phrasings all SAFE; every pinned Hebrew scam still DANGER; EN FPR 2.0%, HE 2.5%, recalls 100%).
+2. **PR #32 merged** — Settings → Appearance (auto/light/dark), `data-theme` override stamped
+   pre-paint, palette mirrors gated by accessibility check 15. sw.js CACHE is **v38**.
+3. **PR #34 merged** — APK rebuilt for v38; embedded index.html byte-identical to app.html,
+   cert unchanged `3c4a478df79a…` (phones keep their registration). Production re-verified after
+   the deploys: `store: ok`, `feeds: ok` (live URLhaus bundle), `/static/FraudSafe.apk` 200.
 
-### 2 · Merge PR #32 — the light/dark/auto theme toggle *(one click + a one-line conflict)*
-
-Closes the device pass's one open finding. Browser-verified both directions: the override beats
-the OS both ways, auto follows it, the choice survives reload with the attribute stamped
-pre-paint, EN+HE render, zero console errors. The duplicated palette mirrors are gated by
-accessibility check 15 (byte-for-byte diff, negative-tested). After #19 lands this PR conflicts on
-ONE sw.js line — keep the **v38** line; second lander keeps the higher number, the file comment
-says exactly this.
-
-### 3 · Rebuild the APK *(after BOTH merges — they change what it bundles)*
-
-Check first, from master:
-
-```
-py -c "import zipfile,hashlib,pathlib; a=zipfile.ZipFile('frontend/FraudSafe.apk').read('assets/public/index.html'); s=pathlib.Path('frontend/app.html').read_bytes(); print('MATCH' if a==s else 'STALE — REBUILD')"
-```
-
-Rebuild: `cd android-app && npm run ship`. Two environment traps: **`JAVA_HOME` is unset** (JDK
-lives at `C:\Program Files\Android\Android Studio\jbr`), and Gradle cannot snapshot a zero-byte
-`cordova.js` under `android/app/src/main/assets/public` — a OneDrive artifact. Delete that
-`public/` directory and let `cap sync` regenerate it. Commit the APK explicitly, via PR; the cert
-must stay `3c4a478df79a…` or every phone loses its registration.
+The next actionable item is Play submission, below.
 
 ### 4 · Play Console submission *(everything it needs exists)*
 
