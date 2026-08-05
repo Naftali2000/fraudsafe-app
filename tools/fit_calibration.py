@@ -151,6 +151,16 @@ FEED_SHAREDHOST_CAP = 0.5   # D-07 shortener/CDN/shared-host discount — halves
 RDAP_WEIGHT = 0.25          # < critical_weight: a young-domain age is a sub-critical corroborator
                             # (URL-04), never an unaided DANGER.
 RDAP_YOUNG_DAYS = 30.0      # URL-04 threshold: a domain registered within 30 days counts as young.
+BARE_HOST_CAP = 0.7         # FIX-7: discount for a signal derived from a SCHEMELESS host recovered
+                            # from running text rather than a written-out link. The seventh member of
+                            # this principled-bound family and non-identifiable for the same reason —
+                            # the corpus carries no "was the scheme omitted" label to fit against, and
+                            # the widened extractor is verified the way the feed params were: the
+                            # tuning-corpus eval is byte-identical (EN FPR 2.0%, HE FPR 2.9%,
+                            # critical recall 100/100 unchanged), so the discount is additivity-
+                            # verified, NOT corpus-budget-fitted. It only ever scales a weight DOWN,
+                            # so no import-time bound is needed: a capped signal that was below
+                            # critical_weight stays below it.
 
 METHOD = ("grouped-kfold leakage-safe split + constrained max-margin operating-point "
           "selection; caution_t and critical_weight fitted to the corpus, danger_t and "
@@ -545,6 +555,14 @@ def emit_yaml(sel: dict, sha: str, corpus_n: int, hold: dict) -> str:
         f"  feed_sharedhost_cap: {_f(sel['feed_sharedhost_cap'])}\n"
         f"  rdap_weight: {_f(sel['rdap_weight'])}\n"
         f"  rdap_young_days: {_f(sel['rdap_young_days'])}\n"
+        "  # FIX-7: multiplicative discount applied to every signal derived from a\n"
+        "  # SCHEMELESS host recovered from running text (\"pay at leumi-verify.click/il\")\n"
+        "  # rather than an explicit http:// or www. link. A bare host is a weaker\n"
+        "  # observation than a written-out link on two counts: the extraction itself is\n"
+        "  # inferred (no scheme said \"this is a URL\"), and a person cannot tap it, so it\n"
+        "  # is one step further from the harm. It is still evidence — this is a discount,\n"
+        "  # not a veto. Same shape and the same reasoning as feed_sharedhost_cap above.\n"
+        f"  bare_host_cap: {_f(sel['bare_host_cap'])}\n"
         "\n"
         "# Versioned here so it is fit-able later WITHOUT a schema change; only fusion_scale\n"
         "# is truly held this milestone (satisfies CALIB-01's fusion-weights clause without\n"
@@ -662,6 +680,7 @@ def run_fit(ml_cap_override: float | None = None,
     sel["feed_sharedhost_cap"] = round(FEED_SHAREDHOST_CAP, PRECISION)
     sel["rdap_weight"] = round(RDAP_WEIGHT, PRECISION)
     sel["rdap_young_days"] = round(RDAP_YOUNG_DAYS, PRECISION)
+    sel["bare_host_cap"] = round(BARE_HOST_CAP, PRECISION)
 
     sha = corpus_sha256(cases)
     hold = holdout_metrics(rows, holdout_idx, sel["caution_t"], sel["danger_t"], sel["critical_weight"])

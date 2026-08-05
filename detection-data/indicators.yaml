@@ -528,3 +528,158 @@ high_trust_allowlist:
   - github.com
   - wikipedia.org
   - gov.il
+
+# bare_host_tlds — the TLDs under which a SCHEMELESS host written in running text
+# ("verify at leumi-verify.click/il") is read as a link at all (FIX-7).
+#
+# WHY A LIST AND NOT A REGEX. Before this, url_intel.URL_RE required `http://` or
+# `www.`, so a bare host was invisible — and because feed_intel.signal() and the
+# RDAP loop both iterate the same find_urls(), that blinded the ENTIRE URL
+# intelligence layer, live threat feed included, on any message whose author simply
+# omitted the scheme. Scammers omit it constantly; it also dodges link previews.
+# Accepting ANY dotted token instead was measured and is worse than useless: a
+# currency amount ("23.50 ₪") and a Hebrew date ("ניתן לאסוף עד 25.8") both parse
+# as hosts, which alone pushed HE FPR 2.9% -> 5.7% on the tuning corpus and
+# 20% -> 30% on the held-out one. Requiring a REAL TLD is what separates the two.
+#
+# WHY NOT THE PUBLIC SUFFIX LIST. Deliberately NOT the PSL and NOT the IANA root
+# zone — the same reasoning already recorded above _CCSLD in url_intel.py: both
+# mean a bundled data file that silently goes stale, or a new runtime dependency
+# this file's discipline does not hand out cheaply. The failure mode here is benign
+# and that is the point: an unlisted TLD means a bare host under it is not
+# extracted, which is EXACTLY today's behaviour, so an out-of-date list degrades to
+# the status quo and never to a false alarm. It is a recall knob, not a trust one.
+#
+# WHAT IS DELIBERATELY ABSENT. Two-letter ccTLDs that are also ordinary English
+# words are LEFT OUT — is, it, at, be, me, us, in, so, to, no, am, do, by, my, he,
+# we, an, as, if, or, on, up, go, ok, hi, im, ai, id, la. A bare host has no scheme
+# to disambiguate it, so with those listed a missing space after a full stop
+# ("thanks.it was great") becomes a hostname. That is the "Bituach Leumi.We" class
+# of sentence artefact, and leaving these out is what keeps it out. url_intel also
+# requires the TLD to be written LOWERCASE for a bare host, which is the second
+# half of the same guard (an explicit http:// link is unaffected by both rules).
+#
+# Every entry of url_intel.SUSPICIOUS_TLDS appears here on purpose: those are the
+# high-abuse endings the bare-host path most needs to see, and omitting one would
+# mean the suspicious-TLD signal could never fire on a schemeless link.
+bare_host_tlds:
+  # majors
+  - com
+  - org
+  - net
+  - edu
+  - gov
+  - mil
+  - int
+  - info
+  - biz
+  - name
+  - pro
+  - mobi
+  - co
+  # high-abuse / low-cost endings (url_intel.SUSPICIOUS_TLDS — all of them)
+  - zip
+  - mov
+  - xyz
+  - top
+  - club
+  - click
+  - link
+  - live
+  - cam
+  - rest
+  - country
+  - kim
+  - work
+  - gq
+  - cf
+  - ml
+  - tk
+  - ga
+  # common new gTLDs, legitimate and abused alike
+  - app
+  - dev
+  - page
+  - site
+  - online
+  - store
+  - shop
+  - cloud
+  - tech
+  - space
+  - website
+  - digital
+  - agency
+  - email
+  - support
+  - help
+  - services
+  - security
+  - systems
+  - solutions
+  - network
+  - company
+  - group
+  - center
+  - world
+  - today
+  - life
+  - news
+  - media
+  - finance
+  - capital
+  - credit
+  - cash
+  - money
+  - bank
+  - insurance
+  - loan
+  - care
+  - health
+  - legal
+  - vip
+  - buzz
+  - icu
+  - fit
+  - host
+  - wiki
+  - blog
+  - shopping
+  - delivery
+  # ccTLDs — the audience's own, plus majors whose two-letter form does not
+  # collide with an ordinary English word (see WHAT IS DELIBERATELY ABSENT)
+  - il
+  - uk
+  - de
+  - fr
+  - es
+  - nl
+  - pl
+  - se
+  - dk
+  - fi
+  - cz
+  - gr
+  - pt
+  - ie
+  - ch
+  - ru
+  - ua
+  - tr
+  - cn
+  - jp
+  - kr
+  - hk
+  - tw
+  - sg
+  - au
+  - nz
+  - ca
+  - mx
+  - br
+  - ar
+  - cl
+  - za
+  - eg
+  - sa
+  - ae
