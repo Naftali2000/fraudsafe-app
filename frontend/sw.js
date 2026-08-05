@@ -2,9 +2,9 @@
    Navigations (the app HTML) are network-first so deployed updates reach
    users immediately; static assets are cache-first; API calls always go to
    the network so verdicts are never stale. */
-// v37 is claimed by the FIX-9 Hebrew-coverage branch; independent PRs each take their
-// own version and whichever lands second keeps the higher number.
-const CACHE = "fraudsafe-v38";   // v38: user theme override — data-theme mirrors + Settings Appearance control. v36: recovery moved off the tab bar onto the verdict + a Settings row (4 tabs, not 5). v35: a11y contrast + tap targets (FIX-12). v34: recovery flow (FIX-13)
+// The compiled taxonomy/calibration artifacts are precached, so a taxonomy change that
+// does not bump this string leaves an installed PWA scoring offline with the OLD rules.
+const CACHE = "fraudsafe-v38";   // v38: user theme override — data-theme mirrors + Settings Appearance control. v37: Hebrew coverage for five critical families + FP-class tightening, recompiled taxonomy (FIX-9). v36: recovery moved off the tab bar onto the verdict + a Settings row (4 tabs, not 5). v35: a11y contrast + tap targets (FIX-12).
 const SHELL = [
   "/",
   "/manifest.webmanifest",
