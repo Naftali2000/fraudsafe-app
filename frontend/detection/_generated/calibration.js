@@ -25,6 +25,7 @@
 
 const FRAUDSAFE_CALIBRATION = {
   "alert_floor": 0.62,
+  "bare_host_cap": 0.7,
   "caution_t": 0.29,
   "critical_weight": 0.37,
   "danger_t": 0.62,
@@ -39,8 +40,8 @@ const FRAUDSAFE_CALIBRATION = {
   "rdap_young_days": 30.0
 };
 
-const FRAUDSAFE_RULESET_VERSION = "rs_0da98c015210";
-const FRAUDSAFE_MODEL_VERSION = "cal_v6_bf49c431";
+const FRAUDSAFE_RULESET_VERSION = "rs_a194281158b2";
+const FRAUDSAFE_MODEL_VERSION = "cal_v6_60bfeaae";
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {

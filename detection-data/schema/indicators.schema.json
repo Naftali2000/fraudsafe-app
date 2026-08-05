@@ -28,6 +28,9 @@
     },
     "high_trust_allowlist": {
       "$ref": "#/$defs/hostList"
+    },
+    "bare_host_tlds": {
+      "$ref": "#/$defs/tldList"
     }
   },
   "$defs": {
@@ -64,6 +67,15 @@
       "items": {
         "type": "string",
         "pattern": "^[a-z0-9.-]+$"
+      }
+    },
+    "tldList": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Lowercase, purely-alphabetic top-level-domain labels (no dots) that make a SCHEMELESS host in running text worth reading as a link (FIX-7). This is deliberately NOT the IANA root zone and NOT the Public Suffix List: an unlisted TLD only means a bare host under it is not extracted, which is exactly today's behaviour, so the list degrades safe. Uniqueness is enforced at compile time.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2,}$"
       }
     },
     "bilingual": {

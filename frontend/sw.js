@@ -4,9 +4,7 @@
    the network so verdicts are never stale. */
 // The compiled taxonomy/calibration artifacts are precached, so a taxonomy change that
 // does not bump this string leaves an installed PWA scoring offline with the OLD rules.
-// v30 (FIX-7) and v31 (FIX-12) are claimed by sibling branches off master; these are
-// independent PRs, so each takes its own version and whichever lands last still bumps.
-const CACHE = "fraudsafe-v32";   // v32: Hebrew coverage for five critical families, recompiled taxonomy (FIX-9). v31: light-theme contrast + tap target (FIX-12). v30: recompiled detection artifacts (FIX-7). v29: "Your information" card - export + erasure (FIX-1). v28: + feed_client.js (OFFLINE-03)
+const CACHE = "fraudsafe-v37";   // v37: Hebrew coverage for five critical families + FP-class tightening, recompiled taxonomy (FIX-9). v36: recovery moved off the tab bar onto the verdict + a Settings row (4 tabs, not 5). v35: a11y contrast + tap targets (FIX-12). v34: recovery flow (FIX-13)
 const SHELL = [
   "/",
   "/manifest.webmanifest",

@@ -198,6 +198,7 @@ jobs:
           python tests/test_feed_licenses.py
           python tests/test_feed_refresh.py
           python tests/test_rdap_intel.py
+          python tests/test_bare_host_urls.py
 
       - name: Run Phase-6 LLM-tier suites (governance, injection hardening, vision, redis seam)
         run: |
@@ -247,13 +248,22 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Verdict text quality gate — reading level, no jargon, imperative
+      # Also covers the frontend recovery flow's copy (FIX-13), which lives in the T dict in
+      # frontend/app.html rather than backend/i18n.py and so was reachable by no gate at all:
+      # same reading level and jargon bar, an imperative verb in every instruction, EN/HE key
+      # parity, and both routes into the flow still wired. The step name is updated here so the
+      # job does not understate what it blocks on.
+      - name: Verdict + recovery copy gate — reading level, no jargon, imperative, EN/HE parity
         run: python tests/test_verdict_quality.py
 
       # Phase-10 OFFLINE-05: mechanical accessibility checks (computed contrast ratios,
       # accessible names, focus visibility, high-contrast + text-scaling support, RTL).
       # Deliberately grouped with the other user-facing-quality gate.
-      - name: Accessibility gate (WCAG 2.2 AA — mechanical checks)
+      # FIX-12 added the three checks this gate was named for but did not have: computed
+      # contrast on RENDERED ELEMENTS in BOTH themes (the palette checks only ever saw
+      # :root tokens, so an rgba() written into an element rule was invisible), a ban on
+      # theme-blind literal surfaces, and tap-target sizing.
+      - name: Accessibility gate (WCAG 2.2 AA — contrast, tap targets, names, focus, i18n)
         run: python tests/test_accessibility.py
 
   dependency-audit:
@@ -374,6 +384,18 @@ jobs:
         run: |
           python tools/export_parity_cases.py
           node tools/parity_eval.mjs
+
+      # The URL brand-impersonation layer specifically, because the tier gate above CANNOT
+      # see it go dead. That gate is one-sided by design — it fails on the device being MORE
+      # alarmed and merely counts the reverse as "server stronger", which is also what a
+      # missing ML head and absent live feeds look like. engine.js iterated URL_BRANDS as if
+      # the entries were objects when they are plain strings, so the whole layer `continue`d
+      # on every brand and never fired once in its shipped life, hidden inside that expected
+      # gap with CI green. This suite compares the two implementations directly: host parsing,
+      # the tables hand-copied from url_intel.py (weights, ccSLDs, homoglyph order), and the
+      # §5/§6 signals themselves — EN and HE sentences included.
+      - name: On-device URL brand impersonation — §5/§6 parity with url_intel.py
+        run: python tests/test_js_url_brand_parity.py
 
       # OFFLINE-03 — the on-device signed-feed client. Both suites drive the REAL
       # frontend/detection/feed_client.js under node with real Ed25519, so they belong in the one

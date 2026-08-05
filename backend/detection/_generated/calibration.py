@@ -20,6 +20,7 @@ from __future__ import annotations
 # orchestrator.py at runtime — no hand-maintained shadow constant (Phase 2 D-03b).
 CALIBRATION = {
     'alert_floor': 0.62,
+    'bare_host_cap': 0.7,
     'caution_t': 0.29,
     'critical_weight': 0.37,
     'danger_t': 0.62,
@@ -36,5 +37,5 @@ CALIBRATION = {
 
 # Content-hash version stamps (D-09). RULESET_VERSION tracks detection-data via
 # parity.json's bytes; MODEL_VERSION tracks the fitted values + the version int.
-RULESET_VERSION = 'rs_0da98c015210'
-MODEL_VERSION = 'cal_v6_bf49c431'
+RULESET_VERSION = 'rs_a194281158b2'
+MODEL_VERSION = 'cal_v6_60bfeaae'

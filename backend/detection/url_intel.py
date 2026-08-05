@@ -26,8 +26,95 @@ from ._generated.taxonomy import URL_BRANDS as KNOWN_BRANDS
 # matching idiom is code. See the il_official_domain entry there for why the
 # lexicons are plain tokens rather than regexes.
 from ._generated.taxonomy import INDICATORS as _INDICATORS
+# The TLDs under which a SCHEMELESS host in running text is read as a link, and the
+# discount applied to what it produces. Both are DATA (detection-data/indicators.yaml,
+# detection-data/calibration.yaml) so the on-device JS engine extracts and weighs the
+# same links — see _BARE_HOST_RE below for the whole rationale.
+from ._generated.taxonomy import BARE_HOST_TLDS
+from ._generated.calibration import CALIBRATION
 
 URL_RE = re.compile(r"""(?:https?://|www\.)[^\s<>"')]+""", re.IGNORECASE)
+
+# ---- schemeless ("bare") hosts (FIX-7) --------------------------------------
+# URL_RE above demands http:// or www., so `pay at leumi-verify.click/il` used to be
+# INVISIBLE — and because feed_intel.signal() and the RDAP warm loop both iterate the
+# same find_urls(), one missing scheme blinded the entire URL-intelligence layer, the
+# live URLhaus feed included. Scammers omit the scheme routinely; it also suppresses
+# the link preview that would otherwise show the real domain.
+#
+# The obvious fix — treat any dotted token as a host — was MEASURED and is worse than
+# the bug. A currency amount ("23.50 ₪") and a Hebrew date ("ניתן לאסוף עד 25.8") both
+# parse as hosts, taking HE FPR from 2.9% to 5.7% on the tuning corpus and 20% to 30%
+# on the held-out one, for two extra scams. Sentence artefacts ("Bituach Leumi.We")
+# are the same failure in prose.
+#
+# So a bare host must clear THREE guards, and every one of them earns its place by
+# killing a measured false positive:
+#   1. a real TLD, from the curated BARE_HOST_TLDS list — this alone kills the numeric
+#      class outright, because "50" and "8" are not TLDs;
+#   2. the TLD written LOWERCASE — real hosts are, and a capital is the tell of a
+#      missing space after a full stop ("Bituach Leumi.We", "thanks.It was great").
+#      An explicit http:// link is exempt: it said it was a URL;
+#   3. plausible host shape — every label 1..63 chars, no leading/trailing hyphen, and
+#      a label immediately before the TLD that is not purely numeric, so a version
+#      string or a price that happens to end in a real TLD still cannot get through.
+# What survives is weighed at bare_host_cap, BELOW an explicit link (see analyze_url).
+_BARE_HOST_RE = re.compile(
+    r"""(?<![\w@.\-/])            # not mid-token, not an e-mail local part, not a path
+        (?P<host>
+          [a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?      # first label
+          (?:\.[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?)*   # middle labels
+          \.[a-z]{2,63}                              # TLD (case-checked below)
+        )
+        (?P<path>/[^\s<>"')]*)?                      # optional path/query
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
+_BARE_TLDS = frozenset(BARE_HOST_TLDS)
+# Discount for anything derived from a bare host: the extraction is inferred rather
+# than declared, and an untappable string is one step further from the harm than a
+# link a frightened person can press. A discount, never a veto.
+BARE_HOST_CAP = float(CALIBRATION["bare_host_cap"])
+
+
+def _bare_host_ok(host: str) -> bool:
+    """Guards 1-3 above, applied to the matched host (path already stripped)."""
+    labels = host.split(".")
+    if len(labels) < 2:
+        return False
+    tld = labels[-1]
+    if tld != tld.lower() or tld.lower() not in _BARE_TLDS:
+        return False                              # guards 1 + 2
+    # Guard 3: the label carrying the name must not be a bare number, so "25.8"-shaped
+    # text cannot sneak through even when its tail happens to be a listed TLD.
+    if labels[-2].isdigit():
+        return False
+    return all(0 < len(l) <= 63 and not l.startswith("-") and not l.endswith("-")
+               for l in labels)
+
+
+def find_urls_tagged(text: str) -> list[tuple[str, bool]]:
+    """Every link in `text` as (url, is_bare) — is_bare marks a schemeless host.
+
+    Explicit http:// and www. links are found first and their spans blocked out, so a
+    bare-host scan cannot re-report the tail of a link it already matched (the host
+    inside `https://a.example.com/x` must not also surface as a second, "bare" hit).
+    """
+    t = text or ""
+    out: list[tuple[str, bool]] = []
+    taken: list[tuple[int, int]] = []
+    for m in URL_RE.finditer(t):
+        out.append((m.group(0), False))
+        taken.append(m.span())
+    for m in _BARE_HOST_RE.finditer(t):
+        s, e = m.span()
+        if any(s < te and ts < e for ts, te in taken):
+            continue                              # inside an already-reported link
+        if not _bare_host_ok(m.group("host")):
+            continue
+        out.append((m.group("host") + (m.group("path") or ""), True))
+    return out
 
 SHORTENERS = {
     "bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly",
@@ -57,7 +144,14 @@ def _deglyph(name: str) -> str:
 
 
 def find_urls(text: str) -> list[str]:
-    return URL_RE.findall(text or "")
+    """Every link in `text`, explicit and schemeless alike.
+
+    Kept as the flat list every existing caller (feed_intel, the RDAP warm loop, the
+    il_* body tells) already expects, so widening the extractor reaches all of them
+    at once — that shared blindness was the whole point of FIX-7. Callers that need
+    to weigh a bare host differently use find_urls_tagged().
+    """
+    return [u for u, _bare in find_urls_tagged(text)]
 
 
 def _normalize(url: str) -> str:
@@ -115,7 +209,10 @@ def _levenshtein(a: str, b: str) -> int:
     return prev[-1]
 
 
-def analyze_url(url: str) -> list[Signal]:
+def analyze_url(url: str, bare: bool = False) -> list[Signal]:
+    """Per-URL heuristics. `bare=True` marks a schemeless host recovered from running
+    text; every weight it produces is scaled by BARE_HOST_CAP (FIX-7), so an inferred,
+    untappable link is real evidence but never as strong as a written-out one."""
     signals: list[Signal] = []
     host = _host(url)
     if not host:
@@ -206,13 +303,18 @@ def analyze_url(url: str) -> list[Signal]:
             text_he="לקישור שרשרת ארוכה וחריגה של תת-כתובות, טקטיקה כדי להיראות לגיטימי.",
         ))
 
+    if bare:
+        # Applied once, at the exit, so every rule above stays written in terms of the
+        # evidence it found and only the confidence in the EXTRACTION is discounted.
+        signals = [s.model_copy(update={"weight": round(s.weight * BARE_HOST_CAP, 3)})
+                   for s in signals]
     return signals
 
 
 def analyze_text_urls(text: str) -> list[Signal]:
     signals: list[Signal] = []
-    for url in find_urls(text):
-        signals.extend(analyze_url(url))
+    for url, bare in find_urls_tagged(text):
+        signals.extend(analyze_url(url, bare=bare))
     return signals
 
 

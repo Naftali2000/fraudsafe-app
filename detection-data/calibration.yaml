@@ -68,6 +68,14 @@ fitted:
   feed_sharedhost_cap: 0.5
   rdap_weight: 0.25
   rdap_young_days: 30.0
+  # FIX-7: multiplicative discount applied to every signal derived from a
+  # SCHEMELESS host recovered from running text ("pay at leumi-verify.click/il")
+  # rather than an explicit http:// or www. link. A bare host is a weaker
+  # observation than a written-out link on two counts: the extraction itself is
+  # inferred (no scheme said "this is a URL"), and a person cannot tap it, so it
+  # is one step further from the harm. It is still evidence — this is a discount,
+  # not a veto. Same shape and the same reasoning as feed_sharedhost_cap above.
+  bare_host_cap: 0.7
 
 # Versioned here so it is fit-able later WITHOUT a schema change; only fusion_scale
 # is truly held this milestone (satisfies CALIB-01's fusion-weights clause without

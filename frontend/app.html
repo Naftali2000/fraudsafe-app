@@ -46,6 +46,13 @@
      afford a weaker affordance. */
   --tint-1:rgba(91,141,239,.09); --tint-2:rgba(91,141,239,.15); --tint-3:rgba(91,141,239,.30);
   --safe-a:rgba(52,211,153,.11); --caution-a:rgba(251,191,36,.11); --danger-a:rgba(251,113,133,.11);
+  /* --sunken: a surface that sits BELOW the card it lives in — the disc at the centre of the
+     risk gauge and the box holding the family join code. It has to be a token, not the
+     literal near-black these two used to hardcode: every foreground in this file flips with
+     the palette and a literal does not, so in the light theme the join code (--accent, dark
+     blue) landed on a hardcoded dark box at 1.15:1 and the gauge percentage at 2.6:1 —
+     unreadable, on the two numbers a user is most likely asked to read out loud. */
+  --sunken:#050918;
   --cyan:var(--accent); --violet:#8B93F5; --grad:var(--accent); --glow-cyan:none;
 }
 /* Light is a real theme, not an inversion. The risk colours in particular had to be
@@ -63,6 +70,9 @@
     --elev:0 1px 2px rgba(15,23,41,.09),0 10px 28px rgba(15,23,41,.07);
     --tint-1:rgba(30,64,175,.06); --tint-2:rgba(30,64,175,.11); --tint-3:rgba(30,64,175,.28);
     --safe-a:rgba(6,118,71,.09); --caution-a:rgba(180,83,9,.10); --danger-a:rgba(180,35,24,.08);
+    /* The light counterpart of --sunken. Slightly darker than --panel2 so the gauge disc and
+       the join-code box still read as recessed, while the dark ink on them stays legible. */
+    --sunken:#E7ECF5;
     --violet:#4C3FBF;
   }
 }
@@ -172,7 +182,7 @@ header{display:flex;align-items:center;gap:12px;flex:0 0 auto;z-index:20;
 #screen>*:nth-child(3){animation-delay:.09s}
 #screen>*:nth-child(n+4){animation-delay:.13s}
 /* The verdict is read top-down by someone frightened, so it arrives in that order:
-   risk, then the reason, then what to do. Staged reveal is attention direction, not decoration. */
+   risk, then what to do, then why. Staged reveal is attention direction, not decoration. */
 .verdict>*{animation:riseIn .3s cubic-bezier(.22,1,.36,1) backwards}
 .verdict>*:nth-child(2){animation-delay:.07s}
 .verdict>*:nth-child(3){animation-delay:.14s}
@@ -254,30 +264,52 @@ textarea{min-height:98px}
 .scanning p{font-size:.9rem;color:var(--muted);animation:pulse 1.4s infinite}
 
 /* ---- verdict (risk-tinted container) ---- */
-.verdict{text-align:center;border-radius:var(--r-lg);padding:20px 16px;margin-top:16px;border:1.5px solid var(--line)}
+/* start-aligned, not centred. Centred body text gives every line a ragged left edge, so the
+   eye has to hunt for the start of the next one — the exact cost a low-vision reader can
+   least afford, on the exact paragraph they most need. The head row below is the only
+   element that ever wanted centring and it no longer does. */
+.verdict{text-align:start;border-radius:var(--r-lg);padding:20px 16px;margin-top:16px;border:1.5px solid var(--line)}
 .verdict.v-danger{border-color:var(--danger);background:var(--danger-a);box-shadow:var(--elev)}
 .verdict.v-caution{border-color:var(--caution);background:var(--caution-a);box-shadow:var(--elev)}
 .verdict.v-safe{border-color:var(--safe);background:var(--safe-a);box-shadow:var(--elev)}
-@property --gp{syntax:"<percentage>";inherits:false;initial-value:0%}
-@keyframes gsweep{from{--gp:0%}}
-/* The ring sweeps up to the score. Where @property is unsupported (an old WebView) the keyframe
-   cannot interpolate and the ring simply appears at its final value. That direction matters: the
-   inline --gp IS the truth and the sweep is only an enhancement on top of it, because a ring that
-   could rest at 0% on a DANGER verdict would be actively lying to the person reading it. */
-.gauge{width:128px;height:128px;border-radius:50%;margin:4px auto 12px;display:grid;place-items:center;
-  background:conic-gradient(var(--gc,var(--cyan)) var(--gp,0%),rgba(120,160,255,.12) 0);
-  animation:riseIn .3s cubic-bezier(.22,1,.36,1) backwards,gsweep .85s cubic-bezier(.22,1,.36,1)}
-.gauge .inner{width:102px;height:102px;border-radius:50%;background:rgba(5,9,24,.92);display:grid;place-items:center}
-.gauge b{font-size:1.75rem;font-weight:700;display:block}
-.gauge span{font-size:.8rem;color:var(--muted)}
+/* ---- verdict head: the risk level, in ONE row --------------------------------------
+   This replaces a 128px conic-gradient ring stacked above a separate risk pill. Two
+   reasons, and the second is the one that mattered:
+
+     · The ring was filled from v.confidence and printed it as "84% risk". That is a raw
+       score shown to an end user, which CLAUDE.md forbids, and it is mislabelled besides:
+       how sure the ENGINE is that this is a scam is not how dangerous the SITUATION is.
+     · It cost 128 FIXED pixels — a fifth of the 650px content pane — at the top of the
+       one screen where height IS the product. Measured at the in-app Large-text setting on
+       a 375x812 handset, the recommended action (the single thing the user is supposed to
+       DO) ended at 645px against a 642px fold, and at 757px on the offline path. The
+       person most likely to be running Large text is the person least likely to go
+       looking for it by scrolling.
+
+   Nothing a person reads was lost. The level is still stated in words, in colour, in the
+   icon, in the container's border and in its background tint; the arc was a sixth encoding
+   of a three-state value. And unlike the fixed-px ring, the icon is sized in rem, so it
+   now grows with the large-text control instead of shrinking relative to everything else. */
+.vhead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.vhead .vic{width:2.8rem;height:2.8rem;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:var(--panel2);border:1.5px solid currentColor}
+.vhead .vic .i{width:1.6rem;height:1.6rem}
+/* The channel chip used to sit here, stacked under the risk word, and cost a whole 38px row
+   to say "Message" — a fact the user established by typing into the Message box. It moved to
+   the provenance line at the foot of the verdict, next to "on-device engine", where the rest
+   of the "where did this answer come from" metadata already lives. */
 /* The ONE place uppercase survives this pass: a single short risk word, where emphasis is the
    message. Tracking is cut .14em -> .06em so it still reads as a word, not as spaced letters. */
-.badge{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:9px 20px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:.95rem;margin-bottom:12px}
-.badge.safe{background:rgba(52,211,153,.14);color:var(--safe);border:1px solid rgba(52,211,153,.4)}
-.badge.caution{background:rgba(251,191,36,.13);color:var(--caution);border:1px solid rgba(251,191,36,.4)}
-.badge.danger{background:rgba(251,113,133,.14);color:var(--danger);border:1px solid rgba(251,113,133,.45);animation:pulse 1.8s infinite}
-.explain{font-size:1.15rem;line-height:1.55;margin:8px 0 16px}
-.action{display:flex;gap:10px;text-align:start;border-radius:14px;padding:14px;font-weight:600;line-height:1.5}
+.vhead .vlvl{font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:1.15rem;line-height:1.2}
+.v-safe .vic,.v-safe .vlvl{color:var(--safe)}
+.v-caution .vic,.v-caution .vlvl{color:var(--caution)}
+.v-danger .vic,.v-danger .vlvl{color:var(--danger)}
+.v-danger .vic{animation:pulse 1.8s infinite}
+/* 1.5, not 1.55. On a one-line reason this is invisible; on the corpus's longest explanation
+   (194 characters — eight lines at the Large-text setting on a 375px handset) it is a whole
+   line back, and every line here is a line the rest of the verdict moves down by. */
+.explain{font-size:1.15rem;line-height:1.5;margin:0 0 13px}
+.action{display:flex;gap:10px;text-align:start;border-radius:14px;padding:14px;font-weight:600;line-height:1.45}
 .action.a-danger{background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.4)}
 .action.a-danger .ar{color:var(--danger)}
 .action.a-caution{background:rgba(251,191,36,.09);border:1px solid rgba(251,191,36,.4)}
@@ -285,6 +317,20 @@ textarea{min-height:98px}
 .action.a-safe{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.35)}
 .action.a-safe .ar{color:var(--safe)}
 .action .ar{font-size:1.2rem}
+/* Read-aloud sat BETWEEN the reason and the action, spending 60px of the fold budget on a
+   secondary control to push the primary one off the screen. It moves below the action and
+   keeps its visible label — an icon-only speaker would be smaller and less certain for the
+   reader it is for. Auto read-aloud (voiceAuto) still speaks without anyone finding it. */
+.readbtn{display:inline-flex;align-items:center;gap:6px;margin-top:12px}
+/* The way out for someone who has ALREADY done what the scam asked. Accented rather than
+   red: this is the calm door, not another alarm.
+   The surface is the opaque --panel2, NOT the accent tint it started as. The tint is
+   translucent, so it let the verdict's risk-coloured background through and lifted the
+   backdrop under accent-coloured label text: measured 4.04:1 in the dark theme, under the
+   4.5:1 bar for text this size. An opaque surface takes it to 4.87:1 and, unlike a tint,
+   cannot be moved by whatever risk colour happens to be behind it. */
+.fbtn.rescue{display:flex;align-items:center;justify-content:center;gap:8px;
+  border-color:var(--accent);color:var(--accent);background:var(--panel2);margin-top:10px}
 .famchip{display:inline-flex;align-items:center;gap:7px;margin-top:12px;border:1px solid var(--line2);border-radius:999px;padding:7px 15px;font-size:.82rem;color:var(--muted)}
 .evbox{text-align:start;margin-top:14px}
 .evbox li{list-style:none;display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);line-height:1.45;font-size:.92rem}
@@ -297,7 +343,14 @@ textarea{min-height:98px}
 .vbtns button.warn{color:var(--danger);border-color:rgba(251,113,133,.4)}
 .vbtns button.ok{color:var(--safe);border-color:rgba(52,211,153,.4)}
 .fbbox{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
-.fbsum{cursor:pointer;font-weight:700;font-size:.84rem;color:var(--muted);padding:4px 0;list-style:none}
+/* min-height matches every other control in this file (48px). This one was 24px: it sets a
+   font size and 4px of padding and nothing else, and a <summary> has no default control box
+   to fall back on. It is the "was this verdict right?" affordance — the one place a senior
+   tells the app it called a real scam safe — so it is the last control that should be hard
+   to hit. display:flex is what makes the min-height actually lay the label out centred
+   rather than leaving it stuck to the top of a taller box. */
+.fbsum{cursor:pointer;font-weight:700;font-size:.84rem;color:var(--muted);padding:4px 0;list-style:none;
+  min-height:48px;display:flex;align-items:center}
 .fbsum::-webkit-details-marker{display:none}
 .fbsum .i{margin-inline-end:6px;vertical-align:-.22em}
 .fbrow{display:flex;gap:8px;margin:10px 0}
@@ -305,7 +358,46 @@ textarea{min-height:98px}
 .fbrow button.warn{color:var(--danger);border-color:rgba(251,113,133,.4)}
 .fbrow button.ok{color:var(--safe);border-color:rgba(52,211,153,.4)}
 .fbnote{width:100%;box-sizing:border-box;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:12px;padding:10px;font-size:.85rem;font-family:inherit}
-.locus{margin-top:12px;font-size:.8rem;color:var(--muted)}
+.locus{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:.8rem;color:var(--muted)}
+
+/* ---- recovery: "I already fell for it" -------------------------------------
+   Every other verdict in this product is preventative — don't tap the link, hang up now,
+   don't send the money. All of it is addressed to someone standing in front of the trap.
+   The person who has already sent the money, already read out the code, already installed
+   the remote-access app had no screen at all, and that is the moment they most need one.
+
+   Design constraints, all of them from the audience rather than from taste:
+     · ORDER is the content. A frightened person does not need five options, they need to
+       be told what to do first. Hence an <ol>, one action per step, no branching.
+     · The steps TICK, and the ticks persist (fs_recover). Someone working this list puts
+       the phone down to call the bank and comes back needing to know where they were —
+       possibly on a different day. State that survives is not a nicety here.
+     · Shame is the failure mode. Two thirds of fraud victims never tell anyone, and the
+       telling is what stops the second loss. The reassurance line is load-bearing copy,
+       not decoration; the same reasoning is written out at i18n.ACTIONS
+       "crisis:sextortion_minor". */
+.rchero{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.rchero .rcic{width:3.1rem;height:3.1rem;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:var(--panel2);border:1.5px solid var(--accent);color:var(--accent)}
+.rchero .rcic .i{width:1.75rem;height:1.75rem}
+.rchero h1{font-size:1.3rem;font-weight:700;line-height:1.25}
+.rclede{font-size:1.05rem;line-height:1.55;margin-bottom:14px}
+.rcsteps{list-style:none}
+.rcstep{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:start;cursor:pointer;
+  border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:var(--r-md);
+  padding:13px;margin-bottom:9px;min-height:48px;font-size:.95rem;line-height:1.5}
+/* Opaque --panel, not the accent tint: a translucent tint sits on top of the step's own
+   --panel2 surface and lifts the backdrop under the numeral, which measured 3.9:1 against a
+   4.5:1 bar. The step number is the one thing on this screen that says WHICH step you are on. */
+.rcstep .n{flex:none;width:1.9rem;height:1.9rem;border-radius:50%;display:grid;place-items:center;
+  font-size:.95rem;font-weight:800;background:var(--panel);color:var(--accent);border:1px solid var(--accent)}
+.rcstep b{display:block;font-weight:700;margin-bottom:2px}
+/* Done is shown three ways — tick, dimming, strike-through — because colour alone is not a
+   distinction for everyone, and this list is read under stress. */
+.rcstep.done{opacity:.6}
+.rcstep.done .n{background:var(--safe-a);color:var(--safe);border-color:var(--safe)}
+.rcstep.done .rct b{text-decoration:line-through}
+.rcnote{margin-top:12px;line-height:1.55}
 
 /* ---- lists / rows ---- */
 .row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
@@ -323,7 +415,7 @@ textarea{min-height:98px}
   font-weight:700;border:1px solid}
 
 /* ---- family ---- */
-.codebox{background:rgba(6,10,26,.7);border:1px dashed var(--line2);border-radius:14px;padding:14px;text-align:center;margin:10px 0}
+.codebox{background:var(--sunken);border:1px dashed var(--line2);border-radius:14px;padding:14px;text-align:center;margin:10px 0}
 .codebox b{font-size:1.7rem;letter-spacing:.4em;color:var(--accent)}
 .rolechip{border-radius:999px;padding:4px 11px;font-size:.8rem;font-weight:700}
 .rolechip.head{background:rgba(251,191,36,.14);color:var(--caution);border:1px solid rgba(251,191,36,.4)}
@@ -494,6 +586,7 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></symbol>
 <symbol id="i-chip" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></symbol>
 <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5 15 9l7 1-5 4.9 1.2 7L12 18.6 5.8 21.9 7 14.9 2 10l7-1z"/></symbol>
+<symbol id="i-life" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/></symbol>
 </defs></svg>
 <div id="app">
   <header>
@@ -539,6 +632,34 @@ const T={
   dropzone:"Tap to add a screenshot or photo",
   safe:"All clear",caution:"Be careful",danger:"Threat detected",risk:"risk",
   actionT:"What to do now",trace:"Signal trace",block:"Block",report:"Report",fine:"It was fine",readAloud:"Read aloud",
+  /* recovery-copy:start en — the ordered "I already fell for it" flow. This is the highest-stakes
+     copy in the product: it is read by someone who has already lost money and is frightened, and
+     every line of it is an instruction they will act on. tests/test_verdict_quality.py reads
+     BETWEEN THESE MARKERS and holds it to the same bar as the server's actions — reading grade,
+     no jargon, an imperative verb in every step, and full EN/HE parity. Move the markers and the
+     gate follows; delete them and the gate fails rather than silently passing.
+     No hotline is invented: 100 is the Israeli police number and is certain. The English copy
+     names no number precisely because we do not know the reader's country, and a wrong number
+     given to someone in this state is worse than none — the same rule written out at
+     backend/i18n.py "crisis:sextortion_minor". */
+  recover:"Help",rcEntry:"I already fell for it",
+  rcSub:"Call your bank, change your passwords, tell someone you trust. It is not too late.",
+  rcTitle:"I already fell for it",
+  rcLede:"This was not your fault. These scams are built to work. Do these five things in order. Start now — the first hour matters most.",
+  rcS1t:"Call your bank",
+  rcS1:"Call your bank now. Use the number on the back of your card, never a number from the message.",
+  rcS2t:"Freeze the card",
+  rcS2:"Ask the bank to freeze the card while you are on the call, or freeze it yourself in their app.",
+  rcS3t:"Change your password",
+  rcS3:"Change it from a different phone or computer. If they got into this one, changing it here just hands them the new password.",
+  rcS4t:"Report it",
+  rcS4:"Report it to the police. Ask your bank which fraud line to call as well — they will know the right one.",
+  rcS5t:"Tell one person you trust",
+  rcS5:"Tell one person you trust today, out loud. Staying quiet is what these people count on.",
+  rcNote:"Banks can sometimes pull money back when they hear quickly. Even when they cannot, reporting it stops the same people reaching someone else.",
+  rcReset:"Start the list again",
+  rcMark:"Mark as done",
+  /* recovery-copy:end en */
   paste:"Paste",clear:"Clear",pasteFail:"Couldn't read the clipboard — press and hold the box, then tap Paste.",
   shareWarn:"Share this warning",copied:"Copied — you can paste it anywhere ✓",
   voiceAuto:"Auto read-aloud",voiceAutoSub:"Every verdict is spoken out loud the moment it appears",
@@ -638,6 +759,27 @@ const T={
   dropzone:"הקש כדי להוסיף צילום מסך או תמונה",
   safe:"הכול נקי",caution:"היזהר",danger:"זוהה איום",risk:"סיכון",
   actionT:"מה לעשות עכשיו",trace:"עקבות האיתות",block:"חסום",report:"דווח",fine:"זה היה בסדר",readAloud:"הקרא בקול",
+  /* recovery-copy:start he — see the English note above. The key set must match `en` exactly;
+     the gate fails on a missing or extra key rather than letting a Hebrew reader fall back to
+     English mid-emergency. 100 is the police number and is named because it is certain. */
+  recover:"עזרה",rcEntry:"כבר נפלתי בפח",
+  rcSub:"התקשר לבנק, שנה סיסמאות, ספר למישהו שאתה סומך עליו. עוד לא מאוחר.",
+  rcTitle:"כבר נפלתי בפח",
+  rcLede:"זו לא אשמתך. ההונאות האלה בנויות כדי להצליח. עשה את חמשת הדברים האלה לפי הסדר. התחל עכשיו — השעה הראשונה היא החשובה ביותר.",
+  rcS1t:"התקשר לבנק",
+  rcS1:"התקשר לבנק עכשיו. חייג למספר שמופיע בגב הכרטיס, לעולם לא למספר מתוך ההודעה.",
+  rcS2t:"הקפא את הכרטיס",
+  rcS2:"בקש מהבנק להקפיא את הכרטיס כבר בשיחה, או הקפא אותו בעצמך באפליקציה שלהם.",
+  rcS3t:"החלף את הסיסמה",
+  rcS3:"החלף אותה ממכשיר אחר — טלפון או מחשב. אם הם נכנסו למכשיר הזה, החלפה כאן רק מוסרת להם את הסיסמה החדשה.",
+  rcS4t:"דווח",
+  rcS4:"דווח למשטרה — חייג 100. שאל גם את הבנק שלך לאן עוד לדווח על ההונאה; הם יידעו.",
+  rcS5t:"ספר לאדם אחד שאתה סומך עליו",
+  rcS5:"ספר היום, בקול, לאדם אחד שאתה סומך עליו. השתיקה היא בדיוק מה שהאנשים האלה סומכים עליו.",
+  rcNote:"לפעמים הבנק מצליח להחזיר את הכסף כשהוא שומע מהר. גם כשלא — הדיווח עוצר את אותם אנשים מלהגיע למישהו אחר.",
+  rcReset:"התחל את הרשימה מחדש",
+  rcMark:"סמן כבוצע",
+  /* recovery-copy:end he */
   paste:"הדבק",clear:"נקה",pasteFail:"לא ניתן לקרוא מהלוח — לחץ לחיצה ארוכה על התיבה ובחר הדבק.",
   shareWarn:"שתף את האזהרה",copied:"הועתק — אפשר להדביק בכל מקום ✓",
   voiceAuto:"הקראה אוטומטית",voiceAutoSub:"כל פסיקה מוקראת בקול ברגע שהיא מופיעה",
@@ -1293,6 +1435,7 @@ async function sysScreen(){
       <button class="langbtn" onclick="saveServer()">${t("save")}</button></div>`:""}
   </div>
   ${live}
+  ${recoverRow()}
   ${dataCard()}
   <div class="card seccard"><h2 style="color:var(--safe)">${ic("lock")} ${t("secTitle")}</h2>
     <div class="kv"><span>${t("sec1")}</span><b>${sec.data_at_rest==="encrypted_at_rest"?ic("check")+" "+t("sec1v"):ic("warn")+" reduced"}</b></div>
@@ -1454,7 +1597,14 @@ async function runScan(){
   // OFFLINE-03: when the device answered alone, say how old its threat list is. A stale list is
   // still useful, but presenting it with full confidence is the dishonest option — and silence
   // reads as confidence. Only shown offline; online the server's live feed already answered.
-  res.innerHTML=(offline?`<div class="livewarn">${t("lsNote")}</div>`+feedStaleHTML():"")+verdictHTML(v);
+  //
+  // It now follows the verdict instead of preceding it. Both notes are provenance — WHERE this
+  // answer came from and how fresh it is — which is the same thing `.locus` says on the last
+  // line of the verdict, so they belong together rather than split across it. Above the verdict
+  // they cost 97px at the Large-text setting, and they spent it pushing the recommended action
+  // off the bottom of the screen: a caveat about the answer was displacing the answer. Nothing
+  // is hidden — it is the next thing under the action, in the same colour it always was.
+  res.innerHTML=verdictHTML(v)+(offline?`<div class="livewarn">${t("lsNote")}</div>`+feedStaleHTML():"");
   revealInPane(res);
   // A felt verdict: distinct vibration per risk level (skipped for reduced motion).
   if(navigator.vibrate&&!REDUCED)navigator.vibrate(
@@ -1478,24 +1628,46 @@ function traceHTML(v){
   return items.join("");
 }
 
+/* Order here is the design, not the markup falling out of the data: RISK, then the ACTION,
+   then the REASON. It used to be risk -> reason -> action, on the reasoning that this is how
+   a frightened person reads a verdict top-down. The reasoning was right and the ordering
+   still broke, because the reason is not one line:
+
+     CLAUDE.md promises "one short reason". Half the taxonomy has drifted past that — the 50
+     family explanations run 90 to 194 characters, median 139. On a 360x740 handset at the
+     in-app Large-text setting, a median reason (5 lines, 190px) plus the longest recommended
+     action (141 characters, 286px) is 476px of text under a 59px head, against a 578px fold.
+     No amount of trimming makes both fit; putting the reason first spends a variable, unbounded
+     number of pixels before reaching the one thing the user is supposed to DO.
+
+   Action-first bounds it. The action now starts at a fixed offset under the head, so it clears
+   the fold at every text size, on every handset, for every string in the corpus — by
+   construction rather than by measurement holding. The reason follows and is fully visible for
+   everything up to ~140 characters (the median); the longest few spill, and they spill AFTER
+   the reader has already been told what to do. Nothing is truncated and nothing is hidden.
+
+   It also reads better out loud, which is the tell that it was the right order all along: risk,
+   what to do, then why. speakVerdict() and the aria-label below follow the same sequence, so
+   the announced order matches the visual one (WCAG 1.3.2).
+
+   Everything secondary — read aloud, the recovery door, family, trace, block/report, feedback —
+   sits below all three, in the order someone actually reaches for it. */
 function verdictHTML(v){
   const lvl=["safe","caution","danger"].includes(v.risk_level)?v.risk_level:"caution";
-  const pct=Math.round((v.confidence||0)*100);
-  const col=lvl==="danger"?"var(--danger)":lvl==="caution"?"var(--caution)":"var(--safe)";
   const icon=lvl==="danger"?ic("warn"):lvl==="caution"?ic("caution"):ic("check");
   const ev=lvl!=="safe"?traceHTML(v):"";
   const fam=v.fraud_family_name?`<span class="famchip">${ic("dna")} ${esc(v.fraud_family_name)}${v.family_since?` · ${t("famSince")} ${esc(v.family_since)}`:""}</span>`:"";
   // role=alert + aria-atomic makes a screen reader announce the whole verdict
   // (risk level, why, and what to do) the instant it appears.
-  const spoken=`${t(lvl)}. ${v.plain_explanation}. ${v.recommended_action||""}`;
+  const spoken=`${t(lvl)}. ${v.recommended_action||""} ${v.plain_explanation}`;
   return `<div class="verdict v-${lvl}" role="alert" aria-atomic="true" aria-label="${esc(spoken)}">
-    ${chChip(v.channel)}
-    <div class="gauge" role="img" aria-label="${pct}% ${t("risk")}" style="--gc:${col};--gp:${pct}%">
-      <div class="inner" aria-hidden="true"><div style="text-align:center"><b style="color:${col}">${pct}%</b><span>${t("risk")}</span></div></div></div>
-    <div class="badge ${lvl}">${icon} ${t(lvl)}</div>
-    <p class="explain">${esc(v.plain_explanation)}</p>
-    <button class="langbtn" style="margin:0 auto 12px;display:inline-flex;gap:6px;align-items:center" onclick="speakVerdict()" aria-label="${t("readAloud")}">${ic("volume")} ${t("readAloud")}</button>
+    <div class="vhead">
+      <span class="vic" aria-hidden="true">${icon}</span>
+      <span class="vlvl">${t(lvl)}</span></div>
     ${v.recommended_action?`<div class="action a-${lvl}"><span class="ar">${ic("arrow")}</span><span><b>${t("actionT")}:</b> ${esc(v.recommended_action)}</span></div>`:""}
+    <p class="explain">${esc(v.plain_explanation)}</p>
+    <button class="langbtn readbtn" onclick="speakVerdict()" aria-label="${t("readAloud")}">${ic("volume")} ${t("readAloud")}</button>
+    ${lvl!=="safe"?`<button class="fbtn rescue" onclick="goRecover()">${ic("life")} ${t("rcEntry")}</button>`:""}
     ${fam}
     ${ev?`<div class="evbox"><h2 style="font-size:.85rem;color:var(--muted);margin:6px 0">${t("trace")}</h2><ul>${ev}</ul></div>`:""}
     ${lvl!=="safe"?`<div class="vbtns">
@@ -1509,7 +1681,7 @@ function verdictHTML(v){
         <button class="warn" onclick="doAlertFeedback('scam',this)">${esc(t("fbScam"))}</button></div>
       <input class="fbnote" type="text" maxlength="2000" placeholder="${esc(t("fbNotePh"))}" aria-label="${esc(t("fbNotePh"))}">
       <p class="fbhint tiny muted">${esc(t("fbHint"))}</p></details></div>
-    <div class="locus">${v.decision_locus==="cloud_escalated"?ic("cloud")+" "+t("cloud"):ic("chip")+" "+t("onDevice")}</div>
+    <div class="locus">${chChip(v.channel)}<span>${v.decision_locus==="cloud_escalated"?ic("cloud")+" "+t("cloud"):ic("chip")+" "+t("onDevice")}</span></div>
   </div>`;}
 
 async function doBlock(){if(!lastVerdict)return;
@@ -1553,11 +1725,61 @@ async function shareVerdict(){
 function speakVerdict(){
   if(!lastVerdict||!window.speechSynthesis)return;
   const v=lastVerdict;
-  const parts=[t(v.risk_level),v.plain_explanation,v.recommended_action?t("actionT")+": "+v.recommended_action:""];
+  // Same sequence the screen shows and the aria-label announces: risk, what to do, then why.
+  const parts=[t(v.risk_level),v.recommended_action?t("actionT")+": "+v.recommended_action:"",v.plain_explanation];
   const u=new SpeechSynthesisUtterance(parts.filter(Boolean).join(". "));
   u.lang=lang==="he"?"he-IL":"en-US";u.rate=0.95;
   window.speechSynthesis.cancel();window.speechSynthesis.speak(u);
 }
+
+/* ================= recovery: "I already fell for it" =================
+   Reachable two ways, deliberately: the button on any danger/caution verdict (the moment
+   the person realises they already did it) and the nav tab (the moment they pick the phone
+   back up an hour later, with no verdict on screen). One flow, one place to edit it.
+
+   Ticks live in localStorage, not in memory, because the whole point is that this list is
+   worked through across interruptions — the bank call IS step 1, and it takes the user out
+   of the app. A Set of step keys, not indices, so re-ordering the list later cannot silently
+   move somebody's ticks onto different steps. */
+const RC_STEPS=["rcS1","rcS2","rcS3","rcS4","rcS5"];
+let rcDone=new Set();
+try{const s=JSON.parse(localStorage.getItem("fs_recover")||"[]");
+  if(Array.isArray(s))rcDone=new Set(s.filter(k=>RC_STEPS.includes(k)));}catch(e){}
+function rcSave(){try{localStorage.setItem("fs_recover",JSON.stringify([...rcDone]));}catch(e){}}
+/* Toggled in place rather than through render(): a full re-render would rebuild the screen
+   and throw away the scroll position, and someone on step 4 would be bounced to the top. */
+function toggleStep(k,el){
+  rcDone.has(k)?rcDone.delete(k):rcDone.add(k);rcSave();
+  const on=rcDone.has(k),i=RC_STEPS.indexOf(k);
+  el.classList.toggle("done",on);el.setAttribute("aria-checked",on);
+  const n=el.querySelector(".n");if(n)n.innerHTML=on?ic("check"):String(i+1);
+  const r=document.getElementById("rcReset");if(r)r.hidden=!rcDone.size;}
+function rcReset(){rcDone.clear();rcSave();render();}
+function goRecover(){go("recover");}
+
+/* The quiet way back in, now that recovery is not a tab. Deliberately understated — no colour,
+   no icon shouting — because the person who needs it an hour later already knows what happened
+   and does not need the app to announce it to whoever is looking over their shoulder. The loud
+   entry point is the one on the verdict itself, where it belongs. */
+function recoverRow(){
+  return `<div class="card"><h2>${ic("life")} ${t("recover")}</h2>
+    <p class="muted tiny" style="margin-bottom:10px;line-height:1.5">${t("rcSub")}</p>
+    <button class="fbtn" onclick="goRecover()">${t("rcEntry")}</button></div>`;
+}
+function recoverScreen(){
+  const steps=RC_STEPS.map((k,i)=>{const on=rcDone.has(k);
+    return `<li><button class="rcstep${on?" done":""}" role="checkbox" aria-checked="${on}"
+      aria-label="${esc(t(k+"t"))}. ${esc(t(k))} — ${esc(t("rcMark"))}" onclick="toggleStep('${k}',this)">
+      <span class="n" aria-hidden="true">${on?ic("check"):i+1}</span>
+      <span class="rct"><b>${esc(t(k+"t"))}</b>${esc(t(k))}</span></button></li>`;}).join("");
+  return `<div class="card">
+    <div class="rchero"><span class="rcic" aria-hidden="true">${ic("life","i-lg")}</span>
+      <h1>${esc(t("rcTitle"))}</h1></div>
+    <p class="rclede">${esc(t("rcLede"))}</p>
+    <ol class="rcsteps">${steps}</ol>
+    <p class="tiny muted rcnote">${esc(t("rcNote"))}</p>
+    <button class="fbtn" id="rcReset" onclick="rcReset()"${rcDone.size?"":" hidden"}>${ic("history")} ${esc(t("rcReset"))}</button>
+  </div>`;}
 
 /* ---- family actions ---- */
 async function createFamily(){
@@ -1612,8 +1834,23 @@ async function saveServer(){
 /* PM layout: the 95% flow is Scan → History → Family. Engine internals moved
    into Settings; the demo "Radar" tab is gone (community feed returns there
    only when real data exists — see engineSection). */
+/* Recovery sits SECOND, not last. A person who has already been defrauded is not going to
+   hunt for it behind Settings, and the tab bar is the only route in once the verdict that
+   offered it has scrolled away. Five tabs still give a ~65px cell at 375px, which holds the
+   12.8px label the type-scale floor requires. */
+/* Recovery is NOT a tab. It is an option on the thing that caused it — the button on any
+   danger/caution verdict (renderVerdict, ~line 1667) — because that is the moment the person
+   realises they already did it. A permanent tab advertises "you have been scammed" to
+   everyone who ever opens the app, which is the opposite of calm, and it spent a fifth of the
+   nav on a screen most people will never need.
+
+   The "an hour later, no verdict on screen" case the tab used to serve is kept: recovery is
+   reachable from Settings (see recoverRow) and from any past danger verdict in History.
+
+   Four tabs, not five, also buys back the room the Hebrew tab bar was overflowing by ~58px at
+   200% text — the known WCAG 1.4.4 problem in the OFFLINE-05 pass. */
 const TABS=[["scan","scan"],["log","history"],["family","users"],["sys","settings"]];
-const screens={scan:scanScreen,log:logScreen,family:familyScreen,sys:sysScreen};
+const screens={scan:scanScreen,recover:recoverScreen,log:logScreen,family:familyScreen,sys:sysScreen};
 function renderTabs(){document.getElementById("tabbar").innerHTML=TABS.map(([k,icn])=>
   `<button class="tab ${k===tab?'on':''}" onclick="go('${k}')" aria-current="${k===tab?'page':'false'}"
     aria-label="${t(k)}${(k==="family"&&alertCount>0)?`, ${alertCount} ${t("a11y_alertsBadge")}`:""}">

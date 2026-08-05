@@ -66,6 +66,7 @@ _FEED_WEIGHT = CALIBRATION["feed_weight"]                # full weight of a fres
 _HALF_LIFE = CALIBRATION["feed_half_life_days"]          # URLhaus dateadded decay half-life (D-06)
 _MAX_AGE = CALIBRATION["feed_max_age_days"]              # past this age a URLhaus hit contributes 0
 _SHAREDHOST_CAP = CALIBRATION["feed_sharedhost_cap"]     # extra discount for a shortener/CDN/shared host
+_BARE_CAP = CALIBRATION["bare_host_cap"]                 # FIX-7: discount for a schemeless host in prose
 assert _FEED_WEIGHT < CALIBRATION["critical_weight"], \
     "feed hit must stay below the critical floor (URL-03: never DANGER alone)"
 
@@ -133,14 +134,19 @@ def _is_allowlisted(host: str) -> bool:
     return _under(host, HIGH_TRUST_ALLOWLIST)
 
 
-def _effective_weight(age_days: float, host: str) -> float:
-    """The bounded feed weight after freshness decay, the shared-host cap, and allowlist suppression:
-    `_FEED_WEIGHT * _decay(age)`, times `_SHAREDHOST_CAP` on a shared host, and 0.0 if allowlisted."""
+def _effective_weight(age_days: float, host: str, bare: bool = False) -> float:
+    """The bounded feed weight after freshness decay, the shared-host cap, the bare-host cap and
+    allowlist suppression: `_FEED_WEIGHT * _decay(age)`, times `_SHAREDHOST_CAP` on a shared host,
+    times `_BARE_CAP` when the URL was a SCHEMELESS host recovered from running text (FIX-7), and
+    0.0 if allowlisted. The two caps compound deliberately — a bare host on a shortener is the
+    weakest observation this layer can make."""
     if _is_allowlisted(host):
         return 0.0
     w = _FEED_WEIGHT * _decay(age_days)
     if _is_shared_host(host):
         w *= _SHAREDHOST_CAP
+    if bare:
+        w *= _BARE_CAP
     return w
 
 
@@ -160,7 +166,7 @@ def signal(text: str) -> list[Signal]:
         now = time.time()
         best_w = 0.0
         best_det = ""
-        for url in url_intel.find_urls(text):
+        for url, bare in url_intel.find_urls_tagged(text):
             host = url_intel._host(url)
             if not host:
                 continue
@@ -170,7 +176,7 @@ def signal(text: str) -> list[Signal]:
             h = _url_hash(url)
             if h and h in cache:
                 age_days = max(0.0, (now - cache[h]) / 86400.0)
-                w = _effective_weight(age_days, host)
+                w = _effective_weight(age_days, host, bare)
                 if w > best_w:
                     best_w, best_det = w, "feed:urlhaus"
             # Web Risk: a local 4-byte prefix match is scored at age 0 / full weight BY DESIGN — the
@@ -178,7 +184,7 @@ def signal(text: str) -> list[Signal]:
             # fresh by construction (a documented divergence from URLhaus dateadded-decay, not a bug).
             pfx = _webrisk_prefix(url)
             if pfx and pfx in prefixes:
-                w = _effective_weight(0.0, host)
+                w = _effective_weight(0.0, host, bare)
                 if w > best_w:
                     best_w, best_det = w, "feed:webrisk"
         if best_w <= 0.0 or not best_det:
