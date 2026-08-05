@@ -25,7 +25,7 @@ Decimal phases appear between their surrounding integers in numeric order.
  (completed 2026-07-23)
 - [x] **Phase 8: Postgres Backend & Multi-User Isolation** - JSON store swapped for Postgres behind store.py, migrated safely, tenant-scoped
 - [x] **Phase 9: Stateless API Tier & Ops** - Singletons moved to Redis, structured logging, health/ready probes for horizontal scale
-- [ ] **Phase 10: Offline-First Distribution & Accessibility** - Signed on-device parity engine, version-pinned sync, native integration, WCAG 2.2 AA
+- [x] **Phase 10: Offline-First Distribution & Accessibility** - Signed on-device parity engine, version-pinned sync, native integration, WCAG 2.2 AA (completed 2026-08-05)
 
 ## Phase Details
 
@@ -263,4 +263,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 7. Learning Loop & Community Feed | 3/3 | Complete   | 2026-07-23 |
 | 8. Postgres Backend & Multi-User Isolation | 4/4 | Complete | 2026-07-26 |
 | 9. Stateless API Tier & Ops | 3/3 | Complete | 2026-07-26 |
-| 10. Offline-First Distribution & Accessibility | 0/TBD (no plan files) | In progress — OFFLINE-01/02 closed | - |
+| 10. Offline-First Distribution & Accessibility | 0/0 | Complete    | 2026-08-05 |
