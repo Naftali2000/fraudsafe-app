@@ -2,7 +2,9 @@
    Navigations (the app HTML) are network-first so deployed updates reach
    users immediately; static assets are cache-first; API calls always go to
    the network so verdicts are never stale. */
-const CACHE = "fraudsafe-v36";   // v36: recovery moved off the tab bar onto the verdict + a Settings row (4 tabs, not 5). v35: a11y contrast + tap targets (FIX-12). v34: recovery flow (FIX-13)
+// v37 is claimed by the FIX-9 Hebrew-coverage branch; independent PRs each take their
+// own version and whichever lands second keeps the higher number.
+const CACHE = "fraudsafe-v38";   // v38: user theme override — data-theme mirrors + Settings Appearance control. v36: recovery moved off the tab bar onto the verdict + a Settings row (4 tabs, not 5). v35: a11y contrast + tap targets (FIX-12). v34: recovery flow (FIX-13)
 const SHELL = [
   "/",
   "/manifest.webmanifest",
