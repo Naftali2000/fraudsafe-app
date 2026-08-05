@@ -31,8 +31,11 @@ REM
 REM     set "FRAUDSAFE_DATABASE_URL=postgresql+asyncpg://user:pw@host:5432/dbname"
 REM     set "FRAUDSAFE_SECRET=the-same-secret-the-server-uses"
 REM
-if exist "console.env.bat" (
-  call "console.env.bat"
+REM %~dp0 (this script's own folder, trailing backslash included) rather than a bare
+REM relative name: cmd would not resolve `call "console.env.bat"` and failed with the
+REM quoted name echoed back, which reads exactly like a missing file.
+if exist "%~dp0console.env.bat" (
+  call "%~dp0console.env.bat"
 ) else (
   echo   [!] console.env.bat not found - no database configured.
   echo(
