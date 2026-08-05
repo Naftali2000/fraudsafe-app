@@ -40,7 +40,7 @@ const FRAUDSAFE_CALIBRATION = {
   "rdap_young_days": 30.0
 };
 
-const FRAUDSAFE_RULESET_VERSION = "rs_73b2ca454cf3";
+const FRAUDSAFE_RULESET_VERSION = "rs_a194281158b2";
 const FRAUDSAFE_MODEL_VERSION = "cal_v6_60bfeaae";
 
 if (typeof module !== "undefined" && module.exports) {

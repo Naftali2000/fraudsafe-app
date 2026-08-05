@@ -595,6 +595,19 @@ BENIGN = [
     ("בית הספר סגור מחר בגלל מזג האוויר. תישארו בבית ותנוחו.", "text", None, None, "he", "curated"),
     ("אמא שלך התקשרה קודם, תחזור אליה כשתוכל.", "text", None, None, "he", "curated"),
 
+    # FIX-9 follow-up: the false-positive classes the Hebrew coverage batch itself
+    # introduced, pinned in the same commit that tightened the patterns. The lesson
+    # recording, the Apple repair reminder and both אצלנו phrasings all scored a
+    # false DANGER before the fix (the grandparent one via the PRE-existing
+    # בנך/אצלנו line); the איתנו original never fired but is pinned alongside so
+    # the whole family-member-location class stays closed, not just the phrasings
+    # that happened to break.
+    ("יש לי הקלטה של השיעור של אתמול", "text", None, None, "he", "curated"),
+    ("שירות לקוחות אפל: תור התיקון שלך ביום שלישי", "text", None, None, "he", "curated"),
+    ("הבן שלך נמצא איתנו בגן", "text", None, None, "he", "curated"),
+    ("הבן שלך נמצא אצלנו בגן", "text", None, None, "he", "curated"),
+    ("הילד שלך אצלנו, הכל בסדר", "text", None, None, "he", "curated"),
+
     # ===== expansion batch (plan 02-08): the twins of the phantom_hacker cases ==
     # phantom_hacker weighs 0.50, above CRITICAL_WEIGHT (0.40), so one pattern hit
     # is an unaided DANGER verdict. Each of these carries some of the family's
