@@ -36,7 +36,10 @@ install is a fresh install.
   key turns the second feed on with no code change (needs a Google Cloud project with billing)
 - **Free Postgres expires ~2026-11-02** with data loss; a reminder is scheduled for 2026-10-26
 - The 118 MB `ml_signal.int8.onnx` in LFS history — purging it is a separate decision
-- `/gsd:new-milestone` when v1.1 scope exists — v1.0 is fully archived (phase artifacts at
+- `/gsd:new-milestone` — **v1.1 scope now exists**: `.planning/research/DETECTION-IMPROVEMENT-RESEARCH.md`
+  (2026-08-05 deep research; measured failure taxonomy + 10 ranked proposals). Recommended committed
+  scope R10+R8+R3+R1+R2 projects recall ~62→75%, critical DANGER ~53→68%, held-out FPR ~19→~8%.
+  v1.0 is fully archived (phase artifacts at
   `milestones/v1.0-phases/`); `REQUIREMENTS.md` intentionally stays in place because
   `check_requirements_coverage.py` is a required check that hard-fails on a missing file
 
