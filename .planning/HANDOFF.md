@@ -2,79 +2,33 @@
 
 ## ▶ START HERE — the work queue, in order
 
-**master `c30957f` · 47/47 requirements · 45 CI suites green · one PR open (#19)**
+**v1.0 SHIPPED 2026-08-05 — tag `v1.0`, master `c5622d9` · 47/47 requirements · 45 CI suites green (#19 adds a 46th)**
+**TWO PRs GREEN, WAITING ONLY ON THE MERGE BUTTON: #19 first, then #32.**
 
 Everything below is executable. Sections after this one are reference — read them when a task
 sends you there, not before.
 
 ---
 
-### 1 · Close the milestone *(HUMAN — cannot be delegated)*
+### 1 · Merge PR #19 — Hebrew coverage + its false-positive fix *(one click, five checks green)*
 
-Phase 10 has **no `10-VERIFICATION.md`**. Six other phases have one; that absence is the only
-thing between "47/47 ticked" and "v1.0 closed". Those are different claims and conflating them
-is the exact drift this repo kept producing.
+Five critical families gained Hebrew, and the two FP classes the review found were closed on the
+same branch, measured: the lesson recording, the Apple repair reminder and the daycare/grandparent
+phrasings all score SAFE; every pinned Hebrew scam still scores DANGER; EN FPR 2.0%, HE 2.5%,
+recalls 100%; the corpus re-fit moved only corpus_sha256/corpus_n. Branch is current with master.
 
-```
-/gsd:verify-work 10
-/gsd:complete-milestone
-```
+### 2 · Merge PR #32 — the light/dark/auto theme toggle *(one click + a one-line conflict)*
 
-`verify-work` is a conversational UAT — it asks the human to confirm the phase delivered what it
-promised. The on-device pass on 2026-08-05 is the evidence: offline verdict, call screening,
-layout, TalkBack order, large text, light/dark — **five of six passed**; the sixth was the
-missing theme toggle, recorded as a product gap, not a WCAG failure (no AA criterion requires a
-theme switch; 1.4.3 requires contrast in whatever theme IS shown, and the gate checks both).
+Closes the device pass's one open finding. Browser-verified both directions: the override beats
+the OS both ways, auto follows it, the choice survives reload with the attribute stamped
+pre-paint, EN+HE render, zero console errors. The duplicated palette mirrors are gated by
+accessibility check 15 (byte-for-byte diff, negative-tested). After #19 lands this PR conflicts on
+ONE sw.js line — keep the **v38** line; second lander keeps the higher number, the file comment
+says exactly this.
 
----
+### 3 · Rebuild the APK *(after BOTH merges — they change what it bundles)*
 
-### 2 · PR #19 — Hebrew false positives *(~1 hr, BLOCKS DEMOING IN HEBREW)*
-
-`gh pr checkout 19`. Five critical families gained Hebrew they never had — a real gain
-(critical DANGER recall 44.1% → 50.0%, HE recall 64.7% → 70.6%). **Verified NOT fitted against
-the held-out corpus**: an independent check wrote 16 fresh Hebrew scams (master catches 3/16,
-this branch 15/16), and the branch *declined* a one-character spelling change to `רשות המיסים`
-that would have bought another point on its own headline number. Fitting doesn't leave that
-behind.
-
-**The blocker:** two new Hebrew false-positive classes that neither corpus can see, because the
-Hebrew benign set is only 45 messages. All three now score **danger**:
-
-- "יש לי הקלטה של השיעור של אתמול"  *(I have a recording of yesterday's lesson)*
-- "שירות לקוחות אפל: תור התיקון שלך ביום שלישי"  *(Apple: your repair appointment is Tuesday)*
-- "הבן שלך נמצא איתנו בגן"  *(your son is with us at the daycare)*
-
-Their **English twins stay safe** — the Hebrew is more permissive than the English it claims to
-mirror, which is the same failure the commit says it already caught twice.
-
-Fix: tighten those patterns, then **measure, do not reason**:
-```
-py tests/eval_harness.py          # EN and HE FPR must both stay <= 4%
-py tests/test_holdout_eval.py     # ratchets — must not regress
-```
-Add the three messages above to the Hebrew benign corpus in the same commit, or the next person
-reintroduces them.
-
----
-
-### 3 · Light/dark toggle *(~2 hr — the one open finding from the device pass)*
-
-There is no in-app toggle. `app.html` has only `@media (prefers-color-scheme:light)` — the OS
-decides and the user cannot override it.
-
-Move the theme onto a `data-theme` attribute on `:root` so BOTH the media query (default) and an
-explicit override work, persist the choice in `localStorage`, add a three-state control
-(auto / light / dark) in Settings with EN+HE strings.
-
-`tests/test_accessibility.py` checks contrast in **both** themes across 14 checks — it will catch
-a sloppy job. Bump `frontend/sw.js` CACHE (currently **v36**) or installed PWAs keep the old CSS.
-
----
-
-### 4 · Rebuild the APK before any device work *(5 min — ALWAYS CHECK THIS FIRST)*
-
-The shipped APK went stale once already and would have had someone audit a build that no longer
-existed. Check before trusting it:
+Check first, from master:
 
 ```
 py -c "import zipfile,hashlib,pathlib; a=zipfile.ZipFile('frontend/FraudSafe.apk').read('assets/public/index.html'); s=pathlib.Path('frontend/app.html').read_bytes(); print('MATCH' if a==s else 'STALE — REBUILD')"
@@ -83,16 +37,25 @@ py -c "import zipfile,hashlib,pathlib; a=zipfile.ZipFile('frontend/FraudSafe.apk
 Rebuild: `cd android-app && npm run ship`. Two environment traps: **`JAVA_HOME` is unset** (JDK
 lives at `C:\Program Files\Android\Android Studio\jbr`), and Gradle cannot snapshot a zero-byte
 `cordova.js` under `android/app/src/main/assets/public` — a OneDrive artifact. Delete that
-`public/` directory and let `cap sync` regenerate it. Commit the APK explicitly; the cert must
-stay `3c4a478df79a…` or every phone loses its registration.
+`public/` directory and let `cap sync` regenerate it. Commit the APK explicitly, via PR; the cert
+must stay `3c4a478df79a…` or every phone loses its registration.
 
----
+### 4 · Play Console submission *(everything it needs exists)*
 
-### 5 · Housekeeping *(whenever)*
+Privacy URL `https://fraudsafe.onrender.com/privacy`. The data-safety third-party-sharing answer
+is **No** — full derivation at the bottom of `PRIVACY-POLICY.md`, read it before filing rather
+than re-deriving it. The certificate note in the reference below still applies: the first Play
+install is a fresh install.
 
-- Worktree cleanup fails on permissions: `.git/worktrees/wt`, `wt13`
-- `/gsd:cleanup` — 195 planning files against 21.7k lines of product code
-- Delete the stale `../fraudsafe-qr.svg` (unknown target); keep `../fraudsafe-update-qr.png`
+### 5 · Optional / deferred
+
+- `WEBRISK_API_KEY` — URL-01 amended to one feed by recorded decision (2026-08-05); setting the
+  key turns the second feed on with no code change (needs a Google Cloud project with billing)
+- **Free Postgres expires ~2026-11-02** with data loss; a reminder is scheduled for 2026-10-26
+- The 118 MB `ml_signal.int8.onnx` in LFS history — purging it is a separate decision
+- `/gsd:new-milestone` when v1.1 scope exists — v1.0 is fully archived (phase artifacts at
+  `milestones/v1.0-phases/`); `REQUIREMENTS.md` intentionally stays in place because
+  `check_requirements_coverage.py` is a required check that hard-fails on a missing file
 
 ---
 
@@ -105,7 +68,7 @@ Do not "discover" these and fix them without reading why they are open.
 | **Character-splitting evasions** (`gi ft ca rd`, doubled letters, Hebrew split) | Fix was built and **measured at 14.3% Hebrew FPR** — 3.5× budget. Latin-only restriction did not recover it; the join over-merges (`Pl ay gi ft ca rd` → `Playgiftcard`) so it matches LESS, every pattern being `\b`-anchored |
 | **Detection 58.7% real recall** vs ~100% reported | The harness measures a corpus written alongside the rules. Now measured honestly and **ratcheted** — improves only by real work |
 | **Contamination wall cannot see pattern-fitting** | It compares text to text. Someone writing regexes while watching held-out failures passes it green. Real hole in FIX-5 |
-| **Hebrew benign set is 45 messages** | Too small to catch a new FP class — exactly how #19's slipped through |
+| **Hebrew benign set is small** (45 at v1.0 close; #19's fix adds 5 more) | Too small to catch a new FP class — exactly how #19's slipped through twice |
 | **Android service has no offline engine** | Reports unreachable now (#23) but gives no local verdict. The compiled engine already ships in the APK, unused. The ~60s cold start that made this "worst finding" **did not reproduce** — 333 ms after 17 min idle, measured twice |
 | **Phishing-URL coverage thinner** | Owner declined Web Risk billing 2026-08-05. URL-01 amended to one feed **with the decision recorded**. `_update_webrisk` is complete — setting `WEBRISK_API_KEY` turns it on with no code change |
 
