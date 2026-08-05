@@ -225,6 +225,46 @@ def test_light_theme_contrast_meets_aa(fails: list[str]) -> None:
                          f"{minimum}:1{inherited}")
 
 
+def _attr_palette(html: str, theme: str) -> dict[str, str]:
+    """The :root[data-theme=...] override block (Settings → Appearance)."""
+    m = re.search(r':root\[data-theme="' + theme + r'"\]\s*\{(.*?)\}', html, re.S)
+    if not m:
+        return {}
+    return {a.group(1): a.group(2).strip()
+            for a in re.finditer(r"(--[\w-]+)\s*:\s*([^;]+);", _decomment(m.group(1)))}
+
+
+def test_theme_override_mirrors_stay_verbatim(fails: list[str]) -> None:
+    """The Settings theme override duplicates both palettes at attribute specificity.
+
+    Duplication is the honest cost of beating the media query in both directions in a
+    no-build single file — and duplicated palettes drift. This check makes drift a red
+    build instead of a silent one: every var the light media block declares must appear
+    byte-equal in :root[data-theme="light"], and the dark mirror must redeclare that
+    same var set byte-equal to the base :root. Whoever edits a palette edits its mirror
+    in the same commit, or fails here — which also means every contrast ratio proven
+    above holds for the overridden themes by construction.
+    """
+    html = APP.read_text(encoding="utf-8")
+    base, light = _palette(html), _light_palette(html)
+    m_light, m_dark = _attr_palette(html, "light"), _attr_palette(html, "dark")
+    if not m_light or not m_dark:
+        fails.append('missing :root[data-theme="light"/"dark"] override blocks — the Settings '
+                     'theme control has nothing to switch, or the blocks moved and this check '
+                     'no longer sees them')
+        return
+    for name, val in light.items():
+        got = m_light.get(name)
+        if got != val:
+            fails.append(f'light mirror drift on {name}: the media block says {val!r}, '
+                         f'data-theme="light" says {got!r}')
+    for name in light:
+        want, got = base.get(name), m_dark.get(name)
+        if got != want:
+            fails.append(f'dark mirror drift on {name}: :root says {want!r}, '
+                         f'data-theme="dark" says {got!r}')
+
+
 # ---- CSS parsing shared by the element-level checks -------------------------
 def _css(html: str) -> str:
     """The stylesheet with comments stripped — prose in a comment mentions px and colours."""
@@ -625,6 +665,7 @@ def test_motion_preference_respected(fails: list[str]) -> None:
 CHECKS = [
     ("text contrast meets AA (dark)", test_text_contrast_meets_aa),
     ("text contrast meets AA (light)", test_light_theme_contrast_meets_aa),
+    ("theme override mirrors stay verbatim", test_theme_override_mirrors_stay_verbatim),
     ("element contrast in both themes", test_element_contrast_in_both_themes),
     ("no theme-blind surfaces", test_no_theme_blind_surfaces),
     ("tap targets meet minimum", test_tap_targets_meet_minimum),
