@@ -22,40 +22,30 @@ A frightened person facing a convincing scam gets an instant, correct, plain-lan
 - ✓ Per-device token auth, Fernet-encrypted at-rest storage, rate limiting, security headers, family/guardian join-code model (`backend/security.py`, `backend/store.py`)
 - ✓ Bilingual (EN/HE) PWA with RTL, screen-reader verdict announcements, "read verdict aloud" — accessibility-first for seniors (`frontend/app.html`)
 - ✓ Installable Android app via Capacitor 8, reusing the same `app.html`, with native notification-listener + call-screener live protection
+- ✓ CI eval-gate enforcement — five required, merge-blocking checks incl. per-language FPR budgets and evidence grounding — Phase 1
+- ✓ Single source of truth for detection data — schema-validated `detection-data/` compiled to Python AND JS, drift is a red build — Phase 2
+- ✓ Calibration fitted against the harness (fusion weights, DANGER_T/CAUTION_T as versioned config) + corpus grown past 500 EN+HE cases with expanded red-team evasions — Phase 3
+- ✓ Compact on-device-capable ML signal — word-TF-IDF ONNX (~250 KB), bounded below the critical floor, CALIB-04 clamped, explainable generic reason — Phase 4
+- ✓ URL intelligence with real feeds — URLhaus live + RDAP domain-age, signed daily bundles, keep-last-good cache, offline fallback — Phase 5 (Web Risk code complete but unfunded; URL-01 amended to one feed by recorded decision 2026-08-05)
+- ✓ LLM tier hardening — cache, per-device budget, timeout, circuit breaker, honest `/api/metrics`; vision governed under the same machinery — Phase 6
+- ✓ Learning loop — human-gated report review queue, versioned promotion with rollback, corroborated suppression; server-side k≥5 campaign clustering over salted indicators only; fabricated community feed deleted and replaced with real labeled aggregates — Phase 7
+- ✓ Postgres behind the byte-stable `store.py` interface + Redis rate limits/cache; migrator with backup + verified downgrade; fail-closed tenancy choke point — Phase 8
+- ✓ Operational hardening — structured logging, metrics, honest `/api/health` with `feeds.detail`, stateless API tier — Phase 9 (Dockerfile REMOVED 2026-08-04: Render runs `runtime: python`; staged delivery is CI gates + PR-only master, not Docker)
+- ✓ Offline-first distribution — on-device engine as a parity-gated faithful subset of the server, Ed25519 signed version-pinned bundle sync with downgrade refusal, CallScreeningService + notification-based scanning, WCAG 2.2 AA audit (14 mechanical CI checks + on-device human pass 2026-08-05) — Phase 10
 
 ### Active
 
-<!-- Current scope. The four-phase upgrade from working demo to mass-deployable product (UPGRADE-PROMPT.md). -->
+<!-- v1.0 milestone complete 2026-08-05 — 47/47 requirements. Next scope is set by the next milestone; the working queue lives in .planning/HANDOFF.md. -->
 
-**Detection core — from regexes to a calibrated hybrid classifier**
-- [ ] On-device-capable ML scoring layer (compact multilingual classifier, exported for offline use) fused with rules as an additional explainable signal
-- [ ] Proper calibration — fit fusion weights and DANGER_T/CAUTION_T thresholds against the harness instead of hand-tuning; store as versioned config
-- [ ] URL intelligence with real feeds — integrate ≥2 of OpenPhish/PhishTank/URLhaus/Safe Browsing + RDAP domain-age lookup, on-disk cache, signed daily feed bundles, graceful offline fallback
-- [ ] LLM tier hardening — request caching, per-device daily budget, timeout + circuit breaker so the engine never blocks on the API
-- [ ] Expand red-team suite — leet-speak, zero-width/RTL-override/homoglyph body evasion, QR payloads, multi-message pig-butchering arcs scored as a sequence
-- [ ] Grow corpus to ≥500 labeled cases (EN+HE) with train/holdout split (unblocks the ML layer)
-
-**Learning loop worth the name**
-- [ ] Human-in-the-loop report pipeline — reports land in a review queue; confirmed reports update a candidate ruleset; promotion is an explicit versioned release with rollback
-- [ ] Server-side campaign clustering over anonymized indicators (URL hosts, wallet addresses, phone numbers, template hashes — never raw text) to power a real community feed
-- [ ] Delete the fabricated `/api/community` demo feed; serve real aggregates labeled with data freshness
-- [ ] Federated-style privacy — raw content never leaves the device unless explicitly reported; only salted indicator hashes aggregated; code matches the privacy doc
-
-**Backend — multi-user, secure, scalable**
-- [ ] Replace JSON-file store with Postgres (SQLAlchemy + Alembic), keeping the `store.py` interface; Redis for rate limiting + LLM cache
-- [ ] Operational hardening — structured logging with request IDs, metrics (verdict latency, escalation rate, feed freshness), health/ready probes, error reporting with PII scrubbing
-- [ ] Staged delivery — multi-stage Dockerfile, CI eval-gate on every change, ruleset/model version stamped into every verdict for traceability; stateless autoscaling API tier
-
-**Mass distribution to devices**
-- [ ] Single source of truth for detection data — extract taxonomy/rails/patterns to one dataset compiled to both Python and JS at build time; delete the drift
-- [ ] Deepen native integration — Android SMS User Consent / call screening in place; iOS Share-sheet extension
-- [ ] Offline-first sync — background feed/ruleset updates, signed and version-pinned
-- [ ] WCAG 2.2 AA audit — large-text/high-contrast modes, full RTL polish, screen-reader labels on every verdict element
+- [ ] In-app light/dark/auto theme toggle (device-pass finding, product gap — HANDOFF queue item 3)
+- [ ] Hebrew benign corpus growth beyond 45 messages (too small to catch new FP classes — HANDOFF known-open)
+- [ ] Play Console submission (all artifacts exist; data-safety derivation recorded in PRIVACY-POLICY.md)
 
 ### Out of Scope
 
 <!-- Explicit boundaries. -->
 
+- iOS (Share-sheet extension et al.) — removed 2026-07-26, no Apple hardware; Android + PWA are the shipping surfaces. Revisit if/when a Mac exists
 - General antivirus / endpoint-security suite — FraudSafe is anti-scam messaging protection, not device security
 - Enterprise / SOC product — the audience is consumers and families, especially vulnerable individuals
 - Hardcoded pricing / billing implementation — business model validated separately; do not encode a price
@@ -63,7 +53,7 @@ A frightened person facing a convincing scam gets an instant, correct, plain-lan
 
 ## Context
 
-- **Brownfield, mid-flight.** The four-phase plan in `UPGRADE-PROMPT.md` is the upgrade blueprint. As of 2026-07-19, foundational items are shipped (eval harness, offline engine, Capacitor Android, accessibility, injection-hardened LLM tier); the harder core items (ML layer, calibration, real URL feeds, LLM operational hardening, Postgres, single-source detection data, real community feed) remain.
+- **v1.0 milestone complete (2026-08-05).** All 11 phases done, 47/47 requirements closed, production live at `fraudsafe.onrender.com` (Postgres + Redis + live URLhaus feed + signed bundles), sideloaded APK is the current distribution channel, Play artifacts built. The honest detection numbers live in `HANDOFF.md §0`: the tuning harness reports ~100% recall / 2% FPR by construction; the independently-authored held-out corpus measures 58.7% recall / 18.9% FPR and ratchets — improvement happens only by real work.
 - **Codebase mapped** in `.planning/codebase/` (STACK, ARCHITECTURE, STRUCTURE, CONVENTIONS, TESTING, INTEGRATIONS, CONCERNS).
 - **Uncommitted work in progress** at init: new fraud families + corpus expansion for the 2025-26 landscape (premium-rate smishing, virtual kidnapping, phantom-hacker "safe account", DMV/toll wave), plus substantial `frontend/app.html` UI changes. Needs the three validation gates run, then commit.
 - **Source docs:** `01-PRD.md`, `02-Technical-Architecture.md`, `03-Privacy-Security-Compliance.md`, `04-Phased-Delivery-Plan.md` (in the parent directory) define product intent.
@@ -86,8 +76,11 @@ A frightened person facing a convincing scam gets an instant, correct, plain-lan
 | Cloud LLM tier is opt-in (`FRAUDSAFE_CLOUD_AI=1`) | Privacy by default; on-device path must stand alone | ✓ Good |
 | On-device offline fallback engine | Never go silent mid-scam when the network is down | ✓ Good |
 | Capacitor to wrap the PWA for Android | Reuse one `app.html` codebase across web + native | ✓ Good |
-| JSON-file encrypted store for now | Fine for single-household demo; Postgres deferred to the backend phase | ⚠️ Revisit (single-process, O(file), planned swap) |
-| Detection taxonomy duplicated Python↔JS | Expedient during early build | ⚠️ Revisit (single-source-of-truth phase will delete the drift) |
+| JSON-file encrypted store for now | Fine for single-household demo; Postgres deferred to the backend phase | ✓ Resolved — Phase 8 swapped Postgres in behind the byte-stable `store.py` interface |
+| Detection taxonomy duplicated Python↔JS | Expedient during early build | ✓ Resolved — Phase 2 SSOT + drift gate deleted the duplication |
+| Device engine is rules-only (SC1 amended 2026-07-26) | ML port adds ~0.5 MB + numeric-skew risk for a signal capped below the critical floor | ✓ Good — `parity_eval.mjs` defends the faithful-subset claim every CI run (benign false alarms must stay 0) |
+| URL-01 amended to one live feed (2026-08-05) | Owner declined Web Risk billing; `_update_webrisk` stays complete — setting `WEBRISK_API_KEY` turns it on with no code change | ✓ Recorded decision, not drift |
+| Held-out ratchet corpus beside the sacred harness (2026-08-04) | The tuning corpus was written alongside the rules, so its ~100% recall measures fit, not detection | ✓ Good — honest 58.7% baseline can only improve by real work |
 
 ## Evolution
 
@@ -107,4 +100,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-07-19 after GSD project initialization (brownfield, codebase mapped)*
+*Last updated: 2026-08-05 after Phase 10 transition — v1.0 milestone complete (11/11 phases, 47/47 requirements)*
