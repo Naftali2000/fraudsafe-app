@@ -105,10 +105,14 @@ kbd{font:600 10px var(--mono);background:var(--raised);border:1px solid var(--li
 .empty{padding:44px 20px;text-align:center;color:var(--dim);background:var(--panel);
   border:1px dashed var(--line2);border-radius:11px}
 .empty b{display:block;color:var(--muted);margin-bottom:6px;font-size:15px}
-.note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);
-  border-radius:0 8px 8px 0;padding:11px 15px;font-size:13px;color:var(--muted);margin-bottom:16px;max-width:96ch}
-.note.warn{border-left-color:var(--caution)}
-.note b{color:var(--text)}
+/* Callouts carry the two claims on this page a reader must not skim past (the
+   held-out numbers are a floor; the floor is the FP lever). They earn separation
+   from a tinted surface and the lead sentence's weight — not from a coloured stripe
+   down one edge, which is decoration standing in for hierarchy. */
+.note{background:rgba(91,141,239,.07);border:1px solid rgba(91,141,239,.22);
+  border-radius:9px;padding:12px 15px;font-size:13px;color:var(--muted);margin-bottom:16px;max-width:96ch}
+.note.warn{background:rgba(251,191,36,.06);border-color:rgba(251,191,36,.24)}
+.note b{color:var(--text);font-weight:650}
 .bar-meter{height:5px;background:var(--raised);border-radius:99px;overflow:hidden;margin-top:6px}
 .bar-meter i{display:block;height:100%;background:var(--accent);border-radius:99px}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(80px);
