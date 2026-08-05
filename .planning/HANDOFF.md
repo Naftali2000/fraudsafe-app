@@ -131,7 +131,9 @@ Do not "discover" these and fix them without reading why they are open.
 ---
 
 **Supersedes the morning handoff of the same date.**
-**master: `36a1295`. Production: all green. 45 of 47 requirements — two open, not one.**
+**HISTORICAL FROM HERE DOWN — status claims below were true when written and are NOT now.**
+**Current state lives in the queue at the top of this file. Everything below is REFERENCE:**
+**the traps, the gotchas and the reasoning. Do not read a number below this line as current.**
 
 > ### ▲ The headline changed after this file was first written
 >
@@ -291,8 +293,7 @@ on-device and that answer flips.** Kill switch: `FRAUDSAFE_RDAP_DISABLED=1`.
 
 ## Where the project actually is
 
-**45 of 47 requirements complete. TWO are open, not one** — and the tracker now agrees with
-itself, enforced by `tools/check_requirements_coverage.py`.
+*(Historical. Now 47/47, zero open — URL-01 amended to one feed by recorded decision, OFFLINE-05 closed on the device pass. Run `py tools/check_requirements_coverage.py` for truth.)*
 
 - **OFFLINE-05** — the on-device accessibility pass. Still needs a phone.
 - **URL-01** — needs **two** live URL feeds. The Web Risk code is complete and real, but
@@ -325,9 +326,9 @@ threat feed that had **never once carried data** since Phase 5 shipped. All four
 
 ## What is left
 
-### 1. The phone — OFFLINE-05. The only thing blocking v1.0.
+### 1. The phone — OFFLINE-05 — ✅ DONE 2026-08-05, five of six checks passed
 
-Install from the sideloaded APK (QR at `../fraudsafe-qr.svg`), then six checks:
+*(Historical record of what was tested. NOTE: do NOT use `../fraudsafe-qr.svg` — target unknown, queue item 5 says delete it. The current QR is `../fraudsafe-update-qr.png`.)* The six checks were:
 
 1. **Call screening** — ideally an Android 7–9 handset; the old build crashed outright there.
 2. **Offline verdict** — go online once **first** so the device pulls the signed bundle, then
