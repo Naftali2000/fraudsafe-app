@@ -179,6 +179,22 @@ HARD_NEGATIVES = [
     # An ordinary Hebrew message about an advertisement, which the pre-fix lottery
     # pattern read as a prize scam (see the boundary test below).
     "ראיתי פרסומת לחנות החדשה ברחוב, אולי נלך יחד בשבת?",
+    # Broke AFTER this batch shipped — the review's two new false-positive classes,
+    # both places where the Hebrew was more permissive than the English it mirrors.
+    # Bare הקלטה ("recording") read a lecture recording as sextortion material
+    # (English lists video/footage/webcam, not "recording"); שירות לקוחות ("customer
+    # service") read an Apple repair-appointment reminder as the support scam
+    # (English requires support/security/technician/team). Both scored DANGER while
+    # their English twins stayed sub-critical.
+    "יש לי הקלטה של השיעור של אתמול",
+    "שירות לקוחות אפל: תור התיקון שלך ביום שלישי",
+    # The kidnap patterns' אצלנו half is grandparent-and-daycare Hebrew: both of
+    # these scored DANGER (the grandparent one via the PRE-existing בנך/אצלנו line,
+    # not this batch). בידינו stands alone; אצלנו now needs a demand in-window. The
+    # איתנו original from the review never fired but pins the class shut.
+    "הבן שלך נמצא אצלנו בגן",
+    "הילד שלך אצלנו, הכל בסדר",
+    "הבן שלך נמצא איתנו בגן",
 ]
 
 

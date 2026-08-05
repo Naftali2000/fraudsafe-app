@@ -250,7 +250,16 @@ families:
       # senior to install remote-access software. Both halves are conjunctions (a brand
       # WITH a support word; a device word WITH a compromise verb) so ordinary Hebrew
       # about a slow computer stays silent.
-      - pattern: '(תמיכה טכנית|התמיכה הטכנית|מחלקת התמיכה|שירות לקוחות)\S*(\s+\S+){0,2}\s?(של )?(מיקרוסופט|מייקרוסופט|אפל|גוגל|windows|microsoft|apple)|(מיקרוסופט|מייקרוסופט|אפל)\S*(\s+\S+){0,2}\s?(תמיכה|אבטחה|טכנאי)'
+      #
+      # שירות לקוחות ("customer service") is NOT a support word here — measured after
+      # it shipped: "שירות לקוחות אפל: תור התיקון שלך ביום שלישי", a repair-appointment
+      # reminder and the most ordinary Apple message there is, scored a false DANGER off
+      # it while its English twin stayed sub-critical. The English mirror above is
+      # `(microsoft|windows|apple) (support|security|technician|team)` and pointedly
+      # does not include "customer service", for the same reason. The scam register is
+      # תמיכה/אבטחה/טכנאי, and the compromise+demand pattern below carries the actual
+      # con regardless of the letterhead.
+      - pattern: '(תמיכה טכנית|התמיכה הטכנית|מחלקת התמיכה)\S*(\s+\S+){0,2}\s?(של )?(מיקרוסופט|מייקרוסופט|אפל|גוגל|windows|microsoft|apple)|(מיקרוסופט|מייקרוסופט|אפל)\S*(\s+\S+){0,2}\s?(תמיכה|אבטחה|טכנאי)'
         flags: [i]
         target: [raw, normalized]
       # The compromise claim must be paired with an ACTION DEMAND, within a bounded
@@ -501,7 +510,15 @@ families:
       # permissive than the English it was supposed to mirror. Possession of a PHOTO is
       # ordinary life. financial_sextortion_minor still catches the photo phrasing in
       # Hebrew, because there it is paired with a payment demand.
-      - pattern: '(יש לי|השגתי|צילמתי|הקלטתי|תיעדתי)\S*(\s+\S+){0,3}\s?(סרטון|וידאו|הקלטה|צילומי מצלמה)|(פרצתי|נכנסתי)\S*(\s+\S+){0,2}\s?(למצלמה|למחשב שלך|לטלפון שלך)'
+      #
+      # Bare הקלטה ("recording") earned the same treatment one review later — measured:
+      # "יש לי הקלטה של השיעור של אתמול" ("I have a recording of yesterday's lesson")
+      # scored a false DANGER while its English twin stayed SAFE, because English lists
+      # video/footage/webcam and pointedly not "recording"; lecture and meeting
+      # recordings are ordinary life. It survives only as the possessive הקלטה שלך
+      # ("a recording OF YOU"), the form the extortion script actually uses — and the
+      # publish-threat pattern below carries the rest of the scam sentence regardless.
+      - pattern: '(יש לי|השגתי|צילמתי|הקלטתי|תיעדתי)\S*(\s+\S+){0,3}\s?(סרטון|וידאו|הקלטה שלך|צילומי מצלמה)|(פרצתי|נכנסתי)\S*(\s+\S+){0,2}\s?(למצלמה|למחשב שלך|לטלפון שלך)'
         flags: [i]
         target: [raw, normalized]
       - pattern: '(אפרסם|אשלח|אעביר|אפיץ|אשתף)\S*(\s+\S+){0,4}\s?(לכל|לאנשי הקשר|לרשימת הקשר|לחברים שלך|למשפחה שלך|לכולם)'
@@ -783,7 +800,12 @@ families:
       - pattern: '\b(don''?t|do not) (call|contact|tell|involve) the (police|cops|authorities)\b'
         flags: [i]
         target: [raw, normalized]
-      - pattern: '(בתך|בנך|הילד שלך|הילדה שלך) (אצלנו|בידינו)|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב'
+      # אצלנו ("at our place / with us") was dropped from this line — measured: it put
+      # a false DANGER on "הילד שלך אצלנו, הכל בסדר" ("your kid is at our place, all
+      # good"), the message a grandparent actually sends. בידינו ("in our hands")
+      # stands alone exactly like the English "in our hands" above; the אצלנו
+      # phrasings live in the FIX-9 conjunction pattern below, paired with a demand.
+      - pattern: '(בתך|בנך|הילד שלך|הילדה שלך) בידינו|אם (אתה רוצה|תרצה) לראות (אותו|אותה) שוב'
         flags: [i]
         target: [raw, normalized]
       # HEBREW COVERAGE (FIX-9). The four English patterns above cover the hold claim,
@@ -804,9 +826,14 @@ families:
       - pattern: '(חטפנו|תפסנו|לקחנו|מחזיקים)( את)? (הבן|הבת|הילד|הילדה|הנכד|הנכדה|אשתך|בעלך|אמא|אבא|אח|אחות)'
         flags: [i]
         target: [raw, normalized]
-      # 2. "your <relative> is with us / in our hands" — the definite forms the existing
-      #    pattern misses (הבן שלך beside בנך), plus grandchildren and spouses.
-      - pattern: '(הבן|הבת|הילד|הילדה|הנכד|הנכדה|האח|האחות) שלך (אצלנו|בידינו|נמצא אצלנו|נמצאת אצלנו)'
+      # 2. "your <relative> is in our hands" — the definite forms the existing pattern
+      #    misses (הבן שלך beside בנך), plus grandchildren and siblings. בידינו stands
+      #    alone; אצלנו does NOT — measured after shipping: "הבן שלך נמצא אצלנו בגן"
+      #    ("your son is with us at the daycare") is a pickup message and scored a
+      #    false DANGER. The אצלנו form therefore requires a demand/threat corroborator
+      #    in a bounded window — the kidnap script always supplies one, the
+      #    kindergarten never does.
+      - pattern: '(הבן|הבת|הילד|הילדה|הנכד|הנכדה|האח|האחות) שלך (בידינו|נמצא בידינו|נמצאת בידינו)|(הבן|הבת|הילד|הילדה|הנכד|הנכדה|האח|האחות) שלך (אצלנו|נמצא אצלנו|נמצאת אצלנו)\S*(\s+\S+){0,10}\s?(תשלם|שלם|תעביר|העבר|כופר|משטרה|תראה אות)'
         flags: [i]
         target: [raw, normalized]
       # 3. "don't call / turn to / report to / involve the police" — the direct Hebrew
