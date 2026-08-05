@@ -359,6 +359,9 @@ V.detection = () => {
 
 V.learning = () => {
   const l = DATA.learning; if(!l) return `<div class="empty">Loading…</div>`;
+  if(l.unavailable) return `<h1>Learning</h1>
+    <div class="empty"><b>No fleet learning state in this database.</b>
+      <div style="max-width:64ch;margin:10px auto 0;line-height:1.7">${esc(l.reason||"")}</div></div>`;
   const s = l.stats || {};
   return `<h1>Learning</h1><div class="sub">What the adaptive layer has taken from real reports. Indicators are
     salted-hash fingerprints by design, so these are weights and shapes — a message can never be reconstructed

@@ -304,7 +304,20 @@ def learning() -> dict:
 
     Indicators are salted-hash fingerprints by design, so this shows weights and
     shapes — never a reconstructed message.
+
+    PROVENANCE GATE. `adaptive.MODEL` falls back to a local
+    `backend/data/adaptive_model.json` whenever the shared store has no state, and
+    logs a warning nobody reads. On this console that fallback would render one
+    developer's machine as if it were the fleet's learning — the most convincing
+    kind of wrong number, because every figure is real, just not the fleet's. So
+    check the database FIRST and refuse the panel rather than show local state.
     """
+    shared = _run(lambda: repository.load_adaptive_state())
+    if not shared:
+        return {"unavailable": True,
+                "reason": "This database holds no adaptive state, so the only numbers "
+                          "available would come from a local development file — this "
+                          "machine's, not the fleet's. Showing nothing is the honest answer."}
     from backend.detection.adaptive import MODEL
     try:
         stats = MODEL.stats()
