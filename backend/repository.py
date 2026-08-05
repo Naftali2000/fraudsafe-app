@@ -510,6 +510,38 @@ async def read_review_queue() -> list[dict]:
         return [_dec(r.payload) for r in (await s.execute(stmt)).scalars().all()]
 
 
+async def write_review_queue(records: list[dict]) -> int:
+    """Persist edits to existing queue rows, positionally against `read_review_queue`.
+
+    The human-review CLI reads the whole queue, mutates records in place (a confirmed
+    label, an exported marker) and writes the list back — a shape inherited from the
+    JSON store, where the file WAS the queue. That writer called `store._write`, which
+    the Phase-8 Postgres migration removed, so every write path out of the review queue
+    has raised AttributeError since. It went unnoticed because the consent toggle was
+    never wired into the UI, so the queue was always empty and `confirm` was never
+    reached on real data.
+
+    Positional by `seq` because that is exactly the contract `read_review_queue`
+    already hands out and the CLI's indices are taken from. Rows are UPDATED, never
+    deleted and recreated: `seq` is the queue's identity, and rewriting it would
+    invalidate any index a reviewer is holding. Extra records beyond the current row
+    count are ignored rather than inserted — this is an editor, not an ingress; the
+    only ingress is `enqueue_review`, which enforces consent and the flood cap.
+    """
+    if security.encryption_status() != "encrypted_at_rest":
+        raise RuntimeError("refusing to persist the review queue unencrypted")
+    written = 0
+    async with _session() as s:
+        async with s.begin():
+            rows = (await s.execute(
+                select(ReviewQueueItem).order_by(ReviewQueueItem.seq.asc()))).scalars().all()
+            for row, rec in zip(rows, records):
+                row.payload = _enc(rec)
+                row.review_status = rec.get("review_status")
+                written += 1
+    return written
+
+
 async def purge_pending_for(device_id: str) -> int:
     """Drop a device's un-reviewed (pending) captures; returns the count removed. Confirmed/exported
     records are left alone — once a human has acted, revocation cannot rewrite that history (D-05.1)."""

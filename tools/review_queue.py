@@ -104,7 +104,11 @@ def _save_queue(queue: list) -> None:
     if security.encryption_status() != "encrypted_at_rest":
         raise RuntimeError(
             "refusing to persist the review queue unencrypted — it holds message content")
-    store._write(store.REVIEW_QUEUE_FILE, queue)
+    # Was `store._write(store.REVIEW_QUEUE_FILE, queue)` — both the writer and the
+    # constant were removed by the Phase-8 Postgres migration, so this raised
+    # AttributeError on every confirm/export. `store.write_review_queue` is the
+    # replacement and keeps the same fail-closed encryption guard on its own side.
+    store.write_review_queue(queue)
 
 
 # ---- list: show pending captures with the engine SUGGESTION -----------------

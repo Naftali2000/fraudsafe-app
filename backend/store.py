@@ -681,6 +681,16 @@ def read_review_queue() -> list:
     return _run(lambda: repository.read_review_queue())
 
 
+def write_review_queue(records: list) -> int:
+    """Persist edits to review-queue rows (human-confirmed labels, export markers).
+
+    The offline review tool owns this path — there is deliberately no HTTP route that
+    reaches it, because a write here is a write to the detection ground truth.
+    """
+    with _lock:
+        return _run(lambda: repository.write_review_queue(list(records)))
+
+
 def purge_pending_for(device_id: str) -> int:
     """Drop a device's un-reviewed (pending) captures; returns the count removed.
     Called on consent revocation so opting out retroactively erases anything a
