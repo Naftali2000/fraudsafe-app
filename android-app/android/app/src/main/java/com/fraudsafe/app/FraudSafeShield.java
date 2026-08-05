@@ -36,6 +36,9 @@ public class FraudSafeShield extends Plugin {
     public void load() {
         instance = this;
         Scanner.ensureChannel(getContext());
+        // Registered up front, like the warning channel, so the person can find and tune
+        // "Protection status" in Android's own Settings before it ever fires (FIX-11).
+        LiveStatus.ensureChannel(getContext());
     }
 
     /**
@@ -85,6 +88,7 @@ public class FraudSafeShield extends Plugin {
         // Re-stamp the notification channel so its name and description in Android's own
         // Settings screen switch language now, rather than at the next scam alert.
         Scanner.ensureChannel(getContext());
+        LiveStatus.ensureChannel(getContext());
         call.resolve();
     }
 

@@ -16,16 +16,23 @@ services:
     #      observed when it was actually looked for.
     #
     #      The sentence that followed it — "the app falls back to the on-device engine when the
-    #      server is unreachable" — is TRUE ONLY OF THE FOREGROUND PWA. It is FALSE for the
-    #      Android live-protection services, and that is the part that matters when the phone
-    #      is not in the user's hand. Scanner.java contains ZERO references to the on-device
-    #      engine: when the server cannot be reached, post() returns null (or throws into a
-    #      bare `catch (Exception ignored)`) and scan() simply RETURNS at line 79. No verdict,
-    #      no notification, no error — the message is silently not checked, which to the person
-    #      being scammed is indistinguishable from "nothing was wrong". The full compiled
-    #      engine already ships inside the APK at assets/public/static/detection/ and no
-    #      background service loads it. Tracked as FIX-11; do not treat OFFLINE-01 as covering
-    #      the background path until it does.
+    #      server is unreachable" — is TRUE ONLY OF THE FOREGROUND PWA. It is STILL FALSE for
+    #      the Android live-protection services, and that is the part that matters when the
+    #      phone is not in the user's hand. The full compiled engine ships inside the APK at
+    #      assets/public/static/detection/ and NO background service loads it. So do not treat
+    #      OFFLINE-01 as covering the background path — on that path an unreachable server
+    #      still means no verdict, not a degraded one.
+    #
+    #      What FIX-11 changed (and what it did not): the SILENCE is fixed, the FALLBACK is
+    #      not. scan() no longer just returns when the round trip fails — Scanner hands the
+    #      failure to LiveStatus, which raises one low-importance "Live protection is offline"
+    #      notice, updated in place and cleared as soon as a scan succeeds, so an unchecked
+    #      message is no longer indistinguishable from one that came back clean. Verified on an
+    #      Android 16 emulator against a real inbound SMS: server down -> one notice counting
+    #      the unchecked conversations; server back -> notice cleared and the real scam warning
+    #      restored. Wiring the bundled engine in still needs a JS runtime in the service or a
+    #      Java port of the 169 generated regexes (a third dialect after Python re and JS
+    #      RegExp, and a third arm on tools/parity_eval.mjs) — assessed, deliberately deferred.
     #   2. NO PERSISTENT DISK. This is safe now, and was not before, for one specific reason:
     #      the encryption key regenerating per deploy was never a disk problem — it was
     #      FRAUDSAFE_SECRET being UNSET, which made security.py fall back to a key FILE under

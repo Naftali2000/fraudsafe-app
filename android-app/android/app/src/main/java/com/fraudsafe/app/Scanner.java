@@ -75,29 +75,38 @@ final class Scanner {
 
         POOL.execute(() -> {
             try {
-                JSONObject v = post(ctx, channel, sender, content);
-                // FIX-11, UNFIXED — read this before assuming live protection degrades safely.
-                // This return, and the bare `catch (Exception ignored)` below, are the ONLY
-                // handling of an unreachable server: no verdict, no notification, no error.
-                // The message is silently not checked, which to the person being scammed is
-                // indistinguishable from "nothing was wrong". There is no offline fallback on
-                // this path — this class contains zero references to the on-device engine,
-                // even though the full compiled engine ships inside the APK at
-                // assets/public/static/detection/. render.yaml used to claim the app "falls
-                // back to the on-device engine when the server is unreachable"; that is true
-                // of the foreground PWA only, and the claim has been corrected there.
+                Res r = post(ctx, channel, sender, content);
+                // FIX-11 — an unreachable server is now VISIBLE. Before this, a null verdict
+                // returned here in silence and any throw landed in the bare `catch (Exception
+                // ignored)` below: no verdict, no notification, no error. A message that was
+                // never checked looked exactly like one that came back clean, which is the
+                // one thing FraudSafe's silence must never mean.
+                //
+                // It is deliberately NOT one warning per unscanned message. That fires for
+                // every incoming message from every monitored app for as long as the phone is
+                // offline, and a storm like that teaches people to swipe FraudSafe away —
+                // taking the real scam warnings with it. LiveStatus instead keeps ONE
+                // low-importance notice in ONE notification slot, updated in place, counting
+                // distinct unchecked conversations, and cleared the moment a scan succeeds.
+                // See LiveStatus for the full reasoning, including why the bundled on-device
+                // engine is not wired in here.
                 //
                 // MEASURED, so the next person does not re-run it: the Render cold start this
                 // was originally ranked "worst finding" on DID NOT REPRODUCE — 200 in 333 ms
                 // after a deliberate 17-minute idle, identical to the warm follow-up. The real
                 // exposure is ordinary unreachability (no signal, dead zone, server down, or
                 // the 6 s connect/read timeouts below on a poor connection), not a sleeping
-                // server. Not fixed here because it cannot be verified without an APK build
-                // and a device, and because the naive fix — warning per unscanned message —
-                // would produce a notification storm on every incoming message while offline;
-                // it needs a throttled "live protection is offline" state, or the bundled
-                // engine actually wired in.
-                if (v == null) return;
+                // server.
+                if (!r.ok()) {
+                    // Drop the dedup entry so this message is retried when the messenger next
+                    // re-posts its notification, instead of staying suppressed for the rest of
+                    // the TTL because of the single attempt that failed.
+                    CONV_HASH.remove(key);
+                    LiveStatus.unreachable(ctx, key, reasonFor(r.status));
+                    return;
+                }
+                LiveStatus.reachable(ctx);      // a verdict got through — live protection is up
+                JSONObject v = r.verdict;
                 // D-01/D-04: obey the SERVER single-source alert policy. Only a
                 // high-confidence, non-spam fraud (should_alert) interrupts the person
                 // with a heads-up push; caution / spam / safe are never pushed.
@@ -142,19 +151,27 @@ final class Scanner {
         if (!Prefs.configured(ctx)) return "not_configured";
         String sample = "URGENT: your parcel is held at customs. Pay the release fee now: "
                 + "http://bit.ly/x3ap and read us the verification code we sent.";
-        try {
-            JSONObject v = post(ctx, "text", "FraudSafe self-test", sample);
-            if (v == null) return "server_unreachable";
-            String risk = v.optString("risk_level", "safe");
-            if (!"safe".equals(risk)) {
+        Res r = post(ctx, "text", "FraudSafe self-test", sample);
+        // Deliberately does NOT feed LiveStatus.unreachable: the self-test is a synthetic probe,
+        // not an incoming message, and counting it would inflate the "N messages went unchecked"
+        // number the person reads. The UI reports this failure itself. A SUCCESS is different —
+        // it is live proof the path works right now, so it clears any stale offline notice.
+        //
+        // The return vocabulary is exactly what app.html's testLive() already branches on
+        // (not_configured / server_unreachable / safe / else). A new string would fall into its
+        // else and be reported as "a warning was posted", so the richer reason stays internal.
+        if (!r.ok()) return "server_unreachable";
+        LiveStatus.reachable(ctx);
+        JSONObject v = r.verdict;
+        String risk = v.optString("risk_level", "safe");
+        if (!"safe".equals(risk)) {
+            try {
                 alert(ctx, "fraudsafe-self-test", v, risk, "self-test", "FraudSafe",
                         v.optString("plain_explanation", "Test scam detected."),
                         v.optString("recommended_action", ""));
-            }
-            return risk;
-        } catch (Exception e) {
-            return "server_unreachable";
+            } catch (Throwable ignored) { /* the verdict still stands — report it */ }
         }
+        return risk;
     }
 
     /**
@@ -168,7 +185,16 @@ final class Scanner {
     static JSONObject screenNumber(Context ctx, String number) {
         if (number == null || !Prefs.enabled(ctx) || !Prefs.configured(ctx)) return null;
         try {
-            return post(ctx, "call", number, number);
+            Res r = post(ctx, "call", number, number);
+            if (!r.ok()) {
+                // A call that could not be screened rang through unvetted — the same silent gap
+                // as an unchecked message, so it joins the same single notice (FIX-11) rather
+                // than raising one of its own.
+                LiveStatus.unreachable(ctx, "call|" + number, reasonFor(r.status));
+                return null;
+            }
+            LiveStatus.reachable(ctx);
+            return r.verdict;
         } catch (Throwable e) {
             return null;    // fail open — never block a call on an error
         }
@@ -191,41 +217,79 @@ final class Scanner {
               explain, verdict.optString("recommended_action", ""));
     }
 
-    private static JSONObject post(Context ctx, String channel, String sender, String content)
-            throws Exception {
-        String base = Prefs.apiBase(ctx).replaceAll("/+$", "");
-        URL url = new URL(base + "/api/analyze");
-        HttpURLConnection c = (HttpURLConnection) url.openConnection();
-        c.setConnectTimeout(6000);
-        c.setReadTimeout(6000);
-        c.setRequestMethod("POST");
-        c.setRequestProperty("Content-Type", "application/json");
-        c.setRequestProperty("X-Device-Id", Prefs.deviceId(ctx));
-        c.setRequestProperty("X-Device-Token", Prefs.token(ctx));
-        c.setDoOutput(true);
+    /**
+     * The outcome of one round trip: the verdict, or WHY there isn't one.
+     *
+     * The old post() collapsed every failure into a bare null, so the caller could not tell
+     * "no signal" from "your token expired" — remedies that are nothing alike. An expired
+     * token is the worse of the two precisely because it looks like nothing: live protection
+     * stays off permanently and, before FIX-11, never said so.
+     */
+    private static final class Res {
+        final JSONObject verdict;   // non-null only on a 200 that parsed
+        final int status;           // HTTP status, or 0 when the request never reached the server
+        Res(JSONObject verdict, int status) { this.verdict = verdict; this.status = status; }
+        boolean ok() { return verdict != null; }
+    }
 
-        JSONObject body = new JSONObject();
-        body.put("channel", channel);
-        body.put("content", content);
-        // Without this the server defaults to English, so every live warning a Hebrew
-        // user got — the ones that arrive when the app is CLOSED and they are least able
-        // to reason about it — was in a language they may not read. The UI stores the
-        // chosen language on connect and on every toggle.
-        body.put("lang", Prefs.lang(ctx));
-        if (sender != null && !sender.isEmpty()) body.put("sender", sender);
-        try (OutputStream os = c.getOutputStream()) {
-            os.write(body.toString().getBytes("UTF-8"));
+    /** Map a Res.status onto the reason LiveStatus shows the person. */
+    private static int reasonFor(int status) {
+        if (status == 0) return LiveStatus.REASON_OFFLINE;                  // never got there
+        if (status == 401 || status == 403) return LiveStatus.REASON_AUTH;  // credentials rejected
+        return LiveStatus.REASON_SERVER;                                    // reached it; it errored
+    }
+
+    /**
+     * Never throws: every caller here is a background service that must degrade to a
+     * reported state rather than an unhandled exception. A transport failure comes back
+     * as status 0; anything the server actually answered keeps its real status code.
+     */
+    private static Res post(Context ctx, String channel, String sender, String content) {
+        HttpURLConnection c = null;
+        int status = 0;
+        try {
+            String base = Prefs.apiBase(ctx).replaceAll("/+$", "");
+            URL url = new URL(base + "/api/analyze");
+            c = (HttpURLConnection) url.openConnection();
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(6000);
+            c.setRequestMethod("POST");
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("X-Device-Id", Prefs.deviceId(ctx));
+            c.setRequestProperty("X-Device-Token", Prefs.token(ctx));
+            c.setDoOutput(true);
+
+            JSONObject body = new JSONObject();
+            body.put("channel", channel);
+            body.put("content", content);
+            // Without this the server defaults to English, so every live warning a Hebrew
+            // user got — the ones that arrive when the app is CLOSED and they are least able
+            // to reason about it — was in a language they may not read. The UI stores the
+            // chosen language on connect and on every toggle.
+            body.put("lang", Prefs.lang(ctx));
+            if (sender != null && !sender.isEmpty()) body.put("sender", sender);
+            try (OutputStream os = c.getOutputStream()) {
+                os.write(body.toString().getBytes("UTF-8"));
+            }
+            status = c.getResponseCode();
+            if (status != 200) return new Res(null, status);
+
+            java.io.InputStream in = c.getInputStream();
+            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+            byte[] tmp = new byte[4096];
+            int n;
+            while ((n = in.read(tmp)) != -1) buf.write(tmp, 0, n);
+            in.close();
+            return new Res(new JSONObject(buf.toString("UTF-8")), status);
+        } catch (Throwable e) {
+            // Throwable, not Exception: the same reasoning as CallScreener's catch — an Error
+            // on an old runtime must still degrade to a reported state, not kill the scan.
+            // A 200 whose body failed to parse keeps its status, so it reads as a server
+            // problem rather than a phone that is offline.
+            return new Res(null, status);
+        } finally {
+            if (c != null) { try { c.disconnect(); } catch (Throwable ignored) { } }
         }
-        if (c.getResponseCode() != 200) { c.disconnect(); return null; }
-
-        java.io.InputStream in = c.getInputStream();
-        java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
-        byte[] tmp = new byte[4096];
-        int n;
-        while ((n = in.read(tmp)) != -1) buf.write(tmp, 0, n);
-        in.close();
-        c.disconnect();
-        return new JSONObject(buf.toString("UTF-8"));
     }
 
     private static void alert(Context ctx, String convKey, JSONObject verdict, String risk,

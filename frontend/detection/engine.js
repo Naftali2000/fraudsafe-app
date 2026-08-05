@@ -252,28 +252,155 @@
     return out;
   }
 
+  // Mirrors url_intel._host, and the strictness is the point. The old version stripped the
+  // scheme and cut at "/" and "?" — but left USERINFO and the PORT attached, so
+  // `https://user@paypal.com/` yielded the "host" `user@paypal.com`, whose name-bearing label
+  // is `user@paypal` rather than `paypal`. Python's urlparse drops both parts and then
+  // REJECTS anything that is not hostname-shaped, so a string that isn't a plausible host
+  // never reaches the brand checks at all. Anything less here is a device-side false alarm
+  // on text the server reads as no host whatsoever.
+  const HOST_SHAPE = /^[a-z0-9._-]+$/;
+
   function urlHost(u) {
-    // Strip the scheme FIRST, then take the host — the inverted order is what produced the
-    // `u:https:` class of bug on the server side.
-    return String(u).replace(/^https?:\/\//i, "").split("/")[0].split("?")[0].toLowerCase();
+    // Strip the scheme FIRST, then take the authority — the inverted order is what produced
+    // the `u:https:` class of bug on the server side.
+    let h = String(u || "").replace(/^https?:\/\//i, "");
+    h = h.split("/")[0].split("?")[0].split("#")[0];
+    const at = h.lastIndexOf("@");
+    if (at !== -1) h = h.slice(at + 1);        // userinfo is not the host
+    h = h.replace(/:\d*$/, "").toLowerCase();  // neither is the port
+    return HOST_SHAPE.test(h) ? h : "";
+  }
+
+  // ---- brand impersonation & typosquat (mirrors url_intel.analyze_url §5 and §6) ----
+  //
+  // TAX.URL_BRANDS is a list of PLAIN STRINGS — ["paypal", "leumi", "israelpost", …] —
+  // compiled from detection-data/indicators.yaml `brands.url`, the same list url_intel.py
+  // reads. This loop used to treat each entry as an OBJECT (`brand.name`, `brand.domains`),
+  // so the name computed as "" and the loop `continue`d on every brand: the phone's offline
+  // brand-impersonation layer had never once fired, on any message, silently — including on
+  // a bare `leumi-verify.click/il`, which the server calls DANGER.
+  //
+  // ORDER IS BEHAVIOR in both runtimes: each loop below breaks on the first hit, so a
+  // brand's position decides which one is reported and, in the typosquat loop, whether the
+  // signal weighs 0.6 or 0.5. check_js_artifact.mjs compares the two lists element-by-element
+  // for exactly this reason.
+  //
+  // HONEST SCOPE: the weights and the evidence sentences here are hand-authored in
+  // url_intel.py too — neither runtime reads them from the SSOT — so this is a MIRROR of a
+  // single hand-written rule, not a second source of truth. tests/test_js_url_brand_parity.py
+  // drives both engines over one corpus of hosts and fails on any drift, including the
+  // constant tables below.
+
+  const FUZZY_MIN_BRAND_LEN = 5;   // url_intel._FUZZY_MIN_BRAND_LEN
+
+  // url_intel._CCSLD — second-level labels that belong to the PUBLIC SUFFIX rather than to
+  // the name, under a two-letter country TLD. Without it the registrable domain of
+  // israelpost.co.il computes as "co.il", its name as "co", and every legitimate Israeli
+  // (or British, or Australian) brand domain reports itself as impersonating ITSELF.
+  const CCSLD = new Set(["co", "com", "net", "org", "ac", "gov", "edu", "mil",
+                         "muni", "idf", "k12", "sch", "ne", "or", "gr", "ltd", "plc"]);
+
+  // url_intel.HOMOGLYPHS, as ORDERED pairs. Python applies them in dict-insertion order and
+  // the replacements are not independent ("1"->"l" runs before "rn"->"m"), so an object would
+  // be the wrong shape here even though it reads more naturally. Each Cyrillic source is
+  // named in a trailing comment because a literal Cyrillic а beside a Latin a is
+  // unreviewable in a diff — which is the exact confusion this table exists to undo.
+  const HOMOGLYPHS = [
+    ["а", "a"],   // CYRILLIC SMALL LETTER A
+    ["е", "e"],   // CYRILLIC SMALL LETTER IE
+    ["о", "o"],   // CYRILLIC SMALL LETTER O
+    ["р", "p"],   // CYRILLIC SMALL LETTER ER
+    ["с", "c"],   // CYRILLIC SMALL LETTER ES
+    ["ѕ", "s"],   // CYRILLIC SMALL LETTER DZE
+    ["і", "i"],   // CYRILLIC SMALL LETTER BYELORUSSIAN-UKRAINIAN I
+    ["ӏ", "l"],   // CYRILLIC SMALL LETTER PALOCHKA
+    ["0", "o"], ["1", "l"], ["rn", "m"], ["vv", "w"],
+  ];
+
+  /** The name-bearing part of a host: 'israelpost.co.il', not 'co.il'. */
+  function registrableOf(labels) {
+    const n = labels.length;
+    if (n >= 3 && labels[n - 1].length === 2 && CCSLD.has(labels[n - 2])) {
+      return labels.slice(n - 3).join(".");
+    }
+    return n >= 2 ? labels.slice(n - 2).join(".") : labels.join(".");
+  }
+
+  function deglyph(name) {
+    let out = name;
+    for (const [src, dst] of HOMOGLYPHS) out = out.split(src).join(dst);
+    return out;
+  }
+
+  function levenshtein(a, b) {
+    if (a === b) return 0;
+    let prev = [];
+    for (let j = 0; j <= b.length; j++) prev.push(j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) {
+        cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1,
+                          prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
   }
 
   function urlSignals(text, signals) {
     for (const [u, bare] of findUrlsTagged(text)) {
       const host = urlHost(u);
       if (!host) continue;
+      // Device-only suppression, kept from the original: a major trusted domain raises
+      // nothing here. url_intel.py has no such exemption, so this can only make the phone
+      // QUIETER than the server — the direction the parity contract allows.
       if ((TAX.HIGH_TRUST_ALLOWLIST || []).some((d) => host === d || host.endsWith("." + d))) continue;
+
+      const labels = host.split(".");
+      const registrable = labels.length >= 2 ? registrableOf(labels) : host;
+      const name = registrable.split(".")[0];
+      // A schemeless host is discounted by bare_host_cap, same as the server (FIX-7): an
+      // inferred, untappable link is real evidence but never as strong as a written-out one.
+      const weigh = (w) => (bare ? Math.round(w * BARE_CAP * 1000) / 1000 : w);
+
+      // §5. Brand impersonation: a known brand appears, but not as the real domain. Long
+      // brands may match as a substring of the flattened host ("secure-paypal-login.top");
+      // short ones must be an exact SUBDOMAIN LABEL ("ups.deliveries.top"), because a
+      // three-letter substring lands inside ordinary words constantly.
+      const flat = host.replace(/[^a-z0-9]/g, "");
       for (const brand of TAX.URL_BRANDS || []) {
-        const domains = brand.domains || [];
-        const name = (brand.name || brand.id || "").toLowerCase();
-        if (!name) continue;
-        const legit = domains.some((d) => host === d || host.endsWith("." + d));
-        if (legit) continue;
-        // The brand's name appears in a host that is NOT one of its real domains — impersonation.
-        if (host.indexOf(name) !== -1) {
-          // A schemeless host is discounted by bare_host_cap, same as the server (FIX-7).
-          const w = bare ? Math.round(0.55 * BARE_CAP * 1000) / 1000 : 0.55;
-          signals.push({ detector: "url:brand_impersonation", weight: w, host: host });
+        if (name === brand) continue;            // the registrable domain IS the brand — legitimate
+        const present = brand.length >= FUZZY_MIN_BRAND_LEN
+          ? flat.indexOf(brand) !== -1
+          : labels.slice(0, -1).indexOf(brand) !== -1;
+        if (present) {
+          signals.push({ detector: "url:brand_impersonation", weight: weigh(0.55), host: host,
+            en: 'Address contains "' + brand + '" but is not the official ' + brand + ' domain.',
+            he: 'הכתובת מכילה "' + brand + '" אך אינה הדומיין הרשמי של ' + brand + '.' });
+          break;
+        }
+      }
+
+      // §6. Homoglyph / typosquat: a registrable domain that normalizes or edits into a known
+      // brand. Short brands are excluded from fuzzy matching entirely — at four characters an
+      // edit distance of 1 covers most of the dictionary.
+      const deglyphed = deglyph(name);
+      for (const brand of TAX.URL_BRANDS || []) {
+        if (!name || name === brand) continue;
+        if (deglyphed === brand) {
+          signals.push({ detector: "url:homoglyph_domain", weight: weigh(0.6), host: host,
+            en: 'Domain "' + name + '" uses look-alike characters to imitate "' + brand + '".',
+            he: 'הדומיין "' + name + '" משתמש בתווים דומים כדי לחקות את "' + brand + '".' });
+          break;
+        }
+        if (brand.length < FUZZY_MIN_BRAND_LEN) continue;
+        const maxDist = brand.length <= 6 ? 1 : 2;
+        const dist = levenshtein(deglyphed, brand);
+        if (dist > 0 && dist <= maxDist && Math.abs(name.length - brand.length) <= 2) {
+          signals.push({ detector: "url:typosquat", weight: weigh(0.5), host: host,
+            en: 'Domain "' + name + '" is a misspelling of "' + brand + '" (a common impersonation trick).',
+            he: 'הדומיין "' + name + '" הוא שיבוש של "' + brand + '" (טריק התחזות נפוץ).' });
           break;
         }
       }
@@ -345,6 +472,18 @@
     riskLevel: riskLevel,
     criticalPresent: criticalPresent,
     calibration: CAL,
+    // Testing seam (the sanctioned pattern — see url_intel's _host / llm_intent._raw_call).
+    // tests/test_js_url_brand_parity.py drives this against url_intel.analyze_url directly,
+    // so a divergence names the URL layer instead of surfacing as a whole-corpus tier shift.
+    _urlSignals: function (text) { const out = []; urlSignals(text, out); return out; },
+    _urlHost: urlHost,
+    // The tables that are hand-copied from url_intel.py rather than compiled from the SSOT.
+    // Exposed so the drift gate can compare them to the Python originals instead of parsing
+    // this file's source.
+    _brandConstants: function () {
+      return { fuzzyMinBrandLen: FUZZY_MIN_BRAND_LEN, ccsld: Array.from(CCSLD),
+               homoglyphs: HOMOGLYPHS.map((kv) => kv.slice()) };
+    },
     stats: function () {
       return { families: (TAX.FAMILIES || []).length,
                rails: Object.keys(TAX.PAYMENT_RAILS || {}).length,
