@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FraudSafe — operator console</title>
+<style>
+/* Operator console. Deliberately NOT the consumer palette: this is a tool for one
+   person who knows what the numbers mean, so it optimises for density and scanning
+   rather than for calm. Same no-build, single-file, CSS-custom-property idiom as
+   frontend/app.html. */
+:root{
+  --bg:#0A0C10; --panel:#12151C; --panel2:#171B24; --raised:#1D222D;
+  --line:#232936; --line2:#323A4B;
+  --text:#E8ECF4; --muted:#8C97AD; --dim:#5D6779;
+  --accent:#5B8DEF; --accent-dim:#2A4party;
+  --safe:#34D399; --caution:#FBBF24; --danger:#FB7185; --violet:#A78BFA;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 var(--sans);
+  display:flex;min-height:100vh;-webkit-font-smoothing:antialiased}
+/* ---- nav ---- */
+nav{width:196px;flex:none;background:var(--panel);border-right:1px solid var(--line);
+  padding:18px 0;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+.brand{padding:0 18px 16px;font-weight:700;letter-spacing:-.2px;display:flex;align-items:center;gap:8px}
+.brand b{color:var(--accent)}
+.brand span{font-size:10px;color:var(--dim);font-weight:600;letter-spacing:.8px;text-transform:uppercase}
+nav button{background:none;border:0;color:var(--muted);font:inherit;text-align:left;
+  padding:9px 18px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;
+  border-left:2px solid transparent}
+nav button:hover{color:var(--text);background:var(--panel2)}
+nav button.on{color:var(--text);background:var(--panel2);border-left-color:var(--accent);font-weight:600}
+nav button .n{font:11px var(--mono);color:var(--dim);background:var(--raised);
+  padding:1px 6px;border-radius:99px}
+nav button.on .n{color:var(--accent)}
+.src{margin-top:auto;padding:12px 18px 0;font:11px var(--mono);color:var(--dim);border-top:1px solid var(--line);line-height:1.6}
+.src .live{color:var(--caution);font-weight:700}
+/* ---- main ---- */
+main{flex:1;padding:26px 30px 60px;max-width:1500px;min-width:0}
+h1{font-size:20px;font-weight:650;letter-spacing:-.3px;margin-bottom:3px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:22px;max-width:78ch}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--dim);
+  font-weight:700;margin:26px 0 10px}
+h2:first-of-type{margin-top:0}
+/* ---- tiles ---- */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+.tile .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;
+  display:flex;align-items:center;gap:5px}
+.tile .v{font:600 25px/1.15 var(--mono);margin-top:5px;letter-spacing:-.5px}
+.tile .foot{font-size:11px;color:var(--dim);margin-top:2px}
+.tile.warn{border-color:rgba(251,113,133,.35)} .tile.warn .v{color:var(--danger)}
+.tile.good .v{color:var(--safe)}
+.tile.amber .v{color:var(--caution)}
+/* ---- table ---- */
+.wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim);
+  font-weight:700;padding:9px 13px;border-bottom:1px solid var(--line);white-space:nowrap;
+  position:sticky;top:0;background:var(--panel2)}
+td{padding:9px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--panel2)}
+.mono{font-family:var(--mono);font-size:12px}
+.dim{color:var(--dim)} .mut{color:var(--muted)}
+.msg{max-width:52ch;overflow-wrap:anywhere}
+/* ---- chips ---- */
+.chip{display:inline-block;font:600 11px/1 var(--mono);padding:3px 7px;border-radius:5px;
+  border:1px solid;white-space:nowrap}
+.c-danger{color:var(--danger);border-color:rgba(251,113,133,.4);background:rgba(251,113,133,.09)}
+.c-caution{color:var(--caution);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.09)}
+.c-safe{color:var(--safe);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08)}
+.c-acc{color:var(--accent);border-color:rgba(91,141,239,.4);background:rgba(91,141,239,.10)}
+.c-vio{color:var(--violet);border-color:rgba(167,139,250,.4);background:rgba(167,139,250,.10)}
+.c-off{color:var(--dim);border-color:var(--line2)}
+/* ---- controls ---- */
+.bar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+button.btn,select,input[type=text]{background:var(--raised);color:var(--text);
+  border:1px solid var(--line2);border-radius:7px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}
+button.btn:hover{border-color:var(--accent);color:var(--accent)}
+button.btn.on{background:rgba(91,141,239,.14);border-color:var(--accent);color:var(--accent);font-weight:600}
+button.btn.primary{background:var(--accent);border-color:var(--accent);color:#06122B;font-weight:700}
+button.btn.primary:hover{filter:brightness(1.1);color:#06122B}
+button.btn.danger{color:var(--danger);border-color:rgba(251,113,133,.4)}
+button.btn:disabled{opacity:.4;cursor:not-allowed}
+select,input[type=text]{cursor:auto}
+.grow{flex:1}
+/* ---- review cards ---- */
+.rev{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:0;margin-bottom:12px;overflow:hidden}
+.rev.done{opacity:.5}
+.rev-h{display:flex;gap:8px;align-items:center;padding:10px 15px;background:var(--panel2);
+  border-bottom:1px solid var(--line);flex-wrap:wrap}
+.rev-b{padding:15px}
+.rev-msg{font-size:15px;line-height:1.6;background:var(--bg);border:1px solid var(--line);
+  border-radius:8px;padding:13px 15px;overflow-wrap:anywhere;white-space:pre-wrap}
+.rev-msg[dir=rtl]{text-align:right}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.cmp>div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.cmp .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim);font-weight:700;margin-bottom:5px}
+.rev-act{display:flex;gap:7px;align-items:center;margin-top:12px;flex-wrap:wrap}
+kbd{font:600 10px var(--mono);background:var(--raised);border:1px solid var(--line2);
+  border-bottom-width:2px;border-radius:4px;padding:1px 5px;color:var(--muted)}
+.empty{padding:44px 20px;text-align:center;color:var(--dim);background:var(--panel);
+  border:1px dashed var(--line2);border-radius:11px}
+.empty b{display:block;color:var(--muted);margin-bottom:6px;font-size:15px}
+.note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);
+  border-radius:0 8px 8px 0;padding:11px 15px;font-size:13px;color:var(--muted);margin-bottom:16px;max-width:96ch}
+.note.warn{border-left-color:var(--caution)}
+.note b{color:var(--text)}
+.bar-meter{height:5px;background:var(--raised);border-radius:99px;overflow:hidden;margin-top:6px}
+.bar-meter i{display:block;height:100%;background:var(--accent);border-radius:99px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:var(--raised);border:1px solid var(--line2);border-radius:9px;padding:11px 20px;
+  font-size:13px;transition:transform .22s cubic-bezier(.2,.8,.3,1);z-index:60;box-shadow:0 8px 28px rgba(0,0,0,.5)}
+#toast.show{transform:translateX(-50%) translateY(0)}
+#toast.err{border-color:var(--danger);color:var(--danger)}
+@media (max-width:900px){body{flex-direction:column}nav{width:100%;height:auto;position:static;
+  flex-direction:row;overflow-x:auto;padding:8px}nav button{border-left:0;border-bottom:2px solid transparent;white-space:nowrap}
+  nav button.on{border-left:0;border-bottom-color:var(--accent)}.brand,.src{display:none}main{padding:18px}
+  .cmp{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav>
+  <div class="brand"><b>▲</b> FraudSafe <span>ops</span></div>
+  <button data-v="overview" class="on">Overview</button>
+  <button data-v="review">Review <span class="n" id="n-review">0</span></button>
+  <button data-v="alerts">Alerts <span class="n" id="n-alerts">0</span></button>
+  <button data-v="devices">Devices <span class="n" id="n-devices">0</span></button>
+  <button data-v="detection">Detection</button>
+  <button data-v="learning">Learning</button>
+  <div class="src" id="src">connecting…</div>
+</nav>
+<main id="main"><div class="empty">Loading…</div></main>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const isHe = s => /[֐-׿]/.test(s||"");
+const pct = v => v==null ? "—" : (v*100).toFixed(1).replace(/\.0$/,"") + "%";
+const num = v => v==null ? "—" : String(v);
+const when = t => { if(!t) return "—"; const d = new Date(typeof t==="number" ? t*1000 : t);
+  return isNaN(d) ? String(t).slice(0,16) : d.toISOString().slice(0,16).replace("T"," "); };
+
+let DATA = {}, view = "overview";
+async function get(p){ const r = await fetch(p); if(!r.ok) throw new Error(await r.text()); return r.json(); }
+async function post(p, body){ const r = await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify(body||{})}); const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.detail || j.error || r.statusText); return j; }
+function toast(msg, err){ const t=$("#toast"); t.textContent=msg; t.className = "show" + (err?" err":"");
+  clearTimeout(t._h); t._h = setTimeout(()=>t.className="",2600); }
+
+async function refresh(){
+  const [o,q,a,d] = await Promise.all([get("/api/overview"),get("/api/queue"),get("/api/alerts"),get("/api/devices")]);
+  DATA.overview=o; DATA.queue=q; DATA.alerts=a; DATA.devices=d;
+  $("#n-review").textContent = q.rows.filter(r=>r.status==="pending").length;
+  $("#n-alerts").textContent = a.length;
+  $("#n-devices").textContent = d.length;
+  $("#src").innerHTML = (o.store && o.store.live ? '<span class="live">● LIVE DATA</span><br>' : "")
+    + esc(o.store && o.store.source || "") + "<br>" + esc(o.detection.ruleset_version||"no ruleset");
+  render();
+}
+
+/* ============================ views ============================ */
+const V = {};
+
+V.overview = o => {
+  const d = DATA.overview, h = d.holdout, fp = d.corrections.marked_safe;
+  return `<h1>Overview</h1><div class="sub">Everything the service knows, read across all tenants.
+    The two number sets below deliberately disagree — see the note.</div>
+
+  <h2>Fleet &amp; activity</h2>
+  <div class="tiles">
+    <div class="tile"><div class="k">Devices</div><div class="v">${d.fleet.devices}</div>
+      <div class="foot">${d.fleet.families} famil${d.fleet.families===1?"y":"ies"}</div></div>
+    <div class="tile ${d.fleet.consenting?"good":""}"><div class="k">Consenting</div><div class="v">${d.fleet.consenting}</div>
+      <div class="foot">can donate training data</div></div>
+    <div class="tile"><div class="k">Scans</div><div class="v">${d.activity.scans}</div>
+      <div class="foot">${d.activity.reports} reported</div></div>
+    <div class="tile"><div class="k">Danger</div><div class="v" style="color:var(--danger)">${d.activity.danger}</div>
+      <div class="foot">${d.activity.caution} caution · ${d.activity.safe} safe</div></div>
+    <div class="tile ${fp?"warn":""}"><div class="k">Called wolf</div><div class="v">${fp}</div>
+      <div class="foot">users marked safe</div></div>
+    <div class="tile ${d.queue.pending?"amber":""}"><div class="k">Awaiting label</div><div class="v">${d.queue.pending||0}</div>
+      <div class="foot">${d.queue.confirmed||0} confirmed · ${d.queue.exported||0} exported</div></div>
+  </div>
+
+  <h2>Detection quality <span class="chip c-off">recorded floor · ${esc(h._mtime||"?")}</span></h2>
+  <div class="note warn"><b>These are the recorded ratchet floor, not a live measurement.</b>
+    <span class="mono">baseline.json</span> is what the held-out runner refuses to regress below, and it
+    only moves when someone re-records it — so it lags real performance whenever a change improves things.
+    For today's number run <span class="mono">py tests/test_holdout_eval.py</span>.
+    <br><br>Why hold-out at all: the tuning harness scores the corpus the rules were written against, so it
+    reports what the engine has <em>memorised</em> (~100% recall, ~2% FPR). The held-out corpus was authored
+    independently and never fitted against — it is what the engine does on scams it has never seen. These
+    numbers are the honest ones, and they are the low bar.</div>
+  <div class="tiles">
+    <div class="tile"><div class="k">Recall <span class="chip c-off">floor</span></div>
+      <div class="v">${pct(h.recall)}</div>
+      <div class="foot">EN ${pct(h.recall_en)} · HE ${pct(h.recall_he)}</div>
+      <div class="bar-meter"><i style="width:${(h.recall||0)*100}%"></i></div></div>
+    <div class="tile"><div class="k">Critical danger</div><div class="v">${pct(h.critical_danger_recall)}</div>
+      <div class="foot">reached DANGER, not just flagged</div>
+      <div class="bar-meter"><i style="width:${(h.critical_danger_recall||0)*100}%;background:var(--violet)"></i></div></div>
+    <div class="tile warn"><div class="k">False positives</div><div class="v">${pct(h.fpr)}</div>
+      <div class="foot">EN ${pct(h.fpr_en)} · HE ${pct(h.fpr_he)}</div>
+      <div class="bar-meter"><i style="width:${(h.fpr||0)*100}%;background:var(--danger)"></i></div></div>
+    <div class="tile"><div class="k">Evasions open</div><div class="v">${num(h.evasions)}</div>
+      <div class="foot">of 32 tested</div></div>
+    <div class="tile"><div class="k">Families</div><div class="v">${d.detection.families}</div>
+      <div class="foot">compiled taxonomy</div></div>
+    <div class="tile"><div class="k">Thresholds</div>
+      <div class="v" style="font-size:15px">${d.detection.danger_t} / ${d.detection.caution_t}</div>
+      <div class="foot">danger / caution · floor ${d.detection.critical_weight}</div></div>
+  </div>`;
+};
+
+V.review = () => {
+  const rows = DATA.queue.rows, fams = DATA.queue.families;
+  const pending = rows.filter(r => r.status === "pending");
+  const confirmed = rows.filter(r => r.status === "confirmed");
+  let html = `<h1>Review &amp; label</h1><div class="sub">The training pipeline's inbox. A human label here is
+    the only sanctioned road into the evaluation corpus — the engine's guess is shown beside it as a
+    <em>suggestion</em> and is never accepted on its own.</div>`;
+
+  if(confirmed.length) html += `<div class="note"><b>${confirmed.length} case${confirmed.length>1?"s":""} labelled and ready.</b>
+    Export appends them to <span class="mono">tests/corpus.py</span> as 6-tuples, re-scrubbing PII at the boundary.
+    <div class="rev-act"><button class="btn primary" onclick="doExport()">Export ${confirmed.length} to corpus</button></div></div>`;
+
+  if(!pending.length && !confirmed.length)
+    return html + `<div class="empty"><b>Nothing waiting.</b>
+      Captures arrive when a user with training consent reports a scam, or taps “give feedback” on a verdict.</div>`;
+
+  html += pending.map(r => {
+    const s = r.suggestion || {}, rtl = isHe(r.content);
+    return `<div class="rev" id="rev-${r.index}">
+      <div class="rev-h">
+        <span class="chip c-acc">#${r.index}</span>
+        <span class="chip c-off">${esc(r.channel||"text")}</span>
+        <span class="chip c-off">${esc(r.lang||"en")}</span>
+        <span class="grow"></span>
+        <span class="dim mono" style="font-size:11px">${esc(r.reporter)} · ${when(r.captured_at)}</span>
+      </div>
+      <div class="rev-b">
+        <div class="rev-msg" ${rtl?'dir="rtl"':""}>${esc(r.content)}</div>
+        <div class="cmp">
+          <div><div class="lbl">Engine suggested</div>
+            ${s.risk ? `<span class="chip c-${esc(s.risk)}">${esc(s.risk)}</span> ` : `<span class="dim">no verdict</span>`}
+            <span class="mono mut">${esc(s.family||"no family")}</span></div>
+          <div><div class="lbl">User said</div>
+            ${r.user_assertion ? `<span class="chip c-vio">${esc(r.user_assertion)}</span>`
+              : `<span class="dim">— (reported, no correction)</span>`}</div>
+        </div>
+        <div class="rev-act">
+          <select id="fam-${r.index}">
+            <option value="">— family (required for scam) —</option>
+            ${fams.map(f=>`<option value="${esc(f)}"${f===s.family?" selected":""}>${esc(f)}</option>`).join("")}
+          </select>
+          <button class="btn danger" onclick="label(${r.index},'scam')">Confirm scam</button>
+          <button class="btn" onclick="label(${r.index},'benign')">Mark benign</button>
+          <span class="dim" style="font-size:12px">${s.risk==="safe" && r.user_assertion ? "engine said safe — a miss if the user disagrees" : ""}</span>
+        </div>
+      </div></div>`;
+  }).join("");
+  return html;
+};
+
+V.alerts = () => {
+  const f = DATA.alertFilter || "all";
+  let rows = DATA.alerts;
+  if(f==="fp") rows = rows.filter(r=>r.action==="marked_safe");
+  else if(f==="confirmed") rows = rows.filter(r=>r.action==="confirmed_scam");
+  else if(f!=="all") rows = rows.filter(r=>r.risk===f);
+  const fpCount = DATA.alerts.filter(r=>r.action==="marked_safe").length;
+
+  return `<h1>Alerts</h1><div class="sub">Every logged verdict, newest first. A <span class="chip c-vio">marked safe</span>
+    on a danger verdict is the most valuable row here — a human telling you the engine cried wolf, labelled by
+    the one person who knows for certain.</div>
+  <div class="bar">
+    ${["all","danger","caution","safe"].map(k=>`<button class="btn ${f===k?"on":""}" onclick="setFilter('${k}')">${k}</button>`).join("")}
+    <span style="width:8px"></span>
+    <button class="btn ${f==="fp"?"on":""}" onclick="setFilter('fp')">false positives ${fpCount?`(${fpCount})`:""}</button>
+    <button class="btn ${f==="confirmed"?"on":""}" onclick="setFilter('confirmed')">confirmed scams</button>
+    <span class="grow"></span><span class="dim">${rows.length} shown</span>
+  </div>
+  <div class="wrap"><table><thead><tr>
+    <th>When</th><th>Risk</th><th>Conf</th><th>Family</th><th>Message preview</th><th>User</th><th>Signals</th>
+  </tr></thead><tbody>
+  ${rows.length ? rows.map(r=>`<tr>
+    <td class="mono dim" style="white-space:nowrap">${when(r.created_at)}</td>
+    <td><span class="chip c-${esc(r.risk)}">${esc(r.risk)}</span></td>
+    <td class="mono">${r.confidence==null?"—":r.confidence.toFixed(2)}</td>
+    <td class="mono mut">${esc(r.family||"—")}</td>
+    <td class="msg" ${isHe(r.preview)?'dir="rtl"':""}>${esc(r.preview) || '<span class="dim">— (safe: no text kept)</span>'}</td>
+    <td>${r.action==="marked_safe" ? '<span class="chip c-vio">marked safe</span>'
+        : r.action==="confirmed_scam" ? '<span class="chip c-safe">confirmed</span>'
+        : r.action ? `<span class="chip c-off">${esc(r.action)}</span>` : '<span class="dim">—</span>'}</td>
+    <td class="mono dim" style="font-size:11px">${esc((r.signals||[]).slice(0,3).join(", "))||"—"}</td>
+  </tr>`).join("") : `<tr><td colspan="7" class="dim" style="padding:30px;text-align:center">No rows match.</td></tr>`}
+  </tbody></table></div>`;
+};
+
+V.devices = () => `<h1>Devices</h1><div class="sub">The fleet. Tokens are stored only as hashes and this console has
+  no route that could reveal one — the columns below are everything it can see.</div>
+  <div class="wrap"><table><thead><tr>
+    <th>Name</th><th>ID</th><th>Family</th><th>Scans</th><th>Danger</th><th>Training consent</th><th>Last seen</th>
+  </tr></thead><tbody>
+  ${DATA.devices.length ? DATA.devices.map(d=>`<tr>
+    <td>${esc(d.name)||'<span class="dim">unnamed</span>'} ${d.is_head?'<span class="chip c-acc">head</span>':""}</td>
+    <td class="mono dim">${esc(d.id).slice(0,12)}</td>
+    <td class="mut">${esc(d.family||"—")}</td>
+    <td class="mono">${d.scans}</td>
+    <td class="mono" style="color:${d.danger?"var(--danger)":"inherit"}">${d.danger}</td>
+    <td>${d.training_consent?'<span class="chip c-safe">yes</span>':'<span class="chip c-off">no</span>'}</td>
+    <td class="mono dim">${when(d.last_seen)}</td>
+  </tr>`).join("") : `<tr><td colspan="7" class="dim" style="padding:30px;text-align:center">No devices registered.</td></tr>`}
+  </tbody></table></div>`;
+
+V.detection = () => {
+  const d = DATA.detection; if(!d) return `<div class="empty">Loading…</div>`;
+  const floor = d.calibration.critical_weight;
+  const above = d.families.filter(f=>f.above_floor).length;
+  const noHe = d.families.filter(f=>!f.hebrew_patterns).length;
+  return `<h1>Detection</h1><div class="sub">The compiled taxonomy as the engine actually holds it.</div>
+  <div class="tiles">
+    <div class="tile"><div class="k">Families</div><div class="v">${d.families.length}</div></div>
+    <div class="tile ${above>d.families.length/2?"warn":""}"><div class="k">At/above floor</div><div class="v">${above}</div>
+      <div class="foot">one hit alone floors DANGER</div></div>
+    <div class="tile amber"><div class="k">No Hebrew</div><div class="v">${noHe}</div>
+      <div class="foot">EN-only families</div></div>
+    <div class="tile"><div class="k">Critical weight</div><div class="v" style="font-size:19px">${floor}</div>
+      <div class="foot">the floor itself</div></div>
+  </div>
+  <div class="note warn"><b>“At/above floor” is the false-positive lever.</b> A family whose base weight
+    reaches the critical floor produces an unappealable DANGER on a single pattern hit, with no corroboration
+    required — which is right for “read me the code” and wrong for a family that merely matches a topic.</div>
+  <h2>Families</h2>
+  <div class="wrap"><table><thead><tr>
+    <th>Family</th><th>Category</th><th>Weight</th><th>Patterns</th><th>Hebrew</th><th>Floors alone</th>
+  </tr></thead><tbody>
+  ${d.families.map(f=>`<tr>
+    <td class="mono">${esc(f.id)}</td>
+    <td class="mut">${esc(f.category||"—")}</td>
+    <td class="mono">${f.base_weight}</td>
+    <td class="mono dim">${f.patterns}</td>
+    <td>${f.hebrew_patterns ? `<span class="mono">${f.hebrew_patterns}</span>`
+        : '<span class="chip c-caution">none</span>'}</td>
+    <td>${f.above_floor?'<span class="chip c-danger">yes</span>':'<span class="chip c-off">no</span>'}</td>
+  </tr>`).join("")}
+  </tbody></table></div>`;
+};
+
+V.learning = () => {
+  const l = DATA.learning; if(!l) return `<div class="empty">Loading…</div>`;
+  const s = l.stats || {};
+  return `<h1>Learning</h1><div class="sub">What the adaptive layer has taken from real reports. Indicators are
+    salted-hash fingerprints by design, so these are weights and shapes — a message can never be reconstructed
+    from them.</div>
+  <div class="tiles">
+    ${Object.entries(s).filter(([,v])=>typeof v==="number").map(([k,v])=>
+      `<div class="tile"><div class="k">${esc(k.replace(/_/g," "))}</div><div class="v">${v}</div></div>`).join("")}
+  </div>
+  <h2>Active campaigns</h2>
+  ${(l.campaigns||[]).length ? `<div class="wrap"><table><thead><tr><th>Campaign</th><th>Family</th><th>Seen</th><th>Age</th></tr></thead><tbody>
+    ${l.campaigns.map(c=>`<tr><td class="mono">${esc(c.id||"—")}</td><td class="mut">${esc(c.family||"—")}</td>
+      <td class="mono">${num(c.count||c.seen)}</td><td class="dim">${esc(c.age||c.last_seen||"—")}</td></tr>`).join("")}
+    </tbody></table></div>` : `<div class="empty">No campaigns clustered yet.</div>`}
+  <h2>Strongest learned indicators</h2>
+  ${(l.top_indicators||[]).length ? `<div class="wrap"><table><thead><tr><th>Indicator</th><th>Weight</th></tr></thead><tbody>
+    ${l.top_indicators.map(i=>`<tr><td class="mono">${esc(i.indicator)}</td>
+      <td class="mono">${typeof i.weight==="number"?i.weight.toFixed(3):esc(i.weight)}</td></tr>`).join("")}
+    </tbody></table></div>` : `<div class="empty">Nothing learned yet.</div>`}`;
+};
+
+/* ============================ actions ============================ */
+function setFilter(k){ DATA.alertFilter = k; render(); }
+
+async function label(index, verdict){
+  const fam = ($("#fam-"+index)||{}).value || null;
+  if(verdict === "scam" && !fam) return toast("Pick a family — a confirmed scam label must name one.", true);
+  try{
+    await post("/api/queue/label", {index, verdict, family: verdict==="scam"?fam:null,
+      channel: (DATA.queue.rows.find(r=>r.index===index)||{}).channel || "text",
+      lang: (DATA.queue.rows.find(r=>r.index===index)||{}).lang || "en"});
+    toast(verdict==="scam" ? `Labelled #${index} as ${fam}` : `Labelled #${index} benign`);
+    await refresh();
+  }catch(e){ toast(String(e.message||e), true); }
+}
+
+async function doExport(){
+  if(!confirm("Append every confirmed case to the corpus?\n\nThis writes detection ground truth and is committed to git."))
+    return;
+  try{ const r = await post("/api/queue/export");
+    toast(`Exported ${r.exported} case${r.exported===1?"":"s"} → ${r.target.split(/[\\/]/).pop()}`);
+    await refresh();
+  }catch(e){ toast(String(e.message||e), true); }
+}
+
+/* ============================ shell ============================ */
+function render(){
+  $("#main").innerHTML = (V[view] || V.overview)();
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = async () => {
+  view = b.dataset.v;
+  if(view === "detection" && !DATA.detection) DATA.detection = await get("/api/detection");
+  if(view === "learning" && !DATA.learning) DATA.learning = await get("/api/learning");
+  render();
+});
+
+document.addEventListener("keydown", e => {
+  if(e.target.matches("input,select,textarea")) return;
+  const k = e.key.toLowerCase();
+  const map = {o:"overview",r:"review",a:"alerts",d:"devices",t:"detection",l:"learning"};
+  if(map[k]){ document.querySelector(`nav button[data-v=${map[k]}]`).click(); }
+  if(k === "g") refresh().then(()=>toast("Refreshed"));
+});
+
+refresh().catch(e => {
+  $("#main").innerHTML = `<div class="empty"><b>Could not reach the console API.</b>
+    <div class="mono" style="margin-top:10px;color:var(--danger)">${esc(e.message||e)}</div>
+    <div style="margin-top:14px;max-width:60ch;margin-inline:auto;line-height:1.7">Since Phase 8 the store is
+    fail-closed on Postgres: set <span class="mono">FRAUDSAFE_DATABASE_URL</span> and a matching
+    <span class="mono">FRAUDSAFE_SECRET</span>, then restart.</div></div>`;
+});
+</script>
+</body>
+</html>
