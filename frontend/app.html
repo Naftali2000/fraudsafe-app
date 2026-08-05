@@ -643,6 +643,7 @@ const T={
      given to someone in this state is worse than none — the same rule written out at
      backend/i18n.py "crisis:sextortion_minor". */
   recover:"Help",rcEntry:"I already fell for it",
+  rcSub:"Call your bank, change your passwords, tell someone you trust. It is not too late.",
   rcTitle:"I already fell for it",
   rcLede:"This was not your fault. These scams are built to work. Do these five things in order. Start now — the first hour matters most.",
   rcS1t:"Call your bank",
@@ -762,6 +763,7 @@ const T={
      the gate fails on a missing or extra key rather than letting a Hebrew reader fall back to
      English mid-emergency. 100 is the police number and is named because it is certain. */
   recover:"עזרה",rcEntry:"כבר נפלתי בפח",
+  rcSub:"התקשר לבנק, שנה סיסמאות, ספר למישהו שאתה סומך עליו. עוד לא מאוחר.",
   rcTitle:"כבר נפלתי בפח",
   rcLede:"זו לא אשמתך. ההונאות האלה בנויות כדי להצליח. עשה את חמשת הדברים האלה לפי הסדר. התחל עכשיו — השעה הראשונה היא החשובה ביותר.",
   rcS1t:"התקשר לבנק",
@@ -1433,6 +1435,7 @@ async function sysScreen(){
       <button class="langbtn" onclick="saveServer()">${t("save")}</button></div>`:""}
   </div>
   ${live}
+  ${recoverRow()}
   ${dataCard()}
   <div class="card seccard"><h2 style="color:var(--safe)">${ic("lock")} ${t("secTitle")}</h2>
     <div class="kv"><span>${t("sec1")}</span><b>${sec.data_at_rest==="encrypted_at_rest"?ic("check")+" "+t("sec1v"):ic("warn")+" reduced"}</b></div>
@@ -1753,6 +1756,16 @@ function toggleStep(k,el){
   const r=document.getElementById("rcReset");if(r)r.hidden=!rcDone.size;}
 function rcReset(){rcDone.clear();rcSave();render();}
 function goRecover(){go("recover");}
+
+/* The quiet way back in, now that recovery is not a tab. Deliberately understated — no colour,
+   no icon shouting — because the person who needs it an hour later already knows what happened
+   and does not need the app to announce it to whoever is looking over their shoulder. The loud
+   entry point is the one on the verdict itself, where it belongs. */
+function recoverRow(){
+  return `<div class="card"><h2>${ic("life")} ${t("recover")}</h2>
+    <p class="muted tiny" style="margin-bottom:10px;line-height:1.5">${t("rcSub")}</p>
+    <button class="fbtn" onclick="goRecover()">${t("rcEntry")}</button></div>`;
+}
 function recoverScreen(){
   const steps=RC_STEPS.map((k,i)=>{const on=rcDone.has(k);
     return `<li><button class="rcstep${on?" done":""}" role="checkbox" aria-checked="${on}"
@@ -1825,7 +1838,18 @@ async function saveServer(){
    hunt for it behind Settings, and the tab bar is the only route in once the verdict that
    offered it has scrolled away. Five tabs still give a ~65px cell at 375px, which holds the
    12.8px label the type-scale floor requires. */
-const TABS=[["scan","scan"],["recover","life"],["log","history"],["family","users"],["sys","settings"]];
+/* Recovery is NOT a tab. It is an option on the thing that caused it — the button on any
+   danger/caution verdict (renderVerdict, ~line 1667) — because that is the moment the person
+   realises they already did it. A permanent tab advertises "you have been scammed" to
+   everyone who ever opens the app, which is the opposite of calm, and it spent a fifth of the
+   nav on a screen most people will never need.
+
+   The "an hour later, no verdict on screen" case the tab used to serve is kept: recovery is
+   reachable from Settings (see recoverRow) and from any past danger verdict in History.
+
+   Four tabs, not five, also buys back the room the Hebrew tab bar was overflowing by ~58px at
+   200% text — the known WCAG 1.4.4 problem in the OFFLINE-05 pass. */
+const TABS=[["scan","scan"],["log","history"],["family","users"],["sys","settings"]];
 const screens={scan:scanScreen,recover:recoverScreen,log:logScreen,family:familyScreen,sys:sysScreen};
 function renderTabs(){document.getElementById("tabbar").innerHTML=TABS.map(([k,icn])=>
   `<button class="tab ${k===tab?'on':''}" onclick="go('${k}')" aria-current="${k===tab?'page':'false'}"

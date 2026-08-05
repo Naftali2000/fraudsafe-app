@@ -215,8 +215,21 @@ def check_no_recovery_route_lost():
     if 'onclick="goRecover()"' not in html:
         fails.append("no goRecover() entry point in the verdict — the recovery flow is only "
                      "reachable from the tab bar")
-    if not re.search(r'\["recover"\s*,', html):
-        fails.append("'recover' is not in TABS — the recovery flow is unreachable once the "
+    # The SECOND entry point may be a nav tab OR a persistent row in Settings. What this gate
+    # actually protects is "reachable with no verdict on screen" — not the tab specifically.
+    #
+    # Recovery was deliberately taken OFF the tab bar (2026-08-05, product call): a permanent
+    # tab advertises "you have been scammed" to everyone who ever opens the app, and it spent a
+    # fifth of the nav on a screen most people never need. Dropping to four tabs also buys back
+    # the room the Hebrew tab bar was overflowing at 200% text (WCAG 1.4.4, OFFLINE-05).
+    #
+    # The guarantee is unchanged and still enforced: SOME persistent route must exist. Accepting
+    # either shape is the point — accepting neither would let the flow become verdict-only again,
+    # which is the silent regression this check was written for.
+    persistent = re.search(r'\["recover"\s*,', html) or "function recoverRow(" in html
+    if not persistent:
+        fails.append("'recover' has no persistent entry point (neither a TABS entry nor "
+                     "recoverRow() in Settings) — the recovery flow is unreachable once the "
                      "verdict that offered it has scrolled away")
     if "recover:recoverScreen" not in html.replace(" ", ""):
         fails.append("the 'recover' tab is not routed to recoverScreen in `screens`")

@@ -2,7 +2,7 @@
    Navigations (the app HTML) are network-first so deployed updates reach
    users immediately; static assets are cache-first; API calls always go to
    the network so verdicts are never stale. */
-const CACHE = "fraudsafe-v35";   // v35: a11y — readable join code + 48px feedback control, and the gate that catches them (FIX-12). v34: recovery flow + verdict re-order (FIX-13). v30: bare-hostname engine (FIX-7). v29: export + erasure (FIX-1). v28: feed_client.js (OFFLINE-03)
+const CACHE = "fraudsafe-v36";   // v36: recovery moved off the tab bar onto the verdict + a Settings row (4 tabs, not 5). v35: a11y contrast + tap targets (FIX-12). v34: recovery flow (FIX-13)
 const SHELL = [
   "/",
   "/manifest.webmanifest",
