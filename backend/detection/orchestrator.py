@@ -60,12 +60,57 @@ def _risk_level(conf: float) -> str:
     return "safe"
 
 
+def _floor_ineligible_detectors() -> frozenset[str]:
+    """Family detector ids whose lone hit must NOT floor the verdict (R3).
+
+    Built from the compiled taxonomy so the rule is DATA, shared with the JS twin,
+    and reviewable in one place. Derived once at import — the taxonomy is static.
+    """
+    from ._generated import taxonomy as _T
+    fams = getattr(_T, "FAMILY_BY_ID", None) or {}
+    return frozenset("taxonomy:" + fid for fid, f in fams.items()
+                     if not f.get("floor_eligible", True))
+
+
+_NO_FLOOR = _floor_ineligible_detectors()
+
+
 def _critical_present(signals: list[Signal]) -> bool:
-    # Any single signal at or above the fitted critical weight is dangerous on
-    # its own (asking for a one-time code, a remote-access lure, extortion, or a
-    # spoofed domain), so the verdict is floored at "danger" regardless of how
-    # the scores fuse.
-    return any(s.weight >= CALIBRATION["critical_weight"] for s in signals)
+    """Is any single signal strong enough to floor the verdict at DANGER alone?
+
+    Historically this was "any weight >= critical_weight", which read as a claim
+    about STRENGTH but in practice granted the floor to 42 of 50 families — because
+    base weights cluster above 0.37. That convicted on TOPIC: a legally-required
+    debt-collector disclosure, an HMO's own name, a restaurant's "service charge".
+    Four of the seven measured held-out false alarms were this, including both
+    Hebrew ones.
+
+    So strength is necessary and no longer sufficient: a family whose patterns match
+    a subject rather than a demand is marked `floor_eligible: false` in the taxonomy
+    and is skipped HERE ONLY. It keeps its weight, still fuses normally, and still
+    reaches DANGER the moment a hook, rail or URL corroborates it. Non-family
+    signals (rails, tactics, URL and sender heuristics) are unaffected — they are
+    already evidence of an act rather than a topic.
+
+    This changes eligibility for the floor, never the fitted operating point: the
+    thresholds stay exactly where `tools/fit_calibration.py` put them (CALIB-01).
+    """
+    return max_floor_weight(signals) >= CALIBRATION["critical_weight"]
+
+
+def max_floor_weight(signals: list[Signal]) -> float:
+    """The strongest signal ELIGIBLE to floor the verdict, ignoring the rest.
+
+    Public because it is a seam, for the same reason `score()` is: the offline
+    calibration fitter and `tests/test_calibration.py` both have to reproduce the
+    live risk level, and the moment they re-derive "is anything critical?" as a bare
+    `max(weights) >= critical_weight` they are modelling an engine that no longer
+    exists. That is fit/serve skew, and the drift gate caught exactly that when this
+    rule was introduced. Returning a WEIGHT rather than a boolean keeps the threshold
+    a free variable, so a caller can still ask the question at a different
+    critical_weight than the fitted one.
+    """
+    return max((s.weight for s in signals if s.detector not in _NO_FLOOR), default=0.0)
 
 
 def score(signals: list[Signal]) -> tuple[float, bool]:

@@ -157,6 +157,10 @@
           "description": "Alert-policy class (D-03). Feeds should_alert ONLY; never changes risk_level. Absent defaults to fraud; only spam-tagged families are suppressed from the notification push.",
           "enum": ["fraud", "spam"]
         },
+        "floor_eligible": {
+          "type": "boolean",
+          "description": "May a lone hit on this family floor the verdict at DANGER with no corroboration? Absent defaults to TRUE, preserving the historical behaviour. Set false for families whose patterns match a SUBJECT rather than a demand: a debt collector's legally-mandated disclosure, an HMO's own name, a delivery fee. Those still score and still reach DANGER when a hook, rail or URL corroborates — they just stop convicting on the topic alone. This changes eligibility for the floor, never the fitted operating point (CALIB-01)."
+        },
         "base_weight": { "type": "number", "minimum": 0, "maximum": 1 },
         "tactics": { "type": "array", "items": { "$ref": "#/$defs/idref" } },
         "indicators": {

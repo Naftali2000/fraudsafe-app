@@ -76,7 +76,14 @@ def _level(conf: float, max_weight: float, caution_t: float, danger_t: float,
            critical_weight: float) -> str:
     """The offline form of orchestrator._risk_level + the critical floor (>=). This is
     the exact mapping analyze() applies on the offline path; test_behavioural_diff
-    asserts it reproduces the live risk_level case-for-case."""
+    asserts it reproduces the live risk_level case-for-case.
+
+    `max_weight` must be the max FLOOR-ELIGIBLE weight (orchestrator.max_floor_weight),
+    not the max of every signal. Since R3 a family can carry a weight above the floor
+    and still not be allowed to floor the verdict alone, so a bare max over all signals
+    models an engine that no longer exists — which is precisely the fit/serve skew this
+    file exists to catch, and it caught it.
+    """
     if max_weight >= critical_weight:
         return "danger"
     if conf >= danger_t:
@@ -107,7 +114,7 @@ def _scored() -> list[dict]:
                     "label": c["label"], "critical": c["critical"],
                     "lang": c["lang"] if c["lang"] in LANGS else "en",
                     "conf": round(conf, 3),
-                    "max_weight": round(max((s.weight for s in v.signals), default=0.0), 3),
+                    "max_weight": round(orchestrator.max_floor_weight(v.signals), 3),
                     "risk_level": v.risk_level,
                     "confidence": v.confidence,          # post-floor Verdict.confidence (alert_floor gate)
                 })

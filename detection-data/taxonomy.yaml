@@ -147,6 +147,11 @@ families:
   # A bare "your package was delivered" is a legit notice — require the
   # scam context (a fee, a link, held/reschedule) near the parcel word.
   - id: smishing_delivery
+    # FLOOR-INELIGIBLE (R3): this family matches a SUBJECT, not a demand —
+    # '(service) (charge)' matched a restaurant table-QR menu; delivery fees are ordinary commerce.
+    # It still scores and still reaches DANGER once a hook, rail or URL
+    # corroborates; it just stops convicting on the topic alone.
+    floor_eligible: false
     names: { en: 'Fake parcel / delivery', he: 'הודעת משלוח או חבילה מזויפת' }
     category: impersonation
     subcategory: delivery
@@ -901,6 +906,17 @@ families:
       he: 'זה מזהיר על התחברות חשודה ומקשר אותך לעמוד התחברות מזויף לגניבת הסיסמה. היכנס לאפליקציה או לאתר ישירות, לא דרך הקישור.'
 
   - id: debt_collection
+    # DELIBERATELY STILL FLOOR-ELIGIBLE, though it is the worst offender here.
+    # The FDCPA mini-Miranda ("this is a communication from a debt collector") is
+    # LEGALLY MANDATED on every lawful US/UK collection notice, so this family
+    # convicts precisely the senders who are complying with the law. But demoting it
+    # was MEASURED to cost a critical gov_impersonation_tax scam its DANGER floor
+    # (held-out critical recall 52.9% -> 50.0%) — a tax scam that also threatens
+    # collection was being floored by THIS signal. Isolated per-family: it is the
+    # only one of the six whose demotion costs a critical case.
+    # The right instrument is narrower than eligibility: the mini-Miranda is a FIXED
+    # legal string, so exclude that phrase specifically rather than disarming the
+    # whole family. That is pattern work with its own FP budget; not folded in here.
     names: { en: 'Fake debt collection', he: 'גביית חוב מזויפת' }
     category: extortion
     era: { first_seen: 2010, active: true }
@@ -1160,6 +1176,15 @@ families:
       he: 'מתחזה לתמיכה טכנית, אחריו מתחזה לנציג הבנק ואחריו מתחזה לגורם ממשלתי, כולם אומרים שהחסכונות שלך בסכנה כדי שתעביר את הכסף בעצמך. אף גוף אמיתי לא מבקש זאת.'
 
   - id: il_bituach_leumi
+    # DELIBERATELY STILL FLOOR-ELIGIBLE. This was demoted with the other five and
+    # MEASURED to cost a critical gov_impersonation_tax scam its DANGER floor
+    # (held-out critical recall 52.9% -> 50.0%): a scam impersonating the agency
+    # matches this family, and here the agency's name IS the impersonation rather
+    # than a topic. Demotion is the wrong instrument — a missed critical scam is a
+    # worse outcome than an over-alarming benign notice. The right fix is to require
+    # an enforcement/payment demand in the pattern itself, the way
+    # gov_impersonation_tax's own Hebrew line already does; that is pattern work with
+    # its own FP budget and is not folded in here.
     names: { en: 'Israel National Insurance (Bituach Leumi) impersonation', he: 'התחזות לביטוח הלאומי' }
     category: impersonation
     era: { first_seen: 2018, active: true }
@@ -1362,6 +1387,11 @@ families:
       he: 'מזהיר שהנקודות או המיילים שלך עומדים לפוג ומקשר לעמוד מימוש מזויף לגניבת ההתחברות. בדוק באפליקציה האמיתית, לא דרך הקישור.'
 
   - id: health_insurance
+    # FLOOR-INELIGIBLE (R3): this family matches a SUBJECT, not a demand —
+    # 'קופת חולים' is the literal name of the HMO every Israeli belongs to; Maccabi/Clalit appointment reminders floored DANGER.
+    # It still scores and still reaches DANGER once a hook, rail or URL
+    # corroborates; it just stops convicting on the topic alone.
+    floor_eligible: false
     names: { en: 'Health-insurance / Medicare / Kupat Holim scam', he: 'הונאת ביטוח בריאות / קופת חולים' }
     category: impersonation
     era: { first_seen: 2015, active: true }
@@ -1484,6 +1514,11 @@ families:
       he: 'הודעת ''הפרה'' או ''תג מאומת'' מזויפת דוחפת לעמוד התחברות דמוי-אמיתי כדי לגנוב את החשבון. הפלטפורמות מודיעות בתוך האפליקציה, לא בהודעה פרטית.'
 
   - id: celeb_endorsement
+    # FLOOR-INELIGIBLE (R3): this family matches a SUBJECT, not a demand —
+    # naming a celebrity beside an investment is also what ordinary news and advertising do.
+    # It still scores and still reaches DANGER once a hook, rail or URL
+    # corroborates; it just stops convicting on the topic alone.
+    floor_eligible: false
     names: { en: 'Deepfake celebrity investment ad', he: 'פרסומת השקעות עם סלבריטי מזויף (דיפפייק)' }
     category: investment
     era: { first_seen: 2023, active: true }
@@ -1514,6 +1549,11 @@ families:
       he: 'המלצת סלבריטי מזויפת (לרוב מיוצרת ב-AI) על פלטפורמת מסחר ''מובטחת''. סלבריטאים לא ממליצים על השקעות; הפלטפורמה גוזלת את ההפקדה.'
 
   - id: booking_travel
+    # FLOOR-INELIGIBLE (R3): this family matches a SUBJECT, not a demand —
+    # hotel and booking confirmations are routine mail; the scam is the payment demand, not the subject.
+    # It still scores and still reaches DANGER once a hook, rail or URL
+    # corroborates; it just stops convicting on the topic alone.
+    floor_eligible: false
     names: { en: 'Fake booking / hotel payment verification', he: 'הזמנת נופש מזויפת / אימות תשלום מלון' }
     category: impersonation
     era: { first_seen: 2023, active: true }
