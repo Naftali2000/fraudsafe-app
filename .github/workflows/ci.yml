@@ -7,10 +7,32 @@ name: FraudSafe CI
 # is used on any job: a failing gate fails its check, and the audit job's verdict
 # is the exit code of tests/audit_deps.py (D-06).
 
+# COST NOTE (2026-08-06). This repo is PRIVATE, so every job minute is metered, and
+# five jobs each rounded up to a whole minute cost ~4.6 billed minutes per run. Two
+# triggers therefore matter a great deal:
+#
+#   • `pull_request` is the one that GATES. Branch protection evaluates these five
+#     checks against the PR's merge result, so this is where they do their work.
+#   • `push: [master, main]` was ALSO set, which ran the identical suite a second
+#     time on the squash commit — re-proving what the PR had just proved against the
+#     same tree. Removed: it was ~40% of all runs (39 of the last 100) for no gate.
+#     What it cost us is the standalone "is master green right now" signal; the PR
+#     run immediately before each merge is the answer to that.
+#
+# `workflow_dispatch` is the replacement for the rare case where you DO want to run
+# the suite against master on demand (a dependency moved under us, a runner image
+# changed): Actions tab -> FraudSafe CI -> Run workflow. It costs nothing unless used.
 on:
-  push:
-    branches: [ master, main ]
   pull_request:
+  workflow_dispatch:
+
+# Cancel a superseded run for the same branch. Pushing a fix while CI is still
+# grinding through the previous commit used to leave BOTH running to completion, and
+# the older one's result was already worthless. PR refs only (see the trigger note),
+# so this can never cancel a run something is waiting on.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   detection-tests:
