@@ -1,5 +1,36 @@
 # Branch protection — make the CI gates merge-blocking
 
+## Branch model: two branches, `main` and `staging` (2026-08-06)
+
+This repo runs on **exactly two long-lived branches**. Feature branches are not
+created per change.
+
+| Branch | Role |
+|---|---|
+| **`master`** (the `main` branch) | Production. Protected with `enforce_admins`, PR-only, five required checks. **Auto-deploys to Render on every merge.** Nothing lands here except a reviewed, green PR from `staging`. |
+| **`staging`** | The single long-lived integration branch. All day-to-day work is committed **directly to `staging`** — no per-change branches. It does not deploy. |
+
+**The loop:**
+
+1. Commit work to `staging` (directly; batch related changes into one commit rather than spawning a branch per fix).
+2. When a coherent unit is ready to ship, open **one** PR: `staging → master`.
+3. The five required checks run on that PR (CI triggers on `pull_request`). Merge when green.
+4. The merge auto-deploys to Render. `staging` stays alive; keep working on it.
+
+**Why this shape:**
+
+- **Cost.** The repo is private, so Actions minutes and LFS bandwidth are metered, and every merge to `master` is a Render deploy. One PR per shipment instead of one per change means far fewer CI runs and deploys. (August 2026 ran 53 deploys in six days largely from branch-per-change; see the metered-quota note in `ci.yml`.)
+- **The hard floor.** `master` has `enforce_admins`, so direct pushes are rejected even for the owner. At least **one** branch + PR is therefore always required — `staging` is that branch, permanently, so it never has to be re-created.
+- **A real staging gate.** Because `staging` accumulates several changes before shipping, the `staging → master` PR is where the whole batch is validated together, not each change in isolation.
+
+**Rules of thumb:**
+
+- Do **not** open a new branch for a routine change. Commit to `staging`.
+- Split off a separate short-lived branch only for genuinely independent or risky work that must be revertable or shippable on its own — then delete it after merge.
+- CI does **not** run on pushes to `staging` (the `push` trigger was removed for cost); it runs on the `staging → master` PR. Run the gates locally before opening that PR (`py tests/eval_harness.py`, `node tools/parity_eval.mjs`, the suite), or trigger a manual run via the Actions tab (`workflow_dispatch`).
+
+---
+
 **This is a manual maintainer step. Claude cannot and will not change GitHub
 repository settings from code (decision D-01).** The `.github/workflows/ci.yml`
 jobs in this repo already *run* on every pull request, but running is not the
