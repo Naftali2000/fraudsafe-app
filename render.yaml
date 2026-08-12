@@ -55,6 +55,41 @@ services:
     # it cannot vouch for (BACKEND-06).
     startCommand: alembic upgrade head && uvicorn backend.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
+    # Do NOT redeploy the live fraud service for changes that cannot affect it. A merge
+    # is skipped only when EVERY changed file matches an ignoredPaths glob — a commit
+    # that also touches backend/ or frontend/ still deploys — so this can only ever
+    # REMOVE a needless deploy, never miss a real one. It exists because 10 of August's
+    # 53 production deploys shipped nothing but planning docs, each a free-tier restart.
+    #
+    # What is DELIBERATELY NOT ignored, because the running service reads it:
+    #   backend/**, frontend/** (served as the PWA + static), requirements.txt,
+    #   migrations/** + alembic.ini, Procfile, render.yaml itself, and — the trap —
+    #   PRIVACY-POLICY.md, which main.py serves live at /privacy (_POLICY_FILE). A
+    #   blanket "**/*.md" ignore would silently stop privacy-policy updates from
+    #   reaching production, so markdown is ignored by explicit path, never by glob.
+    buildFilter:
+      ignoredPaths:
+        - ".planning/**"          # planning docs — never imported (the bulk of the churn)
+        - ".github/**"            # CI config — runs on GitHub, not in the service
+        - "android-app/**"        # the Android app is built separately, not on Render
+        - "tests/**"              # not run in the deployed service
+        - "docs/**"               # documentation
+        - "tools/**"              # dev tooling + the local-only operator console
+        - ".claude/**"            # editor/agent config
+        - "README.md"
+        - "DEPLOY.md"
+        - "BUILD-ANDROID.md"
+        - "LIVE-PROTECTION.md"
+        - "PUBLISH-PLAY-STORE.md"
+        - "VERIFY-APK.md"
+        - "CLAUDE.md"
+        - "NOTICE"
+        - "console.bat"
+        - "start.bat"
+        - "start.command"
+        - "_open.bat"
+        - ".env.example"
+        - "requirements-train.txt"   # the heavy TRAIN stack; the service installs requirements.txt only
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.4"
