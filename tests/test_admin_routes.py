@@ -211,6 +211,39 @@ def test_non_ascii_token_fails_closed_not_500():
         assert e.status_code == 404
 
 
+# ---- resilience: an orphaned/undecryptable row must not 500 the dashboard ----
+def test_overview_survives_an_undecryptable_row():
+    """A past FRAUDSAFE_SECRET change orphans rows no key can decrypt. The per-device app
+    path stays fail-loud (BACKEND-06), but the operator dashboard's all-tenant scan must
+    SKIP such a row and report it, not 500 (the production symptom that took the page down)."""
+    import asyncio
+    async def _seed_bad():
+        async with repository._session() as s:
+            async with s.begin():
+                s.add(repository.Device(id="corrupt-" + os.urandom(4).hex(), token_hash=None,
+                                        created_at=0.0, payload=b"not-fernet-not-json-garbage"))
+    store._run(lambda: _seed_bad())
+
+    # strict per-device path still raises loud — the BACKEND-06 promise is unchanged
+    try:
+        store._run(lambda: repository.list_devices())
+        assert False, "strict list_devices must still fail loud on a corrupt row"
+    except repository.StoreCorruptionError:
+        pass
+
+    # tolerant operator scan skips it and counts it
+    good, bad = store._run(lambda: repository.list_devices_operator())
+    assert bad >= 1
+
+    r = client.get("/api/admin/overview", headers=GOOD)
+    assert r.status_code == 200, r.text
+    assert r.json()["unreadable_rows"] >= 1
+    # and the pages that scan rows survive too
+    assert client.get("/api/admin/devices", headers=GOOD).status_code == 200
+    assert client.get("/api/admin/verdicts", headers=GOOD).status_code == 200
+    assert client.get("/api/admin/queue?status=all", headers=GOOD).status_code == 200
+
+
 # ---- read-only evidence (D-14) ----------------------------------------------
 def test_evidence_leaves_adaptive_untouched():
     seq = _seed_queue_row("Verify your account now at http://bank-alerts.example or it will be locked")
