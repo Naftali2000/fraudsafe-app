@@ -678,6 +678,62 @@ async def adaptive_state_age() -> float | None:
         return (time.time() - row.updated_at) if row else None
 
 
+# ---- operator-tolerant scans (the dashboard's all-tenant reads) --------------
+# The per-device app path is deliberately FAIL-LOUD on a corrupt row (BACKEND-06): a device
+# reading its OWN unreadable row is real corruption to surface. But the operator dashboard is
+# the one caller that scans EVERY tenant at once, so a single orphaned row — a historical
+# FRAUDSAFE_SECRET change leaves rows no current key can decrypt — must not take the whole
+# page down. These reads SKIP an undecryptable row and report how many they skipped, so the
+# dashboard shows the readable fleet plus an honest "N unreadable" count instead of a 500.
+def _decode_tolerant(rows, decode) -> tuple[list, int]:
+    good, bad = [], 0
+    for r in rows:
+        try:
+            good.append(decode(r))
+        except StoreCorruptionError:
+            bad += 1
+    return good, bad
+
+
+async def list_devices_operator() -> tuple[list[dict], int]:
+    async with _session() as s:
+        rows = (await s.execute(select(Device))).scalars().all()
+    return _decode_tolerant(rows, _device_dict)
+
+
+async def list_log_operator() -> tuple[list[dict], int]:
+    """Every tenant's log, newest-first (LOG_CAP already bounds the table at write time)."""
+    async with _session() as s:
+        rows = (await s.execute(
+            select(LogEntryRow).order_by(LogEntryRow.seq.desc()))).scalars().all()
+    return _decode_tolerant(rows, lambda r: _dec(r.payload))
+
+
+async def list_reports_operator() -> tuple[list[dict], int]:
+    async with _session() as s:
+        rows = (await s.execute(
+            select(ReportItem).order_by(ReportItem.seq.desc()))).scalars().all()
+    return _decode_tolerant(rows, lambda r: _dec(r.payload))
+
+
+async def list_families_operator() -> tuple[list[dict], int]:
+    async with _session() as s:
+        rows = (await s.execute(select(Family))).scalars().all()
+    return _decode_tolerant(rows, _family_dict)
+
+
+async def read_review_queue_operator() -> tuple[list[dict], int]:
+    """The queue with each row's stable seq, tolerant of an undecryptable capture."""
+    def _dec_with_seq(r):
+        rec = _dec(r.payload)
+        rec["seq"] = r.seq
+        return rec
+    async with _session() as s:
+        rows = (await s.execute(
+            select(ReviewQueueItem).order_by(ReviewQueueItem.seq.asc()))).scalars().all()
+    return _decode_tolerant(rows, _dec_with_seq)
+
+
 # ---- erasure (data-subject rights) -------------------------------------------
 async def purge_device(device_id: str) -> dict[str, int]:
     """Erase every row this device owns, in ONE transaction, and report what was removed.

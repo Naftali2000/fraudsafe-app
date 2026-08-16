@@ -284,6 +284,11 @@ V.overview = () => {
   const qf = d.queue.fill_pct || 0;
   return `<h1>Overview</h1><div class="sub">Everything the service knows, read across all tenants.
     Numbers that CANNOT be honestly computed are labeled, never faked.</div>
+  ${d.unreadable_rows ? `<div class="note warn"><b>${d.unreadable_rows} row${d.unreadable_rows>1?"s":""} could not be decrypted and ${d.unreadable_rows>1?"are":"is"} skipped.</b>
+    This happens when the encryption key (<span class="mono">FRAUDSAFE_SECRET</span>) changed at
+    some point, or a row was written by a service using a different key — those rows are orphaned and
+    unreadable by anyone. Everything below is the readable fleet; the skipped rows are excluded from
+    the counts.</div>` : ""}
 
   <h2>Fleet &amp; activity</h2>
   <div class="tiles">
