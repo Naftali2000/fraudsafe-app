@@ -75,13 +75,20 @@ FEED_STALE_AFTER_HOURS = 24
 # The Android app (Capacitor) serves its UI from the device and calls this API
 # cross-origin. Auth is header-token based (no cookies), so these local-shell
 # origins are safe to allow.
+#
+# FRAUDSAFE_ADMIN_ORIGINS (comma-separated, exact scheme+host, no trailing slash) adds the
+# ops dashboard's Vercel origin(s), and X-Admin-Token joins allow_headers so the browser
+# preflight for /api/admin/* passes. Empty/unset means no extra origins — the admin routes
+# themselves stay 404 until FRAUDSAFE_ADMIN_TOKEN is also configured (see backend/admin.py).
 from fastapi.middleware.cors import CORSMiddleware
+_admin_origins = [o.strip().rstrip("/") for o in
+                  os.environ.get("FRAUDSAFE_ADMIN_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost", "https://localhost", "capacitor://localhost",
-                   "ionic://localhost"],
+                   "ionic://localhost"] + _admin_origins,
     allow_methods=["*"],
-    allow_headers=["Content-Type", "X-Device-Id", "X-Device-Token"],
+    allow_headers=["Content-Type", "X-Device-Id", "X-Device-Token", "X-Admin-Token"],
 )
 
 
@@ -102,11 +109,38 @@ async def request_id_middleware(request: Request, call_next):
 
 
 @app.middleware("http")
+async def api_slash_guard(request: Request, call_next):
+    """Kill the trailing-slash existence oracle on the API surface.
+
+    Starlette 307-redirects "/api/admin/overview/" -> "/api/admin/overview" but 404s a
+    fake path — letting an anonymous prober enumerate which gated routes exist (the
+    admin gate and /api/metrics both answer 404 to hide precisely that). No API client
+    uses trailing slashes, so every "/api/*/" gets the same uniform 404 a fake path gets.
+    """
+    p = request.url.path
+    if p.startswith("/api/") and p.endswith("/"):
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"detail": "Not found."}, status_code=404)
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     for k, v in security.SECURITY_HEADERS.items():
         response.headers.setdefault(k, v)
+    # Admin responses carry consented message text and fleet data — no intermediary or
+    # browser cache may retain them (ops dashboard privacy decision, backend/admin.py).
+    if request.url.path.startswith("/api/admin"):
+        response.headers["Cache-Control"] = "no-store"
     return response
+
+
+# The operator dashboard's admin surface (backend/admin.py): read routes + ONE audited
+# label write, all behind the FRAUDSAFE_ADMIN_TOKEN constant-time gate — 404 until the
+# operator configures the token, exactly like /api/metrics.
+from . import admin as _admin_module
+app.include_router(_admin_module.router)
 
 
 def _auth(request: Request,
@@ -393,7 +427,8 @@ def report(req: ReportRequest, request: Request,
         # makes the governor fail closed, so this /api/report capture never burns the
         # user's daily LLM budget — it stays on the offline engine.
         suggestion = orchestrator.analyze(AnalyzeRequest(channel="text", content=req.content))
-        review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(), "text", "en")
+        review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(), "text", "en",
+                               origin="report")
     return {"ok": True, "report": record, "campaign": campaign and campaign.get("id")}
 
 
@@ -418,7 +453,8 @@ def feedback(req: FeedbackRequest, request: Request,
         # makes the governor fail closed, so this /api/feedback capture never burns the
         # user's daily LLM budget — it stays on the offline engine.
         suggestion = orchestrator.analyze(AnalyzeRequest(channel="text", content=req.content))
-        review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(), "text", "en")
+        review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(), "text", "en",
+                               origin="feedback")
     return {"ok": True}
 
 
@@ -453,7 +489,8 @@ def contribute(req: ContributeRequest, request: Request,
     # rate_limit=False: the CAPTURE_LIMITER pre-check above already consumed one hit
     # (and would have raised the 429), so enqueue() must not charge it again (ME-01).
     queued = review_capture.enqueue(dev["id"], req.content, suggestion.model_dump(),
-                                    req.channel, req.lang, rate_limit=False)
+                                    req.channel, req.lang, rate_limit=False,
+                                    origin="contribute")
     return {"ok": True, "queued": queued}
 
 
@@ -500,7 +537,7 @@ def alert_feedback(req: AlertFeedbackRequest, request: Request,
     queued = review_capture.enqueue(
         dev["id"], req.content, suggestion, req.channel, req.lang,
         user_assertion={"correction": req.correction, "note": req.note},
-        rate_limit=False)
+        rate_limit=False, origin="alert-feedback")
     return {"ok": True, "queued": queued}
 
 

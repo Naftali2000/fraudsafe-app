@@ -559,6 +559,40 @@ def rollback(to: str = "HEAD") -> str:
 
 
 # ---- CLI --------------------------------------------------------------------
+def _print_export_audit() -> None:
+    """The pre-export eyeball step for web-staged labels (ops dashboard §3.6.2).
+
+    For every CONFIRMED row about to cross into the corpus, print its label_audit
+    provenance — who staged it (token fingerprint), from where (ip), when, via which
+    surface (web/cli). A row with NO audit trail was labeled by the pre-dashboard CLI
+    path; that is stated rather than hidden. Purely informational: export's own rules
+    are unchanged."""
+    from backend import repository
+    try:
+        q = store._run(lambda: repository.read_review_queue_with_seq())
+        confirmed = [r for r in q if r.get("review_status") == "confirmed"]
+        audits = store._run(lambda: repository.list_label_audit_for(
+            [r["seq"] for r in confirmed]))
+    except Exception as exc:                                # pragma: no cover
+        print("show-audit unavailable: %s" % exc, file=sys.stderr)
+        return
+    if not confirmed:
+        print("show-audit: no confirmed rows pending export.")
+        return
+    print("Confirmed rows about to export, with their label provenance:")
+    for r in confirmed:
+        lab = r.get("label") or {}
+        print("  seq=%s  %s/%s  family=%s" % (r["seq"], lab.get("verdict"),
+                                              lab.get("lang"), lab.get("family")))
+        trail = audits.get(r["seq"]) or []
+        if not trail:
+            print("       (no audit rows — labeled via the local CLI, not the dashboard)")
+        for a in trail:
+            print("       %s %s by token_fp=%s ip=%s [%s]"
+                  % (_fmt_ts(a.get("ts")), a.get("action"), a.get("token_fp"),
+                     a.get("ip"), a.get("source")))
+
+
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(
         prog="review_queue",
@@ -583,6 +617,10 @@ def main(argv: list[str]) -> int:
     e = sub.add_parser("export", help="append CONFIRMED cases to the corpus (deliberate, separate)")
     e.add_argument("--target", default=str(CORPUS_PATH),
                    help="corpus file to append to (default: the real tests/corpus.py)")
+    e.add_argument("--show-audit", action="store_true",
+                   help="before exporting, print each confirmed row's label_audit provenance "
+                        "(who staged it from the web dashboard, when, from where) so the local "
+                        "human eyeballs what a web session labeled before any corpus byte moves")
 
     pr = sub.add_parser("promote",
                         help="eval-gated: ship a versioned indicator delta into the SSOT (offline, human-run)")
@@ -628,6 +666,8 @@ def main(argv: list[str]) -> int:
         return 0
 
     if args.cmd == "export":
+        if args.show_audit:
+            _print_export_audit()
         try:
             rows = export(target=args.target)
         except RuntimeError as exc:

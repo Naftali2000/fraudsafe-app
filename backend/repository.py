@@ -238,6 +238,33 @@ class ReviewQueueItem(Base):
 Index("ix_review_queue_status_device", ReviewQueueItem.review_status, ReviewQueueItem.device_id)
 
 
+class LabelAudit(Base):
+    """One immutable audit row per dashboard label action (who/when/what — never content).
+
+    Append-only by construction: the admin router exposes no delete or update on this table,
+    so a compromised admin token can mislabel queue rows but cannot erase the evidence. All
+    columns are plaintext deliberately — they hold label METADATA (verdict/family/status),
+    never message text, so there is nothing here the at-rest encryption promise covers.
+    """
+    __tablename__ = "label_audit"
+
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ts: Mapped[float] = mapped_column(Float, default=0.0)
+    queue_seq: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    action: Mapped[str] = mapped_column(String(24), nullable=False)      # label | unlabel | park
+    verdict: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    family: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    channel: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    lang: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    fp: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    source: Mapped[str] = mapped_column(String(8), default="web", nullable=False)
+    request_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    token_fp: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    prev_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    new_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
+
+
 # ---- payload codec -----------------------------------------------------------
 def _enc(obj: Any) -> bytes:
     """Fernet-encrypt a JSON-serializable record. Falls through to plaintext bytes when the
@@ -551,6 +578,104 @@ async def purge_pending_for(device_id: str) -> int:
                 delete(ReviewQueueItem).where(ReviewQueueItem.review_status == "pending",
                                               ReviewQueueItem.device_id == device_id))
             return int(result.rowcount or 0)
+
+
+# ---- admin dashboard: seq-addressed review + label audit (ops, D-04/CALIB-05) --
+async def read_review_queue_with_seq() -> list[dict]:
+    """Every capture WITH its stable DB `seq`, oldest-first.
+
+    The web dashboard addresses rows by `seq`, never by list position: the CLI's
+    positional contract (`write_review_queue`) can mis-assign a label if a
+    consent-revocation purge deletes rows between read and write. `seq` survives
+    concurrent deletes — a stale seq simply becomes "unknown row", never a write
+    landing on the wrong capture.
+    """
+    async with _session() as s:
+        stmt = select(ReviewQueueItem).order_by(ReviewQueueItem.seq.asc())
+        out = []
+        for row in (await s.execute(stmt)).scalars().all():
+            rec = _dec(row.payload)
+            rec["seq"] = row.seq
+            out.append(rec)
+        return out
+
+
+async def label_review_item(seq: int, transform, audit: dict) -> dict:
+    """Atomically transform ONE queue row (by seq) and append its audit row.
+
+    `transform(record) -> (record, new_status)` runs INSIDE the transaction with the
+    row locked (SELECT ... FOR UPDATE), so validation (exported-row refusal, family
+    rules) and the write are one unit — no decide-then-write race with a concurrent
+    purge or a second reviewer tab. Raises KeyError on an unknown seq; whatever
+    `transform` raises (ValueError for domain refusals) aborts both writes.
+
+    The audit append shares the transaction deliberately: a label that was written
+    but not audited would defeat the trail's whole purpose (§3.5 of the ops spec).
+    """
+    if security.encryption_status() != "encrypted_at_rest":
+        raise RuntimeError("refusing to persist the review queue unencrypted")
+    async with _session() as s:
+        async with s.begin():
+            row = (await s.execute(
+                select(ReviewQueueItem).where(ReviewQueueItem.seq == seq)
+                .with_for_update())).scalar_one_or_none()
+            if row is None:
+                raise KeyError("no review-queue row with seq %d" % seq)
+            rec = _dec(row.payload)
+            prev_status = rec.get("review_status")
+            rec, new_status = transform(rec)
+            # The payload's review_status key and the row's status COLUMN must agree: the CLI
+            # export path reads payloads (`read_review_queue`), so a column-only update would
+            # make a web-staged label invisible to export — the exact split this line prevents.
+            rec["review_status"] = new_status
+            rec.pop("seq", None)              # seq is the row's identity, not payload data
+            row.payload = _enc(rec)
+            row.review_status = new_status
+            s.add(LabelAudit(ts=time.time(), queue_seq=seq,
+                             action=audit.get("action") or "label",
+                             verdict=audit.get("verdict"), family=audit.get("family"),
+                             channel=audit.get("channel"), lang=audit.get("lang"),
+                             fp=bool(audit.get("fp")), source=audit.get("source") or "web",
+                             request_id=audit.get("request_id"), ip=audit.get("ip"),
+                             token_fp=audit.get("token_fp"),
+                             prev_status=prev_status, new_status=new_status))
+            rec["seq"] = seq
+            return rec
+
+
+async def list_label_audit(limit: int = 200) -> list[dict]:
+    """Audit rows newest-first. Read-only — there is deliberately no delete/update."""
+    async with _session() as s:
+        stmt = select(LabelAudit).order_by(LabelAudit.seq.desc()).limit(max(1, min(limit, 1000)))
+        return [{
+            "seq": r.seq, "ts": r.ts, "queue_seq": r.queue_seq, "action": r.action,
+            "verdict": r.verdict, "family": r.family, "channel": r.channel, "lang": r.lang,
+            "fp": r.fp, "source": r.source, "request_id": r.request_id, "ip": r.ip,
+            "token_fp": r.token_fp, "prev_status": r.prev_status, "new_status": r.new_status,
+        } for r in (await s.execute(stmt)).scalars().all()]
+
+
+async def list_label_audit_for(queue_seqs: list[int]) -> dict[int, list[dict]]:
+    """Audit rows grouped by queue_seq — the export CLI's --show-audit read."""
+    if not queue_seqs:
+        return {}
+    async with _session() as s:
+        stmt = (select(LabelAudit).where(LabelAudit.queue_seq.in_(queue_seqs))
+                .order_by(LabelAudit.seq.asc()))
+        out: dict[int, list[dict]] = {}
+        for r in (await s.execute(stmt)).scalars().all():
+            out.setdefault(r.queue_seq, []).append(
+                {"ts": r.ts, "action": r.action, "verdict": r.verdict, "family": r.family,
+                 "source": r.source, "token_fp": r.token_fp, "ip": r.ip})
+        return out
+
+
+async def adaptive_state_age() -> float | None:
+    """Seconds since the fleet's adaptive state was last saved, or None when there is none.
+    Reads only the timestamp column — never decrypts the payload."""
+    async with _session() as s:
+        row = await s.get(AdaptiveState, ADAPTIVE_STATE_KEY)
+        return (time.time() - row.updated_at) if row else None
 
 
 # ---- erasure (data-subject rights) -------------------------------------------

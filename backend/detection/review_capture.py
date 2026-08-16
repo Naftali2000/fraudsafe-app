@@ -148,7 +148,7 @@ def salted(indicator: str) -> str:
 # ---- the capture itself -----------------------------------------------------
 def enqueue(device_id: str, content: str, engine_verdict: dict,
             channel: str, lang: str, user_assertion: dict | None = None,
-            rate_limit: bool = True) -> bool:
+            rate_limit: bool = True, origin: str | None = None) -> bool:
     """Capture one message into the encrypted review queue as a PENDING record.
 
     Returns False (captures nothing) when the device has not opted into
@@ -199,6 +199,9 @@ def enqueue(device_id: str, content: str, engine_verdict: dict,
         "indicator_hashes": [salted(i) for i in indicators
                              if i[:2] in ("u:", "w:", "h:", "p:")],  # strong artifacts only, salted (LEARN-05)
         "capture_ts": time.time(),                       # time-based holdout + burst detection
+        # WHICH ingress route captured this (report/feedback/contribute/alert-feedback) — lets
+        # the review dashboard show the contribution-origin split. None for legacy rows.
+        "origin": origin,
     }
     if user_assertion is not None:
         # The user's correction + optional note, kept DISTINCT from engine_suggestion

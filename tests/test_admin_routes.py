@@ -1,0 +1,244 @@
+"""Operator-dashboard admin surface invariants (backend/admin.py).
+
+Run standalone (no pytest needed):   py tests/test_admin_routes.py
+Or with pytest:                      py -m pytest tests/test_admin_routes.py
+
+The admin router is the web deployment of the local console's read panels plus ONE
+audited write (staging a review label). These tests hold its security contract:
+
+  • GATE-404 — unset token, wrong token: both 404 (never 401 — the routes' existence
+    is not confirmed), and a good token passes with Cache-Control: no-store;
+  • ONE-WRITE — the router carries EXACTLY one POST route and no route path contains
+    "export": corpus export stays the local CLI + git + CI path (review_queue.py D-03);
+  • LABEL-BY-SEQ — the happy path stages a CLI-compatible label, keeps the payload's
+    review_status and the row's status COLUMN in agreement (the export path reads
+    payloads), and appends exactly one audit row per action;
+  • CALIB-05 — a scam label whose family does not resolve is refused 400;
+  • PARK-STAYS-PENDING (D-05.1) — "unsure" keeps review_status=="pending" so the
+    consent-revocation purge still covers parked rows; a parked row IS purged;
+  • EXPORTED-FINAL — a row already exported refuses any further label (409);
+  • READ-ONLY-EVIDENCE (D-14) — the evidence route leaves the adaptive model's
+    stats byte-identical (suggest_readonly's observe=False boundary).
+"""
+from __future__ import annotations
+
+import copy
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+os.environ["FRAUDSAFE_DATA_DIR"] = tempfile.mkdtemp(prefix="fraudsafe-admin-test-")
+os.environ.pop("ANTHROPIC_API_KEY", None)
+os.environ["FRAUDSAFE_ADMIN_TOKEN"] = "test-admin-token"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import dbtest  # noqa: E402
+
+# Capture availability BEFORE importing backend.main: its _load_dotenv() can pull
+# FRAUDSAFE_DATABASE_URL out of the repo .env, and a suite that then "just runs" would
+# write test devices into — and reset_schema() would DROP — whatever database that names
+# (the documented export workflow points those very vars at production). Only an env var
+# the operator set EXPLICITLY counts as consent to touch a database.
+_DB_EXPLICITLY_CONFIGURED = dbtest.available()
+
+from fastapi.testclient import TestClient                # noqa: E402
+
+from backend import admin, repository, store             # noqa: E402
+from backend.detection import adaptive, review_capture   # noqa: E402
+from backend.main import app                             # noqa: E402
+
+client = TestClient(app)
+GOOD = {"X-Admin-Token": "test-admin-token"}
+
+
+def _seed_queue_row(content: str = "Your parcel is held: pay the fee at http://scam-fee.example now") -> int:
+    """Enqueue one consented capture and return its DB seq."""
+    reg = store.register_device("admin-test-phone")
+    store.set_training_consent(reg["device_id"], True)
+    ok = review_capture.enqueue(reg["device_id"], content,
+                                {"fraud_family": "smishing_delivery", "risk_level": "danger"},
+                                "text", "en", rate_limit=False, origin="contribute")
+    assert ok, "seed enqueue refused — encryption unavailable or queue full"
+    rows = store._run(lambda: repository.read_review_queue_with_seq())
+    return rows[-1]["seq"]
+
+
+# ---- gate -------------------------------------------------------------------
+def test_gate_404_and_no_store():
+    assert client.get("/api/admin/overview").status_code == 404
+    assert client.get("/api/admin/overview", headers={"X-Admin-Token": "wrong"}).status_code == 404
+    r = client.get("/api/admin/overview", headers=GOOD)
+    assert r.status_code == 200, r.text
+    assert r.headers.get("cache-control") == "no-store"
+    # unset token -> gate closes entirely (fail closed), then restore for later tests
+    tok = os.environ.pop("FRAUDSAFE_ADMIN_TOKEN")
+    try:
+        assert client.get("/api/admin/overview", headers=GOOD).status_code == 404
+    finally:
+        os.environ["FRAUDSAFE_ADMIN_TOKEN"] = tok
+
+
+# ---- surface shape ----------------------------------------------------------
+def test_exactly_one_write_route_and_no_export():
+    posts = [r.path for r in admin.router.routes if "POST" in getattr(r, "methods", set())]
+    assert posts == ["/api/admin/queue/{seq}/label"], posts
+    assert not any("export" in r.path for r in admin.router.routes), \
+        "an export route on the admin surface would put corpus writes on the internet (D-03)"
+
+
+# ---- label lifecycle --------------------------------------------------------
+def test_label_by_seq_stages_and_audits():
+    seq = _seed_queue_row()
+    before = len(client.get("/api/admin/labels/audit?limit=1000", headers=GOOD).json())
+
+    r = client.post(f"/api/admin/queue/{seq}/label", headers=GOOD,
+                    json={"verdict": "scam", "family": "smishing_delivery",
+                          "channel": "text", "lang": "en"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["status"] == "confirmed"
+    lab = body["label"]
+    assert lab["verdict"] == "scam" and lab["family"] == "smishing_delivery"
+    assert set(lab) >= {"verdict", "family", "channel", "lang", "critical", "confirmed_ts"}, \
+        "label shape must stay CLI-export compatible (review_queue.py confirm())"
+
+    # payload/column agreement: the PAYLOAD (what export reads) must say confirmed too
+    row = next(x for x in store._run(lambda: repository.read_review_queue_with_seq())
+               if x["seq"] == seq)
+    assert row["review_status"] == "confirmed", \
+        "payload review_status must match the status column, or export skips web labels"
+
+    audits = client.get("/api/admin/labels/audit?limit=1000", headers=GOOD).json()
+    assert len(audits) == before + 1
+    a = audits[0]                                    # newest-first
+    assert a["queue_seq"] == seq and a["action"] == "label" and a["verdict"] == "scam"
+    assert a["prev_status"] == "pending" and a["new_status"] == "confirmed"
+    assert a["source"] == "web" and a["token_fp"]
+
+    # unlabel returns it to pending (payload + column), one more audit row
+    r = client.post(f"/api/admin/queue/{seq}/label", headers=GOOD,
+                    json={"verdict": "unlabel", "channel": "text", "lang": "en"})
+    assert r.status_code == 200 and r.json()["status"] == "pending"
+    row = next(x for x in store._run(lambda: repository.read_review_queue_with_seq())
+               if x["seq"] == seq)
+    assert row["review_status"] == "pending" and not row.get("label")
+
+
+def test_scam_family_must_resolve():
+    seq = _seed_queue_row()
+    r = client.post(f"/api/admin/queue/{seq}/label", headers=GOOD,
+                    json={"verdict": "scam", "family": "definitely_not_a_family",
+                          "channel": "text", "lang": "en"})
+    assert r.status_code == 400 and "resolve" in r.json()["detail"]
+    r = client.post(f"/api/admin/queue/{seq}/label", headers=GOOD,
+                    json={"verdict": "scam", "channel": "text", "lang": "en"})
+    assert r.status_code == 400, "scam with no family at all must refuse"
+
+
+def test_park_stays_pending_and_purgeable():
+    content = "Maybe-spam text that the reviewer parks http://unclear.example"
+    reg = store.register_device("park-test-phone")
+    store.set_training_consent(reg["device_id"], True)
+    assert review_capture.enqueue(reg["device_id"], content,
+                                  {"fraud_family": None, "risk_level": "caution"},
+                                  "text", "en", rate_limit=False)
+    seq = store._run(lambda: repository.read_review_queue_with_seq())[-1]["seq"]
+
+    r = client.post(f"/api/admin/queue/{seq}/label", headers=GOOD,
+                    json={"verdict": "unsure", "channel": "text", "lang": "en"})
+    assert r.status_code == 200
+    row = next(x for x in store._run(lambda: repository.read_review_queue_with_seq())
+               if x["seq"] == seq)
+    assert row["review_status"] == "pending" and row.get("parked"), \
+        "park must be a payload flag on a still-pending row (D-05.1)"
+
+    # the consent-revocation purge MUST still cover the parked row
+    removed = store._run(lambda: repository.purge_pending_for(reg["device_id"]))
+    assert removed >= 1
+    assert not any(x["seq"] == seq
+                   for x in store._run(lambda: repository.read_review_queue_with_seq()))
+
+
+def test_exported_rows_are_final():
+    seq = _seed_queue_row()
+    client.post(f"/api/admin/queue/{seq}/label", headers=GOOD,
+                json={"verdict": "scam", "family": "smishing_delivery",
+                      "channel": "text", "lang": "en"})
+    # simulate the CLI export marking it exported (positional writer, CLI's own path)
+    q = store._run(lambda: repository.read_review_queue())
+    for rec in q:
+        if rec.get("review_status") == "confirmed":
+            rec["review_status"] = "exported"
+    store._run(lambda: repository.write_review_queue(q))
+
+    r = client.post(f"/api/admin/queue/{seq}/label", headers=GOOD,
+                    json={"verdict": "benign", "channel": "text", "lang": "en"})
+    assert r.status_code == 409, "an exported row's label is final — ground truth already shipped"
+
+
+def test_unknown_seq_is_400():
+    r = client.post("/api/admin/queue/999999/label", headers=GOOD,
+                    json={"verdict": "benign", "channel": "text", "lang": "en"})
+    assert r.status_code == 400
+
+
+def test_false_positive_stores_benign_with_fp_flag():
+    seq = _seed_queue_row("Reminder: your clinic appointment is tomorrow at 10:00")
+    r = client.post(f"/api/admin/queue/{seq}/label", headers=GOOD,
+                    json={"verdict": "false_positive", "channel": "text", "lang": "en"})
+    assert r.status_code == 200
+    lab = r.json()["label"]
+    # exports as the benign hard-negative the FPR budget needs; fp preserved for measurement
+    assert lab["verdict"] == "benign" and lab["fp"] is True and lab["family"] is None
+    a = client.get("/api/admin/labels/audit?limit=1", headers=GOOD).json()[0]
+    assert a["fp"] is True and a["verdict"] == "benign"
+
+
+def test_non_ascii_token_fails_closed_not_500():
+    """CR-04: a non-ASCII X-Admin-Token must 404 like any mismatch — never raise (a 500
+    amid uniform 404s would itself be an existence oracle). httpx refuses to SEND such a
+    header, so the gate dependency is exercised directly with a minimal Request."""
+    from fastapi import HTTPException
+    from starlette.requests import Request
+    scope = {"type": "http", "method": "GET", "path": "/api/admin/overview",
+             "headers": [], "query_string": b"", "scheme": "http",
+             "server": ("test", 80), "client": ("192.0.2.1", 1234)}
+    try:
+        admin._admin(Request(scope), x_admin_token="brüken-ü")
+        assert False, "gate must refuse a non-matching token"
+    except HTTPException as e:
+        assert e.status_code == 404
+
+
+# ---- read-only evidence (D-14) ----------------------------------------------
+def test_evidence_leaves_adaptive_untouched():
+    seq = _seed_queue_row("Verify your account now at http://bank-alerts.example or it will be locked")
+    snap = copy.deepcopy(adaptive.MODEL.stats())
+    r = client.get(f"/api/admin/queue/{seq}/evidence", headers=GOOD)
+    assert r.status_code == 200, r.text
+    v = r.json()["verdict"]
+    assert "risk_level" in v and "signals" in v
+    assert adaptive.MODEL.stats() == snap, \
+        "the evidence route must not move adaptive state (suggest_readonly observe=False)"
+
+
+# ---- runner -----------------------------------------------------------------
+def run() -> int:
+    if not _DB_EXPLICITLY_CONFIGURED:
+        return dbtest.skip("test_admin_routes")     # loud skip, exit 0 — never .env-surprise a DB
+    dbtest.reset_schema()                           # pristine tables (incl. label_audit) for this run
+    fails = 0
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            try:
+                fn()
+                print("  PASS", name)
+            except AssertionError as e:
+                fails += 1
+                print("  FAIL", name, "—", e)
+    return fails
+
+
+if __name__ == "__main__":
+    raise SystemExit(run())
