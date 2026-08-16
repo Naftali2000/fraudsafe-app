@@ -90,6 +90,7 @@ services:
         - "_open.bat"
         - ".env.example"
         - "requirements-train.txt"   # the heavy TRAIN stack; the service installs requirements.txt only
+        - "ops/**"                   # the operator dashboard — served by Vercel, not this service
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.4"
@@ -110,6 +111,13 @@ services:
                                        # internal redis://red-xxxx:6379, injected on deploy (D-01)
       - key: FRAUDSAFE_METRICS_TOKEN
         generateValue: true   # gates the admin GET /api/metrics (Plan 06-05); unset -> endpoint 404s
+      # ---- Operator dashboard (ops/ on Vercel -> /api/admin/* here) ----
+      - key: FRAUDSAFE_ADMIN_TOKEN
+        generateValue: true   # gates every /api/admin route; copy from the Render dashboard into
+                              # the ops lock screen. Rotate HERE to revoke dashboard access instantly.
+      - key: FRAUDSAFE_ADMIN_ORIGINS
+        sync: false           # comma-separated exact origins allowed CORS on /api/admin
+                              # (e.g. https://fraudsafe-ops.vercel.app) — set in the dashboard
       - key: FRAUDSAFE_LLM_DAILY_CAP
         value: "50"           # D-02 per-device daily LLM-call cap; tune here without a redeploy
       # ---- Phase 8 Postgres store (BACKEND-01/02) ----

@@ -155,6 +155,13 @@ jobs:
           python tests/test_capture_queue.py
           python tests/test_alert_feedback.py
 
+      # The ops-dashboard admin surface: gate 404s, the single audited write route,
+      # payload/column status agreement, park-stays-pending (D-05.1), exported-final,
+      # and the read-only evidence boundary (D-14). In this required job because the
+      # invariant it guards is corpus-poisoning resistance on an internet-facing route.
+      - name: Run admin-surface suite (ops dashboard gate + audited label write)
+        run: python tests/test_admin_routes.py
+
       # Phase-8 multi-user guarantees: the JSON->Postgres cutover is verifiable and
       # reversible (BACKEND-02), and device B can never reach device A's data
       # (BACKEND-03). Required-job members so neither can silently regress.
