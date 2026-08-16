@@ -132,12 +132,15 @@ def _source() -> dict:
 
 @router.get("/overview")
 def overview(token_fp: str = Depends(_admin)) -> dict:
-    devices = _run(lambda: repository.list_devices())
-    log = _run(lambda: repository.list_log(_op()))
-    queue = _run(lambda: repository.read_review_queue())
-    families = _run(lambda: repository.list_families())
-    reports = _run(lambda: repository.list_reports(_op()))
+    # Tolerant all-tenant scans: a single orphaned row (a past FRAUDSAFE_SECRET change) must
+    # not 500 the dashboard — skip it and report the count honestly (see repository).
+    devices, d_bad = _run(lambda: repository.list_devices_operator())
+    log, l_bad = _run(lambda: repository.list_log_operator())
+    queue, q_bad = _run(lambda: repository.read_review_queue_operator())
+    families, f_bad = _run(lambda: repository.list_families_operator())
+    reports, r_bad = _run(lambda: repository.list_reports_operator())
     adaptive_age = _run(lambda: repository.adaptive_state_age())
+    unreadable = d_bad + l_bad + q_bad + f_bad + r_bad
 
     risk = {"danger": 0, "caution": 0, "safe": 0}
     corrections = {"marked_safe": 0, "confirmed_scam": 0, "reported": 0}
@@ -190,6 +193,9 @@ def overview(token_fp: str = Depends(_admin)) -> dict:
             "_mtime": base.get("_mtime"),
         },
         "learning_age_seconds": adaptive_age,
+        # Honest count of rows no current key can decrypt (a past secret change orphaned them).
+        # 0 in the normal case; shown as a warning tile when non-zero rather than hidden.
+        "unreadable_rows": unreadable,
         "store": _source(),
     }
 
@@ -199,9 +205,9 @@ def overview(token_fp: str = Depends(_admin)) -> dict:
 def devices(token_fp: str = Depends(_admin)) -> list[dict]:
     """The fleet. Deliberately NO token material — hashes are never exposed and no admin
     route can reveal one (console.py:176 discipline, kept)."""
-    devs = _run(lambda: repository.list_devices())
-    log = _run(lambda: repository.list_log(_op()))
-    fams = {f["id"]: f for f in _run(lambda: repository.list_families())}
+    devs, _ = _run(lambda: repository.list_devices_operator())
+    log, _ = _run(lambda: repository.list_log_operator())
+    fams = {f["id"]: f for f in _run(lambda: repository.list_families_operator())[0]}
 
     per: dict[str, dict] = {}
     for e in log:
@@ -243,7 +249,7 @@ def verdicts(limit: int = 500, risk: str | None = None, action: str | None = Non
              token_fp: str = Depends(_admin)) -> list[dict]:
     """Every logged verdict, newest first, with the user's own correction attached.
     `marked_safe` rows are the live false-alarm signal the holdout corpus is too small to hold."""
-    log = _run(lambda: repository.list_log(_op()))
+    log, _ = _run(lambda: repository.list_log_operator())
     out = []
     for e in log:
         v = e.get("verdict") or {}
@@ -277,7 +283,7 @@ def verdicts(limit: int = 500, risk: str | None = None, action: str | None = Non
 def queue(status: str | None = None, token_fp: str = Depends(_admin)) -> dict:
     """The verification center's inbox: every capture WITH its stable seq, plus the valid
     family list the classify form is allowed to use."""
-    q = _run(lambda: repository.read_review_queue_with_seq())
+    q, _ = _run(lambda: repository.read_review_queue_operator())
     rows = []
     for r in q:
         st = r.get("review_status", "pending")
@@ -312,7 +318,7 @@ def evidence(seq: int, token_fp: str = Depends(_admin)) -> dict:
     counter but this path can never escalate (no device budget identity), so heavy operator
     use of "Explain now" nudges the Ops panel's escalation RATE downward. The counters stay
     honest counts of engine runs; only the ratio's denominator gains operator clicks."""
-    q = _run(lambda: repository.read_review_queue_with_seq())
+    q, _ = _run(lambda: repository.read_review_queue_operator())
     rec = next((r for r in q if r.get("seq") == seq), None)
     if rec is None:
         raise HTTPException(status_code=400, detail="No review-queue row with that seq.")
@@ -415,7 +421,7 @@ def label(seq: int, body: LabelIn, request: Request,
 # ---- reports (metadata only — no content exists for unconsented devices) -----
 @router.get("/reports")
 def reports(token_fp: str = Depends(_admin)) -> list[dict]:
-    rows = _run(lambda: repository.list_reports(_op()))
+    rows, _ = _run(lambda: repository.list_reports_operator())
     return [{"target": r.get("target"), "verdict_id": r.get("verdict_id"),
              "device_id": r.get("device_id"), "to_authority": r.get("to_authority"),
              "created_at": r.get("created_at")} for r in rows]
