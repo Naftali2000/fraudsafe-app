@@ -643,6 +643,9 @@ V.ops = () => {
       <div class="foot">opt-in: ${llm.cloud_ai_optin}</div></div>
     ${llm.available===false ? `<div class="tile warn"><div class="k">Counters</div>
       <div class="v" style="font-size:15px">unavailable</div><div class="foot">${esc(llm.reason||"")}</div></div>`
+    : !llm.enabled ? `<div class="tile"><div class="k">Counters</div>
+      <div class="v" style="font-size:15px">not measured</div>
+      <div class="foot">cloud AI off — analyzed / escalated / cost only move with <span class="mono">FRAUDSAFE_CLOUD_AI=1</span></div></div>`
     : `<div class="tile"><div class="k">Analyzed</div><div class="v">${num(llm.analyzed)}</div>
         <div class="foot">${esc(llm.persistence||"")}</div></div>
       <div class="tile"><div class="k">Escalated</div><div class="v">${num(llm.escalated)}</div>
