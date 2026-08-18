@@ -825,6 +825,27 @@ def service_worker():
                         headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
 
+# ---- operator dashboard, served SAME-ORIGIN (the backend/admin.py routes) --
+# Served straight out of the deployed tree rather than a separate Vercel origin,
+# for the same reason the privacy policy is (below): a second host is a second
+# place to drift and break — which it did. Same-origin also means the dashboard's
+# admin fetches need no CORS and no preflight (FRAUDSAFE_ADMIN_ORIGINS becomes
+# irrelevant for this path). The page ships NO secrets: the operator types the
+# admin token into it, and every /api/admin route stays behind the token gate.
+# Public + noindex by design — it is an empty shell until a token is entered.
+_OPS_FILE = Path(__file__).resolve().parent.parent / "ops" / "index.html"
+
+
+@app.get("/ops", response_class=HTMLResponse)
+def ops_dashboard():
+    if not _OPS_FILE.exists():                                 # pragma: no cover
+        raise HTTPException(status_code=404, detail="Not found.")
+    return HTMLResponse(
+        _OPS_FILE.read_text("utf-8"),
+        headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY",
+                 "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow"})
+
+
 # ---- privacy policy, served from the deployed source (Play requirement) ----
 # Google Play requires a publicly reachable privacy-policy URL. Hosting it separately
 # (a Doc, a Pages site) is how the published policy drifts away from the app that is

@@ -90,7 +90,6 @@ services:
         - "_open.bat"
         - ".env.example"
         - "requirements-train.txt"   # the heavy TRAIN stack; the service installs requirements.txt only
-        - "ops/**"                   # the operator dashboard — served by Vercel, not this service
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.4"
