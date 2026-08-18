@@ -190,6 +190,12 @@ def overview(token_fp: str = Depends(_admin)) -> dict:
             "recall_en": base.get("recall_en"), "recall_he": base.get("recall_he"),
             "fpr_en": base.get("fpr_en"), "fpr_he": base.get("fpr_he"),
             "evasions": base.get("evasions_working"),
+            # Sample sizes so the UI can render a denominator (a rate on n=37 is not a
+            # precise measurement) and read the evasion count from data, never a
+            # hard-coded "of 32". These are aggregate counts, NOT the per-case id lists
+            # /holdout deliberately withholds (M10).
+            "evasions_tested": base.get("evasions_tested"),
+            "scams": base.get("scams"), "benign": base.get("benign"),
             "_mtime": base.get("_mtime"),
         },
         "learning_age_seconds": adaptive_age,

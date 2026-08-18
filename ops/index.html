@@ -296,7 +296,7 @@ V.overview = () => {
   <h2>Fleet &amp; activity</h2>
   <div class="tiles">
     <div class="tile"><div class="k">Devices</div><div class="v">${d.fleet.devices}</div>
-      <div class="foot">${d.fleet.families} famil${d.fleet.families===1?"y":"ies"}</div></div>
+      <div class="foot">${d.fleet.families} guardian circle${d.fleet.families===1?"":"s"}</div></div>
     <div class="tile ${d.fleet.consenting?"good":""}"><div class="k">Consenting</div><div class="v">${d.fleet.consenting}</div>
       <div class="foot">${d.fleet.devices ? pct(d.fleet.consenting/d.fleet.devices) : "—"} of fleet · can donate data</div></div>
     <div class="tile"><div class="k">Scans <span class="chip c-off">last ${d.activity.log_cap}</span></div>
@@ -307,7 +307,7 @@ V.overview = () => {
     <div class="tile ${fp?"warn":""}"><div class="k">Called wolf</div><div class="v">${fp}</div>
       <div class="foot">users marked safe (live FP signal)</div></div>
     <div class="tile"><div class="k">Reports</div><div class="v">${d.activity.reports}</div>
-      <div class="foot">never trimmed — true lifetime</div></div>
+      <div class="foot">never trimmed; erased with a deleted account</div></div>
     <div class="tile ${(d.queue.pending||0)-(d.queue.parked||0)>0?"amber":""}"><div class="k">Awaiting label</div>
       <div class="v">${Math.max(0,(d.queue.pending||0)-(d.queue.parked||0))}</div>
       <div class="foot">${d.queue.confirmed||0} staged · ${d.queue.exported||0} exported · ${d.queue.parked||0} parked</div></div>
@@ -330,16 +330,16 @@ V.overview = () => {
   <div class="tiles">
     <div class="tile"><div class="k">Recall <span class="chip c-off">floor</span></div>
       <div class="v">${pct(h.recall)}</div>
-      <div class="foot">EN ${pct(h.recall_en)} · HE ${pct(h.recall_he)}</div>
+      <div class="foot">EN ${pct(h.recall_en)} · HE ${pct(h.recall_he)}${h.scams!=null?` · n=${h.scams}`:""}</div>
       <div class="bar-meter"><i style="width:${(h.recall||0)*100}%"></i></div></div>
     <div class="tile"><div class="k">Critical danger <span class="chip c-off">floor</span></div><div class="v">${pct(h.critical_danger_recall)}</div>
-      <div class="foot">reached DANGER, not just flagged</div>
+      <div class="foot">reached DANGER, not just flagged${h.scams!=null?` · n=${h.scams}`:""}</div>
       <div class="bar-meter"><i style="width:${(h.critical_danger_recall||0)*100}%;background:var(--violet)"></i></div></div>
     <div class="tile warn"><div class="k">False positives <span class="chip c-off">floor</span></div><div class="v">${pct(h.fpr)}</div>
-      <div class="foot">EN ${pct(h.fpr_en)} · HE ${pct(h.fpr_he)}</div>
+      <div class="foot">EN ${pct(h.fpr_en)} · HE ${pct(h.fpr_he)}${h.benign!=null?` · n=${h.benign}`:""}</div>
       <div class="bar-meter"><i style="width:${(h.fpr||0)*100}%;background:var(--danger)"></i></div></div>
     <div class="tile"><div class="k">Evasions open</div><div class="v">${num(h.evasions)}</div>
-      <div class="foot">of 32 tested</div></div>
+      <div class="foot">of ${num(h.evasions_tested)} tested</div></div>
     <div class="tile"><div class="k">Families</div><div class="v">${d.detection.families}</div>
       <div class="foot">compiled taxonomy</div></div>
     <div class="tile"><div class="k">Ruleset</div>
