@@ -547,13 +547,17 @@ V.devices = () => `<h1>Devices</h1><div class="sub">The fleet. Tokens are stored
 V.detection = () => {
   const d = DATA.detection; if(!d) return `<div class="empty">Loading…</div>`;
   const floor = d.calibration.critical_weight;
+  // "Floors alone" is the REAL floor lever: weight reaches the floor AND the family is
+  // floor_eligible (R3). `demoted` = weight reaches the floor but eligibility was dropped —
+  // those families no longer floor DANGER on a lone topic hit, so they are NOT counted here.
   const above = d.families.filter(f=>f.above_floor).length;
+  const demoted = d.families.filter(f=>f.weight_above_floor && !f.floor_eligible).length;
   const noHe = d.families.filter(f=>!f.hebrew_patterns).length;
   return `<h1>Detection</h1><div class="sub">The compiled taxonomy as the engine actually holds it.</div>
   <div class="tiles">
     <div class="tile"><div class="k">Families</div><div class="v">${d.families.length}</div></div>
-    <div class="tile ${above>d.families.length/2?"warn":""}"><div class="k">At/above floor</div><div class="v">${above}</div>
-      <div class="foot">one hit alone floors DANGER</div></div>
+    <div class="tile ${above>d.families.length/2?"warn":""}"><div class="k">Floors alone</div><div class="v">${above}</div>
+      <div class="foot">one hit alone floors DANGER${demoted?` · ${demoted} demoted (R3)`:""}</div></div>
     <div class="tile amber"><div class="k">No Hebrew</div><div class="v">${noHe}</div>
       <div class="foot">EN-only families</div></div>
     <div class="tile"><div class="k">Critical weight</div><div class="v" style="font-size:19px">${floor}</div>
@@ -573,7 +577,10 @@ V.detection = () => {
     <td class="mono dim">${f.patterns}</td>
     <td>${f.hebrew_patterns ? `<span class="mono">${f.hebrew_patterns}</span>`
         : '<span class="chip c-caution">none</span>'}</td>
-    <td>${f.above_floor?'<span class="chip c-danger">yes</span>':'<span class="chip c-off">no</span>'}</td>
+    <td>${f.above_floor ? '<span class="chip c-danger">yes</span>'
+        : f.weight_above_floor
+          ? `<span class="chip c-off" title="weight reaches the critical floor, but this family is floor-ineligible since R3 — it no longer floors DANGER on a lone topic match">demoted (R3)</span>`
+          : '<span class="chip c-off">no</span>'}</td>
   </tr>`).join("")}
   </tbody></table></div>`;
 };

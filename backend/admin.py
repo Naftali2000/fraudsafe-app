@@ -468,17 +468,30 @@ def learning(token_fp: str = Depends(_admin)) -> dict:
 def detection(token_fp: str = Depends(_admin)) -> dict:
     fams = getattr(fraud_taxonomy, "FAMILY_BY_ID", {}) or {}
     rows = []
+    crit = CAL.CALIBRATION.get("critical_weight") or 1
     for fid, f in fams.items():
         pats = f.get("match") or f.get("patterns") or []
         he = sum(1 for m in pats
                  if any("֐" <= ch <= "׿" for ch in (m.get("pattern", "") if isinstance(m, dict) else str(m))))
+        weight = f.get("base_weight") or 0
+        # R3: a family floors DANGER on one lone hit ONLY when its weight reaches the
+        # critical floor AND it is floor_eligible. Four families match a TOPIC rather than a
+        # demand (booking_travel, celeb_endorsement, health_insurance, smishing_delivery) and
+        # carry floor_eligible: False; orchestrator._critical_present honours the same flag.
+        # `above_floor` therefore mirrors the ENGINE now — it was weight-only, which was wrong
+        # for exactly those 4 rows. `weight_above_floor` is returned too so the UI can mark a
+        # demoted family (weight reaches the floor, but eligibility was dropped) distinctly.
+        floor_eligible = bool(f.get("floor_eligible", True))
+        weight_above_floor = weight >= crit
         rows.append({
             "id": fid,
             "category": f.get("category"),
             "base_weight": f.get("base_weight"),
             "patterns": len(pats),
             "hebrew_patterns": he,
-            "above_floor": (f.get("base_weight") or 0) >= (CAL.CALIBRATION.get("critical_weight") or 1),
+            "floor_eligible": floor_eligible,
+            "weight_above_floor": weight_above_floor,
+            "above_floor": weight_above_floor and floor_eligible,
         })
     rows.sort(key=lambda r: (-(r["base_weight"] or 0), r["id"]))
     return {"families": rows, "calibration": dict(CAL.CALIBRATION)}
