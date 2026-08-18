@@ -257,8 +257,11 @@ let qFilter = "pending";     // verify tab: pending | confirmed | all | reports
 const evCache = {};          // seq -> evidence
 
 async function refresh(){
+  // limit=1000 matches the log's global cap (LOG_CAP), so the "last N rows" subtitle, the
+  // false-positive badge (counted over the whole fetch) and "${rows.length} shown" all describe
+  // the SAME window — the route caps at 1000, so this is the entire retained log (QW5).
   const [o,q,v,d] = await Promise.all([api("/overview"), api("/queue?status=all"),
-                                       api("/verdicts?limit=500"), api("/devices")]);
+                                       api("/verdicts?limit=1000"), api("/devices")]);
   DATA.overview=o; DATA.queue=q; DATA.verdicts=v; DATA.devices=d;
   // Re-pin the cursor to the SAME row by seq: rows can vanish between refreshes (a purge,
   // a second tab), and an index that silently pointed at a different case would let the
