@@ -660,9 +660,10 @@ V.audit = () => {
     delete these rows, so the trail survives a compromised token. Re-surfaced at export by
     <span class="mono">export --show-audit</span>.</div>
   <div class="tiles" style="margin-bottom:16px">
-    <div class="tile"><div class="k">Actions today</div><div class="v">${todays}</div></div>
-    <div class="tile"><div class="k">Total recorded</div><div class="v">${rows.length}${rows.length>=200?"+":""}</div>
-      <div class="foot">latest 200 shown</div></div>
+    <div class="tile"><div class="k">Actions today</div><div class="v">${todays}</div>
+      <div class="foot">within the latest ${rows.length}${rows.length>=1000?"+":""} audit rows</div></div>
+    <div class="tile"><div class="k">Total recorded</div><div class="v">${rows.length}${rows.length>=1000?"+":""}</div>
+      <div class="foot">latest 1000 shown</div></div>
   </div>
   ${rows.length?`<div class="wrap"><table><thead><tr>
     <th>When</th><th>Queue #</th><th>Action</th><th>Verdict</th><th>Family</th><th>Lang</th><th>Source</th><th>Token</th><th>Status</th><th>Req</th>
@@ -749,7 +750,7 @@ async function switchView(name){
     if(name === "detection" && !DATA.detection) DATA.detection = await api("/detection");
     if(name === "learning" && !DATA.learning) DATA.learning = await api("/learning");
     if(name === "ops") DATA.ops = await api("/ops");
-    if(name === "audit") DATA.audit = await api("/labels/audit?limit=200");
+    if(name === "audit") DATA.audit = await api("/labels/audit?limit=1000");   // server cap; QW6
   }catch(e){ if(e.message!=="locked") toast(String(e.message||e), true); }
   render();
 }
