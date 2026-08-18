@@ -487,13 +487,27 @@ def detection(token_fp: str = Depends(_admin)) -> dict:
 # ---- holdout (the honest floor) ---------------------------------------------
 @router.get("/holdout")
 def holdout(token_fp: str = Depends(_admin)) -> dict:
+    """The recorded ratchet floor — AGGREGATE rates and sample sizes ONLY (M10).
+
+    baseline.json also carries the per-case id lists `misses` / `false_alarms` /
+    `evaded`. Those are the IDENTITIES of held-out cases, and the research §5.3
+    failure-interface rule keeps per-case held-out outcomes off every operator
+    surface — a rule author must never learn which specific cases the held-out
+    corpus holds, because that is precisely the fitting signal the holdout exists
+    to withhold. So this returns an explicit ALLOW-LIST of aggregate fields, never
+    a blocklist: a new id field added to baseline.json later cannot leak by default.
+    """
     base = _holdout_baseline()
     if not base:
         return {"available": False, "reason": "baseline.json unreadable in this build"}
-    base["available"] = True
-    base["semantics"] = ("recorded ratchet floor, not a live measurement — run "
-                         "`py tests/test_holdout_eval.py` locally for today's number")
-    return base
+    keep = ("scams", "benign", "recall", "critical_danger_recall", "fpr",
+            "recall_en", "fpr_en", "recall_he", "fpr_he",
+            "evasions_tested", "evasions_working", "_mtime")
+    out: dict = {k: base.get(k) for k in keep}
+    out["available"] = True
+    out["semantics"] = ("recorded ratchet floor, not a live measurement — run "
+                        "`py tests/test_holdout_eval.py` locally for today's number")
+    return out
 
 
 # ---- ops --------------------------------------------------------------------
