@@ -149,6 +149,13 @@ body{
 #app{width:100%;max-width:520px;margin:0 auto;padding:0 16px;
   flex:1 1 auto;min-height:0;              /* min-height:0 lets the child pane actually scroll */
   display:flex;flex-direction:column}
+/* On a wide screen the phone-width column would float in dead space. A single soft accent
+   glow + hairline frames it as an intentional "device on a stage" — box-shadow only, so it
+   never repaints on scroll (the body doesn't scroll; main does) and phones are untouched.
+   This deliberately does NOT bring back the removed full-viewport gradient wash. */
+@media (min-width:600px){#app{box-shadow:0 0 90px -30px var(--accent), inset 0 0 0 1px var(--line);border-radius:0}}
+.linkbox{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.lidomain{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.05rem;font-weight:700;color:var(--danger);word-break:break-all;margin-top:2px}
 /* The scrolling pane. Everything between the header and the tab bar lives here, so the
    scroll is bounded by the shell and cannot run under the navigation. */
 main{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:14px;
@@ -250,7 +257,10 @@ button{font-family:inherit}
 .hero h1{font-size:1.5rem;font-weight:700;letter-spacing:-.015em;margin-bottom:6px}
 .hero .muted{font-size:.95rem;line-height:1.5}
 .statrow{display:flex;gap:8px;margin-top:13px}
-.stat{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:9px 6px;text-align:center}
+.stat{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:9px 6px;text-align:center;
+  cursor:pointer;font:inherit;color:inherit;appearance:none;-webkit-appearance:none;transition:border-color .15s,transform .1s}
+.stat:hover{border-color:var(--accent)} .stat:active{transform:scale(.97)}
+.stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stat b{display:block;font-size:1.35rem;font-weight:700}
 .stat.c-scan b{color:var(--cyan)} .stat.c-threat b{color:var(--danger)} .stat.c-block b{color:var(--caution)}
 .stat span{font-size:.8rem;color:var(--muted)}
@@ -455,7 +465,7 @@ textarea{min-height:98px}
 /* ---- family ---- */
 .codebox{background:var(--sunken);border:1px dashed var(--line2);border-radius:14px;padding:14px;text-align:center;margin:10px 0}
 .codebox b{font-size:1.7rem;letter-spacing:.4em;color:var(--accent)}
-.rolechip{border-radius:999px;padding:4px 11px;font-size:.8rem;font-weight:700}
+.rolechip{border-radius:999px;padding:4px 11px;font-size:.8rem;font-weight:700;flex:none;align-self:center;white-space:nowrap}
 .rolechip.head{background:rgba(251,191,36,.14);color:var(--caution);border:1px solid rgba(251,191,36,.4)}
 .rolechip.member{background:var(--tint-1);color:var(--accent);border:1px solid var(--tint-3)}
 .alertcard{border:1px solid rgba(251,113,133,.5);background:rgba(251,113,133,.07);border-radius:14px;padding:13px;margin-bottom:10px}
@@ -468,7 +478,7 @@ textarea{min-height:98px}
 .mrow:first-of-type{border-top:0}
 .mrow .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none;
   background:var(--panel2);color:var(--accent);border:1px solid var(--line2)}
-.mrow .nums{display:flex;gap:10px;font-size:.8rem;font-weight:700}
+.mrow .nums{display:flex;gap:10px;font-size:.8rem;font-weight:700;flex-wrap:wrap;row-gap:2px}
 .mrow .nums .n1{color:var(--cyan)} .mrow .nums .n2{color:var(--danger)} .mrow .nums .n3{color:var(--caution)}
 .fbtn{width:100%;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:var(--r-md);
   padding:13px;font-weight:700;cursor:pointer;font-size:.95rem;margin-top:8px}
@@ -762,6 +772,21 @@ const T={
   dataTitle:"Your information",
   dataSub:"Everything FraudSafe keeps about you. It is yours — you can take a copy or remove all of it.",
   dataExport:"Get a copy",dataExportBusy:"Preparing…",dataExported:"Saved to your downloads.",
+  // --- Scan/Family UX batch: stat drill-downs, personal blocklist, recovery contacts, emergency-contact settings (outside the recovery-copy gate on purpose) ---
+  statOpen:"view",
+  liWhere:"This link really goes to:",
+  liAdvice:"If this is meant to be your bank or a company you know, open it only from their official app or a bookmark you saved — never from a link like this.",
+  blockTitle:"Blocked senders",blockEmpty:"You haven't blocked anyone yet.",blockBack:"← Back to shield",
+  blockNote:"These senders and links are blocked on this device. A blocked sender who contacts you again is stopped before it can reach you.",
+  rcContactsT:"Call for help now",
+  rcContactsHint:"Tip: add your bank, local police and a trusted person in Settings, so they are one tap away here when you need them.",
+  rcCallBank:"Call my bank",rcCallPolice:"Call police",rcCallIce:"Call my trusted person",
+  ecTitle:"Emergency contacts",
+  ecSub:"Saved on this phone only — never sent to our servers. Used by the \"I already fell for it\" help screen to give you one-tap calls.",
+  ecBankName:"Bank name (e.g. Chase)",ecBankPhone:"Bank fraud/help number",ecPolicePhone:"Local police (non-emergency) number",
+  ecIceName:"Trusted person's name",ecIcePhone:"Trusted person's number",
+  ecNote:"For your bank, use the number on the back of your card. Leave anything blank and it simply won't show a button.",
+  ecSaved:"Saved on this phone ✓",
   dataDelete:"Delete everything",
   dataConfirmT:"Delete everything?",
   dataConfirmB:"This removes your scan history, your blocked senders, your reports, and this device. It cannot be undone, and FraudSafe will stop protecting this phone until you set it up again.",
@@ -882,6 +907,21 @@ const T={
   dataTitle:"המידע שלך",
   dataSub:"כל מה ש‑FraudSafe שומר עליך. זה שלך — אפשר לקבל עותק או למחוק הכול.",
   dataExport:"קבלת עותק",dataExportBusy:"מכין…",dataExported:"נשמר בהורדות שלך.",
+  // --- Scan/Family UX batch (HE) ---
+  statOpen:"הצג",
+  liWhere:"הקישור הזה מוביל בפועל אל:",
+  liAdvice:"אם זה אמור להיות הבנק שלכם או חברה שאתם מכירים — היכנסו רק דרך האפליקציה הרשמית שלהם או סימנייה ששמרתם, לעולם לא מקישור כזה.",
+  blockTitle:"שולחים חסומים",blockEmpty:"עדיין לא חסמת אף אחד.",blockBack:"→ חזרה למגן",
+  blockNote:"השולחים והקישורים האלה חסומים במכשיר הזה. שולח חסום שיפנה אליך שוב נעצר לפני שהוא מגיע אליך.",
+  rcContactsT:"התקשרו לעזרה עכשיו",
+  rcContactsHint:"טיפ: הוסיפו את הבנק שלכם, משטרה מקומית ואדם שאתם סומכים עליו בהגדרות — כדי שיהיו כאן במרחק הקשה אחת כשצריך.",
+  rcCallBank:"התקשרו לבנק שלי",rcCallPolice:"התקשרו למשטרה",rcCallIce:"התקשרו לאדם שאני סומך עליו",
+  ecTitle:"אנשי קשר לחירום",
+  ecSub:"נשמר במכשיר הזה בלבד — לעולם לא נשלח לשרתים שלנו. משמש את מסך העזרה \"כבר נפלתי בפח\" כדי לתת לכם חיוג בהקשה אחת.",
+  ecBankName:"שם הבנק (למשל לאומי)",ecBankPhone:"מספר מוקד ההונאות/עזרה של הבנק",ecPolicePhone:"מספר משטרה מקומית (לא חירום)",
+  ecIceName:"שם האדם שאתם סומכים עליו",ecIcePhone:"המספר של האדם שאתם סומכים עליו",
+  ecNote:"לבנק — השתמשו במספר שמופיע בגב הכרטיס. שדה שנשאר ריק פשוט לא יציג כפתור.",
+  ecSaved:"נשמר במכשיר הזה ✓",
   dataDelete:"מחיקת הכול",
   dataConfirmT:"למחוק הכול?",
   dataConfirmB:"הפעולה תמחק את היסטוריית הבדיקות, השולחים החסומים, הדיווחים שלך והמכשיר הזה. אי אפשר לבטל אותה, ו‑FraudSafe יפסיק להגן על הטלפון הזה עד שתגדיר אותו מחדש.",
@@ -1126,9 +1166,9 @@ function heroCard(st){return `
     <h1>${t("heroTitle")}</h1>
     <p class="muted">${t("heroSub")}</p>
     <div class="statrow">
-      <div class="stat c-scan"><b>${st?st.checked:"–"}</b><span>${t("checked")}</span></div>
-      <div class="stat c-threat"><b>${st?st.threats:"–"}</b><span>${t("threats")}</span></div>
-      <div class="stat c-block"><b>${st?st.blocked:"–"}</b><span>${t("blocked")}</span></div>
+      <button class="stat c-scan" onclick="goStat('checked')" aria-label="${st?st.checked:"–"} ${t("checked")} — ${t("statOpen")}"><b>${st?st.checked:"–"}</b><span>${t("checked")}</span></button>
+      <button class="stat c-threat" onclick="goStat('threats')" aria-label="${st?st.threats:"–"} ${t("threats")} — ${t("statOpen")}"><b>${st?st.threats:"–"}</b><span>${t("threats")}</span></button>
+      <button class="stat c-block" onclick="goStat('blocked')" aria-label="${st?st.blocked:"–"} ${t("blocked")} — ${t("statOpen")}"><b>${st?st.blocked:"–"}</b><span>${t("blocked")}</span></button>
     </div>
   </div>`;}
 
@@ -1153,7 +1193,7 @@ async function scanScreen(){
       <input type="file" id="file" accept="image/*" hidden onchange="pickImage(this)">`:`
       ${scanType==="call"?`<button class="micbtn" id="mic" onclick="toggleListen()">${ic("mic")} ${t("listen")}</button>`:""}
       <div class="field"><textarea id="content" placeholder="${t(PH[scanType])}" aria-label="${t(PH[scanType])}"
-        onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runScan()"></textarea>
+        onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runScan()">${(lastVerdict&&scanType!=="image")?esc(lastContent||""):""}</textarea>
       <div class="inputbar">
         <button onclick="pasteContent()">${ic("clipboard")} ${t("paste")}</button>
         <button onclick="clearContent()">${ic("x")} ${t("clear")}</button>
@@ -1162,7 +1202,7 @@ async function scanScreen(){
         aria-label="${scanType==='call'?t('phCaller'):t('phSender')}" onkeydown="if(event.key==='Enter')runScan()"></div>
       ${chips}`}
     <button class="scanbtn" id="go" onclick="runScan()">${ic("scan","i-lg")} ${t("initScan")}</button>
-    <div id="result"></div>
+    <div id="result">${lastVerdict?verdictHTML(lastVerdict):""}</div>
   </div>`;}
 
 /* ---- family ---- */
@@ -1385,6 +1425,29 @@ async function liveCard(){
       <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("livePrivacy")}</p>`:""}
   </div>`;
 }
+/* Emergency contacts for the recovery flow. Stored ON THIS DEVICE ONLY (localStorage) — the
+   most private place for the user's own reference numbers; they never touch the server. The
+   recovery screen ("I already fell for it") turns whatever is filled in here into one-tap tel:
+   buttons. Nothing is invented: an empty field simply shows no button. */
+function contactsCard(){
+  const g=k=>esc(localStorage.getItem(k)||"");
+  return `<div class="card"><h2>${ic("phone")} ${t("ecTitle")}</h2>
+    <p class="muted tiny" style="margin-bottom:10px;line-height:1.5">${t("ecSub")}</p>
+    <div class="field"><input type="text" id="ec_bank_name" value="${g("fs_bank_name")}" placeholder="${t("ecBankName")}" aria-label="${t("ecBankName")}"></div>
+    <div class="field"><input type="tel" id="ec_bank_phone" value="${g("fs_bank_phone")}" placeholder="${t("ecBankPhone")}" aria-label="${t("ecBankPhone")}" inputmode="tel" autocomplete="tel"></div>
+    <div class="field"><input type="tel" id="ec_police_phone" value="${g("fs_police_phone")}" placeholder="${t("ecPolicePhone")}" aria-label="${t("ecPolicePhone")}" inputmode="tel"></div>
+    <div class="field"><input type="text" id="ec_ice_name" value="${g("fs_ice_name")}" placeholder="${t("ecIceName")}" aria-label="${t("ecIceName")}"></div>
+    <div class="field"><input type="tel" id="ec_ice_phone" value="${g("fs_ice_phone")}" placeholder="${t("ecIcePhone")}" aria-label="${t("ecIcePhone")}" inputmode="tel" autocomplete="tel"></div>
+    <button class="fbtn" onclick="saveContacts()">${ic("check")} ${t("save")}</button>
+    <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("ecNote")}</p></div>`;
+}
+function saveContacts(){
+  const set=(id,key)=>{const el=document.getElementById(id);if(el)localStorage.setItem(key,(el.value||"").trim());};
+  set("ec_bank_name","fs_bank_name");set("ec_bank_phone","fs_bank_phone");
+  set("ec_police_phone","fs_police_phone");set("ec_ice_name","fs_ice_name");set("ec_ice_phone","fs_ice_phone");
+  toast(t("ecSaved"));
+}
+
 // ---- your information: export + erasure (data-subject rights) ----
 // Two steps on purpose. The first tap only ASKS; nothing is sent until the second. This is
 // irreversible and the people this app is built for are exactly the people a one-tap destructive
@@ -1415,10 +1478,23 @@ async function exportMyData(){
   toast(t("dataExportBusy"));
   const r=await api("/api/export-data");
   if(!r){toast(t("dataFail"));return;}
+  const json=JSON.stringify(r,null,2),fname="fraudsafe-my-data.json";
+  // The Android WebView silently DROPS <a download> blob saves (there was no DownloadListener),
+  // so on native we route through the plugin, which writes to the phone's Downloads and reports
+  // back. Only claim success when the save is actually confirmed — the old code always toasted
+  // "Saved to your downloads" even when nothing was written.
+  const s=Shield();
+  if(s){
+    try{const res=await s.saveFile({filename:fname,mime:"application/json",data:json});
+      toast(res&&res.saved?t("dataExported"):t("dataFail"));}
+    catch(e){toast(t("dataFail"));}       // older APK without saveFile — honest failure, no false "saved"
+    return;
+  }
+  // Web / installed PWA: a real file download works here.
   try{
-    const blob=new Blob([JSON.stringify(r,null,2)],{type:"application/json"});
+    const blob=new Blob([json],{type:"application/json"});
     const url=URL.createObjectURL(blob),a=document.createElement("a");
-    a.href=url;a.download="fraudsafe-my-data.json";document.body.appendChild(a);a.click();
+    a.href=url;a.download=fname;document.body.appendChild(a);a.click();
     a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     toast(t("dataExported"));
   }catch(e){toast(t("dataFail"));}
@@ -1505,6 +1581,7 @@ async function sysScreen(){
   </div>
   ${live}
   ${recoverRow()}
+  ${contactsCard()}
   ${dataCard()}
   <div class="card seccard"><h2 style="color:var(--safe)">${ic("lock")} ${t("secTitle")}</h2>
     <div class="kv"><span>${t("sec1")}</span><b>${sec.data_at_rest==="encrypted_at_rest"?ic("check")+" "+t("sec1v"):ic("warn")+" reduced"}</b></div>
@@ -1732,6 +1809,23 @@ function traceHTML(v){
 
    Everything secondary — read aloud, the recovery door, family, trace, block/report, feedback —
    sits below all three, in the order someone actually reaches for it. */
+/* Link inspector (#6): after a link scan, show the REAL registrable domain the link goes to,
+   big and plain, because scammers hide it behind look-alike text. We do NOT invent the brand's
+   "real" site — there is no authoritative brand→domain map and a wrong one would be dangerous.
+   We show where THIS link actually goes and tell the user to reach the real site their own way.
+   Only for the just-scanned link (full URL in hand) — never a truncated history preview. */
+function linkInspectorHTML(v){
+  if(v!==lastVerdict||v.channel!=="url"||!lastContent)return "";
+  const m=String(lastContent).match(/([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?:[\/?#]|$)/i);
+  if(!m)return "";
+  const host=m[1].toLowerCase().replace(/\.$/,""),p=host.split(".");
+  const cc=["co.il","org.il","gov.il","ac.il","co.uk","com.au","co.jp"];
+  const dom=(p.length>2&&cc.some(s=>host.endsWith(s)))?p.slice(-3).join("."):(p.length>=2?p.slice(-2).join("."):host);
+  return `<div class="linkbox">
+    <div class="tiny muted">${t("liWhere")}</div>
+    <div class="lidomain">${esc(dom)}</div>
+    <div class="tiny" style="line-height:1.5;margin-top:6px">${t("liAdvice")}</div></div>`;
+}
 function verdictHTML(v){
   const lvl=["safe","caution","danger"].includes(v.risk_level)?v.risk_level:"caution";
   const icon=lvl==="danger"?ic("warn"):lvl==="caution"?ic("caution"):ic("check");
@@ -1746,6 +1840,7 @@ function verdictHTML(v){
       <span class="vlvl">${t(lvl)}</span></div>
     ${v.recommended_action?`<div class="action a-${lvl}"><span class="ar">${ic("arrow")}</span><span><b>${t("actionT")}:</b> ${esc(v.recommended_action)}</span></div>`:""}
     <p class="explain">${esc(v.plain_explanation)}</p>
+    ${lvl!=="safe"?linkInspectorHTML(v):""}
     <button class="langbtn readbtn" onclick="speakVerdict()" aria-label="${t("readAloud")}">${ic("volume")} ${t("readAloud")}</button>
     ${lvl!=="safe"?`<button class="fbtn rescue" onclick="goRecover()">${ic("life")} ${t("rcEntry")}</button>`:""}
     ${fam}
@@ -1846,13 +1941,30 @@ function recoverRow(){
     <p class="muted tiny" style="margin-bottom:10px;line-height:1.5">${t("rcSub")}</p>
     <button class="fbtn" onclick="goRecover()">${t("rcEntry")}</button></div>`;
 }
+/* A one-tap call to the numbers that matter in the first hour, but ONLY the ones the user
+   saved themselves in Settings. FraudSafe never invents a bank/police number — a wrong number
+   handed to someone in this state is worse than none (same rule as the country-agnostic step
+   copy above). tel: is stripped to digits and '+' so a saved "+972 3-555" still dials. */
+function telHref(p){return "tel:"+String(p||"").replace(/[^\d+]/g,"");}
+function rcContactsCard(){
+  const bank=localStorage.getItem("fs_bank_name")||"",bankP=localStorage.getItem("fs_bank_phone")||"";
+  const policeP=localStorage.getItem("fs_police_phone")||"";
+  const iceN=localStorage.getItem("fs_ice_name")||"",iceP=localStorage.getItem("fs_ice_phone")||"";
+  const btn=(icon,label,phone)=>`<a class="fbtn" href="${telHref(phone)}" style="text-decoration:none">${icon} ${esc(label)}</a>`;
+  const rows=[bankP&&btn(ic("phone"),t("rcCallBank")+(bank?" — "+bank:""),bankP),
+             policeP&&btn(ic("shield"),t("rcCallPolice"),policeP),
+             iceP&&btn(ic("users"),t("rcCallIce")+(iceN?" — "+iceN:""),iceP)].filter(Boolean).join("");
+  if(!rows)return `<div class="card" style="margin-bottom:12px"><p class="tiny muted" style="line-height:1.5">${t("rcContactsHint")}</p></div>`;
+  return `<div class="card" style="margin-bottom:12px"><h2>${ic("phone")} ${t("rcContactsT")}</h2>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${rows}</div></div>`;
+}
 function recoverScreen(){
   const steps=RC_STEPS.map((k,i)=>{const on=rcDone.has(k);
     return `<li><button class="rcstep${on?" done":""}" role="checkbox" aria-checked="${on}"
       aria-label="${esc(t(k+"t"))}. ${esc(t(k))} — ${esc(t("rcMark"))}" onclick="toggleStep('${k}',this)">
       <span class="n" aria-hidden="true">${on?ic("check"):i+1}</span>
       <span class="rct"><b>${esc(t(k+"t"))}</b>${esc(t(k))}</span></button></li>`;}).join("");
-  return `<div class="card">
+  return `${rcContactsCard()}<div class="card">
     <div class="rchero"><span class="rcic" aria-hidden="true">${ic("life","i-lg")}</span>
       <h1>${esc(t("rcTitle"))}</h1></div>
     <p class="rclede">${esc(t("rcLede"))}</p>
@@ -1930,13 +2042,41 @@ async function saveServer(){
    Four tabs, not five, also buys back the room the Hebrew tab bar was overflowing by ~58px at
    200% text — the known WCAG 1.4.4 problem in the OFFLINE-05 pass. */
 const TABS=[["scan","scan"],["log","history"],["family","users"],["sys","settings"]];
-const screens={scan:scanScreen,recover:recoverScreen,log:logScreen,family:familyScreen,sys:sysScreen};
+const screens={scan:scanScreen,recover:recoverScreen,log:logScreen,family:familyScreen,sys:sysScreen,blocks:blockScreen};
 function renderTabs(){document.getElementById("tabbar").innerHTML=TABS.map(([k,icn])=>
   `<button class="tab ${k===tab?'on':''}" onclick="go('${k}')" aria-current="${k===tab?'page':'false'}"
     aria-label="${t(k)}${(k==="family"&&alertCount>0)?`, ${alertCount} ${t("a11y_alertsBadge")}`:""}">
     ${ic(icn,"ic")}${t(k)}
    ${(k==="family"&&alertCount>0)?'<span class="bdg" aria-hidden="true"></span>':""}</button>`).join("");}
-function go(k){tab=k;stopListening();renderTabs();render();}
+/* Hardware/browser Back must walk BACK through the screens, not drop out of the app on the
+   first press. go() pushes one history entry per navigation; popstate replays the previous
+   screen without pushing again. boot() seeds a base entry so Back from the home tab is the
+   only thing that exits. The scan screen restores its last verdict, so returning is never a
+   blank page (the bug: Back exited, re-opening Scan showed nothing). */
+function go(k){navTo(k,k!==tab);}   // always re-render (scan restores its verdict); push history only on a real tab change
+function navTo(k,push){tab=k;stopListening();if(push){try{history.pushState({fsTab:k},"");}catch(e){}}renderTabs();render();}
+window.addEventListener("popstate",e=>{const k=(e&&e.state&&e.state.fsTab)||"scan";tab=k;stopListening();renderTabs();render();});
+/* The three shield-hero counters are shortcuts: Scanned/Threats open History (Threats
+   pre-filters to the risky ones); Blocked opens the personal blocklist. */
+function goStat(kind){
+  if(kind==="threats"){logRisk.clear();logRisk.add("danger");logRisk.add("caution");logCh.clear();logQuery="";go("log");}
+  else if(kind==="blocked"){go("blocks");}
+  else{logRisk.clear();logCh.clear();logQuery="";go("log");}
+}
+/* The personal blocklist — senders/links this device blocked. Reached from the Blocked
+   counter. Newest first (repository orders by seq desc). Read-only view; blocking still
+   happens from a verdict. */
+async function blockScreen(){
+  const d=await api("/api/blocklist");
+  const list=(d&&d.blocklist)||[];
+  const rows=list.length?list.map(b=>`<div class="row"><span class="sig danger"></span>
+    <div class="g" style="min-width:0"><div class="t" style="word-break:break-word">${esc(b.target||"—")}</div></div></div>`).join("")
+    :`<div class="empty">${t("blockEmpty")}</div>`;
+  return `<div class="card">
+    <button class="langbtn" style="margin-bottom:10px" onclick="go('scan')">${t("blockBack")}</button>
+    <h2>${ic("ban")} ${t("blockTitle")}</h2>
+    <div style="margin-top:8px">${rows}</div>
+    <p class="tiny muted" style="margin-top:12px;line-height:1.5">${t("blockNote")}</p></div>`;}
 async function render(){const el=document.getElementById("screen");
   if(NATIVE&&!API){el.innerHTML=connectScreen();return;}
   el.innerHTML=scanningHTML();
@@ -2074,6 +2214,7 @@ async function boot(){
   applyLang();renderTabs();
   await ensureDevice();
   render();
+  try{history.replaceState({fsTab:tab},"");}catch(e){}   // seed a base entry so Back walks the tabs
   const h=await api("/api/health");
   const orb=document.getElementById("aiOrb");
   document.getElementById("aiOrbTxt").textContent=h?(h.llm_enabled?"AI":"CORE"):"OFF";
