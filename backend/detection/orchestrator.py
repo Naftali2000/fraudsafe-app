@@ -340,6 +340,7 @@ def analyze(req: AnalyzeRequest, observe: bool = True, device_id: str | None = N
         novelty=result.get("novelty", 0.0),
         sender=req.sender,
         content_preview=preview,
+        lang=req.lang,           # persisted for a live EN/HE metric split (L2)
     )
 
 
@@ -367,6 +368,7 @@ def blocked_verdict(req: AnalyzeRequest, blocked_target: str) -> Verdict:
         fraud_family="blocked_sender", fraud_family_name="Known blocked attacker",
         sender=req.sender,
         content_preview=(text[:140] + "…") if len(text) > 140 else text,
+        lang=req.lang,           # persisted for a live EN/HE metric split (L2)
     )
 
 
@@ -425,4 +427,5 @@ def analyze_image(image_b64: str, media_type: str = "image/png", lang: str = "en
         ruleset_version=RULESET_VERSION, model_version=MODEL_VERSION,
         should_alert=should_alert,
         content_preview=f"[image · {extra.get('kind') or 'unknown'}]",
+        lang=lang if lang in ("en", "he") else None,   # persisted for a live EN/HE metric split (L2)
     )

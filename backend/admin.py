@@ -190,6 +190,12 @@ def overview(token_fp: str = Depends(_admin)) -> dict:
             "recall_en": base.get("recall_en"), "recall_he": base.get("recall_he"),
             "fpr_en": base.get("fpr_en"), "fpr_he": base.get("fpr_he"),
             "evasions": base.get("evasions_working"),
+            # Sample sizes so the UI can render a denominator (a rate on n=37 is not a
+            # precise measurement) and read the evasion count from data, never a
+            # hard-coded "of 32". These are aggregate counts, NOT the per-case id lists
+            # /holdout deliberately withholds (M10).
+            "evasions_tested": base.get("evasions_tested"),
+            "scams": base.get("scams"), "benign": base.get("benign"),
             "_mtime": base.get("_mtime"),
         },
         "learning_age_seconds": adaptive_age,
@@ -468,17 +474,30 @@ def learning(token_fp: str = Depends(_admin)) -> dict:
 def detection(token_fp: str = Depends(_admin)) -> dict:
     fams = getattr(fraud_taxonomy, "FAMILY_BY_ID", {}) or {}
     rows = []
+    crit = CAL.CALIBRATION.get("critical_weight") or 1
     for fid, f in fams.items():
         pats = f.get("match") or f.get("patterns") or []
         he = sum(1 for m in pats
                  if any("֐" <= ch <= "׿" for ch in (m.get("pattern", "") if isinstance(m, dict) else str(m))))
+        weight = f.get("base_weight") or 0
+        # R3: a family floors DANGER on one lone hit ONLY when its weight reaches the
+        # critical floor AND it is floor_eligible. Four families match a TOPIC rather than a
+        # demand (booking_travel, celeb_endorsement, health_insurance, smishing_delivery) and
+        # carry floor_eligible: False; orchestrator._critical_present honours the same flag.
+        # `above_floor` therefore mirrors the ENGINE now — it was weight-only, which was wrong
+        # for exactly those 4 rows. `weight_above_floor` is returned too so the UI can mark a
+        # demoted family (weight reaches the floor, but eligibility was dropped) distinctly.
+        floor_eligible = bool(f.get("floor_eligible", True))
+        weight_above_floor = weight >= crit
         rows.append({
             "id": fid,
             "category": f.get("category"),
             "base_weight": f.get("base_weight"),
             "patterns": len(pats),
             "hebrew_patterns": he,
-            "above_floor": (f.get("base_weight") or 0) >= (CAL.CALIBRATION.get("critical_weight") or 1),
+            "floor_eligible": floor_eligible,
+            "weight_above_floor": weight_above_floor,
+            "above_floor": weight_above_floor and floor_eligible,
         })
     rows.sort(key=lambda r: (-(r["base_weight"] or 0), r["id"]))
     return {"families": rows, "calibration": dict(CAL.CALIBRATION)}
@@ -487,13 +506,27 @@ def detection(token_fp: str = Depends(_admin)) -> dict:
 # ---- holdout (the honest floor) ---------------------------------------------
 @router.get("/holdout")
 def holdout(token_fp: str = Depends(_admin)) -> dict:
+    """The recorded ratchet floor — AGGREGATE rates and sample sizes ONLY (M10).
+
+    baseline.json also carries the per-case id lists `misses` / `false_alarms` /
+    `evaded`. Those are the IDENTITIES of held-out cases, and the research §5.3
+    failure-interface rule keeps per-case held-out outcomes off every operator
+    surface — a rule author must never learn which specific cases the held-out
+    corpus holds, because that is precisely the fitting signal the holdout exists
+    to withhold. So this returns an explicit ALLOW-LIST of aggregate fields, never
+    a blocklist: a new id field added to baseline.json later cannot leak by default.
+    """
     base = _holdout_baseline()
     if not base:
         return {"available": False, "reason": "baseline.json unreadable in this build"}
-    base["available"] = True
-    base["semantics"] = ("recorded ratchet floor, not a live measurement — run "
-                         "`py tests/test_holdout_eval.py` locally for today's number")
-    return base
+    keep = ("scams", "benign", "recall", "critical_danger_recall", "fpr",
+            "recall_en", "fpr_en", "recall_he", "fpr_he",
+            "evasions_tested", "evasions_working", "_mtime")
+    out: dict = {k: base.get(k) for k in keep}
+    out["available"] = True
+    out["semantics"] = ("recorded ratchet floor, not a live measurement — run "
+                        "`py tests/test_holdout_eval.py` locally for today's number")
+    return out
 
 
 # ---- ops --------------------------------------------------------------------

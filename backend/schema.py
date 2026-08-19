@@ -122,6 +122,13 @@ class Verdict(BaseModel):
     # Echoed context so the log is self-describing:
     sender: Optional[str] = None
     content_preview: str = ""
+    # Request language, stamped from AnalyzeRequest.lang (L2). Additive/nullable —
+    # same idiom as fraud_variant / ruleset_version above — so existing serialization,
+    # tests, and already-persisted log entries keep loading (None on pre-existing rows).
+    # Without it a live EN/HE split of verdict metrics is structurally impossible, and
+    # the launch market's documented top risk is Hebrew false positives. The review
+    # queue already carries lang per row; this mirrors it onto the verdict log.
+    lang: Optional[Lang] = None
 
 
 class LogEntry(BaseModel):

@@ -44,6 +44,14 @@ _ZWSP = chr(0x200B)   # zero-width space used to break a forged tag
 def _neutralize_envelope_tags(text: str) -> str:
     return _ENVELOPE_TAG_RE.sub(lambda m: "<" + _ZWSP + m.group(0)[1:], text or "")
 
+# OUTPUT CONTRACT — English + machine fields only (60-80 output tokens). The model is NOT
+# asked for reason_he/action_he any more: Hebrew rendering is the offline fallback's job
+# (orchestrator.plain_explanation / recommended_action fall back to engine evidence + i18n
+# when a Hebrew LLM string is absent — see orchestrator.analyze ~273-276). This keeps the
+# live-verdict latency budget while preserving the one thing the LLM is here for
+# (adjudication + an English explanation). FOLLOW-UP: the proper Hebrew path is ~50
+# family-keyed Hebrew explanation templates (keyed by verdict_family); they do NOT yet
+# exist in backend/i18n.py (STRINGS has 5 keys/lang; ACTIONS is keyed by tactic, not family).
 SYSTEM = """You are the senior adjudication layer of FraudSafe, an anti-scam guardian for
 ordinary, often vulnerable people (seniors, teens, the stressed). A fast on-device engine
 has already screened the message and given you its read. Your job is to make the final,
@@ -67,9 +75,7 @@ Return ONLY one compact JSON object, no prose:
   "verdict_family": "otp_theft",   // one id above, "other", or "legitimate"
   "overturn_false_positive": false,// true ONLY if the engine flagged it but it's genuinely safe
   "reason_en": "one short, calm, plain sentence a worried person can act on",
-  "reason_he": "the same sentence in natural Hebrew",
   "action_en": "one clear thing to do",
-  "action_he": "the same action in Hebrew",
   "key_signals": ["short human-readable reason", "..."]  // 1-3
 }
 Be calibrated and fair: do not cry wolf on ordinary messages, and do not clear a message
@@ -209,9 +215,12 @@ def to_signals(adj: dict, lang: str = "en") -> list[Signal]:
         return out
     like = float(adj.get("scam_likelihood", 0.0) or 0.0)
     if adj.get("is_scam") and like > 0:
+        # The output contract no longer carries reason_he (SYSTEM trim above), so text_he is
+        # the single canned Hebrew fallback — NOT read from the model. The real Hebrew path is
+        # the ~50 family-keyed i18n templates noted at SYSTEM, which do not exist yet.
         out.append(Signal(detector="llm", weight=max(0.0, min(1.0, like)),
             text_en=adj.get("reason_en") or "AI adjudication assessed this as likely fraudulent.",
-            text_he=adj.get("reason_he") or "הכרעת ה-AI העריכה זאת כחשוד כהונאה."))
+            text_he="הכרעת ה-AI העריכה זאת כחשוד כהונאה."))
     for ev in (adj.get("key_signals") or [])[:3]:
         if isinstance(ev, str) and ev.strip():
             out.append(Signal(detector="llm", weight=0.0, text_en=ev.strip(), text_he=ev.strip()))

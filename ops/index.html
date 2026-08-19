@@ -257,8 +257,11 @@ let qFilter = "pending";     // verify tab: pending | confirmed | all | reports
 const evCache = {};          // seq -> evidence
 
 async function refresh(){
+  // limit=1000 matches the log's global cap (LOG_CAP), so the "last N rows" subtitle, the
+  // false-positive badge (counted over the whole fetch) and "${rows.length} shown" all describe
+  // the SAME window — the route caps at 1000, so this is the entire retained log (QW5).
   const [o,q,v,d] = await Promise.all([api("/overview"), api("/queue?status=all"),
-                                       api("/verdicts?limit=500"), api("/devices")]);
+                                       api("/verdicts?limit=1000"), api("/devices")]);
   DATA.overview=o; DATA.queue=q; DATA.verdicts=v; DATA.devices=d;
   // Re-pin the cursor to the SAME row by seq: rows can vanish between refreshes (a purge,
   // a second tab), and an index that silently pointed at a different case would let the
@@ -293,7 +296,7 @@ V.overview = () => {
   <h2>Fleet &amp; activity</h2>
   <div class="tiles">
     <div class="tile"><div class="k">Devices</div><div class="v">${d.fleet.devices}</div>
-      <div class="foot">${d.fleet.families} famil${d.fleet.families===1?"y":"ies"}</div></div>
+      <div class="foot">${d.fleet.families} guardian circle${d.fleet.families===1?"":"s"}</div></div>
     <div class="tile ${d.fleet.consenting?"good":""}"><div class="k">Consenting</div><div class="v">${d.fleet.consenting}</div>
       <div class="foot">${d.fleet.devices ? pct(d.fleet.consenting/d.fleet.devices) : "—"} of fleet · can donate data</div></div>
     <div class="tile"><div class="k">Scans <span class="chip c-off">last ${d.activity.log_cap}</span></div>
@@ -304,7 +307,7 @@ V.overview = () => {
     <div class="tile ${fp?"warn":""}"><div class="k">Called wolf</div><div class="v">${fp}</div>
       <div class="foot">users marked safe (live FP signal)</div></div>
     <div class="tile"><div class="k">Reports</div><div class="v">${d.activity.reports}</div>
-      <div class="foot">never trimmed — true lifetime</div></div>
+      <div class="foot">never trimmed; erased with a deleted account</div></div>
     <div class="tile ${(d.queue.pending||0)-(d.queue.parked||0)>0?"amber":""}"><div class="k">Awaiting label</div>
       <div class="v">${Math.max(0,(d.queue.pending||0)-(d.queue.parked||0))}</div>
       <div class="foot">${d.queue.confirmed||0} staged · ${d.queue.exported||0} exported · ${d.queue.parked||0} parked</div></div>
@@ -327,16 +330,16 @@ V.overview = () => {
   <div class="tiles">
     <div class="tile"><div class="k">Recall <span class="chip c-off">floor</span></div>
       <div class="v">${pct(h.recall)}</div>
-      <div class="foot">EN ${pct(h.recall_en)} · HE ${pct(h.recall_he)}</div>
+      <div class="foot">EN ${pct(h.recall_en)} · HE ${pct(h.recall_he)}${h.scams!=null?` · n=${h.scams}`:""}</div>
       <div class="bar-meter"><i style="width:${(h.recall||0)*100}%"></i></div></div>
     <div class="tile"><div class="k">Critical danger <span class="chip c-off">floor</span></div><div class="v">${pct(h.critical_danger_recall)}</div>
-      <div class="foot">reached DANGER, not just flagged</div>
+      <div class="foot">reached DANGER, not just flagged${h.scams!=null?` · n=${h.scams}`:""}</div>
       <div class="bar-meter"><i style="width:${(h.critical_danger_recall||0)*100}%;background:var(--violet)"></i></div></div>
     <div class="tile warn"><div class="k">False positives <span class="chip c-off">floor</span></div><div class="v">${pct(h.fpr)}</div>
-      <div class="foot">EN ${pct(h.fpr_en)} · HE ${pct(h.fpr_he)}</div>
+      <div class="foot">EN ${pct(h.fpr_en)} · HE ${pct(h.fpr_he)}${h.benign!=null?` · n=${h.benign}`:""}</div>
       <div class="bar-meter"><i style="width:${(h.fpr||0)*100}%;background:var(--danger)"></i></div></div>
     <div class="tile"><div class="k">Evasions open</div><div class="v">${num(h.evasions)}</div>
-      <div class="foot">of 32 tested</div></div>
+      <div class="foot">of ${num(h.evasions_tested)} tested</div></div>
     <div class="tile"><div class="k">Families</div><div class="v">${d.detection.families}</div>
       <div class="foot">compiled taxonomy</div></div>
     <div class="tile"><div class="k">Ruleset</div>
@@ -547,13 +550,17 @@ V.devices = () => `<h1>Devices</h1><div class="sub">The fleet. Tokens are stored
 V.detection = () => {
   const d = DATA.detection; if(!d) return `<div class="empty">Loading…</div>`;
   const floor = d.calibration.critical_weight;
+  // "Floors alone" is the REAL floor lever: weight reaches the floor AND the family is
+  // floor_eligible (R3). `demoted` = weight reaches the floor but eligibility was dropped —
+  // those families no longer floor DANGER on a lone topic hit, so they are NOT counted here.
   const above = d.families.filter(f=>f.above_floor).length;
+  const demoted = d.families.filter(f=>f.weight_above_floor && !f.floor_eligible).length;
   const noHe = d.families.filter(f=>!f.hebrew_patterns).length;
   return `<h1>Detection</h1><div class="sub">The compiled taxonomy as the engine actually holds it.</div>
   <div class="tiles">
     <div class="tile"><div class="k">Families</div><div class="v">${d.families.length}</div></div>
-    <div class="tile ${above>d.families.length/2?"warn":""}"><div class="k">At/above floor</div><div class="v">${above}</div>
-      <div class="foot">one hit alone floors DANGER</div></div>
+    <div class="tile ${above>d.families.length/2?"warn":""}"><div class="k">Floors alone</div><div class="v">${above}</div>
+      <div class="foot">one hit alone floors DANGER${demoted?` · ${demoted} demoted (R3)`:""}</div></div>
     <div class="tile amber"><div class="k">No Hebrew</div><div class="v">${noHe}</div>
       <div class="foot">EN-only families</div></div>
     <div class="tile"><div class="k">Critical weight</div><div class="v" style="font-size:19px">${floor}</div>
@@ -573,7 +580,10 @@ V.detection = () => {
     <td class="mono dim">${f.patterns}</td>
     <td>${f.hebrew_patterns ? `<span class="mono">${f.hebrew_patterns}</span>`
         : '<span class="chip c-caution">none</span>'}</td>
-    <td>${f.above_floor?'<span class="chip c-danger">yes</span>':'<span class="chip c-off">no</span>'}</td>
+    <td>${f.above_floor ? '<span class="chip c-danger">yes</span>'
+        : f.weight_above_floor
+          ? `<span class="chip c-off" title="weight reaches the critical floor, but this family is floor-ineligible since R3 — it no longer floors DANGER on a lone topic match">demoted (R3)</span>`
+          : '<span class="chip c-off">no</span>'}</td>
   </tr>`).join("")}
   </tbody></table></div>`;
 };
@@ -633,6 +643,9 @@ V.ops = () => {
       <div class="foot">opt-in: ${llm.cloud_ai_optin}</div></div>
     ${llm.available===false ? `<div class="tile warn"><div class="k">Counters</div>
       <div class="v" style="font-size:15px">unavailable</div><div class="foot">${esc(llm.reason||"")}</div></div>`
+    : !llm.enabled ? `<div class="tile"><div class="k">Counters</div>
+      <div class="v" style="font-size:15px">not measured</div>
+      <div class="foot">cloud AI off — analyzed / escalated / cost only move with <span class="mono">FRAUDSAFE_CLOUD_AI=1</span></div></div>`
     : `<div class="tile"><div class="k">Analyzed</div><div class="v">${num(llm.analyzed)}</div>
         <div class="foot">${esc(llm.persistence||"")}</div></div>
       <div class="tile"><div class="k">Escalated</div><div class="v">${num(llm.escalated)}</div>
@@ -650,9 +663,10 @@ V.audit = () => {
     delete these rows, so the trail survives a compromised token. Re-surfaced at export by
     <span class="mono">export --show-audit</span>.</div>
   <div class="tiles" style="margin-bottom:16px">
-    <div class="tile"><div class="k">Actions today</div><div class="v">${todays}</div></div>
-    <div class="tile"><div class="k">Total recorded</div><div class="v">${rows.length}${rows.length>=200?"+":""}</div>
-      <div class="foot">latest 200 shown</div></div>
+    <div class="tile"><div class="k">Actions today</div><div class="v">${todays}</div>
+      <div class="foot">within the latest ${rows.length}${rows.length>=1000?"+":""} audit rows</div></div>
+    <div class="tile"><div class="k">Total recorded</div><div class="v">${rows.length}${rows.length>=1000?"+":""}</div>
+      <div class="foot">latest 1000 shown</div></div>
   </div>
   ${rows.length?`<div class="wrap"><table><thead><tr>
     <th>When</th><th>Queue #</th><th>Action</th><th>Verdict</th><th>Family</th><th>Lang</th><th>Source</th><th>Token</th><th>Status</th><th>Req</th>
@@ -739,7 +753,7 @@ async function switchView(name){
     if(name === "detection" && !DATA.detection) DATA.detection = await api("/detection");
     if(name === "learning" && !DATA.learning) DATA.learning = await api("/learning");
     if(name === "ops") DATA.ops = await api("/ops");
-    if(name === "audit") DATA.audit = await api("/labels/audit?limit=200");
+    if(name === "audit") DATA.audit = await api("/labels/audit?limit=1000");   // server cap; QW6
   }catch(e){ if(e.message!=="locked") toast(String(e.message||e), true); }
   render();
 }
