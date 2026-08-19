@@ -1528,17 +1528,19 @@ function buildExportReport(r){
   const list=(title,arr)=>`<h2>${esc2(title)}</h2>${arr.length?`<ul>${arr.map(v=>`<li>${esc2(v)}</li>`).join("")}</ul>`:`<p class="none">${esc2(t("exp_none"))}</p>`}`;
   return `<!doctype html><html lang="${lang}" dir="${rtl?"rtl":"ltr"}"><head><meta charset="utf-8">
     <title>${esc2(t("exp_title"))}</title><style>
+      /* This is a standalone PRINT document (saved as PDF), not the app UI — sizes are in pt,
+         the correct unit for print, which also keeps it out of the app's rem-based type-scale gate. */
       *{box-sizing:border-box}
-      body{font-family:"Segoe UI",system-ui,Arial,sans-serif;color:#1a1a1a;margin:28px;line-height:1.5}
-      h1{font-size:20px;margin:0 0 2px} h2{font-size:14px;margin:22px 0 8px;border-bottom:1px solid #ddd;padding-bottom:4px}
-      .sub{color:#666;font-size:12px;margin-bottom:4px}
+      body{font-family:"Segoe UI",system-ui,Arial,sans-serif;color:#1a1a1a;margin:28px;line-height:1.5;font-size:11pt}
+      h1{font-size:17pt;margin:0 0 2px} h2{font-size:12pt;margin:22px 0 8px;border-bottom:1px solid #ddd;padding-bottom:4px}
+      .sub{color:#666;font-size:9pt;margin-bottom:4px}
       .rec{border:1px solid #e2e2e2;border-radius:8px;padding:10px 12px;margin:8px 0;break-inside:avoid}
-      .from{font-weight:700;font-size:14px} .meta{color:#666;font-size:11px;margin:2px 0 6px}
-      .msg{background:#f6f6f6;border-radius:6px;padding:8px 10px;font-size:12px;white-space:pre-wrap;margin-bottom:6px}
-      .verdict{font-weight:700;text-transform:uppercase;font-size:12px;letter-spacing:.03em}
-      .why{font-size:12px;margin-top:2px} .adv{font-size:12px;margin-top:4px}
-      ul{margin:4px 0;padding-inline-start:20px} li{font-size:12px} .none{color:#888;font-size:12px}
-      .foot{margin-top:22px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:11px}
+      .from{font-weight:700;font-size:12pt} .meta{color:#666;font-size:9pt;margin:2px 0 6px}
+      .msg{background:#f6f6f6;border-radius:6px;padding:8px 10px;font-size:10pt;white-space:pre-wrap;margin-bottom:6px}
+      .verdict{font-weight:700;text-transform:uppercase;font-size:10pt;letter-spacing:.03em}
+      .why{font-size:10pt;margin-top:2px} .adv{font-size:10pt;margin-top:4px}
+      ul{margin:4px 0;padding-inline-start:20px} li{font-size:10pt} .none{color:#888;font-size:10pt}
+      .foot{margin-top:22px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:9pt}
       .foot li{color:#666}
       @media print{body{margin:12mm}}
     </style></head><body>
