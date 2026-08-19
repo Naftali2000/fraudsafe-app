@@ -279,6 +279,62 @@ async function refresh(){
   render();
 }
 
+/* ---- derived metrics (honest-or-nothing; a 0/unknown denominator says so) ---- */
+/* QW3 — label-vs-suggestion agreement: a live PRECISION PROXY over reviewed captures, NOT
+   accuracy (a biased sample: consented devices + user-initiated corrections). Near-100%
+   agreement is a CALIB-05 alarm — the reviewer rubber-stamping the engine — never a success
+   metric, so every renderer flags a high rate and NEVER greens it. Data already on /queue:
+   suggestion{risk,family} and label{verdict,family,fp}. */
+function agree(){
+  const rows = (DATA.queue && DATA.queue.rows) || [];
+  const labeled = rows.filter(r => r.label && (r.label.verdict==="scam" || r.label.verdict==="benign"));
+  const withSug = labeled.filter(r => (r.suggestion||{}).risk);   // engine actually gave a verdict
+  let riskAgree=0, miss=0, falseAlarm=0;
+  for(const r of withSug){
+    const flagged = r.suggestion.risk==="danger" || r.suggestion.risk==="caution";
+    if(r.label.verdict==="scam"){ flagged ? riskAgree++ : miss++; }   // safe→scam = a live miss
+    else { flagged ? falseAlarm++ : riskAgree++; }                    // flagged→benign = a live false alarm
+  }
+  const scamRows = labeled.filter(r => r.label.verdict==="scam" && r.label.family && (r.suggestion||{}).family);
+  const famAgree = scamRows.filter(r => r.label.family === r.suggestion.family).length;
+  return { labeled: labeled.length, n: withSug.length, riskAgree, miss, falseAlarm,
+    riskRate: withSug.length ? riskAgree/withSug.length : null,
+    famN: scamRows.length, famAgree, famRate: scamRows.length ? famAgree/scamRows.length : null };
+}
+const agreeHi = a => a.riskRate!=null && a.riskRate>=0.95 && a.n>=10;   // rubber-stamp alarm band
+function agreeBlock(){                       // full tiles — Overview
+  const a = agree();
+  if(!a.n) return `<div class="note"><b>Live agreement — not measurable yet.</b>
+    No reviewed capture carries both a human label and an engine verdict. This fills in as you
+    label the queue; until then the recorded holdout floor is the only accuracy number.</div>`;
+  const hi = agreeHi(a);
+  return `<div class="tiles">
+    <div class="tile ${hi?"warn":""}"><div class="k">Risk agreement ${hi?'<span class="chip c-danger">check</span>':""}</div>
+      <div class="v">${pct(a.riskRate)}</div>
+      <div class="foot">${a.riskAgree}/${a.n} reviewed · ${hi?"near-100% — watch for rubber-stamping":"engine flag vs human verdict"}</div></div>
+    <div class="tile ${a.miss?"warn":""}"><div class="k">Live misses</div><div class="v">${a.miss}</div>
+      <div class="foot">engine safe · human scam</div></div>
+    <div class="tile ${a.falseAlarm?"amber":""}"><div class="k">Live false alarms</div><div class="v">${a.falseAlarm}</div>
+      <div class="foot">engine flagged · human benign / FP</div></div>
+    <div class="tile"><div class="k">Family agreement</div><div class="v">${pct(a.famRate)}</div>
+      <div class="foot">${a.famN?`${a.famAgree}/${a.famN} confirmed scams`:"no confirmed scams yet"}</div></div>
+  </div>
+  <div class="note ${hi?"warn":""}"><b>Agreement on reviewed captures — a biased sample</b> (consented
+    devices and user-initiated corrections), not accuracy. The recorded holdout floor is the accuracy
+    number. High agreement is a rubber-stamping alarm, not a target: the point of measuring it is to catch
+    a reviewer who has stopped judging (CALIB-05).</div>`;
+}
+function agreeLine(){                         // one-line summary — Verify (keeps the queue above the fold)
+  const a = agree();
+  if(!a.n) return `<div class="note">Live agreement fills in as you label — no reviewed capture yet
+    carries both a human label and an engine verdict.</div>`;
+  const hi = agreeHi(a);
+  return `<div class="note ${hi?"warn":""}"><b>Live agreement ${pct(a.riskRate)}</b> (${a.riskAgree}/${a.n} reviewed)
+    · ${a.miss} miss${a.miss===1?"":"es"} · ${a.falseAlarm} false alarm${a.falseAlarm===1?"":"s"}
+    · family ${pct(a.famRate)}${a.famN?` (${a.famAgree}/${a.famN})`:""}.
+    ${hi?"Near-100% — watch for rubber-stamping (CALIB-05). ":""}A biased sample of reviewed captures, not accuracy.</div>`;
+}
+
 /* ============================ views ============================ */
 const V = {};
 
@@ -318,6 +374,9 @@ V.overview = () => {
       <div class="v" style="font-size:19px">${ago(d.learning_age_seconds)}</div>
       <div class="foot">${d.learning_age_seconds==null?"no adaptive state in this DB":"since last adaptive save"}</div></div>
   </div>
+
+  <h2>Live quality <span class="chip c-off">reviewed captures</span></h2>
+  ${agreeBlock()}
 
   <h2>Detection quality <span class="chip c-off">recorded floor</span></h2>
   <div class="note warn"><b>These are the recorded ratchet floor, not a live measurement.</b>
@@ -392,6 +451,8 @@ V.verify = () => {
     <span class="mono">beta-confirmed</span> corpus rows: benigns join the FPR budget's denominator (≤ 4% in CI),
     scams join flag-recall — and a future rule change that re-breaks one FAILS the build. They do NOT move the
     holdout numbers (never fitted) and move NO adaptive weight.</div>`;
+
+  html += agreeLine();
 
   if(!rows.length)
     return html + `<div class="empty"><b>Nothing in “${qFilter}”.</b>
