@@ -960,7 +960,7 @@ const SAMPLES={
    is served from the device, so the user connects it to their FraudSafe server
    (home PC on the same Wi-Fi, or a hosted deployment) once. */
 const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
-let API=localStorage.getItem("fs_api")||"";
+let API=localStorage.getItem("fs_api")||(NATIVE?"https://fraudsafe.onrender.com":"");
 const apiUrl=p=>API?API.replace(/\/+$/,"")+p:p;
 let dev=null;try{dev=JSON.parse(localStorage.getItem("fs_dev"))||null;}catch(e){}
 /* ---- registration proof-of-work (M-02, Sybil hardening) ----
