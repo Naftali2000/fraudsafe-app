@@ -5,6 +5,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 
+import androidx.activity.OnBackPressedCallback;
+
 import com.getcapacitor.BridgeActivity;
 
 import org.json.JSONObject;
@@ -24,8 +26,36 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(FraudSafeShield.class);
         super.onCreate(savedInstanceState);
+        installBackHandler();
         handleShare(getIntent());
         handleVerdict(getIntent());
+    }
+
+    /**
+     * Hardware Back must walk BACK through the app's screens, not drop out of the app on
+     * the first press. The web layer keeps its own screen history (history.pushState per
+     * navigation + a popstate handler; see app.html go()/navTo()/boot()). Capacitor does
+     * NOT bridge the Android back button to that history on its own, so without this the
+     * press falls straight through to "leave the app" — which is exactly the reported bug.
+     *
+     * We register an OnBackPressedCallback (correct on Android 13+ predictive back too):
+     * if the WebView can go back, go back one entry — that fires popstate and the app
+     * navigates to the previous section. Only when it cannot (already at the home screen)
+     * do we disable ourselves and re-dispatch, letting the default behaviour leave the app.
+     */
+    private void installBackHandler() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                android.webkit.WebView wv = (bridge != null) ? bridge.getWebView() : null;
+                if (wv != null && wv.canGoBack()) {
+                    wv.goBack();
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
     }
 
     @Override

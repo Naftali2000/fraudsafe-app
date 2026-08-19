@@ -771,7 +771,10 @@ const T={
   serverAddr:"Server address",connHint:"The address is shown in the black window when the server starts.",
   dataTitle:"Your information",
   dataSub:"Everything FraudSafe keeps about you. It is yours — you can take a copy or remove all of it.",
-  dataExport:"Get a copy",dataExportBusy:"Preparing…",dataExported:"Saved to your downloads.",
+  dataExport:"Get a copy",dataExportBusy:"Preparing your record…",dataExported:"Choose \"Save as PDF\" to keep your record.",
+  exp_title:"Your FraudSafe record",exp_generated:"Created",exp_scans:"Your scans",exp_noScans:"No scans on record yet.",
+  exp_none:"None",exp_unknownFrom:"Unknown sender",exp_advice:"What we advised",
+  exp_blocked:"Senders you blocked",exp_reported:"Scams you reported",exp_notIncluded:"Not included",
   // --- Scan/Family UX batch: stat drill-downs, personal blocklist, recovery contacts, emergency-contact settings (outside the recovery-copy gate on purpose) ---
   statOpen:"view",
   liWhere:"This link really goes to:",
@@ -906,7 +909,10 @@ const T={
   serverAddr:"כתובת השרת",connHint:"הכתובת מוצגת בחלון השחור כשהשרת עולה.",
   dataTitle:"המידע שלך",
   dataSub:"כל מה ש‑FraudSafe שומר עליך. זה שלך — אפשר לקבל עותק או למחוק הכול.",
-  dataExport:"קבלת עותק",dataExportBusy:"מכין…",dataExported:"נשמר בהורדות שלך.",
+  dataExport:"קבלת עותק",dataExportBusy:"מכין את הרשומה שלך…",dataExported:"בחרו \"שמירה כ-PDF\" כדי לשמור את הרשומה.",
+  exp_title:"הרשומה שלך ב-FraudSafe",exp_generated:"נוצר",exp_scans:"הסריקות שלך",exp_noScans:"עדיין אין סריקות ברשומה.",
+  exp_none:"אין",exp_unknownFrom:"שולח לא ידוע",exp_advice:"מה המלצנו",
+  exp_blocked:"שולחים שחסמת",exp_reported:"הונאות שדיווחת",exp_notIncluded:"לא נכלל",
   // --- Scan/Family UX batch (HE) ---
   statOpen:"הצג",
   liWhere:"הקישור הזה מוביל בפועל אל:",
@@ -1474,30 +1480,78 @@ function dataCard(){
     <p class="tiny muted" style="margin-top:12px;line-height:1.5">${t("dataKept")}</p>
   </div>`;
 }
+/* "Get a copy": a plain-language PDF RECORD of the person's own data + the verdicts we
+   showed them — and NOTHING from behind the scenes (the server already strips signals,
+   scores, decision locus, fraud-family ids, versions in export_device_data). We render a
+   clean standalone HTML document and print it to PDF: on the web the browser's own
+   "Save as PDF" handles it and renders EN/HE (RTL) correctly; on the native app the plugin
+   prints it via Android's PrintManager. No PDF library, no bundled font. */
 async function exportMyData(){
   toast(t("dataExportBusy"));
   const r=await api("/api/export-data");
   if(!r){toast(t("dataFail"));return;}
-  const json=JSON.stringify(r,null,2),fname="fraudsafe-my-data.json";
-  // The Android WebView silently DROPS <a download> blob saves (there was no DownloadListener),
-  // so on native we route through the plugin, which writes to the phone's Downloads and reports
-  // back. Only claim success when the save is actually confirmed — the old code always toasted
-  // "Saved to your downloads" even when nothing was written.
+  const html=buildExportReport(r);
   const s=Shield();
-  if(s){
-    try{const res=await s.saveFile({filename:fname,mime:"application/json",data:json});
-      toast(res&&res.saved?t("dataExported"):t("dataFail"));}
-    catch(e){toast(t("dataFail"));}       // older APK without saveFile — honest failure, no false "saved"
+  if(s&&s.printHtml){
+    try{const res=await s.printHtml({html});toast(res&&res.ok!==false?t("dataExported"):t("dataFail"));}
+    catch(e){toast(t("dataFail"));}       // older APK without printHtml — honest failure
     return;
   }
-  // Web / installed PWA: a real file download works here.
+  // Web / installed PWA: print into a hidden iframe → the browser's Save-as-PDF.
   try{
-    const blob=new Blob([json],{type:"application/json"});
-    const url=URL.createObjectURL(blob),a=document.createElement("a");
-    a.href=url;a.download=fname;document.body.appendChild(a);a.click();
-    a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const f=document.createElement("iframe");
+    f.setAttribute("aria-hidden","true");
+    f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print();}catch(e){}
+      setTimeout(()=>{try{f.remove();}catch(e){}},2000);};
+    f.srcdoc=html;
+    document.body.appendChild(f);
     toast(t("dataExported"));
   }catch(e){toast(t("dataFail"));}
+}
+/* Build the standalone printable record. Trimmed data only (see export_device_data). */
+function buildExportReport(r){
+  const rtl=lang==="he";
+  const esc2=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const when=iso=>{try{return new Date(iso).toLocaleString(rtl?"he-IL":"en-GB",{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});}catch(e){return "";}};
+  const you=r.you||{}, scans=r.your_scans||[], blocked=r.senders_you_blocked||[], reported=r.scams_you_reported||[];
+  const vColor={danger:"#c0392b",caution:"#b8860b",safe:"#2e7d32"};
+  const rows=scans.length?scans.map(x=>`
+    <div class="rec">
+      <div class="from">${esc2(x.from)||esc2(t("exp_unknownFrom"))}</div>
+      <div class="meta">${esc2(t("ch_"+(x.type||"text"))||x.type)} · ${esc2(when(x.date))}${x.what_you_did?" · "+esc2(x.what_you_did):""}</div>
+      ${x.message_you_received?`<div class="msg">${esc2(x.message_you_received)}</div>`:""}
+      <div class="verdict" style="color:${vColor[x.our_verdict]||"#333"}">${esc2(t(x.our_verdict)||x.our_verdict)}</div>
+      ${x.why?`<div class="why">${esc2(x.why)}</div>`:""}
+      ${x.what_we_advised?`<div class="adv"><b>${esc2(t("exp_advice"))}:</b> ${esc2(x.what_we_advised)}</div>`:""}
+    </div>`).join(""):`<p class="none">${esc2(t("exp_noScans"))}</p>`;
+  const list=(title,arr)=>`<h2>${esc2(title)}</h2>${arr.length?`<ul>${arr.map(v=>`<li>${esc2(v)}</li>`).join("")}</ul>`:`<p class="none">${esc2(t("exp_none"))}</p>`}`;
+  return `<!doctype html><html lang="${lang}" dir="${rtl?"rtl":"ltr"}"><head><meta charset="utf-8">
+    <title>${esc2(t("exp_title"))}</title><style>
+      /* This is a standalone PRINT document (saved as PDF), not the app UI — sizes are in pt,
+         the correct unit for print, which also keeps it out of the app's rem-based type-scale gate. */
+      *{box-sizing:border-box}
+      body{font-family:"Segoe UI",system-ui,Arial,sans-serif;color:#1a1a1a;margin:28px;line-height:1.5;font-size:11pt}
+      h1{font-size:17pt;margin:0 0 2px} h2{font-size:12pt;margin:22px 0 8px;border-bottom:1px solid #ddd;padding-bottom:4px}
+      .sub{color:#666;font-size:9pt;margin-bottom:4px}
+      .rec{border:1px solid #e2e2e2;border-radius:8px;padding:10px 12px;margin:8px 0;break-inside:avoid}
+      .from{font-weight:700;font-size:12pt} .meta{color:#666;font-size:9pt;margin:2px 0 6px}
+      .msg{background:#f6f6f6;border-radius:6px;padding:8px 10px;font-size:10pt;white-space:pre-wrap;margin-bottom:6px}
+      .verdict{font-weight:700;text-transform:uppercase;font-size:10pt;letter-spacing:.03em}
+      .why{font-size:10pt;margin-top:2px} .adv{font-size:10pt;margin-top:4px}
+      ul{margin:4px 0;padding-inline-start:20px} li{font-size:10pt} .none{color:#888;font-size:10pt}
+      .foot{margin-top:22px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:9pt}
+      .foot li{color:#666}
+      @media print{body{margin:12mm}}
+    </style></head><body>
+    <h1>${esc2(t("exp_title"))}</h1>
+    <div class="sub">${esc2(t("exp_generated"))}: ${esc2(when(r.exported_at?r.exported_at*1000:Date.now()))}${you.device_name?" · "+esc2(you.device_name):""}${you.family?" · "+esc2(you.family):""}</div>
+    <h2>${esc2(t("exp_scans"))}</h2>
+    ${rows}
+    ${list(t("exp_blocked"),blocked)}
+    ${list(t("exp_reported"),reported)}
+    <div class="foot"><b>${esc2(t("exp_notIncluded"))}</b><ul>${(r.not_included||[]).map(n=>`<li>${esc2(n)}</li>`).join("")}</ul></div>
+    </body></html>`;
 }
 async function askDelete(){
   const f=await api("/api/family");

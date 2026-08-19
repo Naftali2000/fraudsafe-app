@@ -31,6 +31,7 @@ import org.json.JSONObject;
 public class FraudSafeShield extends Plugin {
 
     private static FraudSafeShield instance;
+    private android.webkit.WebView printWebView;   // held so it survives until the print UI reads it
 
     @Override
     public void load() {
@@ -213,6 +214,41 @@ public class FraudSafeShield extends Plugin {
             }
             call.resolve(o);
         }).start();
+    }
+
+    /**
+     * Print an HTML document (the user's data-export record) to Android's print framework,
+     * whose built-in "Save as PDF" gives the person a real PDF file. We render the HTML the
+     * web layer built (trimmed to their data + our plain verdicts) in an off-screen WebView
+     * and hand its PrintDocumentAdapter to the PrintManager. This keeps Hebrew/RTL correct
+     * (the WebView renders it) with no PDF library and no bundled font.
+     */
+    @PluginMethod
+    public void printHtml(PluginCall call) {
+        final String html = call.getString("html", "");
+        if (getActivity() == null) { JSObject o = new JSObject(); o.put("ok", false); call.resolve(o); return; }
+        getActivity().runOnUiThread(() -> {
+            try {
+                final android.webkit.WebView wv = new android.webkit.WebView(getContext());
+                wv.setWebViewClient(new android.webkit.WebViewClient() {
+                    @Override
+                    public void onPageFinished(android.webkit.WebView view, String url) {
+                        try {
+                            android.print.PrintManager pm = (android.print.PrintManager)
+                                    getContext().getSystemService(Context.PRINT_SERVICE);
+                            String job = "FraudSafe record";
+                            pm.print(job, view.createPrintDocumentAdapter(job),
+                                    new android.print.PrintAttributes.Builder().build());
+                        } catch (Exception ignored) { }
+                    }
+                });
+                printWebView = wv;   // hold a reference until the print UI has consumed it
+                wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+                JSObject o = new JSObject(); o.put("ok", true); call.resolve(o);
+            } catch (Exception e) {
+                JSObject o = new JSObject(); o.put("ok", false); call.resolve(o);
+            }
+        });
     }
 
     @PluginMethod
