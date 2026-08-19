@@ -55,6 +55,12 @@ class AnalyzeRequest(BaseModel):
     sender: Optional[str] = Field(None, description="Phone number, email, or handle.")
     lang: Lang = "en"
     panic: bool = Field(False, description="Set when triggered from the panic button.")
+    # When the client re-scans an item to CORRECT its detected channel (unified-input flow), it
+    # sends the original verdict id here so the server REPLACES that history row instead of adding
+    # a second one (and does not re-page the guardian). Optional + default None → detection is
+    # untouched and existing callers (eval harness, Android listener) are byte-identical.
+    replaces_verdict_id: Optional[str] = Field(None, max_length=64,
+        description="Verdict id this scan supersedes (category correction re-run).")
 
     @field_validator("content", mode="before")
     @classmethod

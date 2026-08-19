@@ -99,7 +99,8 @@ def check_category_matches_data() -> list[str]:
 def run() -> int:
     fails = (check_schemas_valid()
              + check_channels_superset()
-             + check_category_matches_data())
+             + check_category_matches_data()
+             + check_replaces_verdict_id_contract())
     if fails:
         print("SCHEMA CONTRACT FAILURES:")
         for f in fails:
@@ -112,7 +113,30 @@ def run() -> int:
     return 0
 
 
+def check_replaces_verdict_id_contract() -> list[str]:
+    """AnalyzeRequest.replaces_verdict_id (unified-scanner category-correction re-run) must be
+    OPTIONAL, default None, and length-capped. Optional-and-absent is the load-bearing property:
+    the eval harness and the Android live listener construct AnalyzeRequest without it, so a
+    non-default would silently change what CI measures and what the phone posts."""
+    from backend.schema import AnalyzeRequest
+    fails: list[str] = []
+    if AnalyzeRequest(content="hi").replaces_verdict_id is not None:
+        fails.append("AnalyzeRequest.replaces_verdict_id must default to None (existing callers omit it)")
+    if AnalyzeRequest(content="hi", replaces_verdict_id="v-123").replaces_verdict_id != "v-123":
+        fails.append("AnalyzeRequest.replaces_verdict_id must round-trip when set")
+    try:
+        AnalyzeRequest(content="hi", replaces_verdict_id="x" * 65)
+        fails.append("AnalyzeRequest.replaces_verdict_id must reject values over 64 chars")
+    except Exception:
+        pass
+    return fails
+
+
 # pytest entry points
+def test_replaces_verdict_id_contract():
+    assert check_replaces_verdict_id_contract() == []
+
+
 def test_schemas_are_valid_draft202012():
     assert check_schemas_valid() == []
 
