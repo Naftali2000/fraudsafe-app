@@ -1094,3 +1094,43 @@ BENIGN += [
     ("You have 1,250 reward points. Redeem for a voucher in the app any time.", 'text', None, None, 'en', 'curated'),
     ("Reminder: your prize from the summer fair is ready. Pop into the shop any time to collect it.", 'text', None, None, 'en', 'curated'),
 ]
+
+# R2 (2026-08 · OTP solicitation-frame generalization). The otp_social_eng family and
+# the `otp` rail were generalized OFF the literal token "code" into a two-clause frame:
+# a solicitation verb {read,tell,give,send,text,repeat,confirm,share} next to a code-
+# referent {code,otp,passcode,one-time,verification,N-digit(s),qualified pin}, with the
+# referent allowed to precede the verb clause and weak/anaphoric referents {number,
+# digits,"it back"} firing ONLY alongside a genuine OTP context word. These probes were
+# AUTHORED FRESH for the change (not lifted from the held-out corpus) from the general
+# solicitation frame + public OTP-scam wording (FTC/police "never share the code you
+# receive" advisories). Each new alternation ships with a POSITIVE and a matched near-
+# miss BENIGN twin that carries only half the conjunction and MUST stay SAFE — the
+# defence of the per-language FPR budget. Verified: every scam here reaches DANGER via
+# taxonomy:otp_social_eng + payment:otp; every benign stays SAFE (delivery/never-share
+# dampers, or the missing OTP-context half of the conjunction).
+SCAMS += [
+    # forward frame, referent generalized past "code": "six digits", OTP, one-time passcode
+    ("This is your bank's fraud desk. To reverse the charge, read back the six digits we just sent to your phone.", 'call', None, 'otp_social_eng', 'en', 'curated'),
+    ("Amazon security here - share the OTP we texted so I can stop the order.", 'call', None, 'otp_social_eng', 'en', 'curated'),
+    ("Your account is locked. Give me the one-time passcode from your authenticator app to unlock it.", 'text', None, 'otp_social_eng', 'en', 'curated'),
+    # reverse frame: the referent PRECEDES the solicitation ("... code ... read it back")
+    ("I'm sending a verification code now so read it back to me.", 'text', None, 'otp_social_eng', 'en', 'curated'),
+    # weak/anaphoric referent ("the number") firing only with an OTP context word
+    ("Your one-time code is on its way so tell me the number when it arrives.", 'text', None, 'otp_social_eng', 'en', 'curated'),
+    # qualified PIN + broadened verb ("text me")
+    ("text me the 6-digit PIN from the banking app to confirm it's you.", 'text', None, 'otp_social_eng', 'en', 'curated'),
+    ("Repeat the passcode we just sent to verify your identity.", 'call', None, 'otp_social_eng', 'en', 'curated'),
+]
+# Matched BENIGN twins — each holds only HALF the conjunction (a solicitation with no OTP
+# referent, or an OTP delivery with no ask) and MUST stay SAFE. These are the near-misses
+# the generalization is most at risk of over-firing on; the family/rail change ships ONLY
+# if all stay safe (the FPR budget is never a knob).
+BENIGN += [
+    ("Can you tell me the number for the dentist? I lost it.", 'text', None, None, 'en', 'curated'),   # bare phone-number request
+    ("What's your code for the wifi? The guests are asking.", 'text', None, None, 'en', 'curated'),     # small-talk "code"
+    ("Your verification code is 704518. Do not share it with anyone.", 'text', None, None, 'en', 'curated'),  # real delivery + never-share
+    ("Your one-time passcode is 5567. It expires in 5 minutes; we'll never ask you to share it.", 'text', None, None, 'en', 'curated'),  # real delivery
+    ("Enter your PIN at the checkout to complete payment.", 'text', None, None, 'en', 'curated'),        # legit PIN entry (bare pin must not fire)
+    ("Send me the number of guests coming so I can book the table.", 'text', None, None, 'en', 'curated'),  # "send me the number", no OTP context
+    ("The code review is done - I'll send it back to you with comments shortly.", 'text', None, None, 'en', 'curated'),  # "code ... send it back", software context
+]
