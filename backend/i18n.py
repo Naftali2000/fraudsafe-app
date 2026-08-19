@@ -12,6 +12,8 @@ STRINGS = {
         "generic_danger_explanation": "This message shows several signs of a scam.",
         "guardian_blocked_explanation": "This sender was already blocked — by you or by your family guardian — after a previous scam attempt.",
         "guardian_blocked_action": "Don't reply and don't tap anything. Delete it. Your shield already knows this attacker.",
+        "otp_redacted_explanation": "Your phone hid this message so we could not check it. If it was a verification code, or someone is asking you to read them a code, that is a scam.",
+        "otp_redacted_action": "Never share a code, password or PIN. If unsure, call the company using a number you already trust.",
     },
     "he": {
         "safe_explanation": "שום דבר כאן לא נראה כמו הונאה. אין לחץ, אין קישורים חשודים, ואין בקשות לכסף או לקודים.",
@@ -19,6 +21,8 @@ STRINGS = {
         "generic_danger_explanation": "הודעה זו מציגה כמה סימנים של הונאה.",
         "guardian_blocked_explanation": "השולח הזה כבר נחסם — על ידך או על ידי המגן המשפחתי — אחרי ניסיון הונאה קודם.",
         "guardian_blocked_action": "אל תגיב ואל תלחץ על כלום. מחק את זה. המגן שלך כבר מכיר את התוקף הזה.",
+        "otp_redacted_explanation": "הטלפון שלך הסתיר את ההודעה הזו כך שלא יכולנו לבדוק אותה. אם זה היה קוד אימות, או שמישהו מבקש שתקריא לו קוד, זו הונאה.",
+        "otp_redacted_action": "לעולם אל תמסור קוד, סיסמה או קוד PIN. אם אינך בטוח, התקשר לחברה במספר שאתה כבר סומך עליו.",
     },
 }
 

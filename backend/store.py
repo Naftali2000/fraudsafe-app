@@ -674,6 +674,13 @@ def get_blocklist(device_id: str | None = None) -> list:
     return _run(lambda: repository.list_blocks(_scope(device_id)))
 
 
+def remove_block(target: str, device_id: str | None = None) -> bool:
+    """Undo a block: delete this device's block(s) on `target`. Scoped to the device (a forged
+    target from another device removes nothing). Returns True if something was removed."""
+    with _lock:
+        return _run(lambda: repository.delete_block(target, _scope(device_id)))
+
+
 # ---- reports ------------------------------------------------------------------
 def add_report(target: str, verdict_id: str | None, to_authority: bool,
                device_id: str | None = None) -> dict:
