@@ -11,7 +11,7 @@ fs.rmSync(WWW, { recursive: true, force: true });
 fs.mkdirSync(STATIC, { recursive: true });
 
 fs.copyFileSync(path.join(FRONTEND, "app.html"), path.join(WWW, "index.html"));
-for (const f of ["icon-192.png", "icon-512.png", "icon-maskable-512.png", "icon.svg"]) {
+for (const f of ["icon-192.png", "icon-512.png", "icon-maskable-512.png", "icon-mono.png", "icon.svg"]) {
   const src = path.join(FRONTEND, f);
   if (fs.existsSync(src)) fs.copyFileSync(src, path.join(STATIC, f));
 }
