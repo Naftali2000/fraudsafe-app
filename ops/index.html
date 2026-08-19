@@ -254,6 +254,7 @@ let DATA = {}, view = "overview";
 let cur = 0;                 // verify cursor (index into the filtered list)
 let openSeq = null;          // expanded card seq
 let qFilter = "pending";     // verify tab: pending | confirmed | all | reports
+let qSort = "seq";           // verify sort: seq (default) | age (oldest capture first — QW8)
 const evCache = {};          // seq -> evidence
 
 async function refresh(){
@@ -333,6 +334,39 @@ function agreeLine(){                         // one-line summary — Verify (ke
     · ${a.miss} miss${a.miss===1?"":"es"} · ${a.falseAlarm} false alarm${a.falseAlarm===1?"":"s"}
     · family ${pct(a.famRate)}${a.famN?` (${a.famAgree}/${a.famN})`:""}.
     ${hi?"Near-100% — watch for rubber-stamping (CALIB-05). ":""}A biased sample of reviewed captures, not accuracy.</div>`;
+}
+
+/* QW8 — queue aging / backlog SLA. captured_at is on every /queue row but nothing aggregates it.
+   Age is against the client clock; the active backlog EXCLUDES parked rows (a parked row is set
+   aside, not waiting). Buckets colour >7d amber, >14d red. Rows with no capture time are reported,
+   never counted as age 0. */
+function ageSecOf(cap){
+  if(cap==null) return null;
+  const ms = typeof cap==="number" ? cap*1000 : Date.parse(cap);
+  return isNaN(ms) ? null : Math.max(0, (Date.now()-ms)/1000);
+}
+function backlog(){
+  const pend = ((DATA.queue&&DATA.queue.rows)||[]).filter(r=>r.status==="pending" && !r.parked);
+  const ages = pend.map(r=>ageSecOf(r.captured_at)).filter(a=>a!=null).sort((x,y)=>x-y);
+  return { n: pend.length, untimed: pend.length - ages.length,
+    oldest: ages.length ? ages[ages.length-1] : null,
+    median: ages.length ? ages[Math.floor((ages.length-1)/2)] : null,
+    over72: ages.filter(a=>a>72*3600).length };
+}
+function backlogTiles(){
+  const b = backlog();
+  if(!b.n) return "";
+  const cls = b.oldest==null ? "" : b.oldest>14*86400 ? "warn" : b.oldest>7*86400 ? "amber" : "";
+  return `<div class="tiles" style="margin-bottom:14px">
+    <div class="tile ${cls}"><div class="k">Oldest pending</div>
+      <div class="v" style="font-size:19px">${ago(b.oldest)}</div>
+      <div class="foot">${b.untimed?`${b.untimed} row${b.untimed>1?"s":""} carry no capture time · `:""}longest wait in the backlog</div></div>
+    <div class="tile"><div class="k">Median pending age</div>
+      <div class="v" style="font-size:19px">${ago(b.median)}</div>
+      <div class="foot">half the backlog is older</div></div>
+    <div class="tile ${b.over72?"amber":""}"><div class="k">Older than 72h</div><div class="v">${b.over72}</div>
+      <div class="foot">of ${b.n} pending · label the oldest first</div></div>
+  </div>`;
 }
 
 /* ============================ views ============================ */
@@ -416,11 +450,16 @@ V.overview = () => {
 /* ---- verification center ---- */
 function qRows(){
   const rows = DATA.queue.rows;
-  if(qFilter==="pending")   return rows.filter(r=>r.status==="pending" && !r.parked);
-  if(qFilter==="parked")    return rows.filter(r=>r.status==="pending" && r.parked);
-  if(qFilter==="confirmed") return rows.filter(r=>r.status==="confirmed");
-  if(qFilter==="exported")  return rows.filter(r=>r.status==="exported");
-  return rows;
+  let out;
+  if(qFilter==="pending")        out = rows.filter(r=>r.status==="pending" && !r.parked);
+  else if(qFilter==="parked")    out = rows.filter(r=>r.status==="pending" && r.parked);
+  else if(qFilter==="confirmed") out = rows.filter(r=>r.status==="confirmed");
+  else if(qFilter==="exported")  out = rows.filter(r=>r.status==="exported");
+  else out = rows.slice();       // "all" — copy so a sort can't mutate DATA.queue.rows
+  // QW8 — oldest-first: largest age first; untimed rows (null) sink to the end.
+  if(qSort==="age") out.sort((a,b)=>{ const x=ageSecOf(a.captured_at), y=ageSecOf(b.captured_at);
+    return (y==null?-1:y) - (x==null?-1:x); });
+  return out;
 }
 function stagedToday(){
   const midnight = new Date(); midnight.setHours(0,0,0,0);
@@ -448,8 +487,11 @@ V.verify = () => {
       `<button class="btn ${qFilter===k?"on":""}" onclick="setQ('${k}')">${k} ${counts[k]!=null?`(${counts[k]})`:""}</button>`).join("")}
     <span style="width:8px"></span>
     <button class="btn ${qFilter==="reports"?"on":""}" onclick="setQ('reports')">reports (no content)</button>
+    <button class="btn ${qSort==="age"?"on":""}" onclick="toggleSort()" title="sort by capture age, oldest first">oldest first</button>
     <span class="grow"></span><kbd>?</kbd><span class="dim" style="font-size:12px">keys</span>
   </div>`;
+
+  if(qFilter==="pending") html += backlogTiles();      // QW8 — backlog SLA strip
 
   if(counts.confirmed) html += `<div class="note"><b>${counts.confirmed} staged label${counts.confirmed>1?"s":""} waiting for export.</b>
     ${scams} scam · ${benign} benign${fps?` (${fps} false positive${fps>1?"s":""})`:""}. On the next local
@@ -469,6 +511,7 @@ V.verify = () => {
     const isCur = i === cur, isOpen = r.seq === openSeq;
     const ua = r.user_assertion;
     const ev = evCache[r.seq];
+    const aged = ageSecOf(r.captured_at);           // QW8 — flag stale captures in the header
     return `<div class="rev ${isCur?"cur":""} ${isOpen?"open":""} ${r.status!=="pending"?"done":""}" id="rev-${r.seq}">
       <div class="rev-h" onclick="toggleOpen(${r.seq},${i})">
         <span class="chip c-acc">#${r.seq}</span>
@@ -480,6 +523,7 @@ V.verify = () => {
         ${r.label?`<span class="chip ${r.label.verdict==="scam"?"c-danger":"c-safe"}">${esc(r.label.verdict)}${r.label.fp?" · FP":""}</span>`:""}
         ${!isOpen?`<span class="rev-peek" ${rtl?'dir="rtl"':""}>${esc((r.content||"").slice(0,100))}${(r.content||"").length>100?"…":""}</span>`:""}
         <span class="grow"></span>
+        ${aged!=null && aged>72*3600 ? `<span class="chip ${aged>14*86400?"c-danger":aged>7*86400?"c-caution":"c-off"}">${ago(aged)} old</span>` : ""}
         <span class="dim mono" style="font-size:11px">${esc(r.reporter)} · ${when(r.captured_at)}</span>
       </div>
       <div class="rev-b">
@@ -762,6 +806,7 @@ function setVF(k){ DATA.vFilter = k; render(); }
 async function setQ(k){ qFilter = k; cur = 0; openSeq = null;
   if(k==="reports" && !DATA.reports) DATA.reports = await api("/reports");
   render(); }
+function toggleSort(){ qSort = qSort==="age" ? "seq" : "age"; cur = 0; openSeq = null; render(); }  // QW8
 
 function toggleOpen(seq, i){ cur = i; openSeq = openSeq===seq ? null : seq; render();
   const el = $("#rev-"+seq); if(el) el.scrollIntoView({block:"nearest"}); }
