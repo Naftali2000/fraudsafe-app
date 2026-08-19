@@ -443,7 +443,20 @@ families:
     indicators:
       rails: [otp]
     match:
-      - pattern: '\b(read (out|me)?.{0,20}code|share (the|your) code|what(''?s| is) the code|tell me the.{0,15}code|confirm the code (we|i) (sent|texted)|the code (we|i) (just )?(sent|texted)|do not share this code with anyone .{0,30}(unless|but))\b'
+      # R2 (2026-08 · OTP solicitation-frame generalization). The EN pattern no
+      # longer anchors on the literal token "code": it is a TWO-CLAUSE CONJUNCTION —
+      # a solicitation verb {read,tell,give,send,text,repeat,confirm,share,…} next to
+      # a code-referent {code,otp,passcode,one-time,verification,N-digit(s),qualified
+      # pin}, with the referent allowed to PRECEDE the verb clause (reverse branch:
+      # "the one-time code … send it back") mirroring the more generous Hebrew shape.
+      # The weak/anaphoric referents {number,digits,"it back"} fire ONLY inside the
+      # conjunction with a genuine OTP context word (one-time/verification code, otp,
+      # passcode, 2fa/authenticator/security code), so a bare "tell me the number"
+      # (phone-number request) or "what's your code?" small-talk cannot fire alone.
+      # The _OTP_DELIVERY / _NEG_CODE dampers still protect real "your code is 123456
+      # / don't share it" deliveries. Bounded ±3–5 token windows (no `.*`) keep it off
+      # cross-sentence anaphora and ReDoS-free.
+      - pattern: '\b(?:read|tell|give|send|text|repeat|confirm|share|provide|enter|forward|verify|need|reply(?:\s+with)?)(?:\s+(?:me|us|back|to me|to us))?(?:\s+(?:the|your|a|that|those))?(?:\s+[\w-]+){0,3}?\s+(?:(?:(?:verification|security|login|access|one[- ]?time|2fa|two[- ]?factor|auth(?:entication)?|otp)[- ]?)?(?:codes?|otps?|passcodes?)|(?:verification|security|login|one[- ]?time|2fa|two[- ]?factor)[- ]?pins?|one[- ]?time (?:code|pin|password|passcode)|verification (?:code|pin|number|text)|(?:\d|two|three|four|five|six|seven|eight|nine|ten)[\s-]?digit(?:s)?(?:\s+(?:code|otp|pin|passcode|number))?)\b|\b(?:one[- ]?time (?:code|passcode|pin)|verification (?:code|text)|2fa code|authenticat(?:ion|or) code|security code|otps?|passcodes?)(?:\s+[\w-]+){0,4}?\s+(?:send|read|give|text|forward|repeat|share)(?:\s+(?:it|them|that))(?:\s+back)?(?:\s+(?:to me|to us))?\b|\b(?:one[- ]?time (?:code|passcode|pin)|verification (?:code|text)|2fa code|authenticat(?:ion|or) code|security code|otps?|passcodes?)(?:\s+[\w-]+){0,5}?\s+(?:read|tell|give|send|text|repeat|confirm|share)(?:\s+(?:me|us))?(?:\s+(?:the|those|that))?\s+(?:numbers?|digits)\b|\bthe code (?:we|i) (?:just )?(?:sent|texted)\b|\bdo not share this code with anyone .{0,30}(?:unless|but)\b'
         flags: [i]
         target: [raw, normalized]
       # HEBREW COVERAGE (FIX-9). This family carried a Hebrew EXAMPLE below and no

@@ -59,9 +59,17 @@ indicators:
     # OTP THEFT = a request to REVEAL/enter a one-time code, not the informational
     # delivery of one. "Your verification code is 481920" (a legit inbound OTP) must
     # NOT match; "read/send/reply me the code" (scam) must. Solicitation verb required.
+    #
+    # R2 (2026-08): the EN branch is generalized off the literal token "code" into the
+    # same two-clause solicitation frame the otp_social_eng family uses — a verb next
+    # to a code-referent {code,otp,passcode,one-time,verification,N-digit(s),qualified
+    # pin}, with a REVERSE branch ("the code … send it back") and a WEAK-referent
+    # branch ({number,digits,"it back"}) that fires only with a genuine OTP context
+    # word, so a bare phone-number request cannot trip the rail. Bounded windows only
+    # (no `.*`). The Hebrew branches are unchanged (no `\b` adjacent to Hebrew).
     kind: rail
     weight: 0.5
-    regex: '\b(send|share|give|read|tell|provide|confirm|enter|forward|verify|need|repeat|reply(\s+with)?)(\s+me|\s+us)?(\s+the|\s+your|\s+a)?(\s+[\w-]+){0,3}?\s+(codes?|otp|passcodes?|pins?)\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד'
+    regex: '\b(?:read|tell|give|send|text|repeat|confirm|share|provide|enter|forward|verify|need|reply(?:\s+with)?)(?:\s+(?:me|us|back|to me|to us))?(?:\s+(?:the|your|a|that|those))?(?:\s+[\w-]+){0,3}?\s+(?:(?:(?:verification|security|login|access|one[- ]?time|2fa|two[- ]?factor|auth(?:entication)?|otp)[- ]?)?(?:codes?|otps?|passcodes?)|(?:verification|security|login|one[- ]?time|2fa|two[- ]?factor)[- ]?pins?|one[- ]?time (?:code|pin|password|passcode)|verification (?:code|pin|number|text)|(?:\d|two|three|four|five|six|seven|eight|nine|ten)[\s-]?digit(?:s)?(?:\s+(?:code|otp|pin|passcode|number))?)\b|\b(?:one[- ]?time (?:code|passcode|pin)|verification (?:code|text)|2fa code|authenticat(?:ion|or) code|security code|otps?|passcodes?)(?:\s+[\w-]+){0,4}?\s+(?:send|read|give|text|forward|repeat|share)(?:\s+(?:it|them|that))(?:\s+back)?(?:\s+(?:to me|to us))?\b|\b(?:one[- ]?time (?:code|passcode|pin)|verification (?:code|text)|2fa code|authenticat(?:ion|or) code|security code|otps?|passcodes?)(?:\s+[\w-]+){0,5}?\s+(?:read|tell|give|send|text|repeat|confirm|share)(?:\s+(?:me|us))?(?:\s+(?:the|those|that))?\s+(?:numbers?|digits)\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד'
     flags: [i]
     evidence:
       en: 'Asks for a one-time / verification code — the key to your account. Never share it.'
