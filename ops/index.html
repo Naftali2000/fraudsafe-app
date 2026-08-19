@@ -199,7 +199,8 @@ kbd{font:600 10px var(--mono);background:var(--raised);border:1px solid var(--li
     <tr><td><kbd>s</kbd></td><td>adopt the engine's suggested family (deliberate act)</td></tr>
     <tr><td><kbd>f</kbd></td><td>focus the family select</td></tr>
     <tr><td><kbd>h</kbd>/<kbd>e</kbd></td><td>language he / en</td></tr>
-    <tr><td><kbd>u</kbd></td><td>unlabel a confirmed case</td></tr>
+    <tr><td><kbd>u</kbd></td><td>unlabel the confirmed case under the cursor</td></tr>
+    <tr><td><kbd>U</kbd></td><td>undo the label you just staged</td></tr>
     <tr><td><kbd>g</kbd></td><td>refresh</td></tr>
     <tr><td><kbd>?</kbd></td><td>this help</td></tr>
   </table>
@@ -253,7 +254,9 @@ function toast(msg, err){ const t=$("#toast"); t.textContent=msg; t.className = 
 let DATA = {}, view = "overview";
 let cur = 0;                 // verify cursor (index into the filtered list)
 let openSeq = null;          // expanded card seq
+let lastLabeledSeq = null;   // QW13 — the seq just staged, so U can undo after the cursor advances
 let qFilter = "pending";     // verify tab: pending | confirmed | all | reports
+let qSort = "seq";           // verify sort: seq (default) | age (oldest capture first — QW8)
 const evCache = {};          // seq -> evidence
 
 async function refresh(){
@@ -279,12 +282,104 @@ async function refresh(){
   render();
 }
 
+/* ---- derived metrics (honest-or-nothing; a 0/unknown denominator says so) ---- */
+/* QW3 — label-vs-suggestion agreement: a live PRECISION PROXY over reviewed captures, NOT
+   accuracy (a biased sample: consented devices + user-initiated corrections). Near-100%
+   agreement is a CALIB-05 alarm — the reviewer rubber-stamping the engine — never a success
+   metric, so every renderer flags a high rate and NEVER greens it. Data already on /queue:
+   suggestion{risk,family} and label{verdict,family,fp}. */
+function agree(){
+  const rows = (DATA.queue && DATA.queue.rows) || [];
+  const labeled = rows.filter(r => r.label && (r.label.verdict==="scam" || r.label.verdict==="benign"));
+  const withSug = labeled.filter(r => (r.suggestion||{}).risk);   // engine actually gave a verdict
+  let riskAgree=0, miss=0, falseAlarm=0;
+  for(const r of withSug){
+    const flagged = r.suggestion.risk==="danger" || r.suggestion.risk==="caution";
+    if(r.label.verdict==="scam"){ flagged ? riskAgree++ : miss++; }   // safe→scam = a live miss
+    else { flagged ? falseAlarm++ : riskAgree++; }                    // flagged→benign = a live false alarm
+  }
+  const scamRows = labeled.filter(r => r.label.verdict==="scam" && r.label.family && (r.suggestion||{}).family);
+  const famAgree = scamRows.filter(r => r.label.family === r.suggestion.family).length;
+  return { labeled: labeled.length, n: withSug.length, riskAgree, miss, falseAlarm,
+    riskRate: withSug.length ? riskAgree/withSug.length : null,
+    famN: scamRows.length, famAgree, famRate: scamRows.length ? famAgree/scamRows.length : null };
+}
+const agreeHi = a => a.riskRate!=null && a.riskRate>=0.95 && a.n>=10;   // rubber-stamp alarm band
+function agreeBlock(){                       // full tiles — Overview
+  const a = agree();
+  if(!a.n) return `<div class="note"><b>Live agreement — not measurable yet.</b>
+    No reviewed capture carries both a human label and an engine verdict. This fills in as you
+    label the queue; until then the recorded holdout floor is the only accuracy number.</div>`;
+  const hi = agreeHi(a);
+  return `<div class="tiles">
+    <div class="tile ${hi?"warn":""}"><div class="k">Risk agreement ${hi?'<span class="chip c-danger">check</span>':""}</div>
+      <div class="v">${pct(a.riskRate)}</div>
+      <div class="foot">${a.riskAgree}/${a.n} reviewed · ${hi?"near-100% — watch for rubber-stamping":"engine flag vs human verdict"}</div></div>
+    <div class="tile ${a.miss?"warn":""}"><div class="k">Live misses</div><div class="v">${a.miss}</div>
+      <div class="foot">engine safe · human scam</div></div>
+    <div class="tile ${a.falseAlarm?"amber":""}"><div class="k">Live false alarms</div><div class="v">${a.falseAlarm}</div>
+      <div class="foot">engine flagged · human benign / FP</div></div>
+    <div class="tile"><div class="k">Family agreement</div><div class="v">${pct(a.famRate)}</div>
+      <div class="foot">${a.famN?`${a.famAgree}/${a.famN} confirmed scams`:"no confirmed scams yet"}</div></div>
+  </div>
+  <div class="note ${hi?"warn":""}"><b>Agreement on reviewed captures — a biased sample</b> (consented
+    devices and user-initiated corrections), not accuracy. The recorded holdout floor is the accuracy
+    number. High agreement is a rubber-stamping alarm, not a target: the point of measuring it is to catch
+    a reviewer who has stopped judging (CALIB-05).</div>`;
+}
+function agreeLine(){                         // one-line summary — Verify (keeps the queue above the fold)
+  const a = agree();
+  if(!a.n) return `<div class="note">Live agreement fills in as you label — no reviewed capture yet
+    carries both a human label and an engine verdict.</div>`;
+  const hi = agreeHi(a);
+  return `<div class="note ${hi?"warn":""}"><b>Live agreement ${pct(a.riskRate)}</b> (${a.riskAgree}/${a.n} reviewed)
+    · ${a.miss} miss${a.miss===1?"":"es"} · ${a.falseAlarm} false alarm${a.falseAlarm===1?"":"s"}
+    · family ${pct(a.famRate)}${a.famN?` (${a.famAgree}/${a.famN})`:""}.
+    ${hi?"Near-100% — watch for rubber-stamping (CALIB-05). ":""}A biased sample of reviewed captures, not accuracy.</div>`;
+}
+
+/* QW8 — queue aging / backlog SLA. captured_at is on every /queue row but nothing aggregates it.
+   Age is against the client clock; the active backlog EXCLUDES parked rows (a parked row is set
+   aside, not waiting). Buckets colour >7d amber, >14d red. Rows with no capture time are reported,
+   never counted as age 0. */
+function ageSecOf(cap){
+  if(cap==null) return null;
+  const ms = typeof cap==="number" ? cap*1000 : Date.parse(cap);
+  return isNaN(ms) ? null : Math.max(0, (Date.now()-ms)/1000);
+}
+function backlog(){
+  const pend = ((DATA.queue&&DATA.queue.rows)||[]).filter(r=>r.status==="pending" && !r.parked);
+  const ages = pend.map(r=>ageSecOf(r.captured_at)).filter(a=>a!=null).sort((x,y)=>x-y);
+  return { n: pend.length, untimed: pend.length - ages.length,
+    oldest: ages.length ? ages[ages.length-1] : null,
+    median: ages.length ? ages[Math.floor((ages.length-1)/2)] : null,
+    over72: ages.filter(a=>a>72*3600).length };
+}
+function backlogTiles(){
+  const b = backlog();
+  if(!b.n) return "";
+  const cls = b.oldest==null ? "" : b.oldest>14*86400 ? "warn" : b.oldest>7*86400 ? "amber" : "";
+  return `<div class="tiles" style="margin-bottom:14px">
+    <div class="tile ${cls}"><div class="k">Oldest pending</div>
+      <div class="v" style="font-size:19px">${ago(b.oldest)}</div>
+      <div class="foot">${b.untimed?`${b.untimed} row${b.untimed>1?"s":""} carry no capture time · `:""}longest wait in the backlog</div></div>
+    <div class="tile"><div class="k">Median pending age</div>
+      <div class="v" style="font-size:19px">${ago(b.median)}</div>
+      <div class="foot">half the backlog is older</div></div>
+    <div class="tile ${b.over72?"amber":""}"><div class="k">Older than 72h</div><div class="v">${b.over72}</div>
+      <div class="foot">of ${b.n} pending · label the oldest first</div></div>
+  </div>`;
+}
+
 /* ============================ views ============================ */
 const V = {};
 
 V.overview = () => {
   const d = DATA.overview, h = d.holdout, fp = d.corrections.marked_safe;
   const qf = d.queue.fill_pct || 0;
+  // QW7 — should_alert: how often the engine INTERRUPTS someone (the trust metric). Same window
+  // as the Verdicts table (the log's last log_cap rows), so numerator and denominator agree.
+  const va = DATA.verdicts || [], alerts = va.filter(r => r.should_alert).length;
   return `<h1>Overview</h1><div class="sub">Everything the service knows, read across all tenants.
     Numbers that CANNOT be honestly computed are labeled, never faked.</div>
   ${d.unreadable_rows ? `<div class="note warn"><b>${d.unreadable_rows} row${d.unreadable_rows>1?"s":""} could not be decrypted and ${d.unreadable_rows>1?"are":"is"} skipped.</b>
@@ -304,6 +399,9 @@ V.overview = () => {
       <div class="foot">windowed — the log keeps ${d.activity.log_cap} rows</div></div>
     <div class="tile"><div class="k">Danger</div><div class="v" style="color:var(--danger)">${d.activity.danger}</div>
       <div class="foot">${d.activity.caution} caution · ${d.activity.safe} safe</div></div>
+    <div class="tile"><div class="k">Alerts pushed <span class="chip c-off">last ${d.activity.log_cap}</span></div>
+      <div class="v">${alerts}</div>
+      <div class="foot">${va.length?pct(alerts/va.length):"—"} of ${va.length} scans · interrupts sent (trust metric)</div></div>
     <div class="tile ${fp?"warn":""}"><div class="k">Called wolf</div><div class="v">${fp}</div>
       <div class="foot">users marked safe (live FP signal)</div></div>
     <div class="tile"><div class="k">Reports</div><div class="v">${d.activity.reports}</div>
@@ -318,6 +416,9 @@ V.overview = () => {
       <div class="v" style="font-size:19px">${ago(d.learning_age_seconds)}</div>
       <div class="foot">${d.learning_age_seconds==null?"no adaptive state in this DB":"since last adaptive save"}</div></div>
   </div>
+
+  <h2>Live quality <span class="chip c-off">reviewed captures</span></h2>
+  ${agreeBlock()}
 
   <h2>Detection quality <span class="chip c-off">recorded floor</span></h2>
   <div class="note warn"><b>These are the recorded ratchet floor, not a live measurement.</b>
@@ -351,11 +452,16 @@ V.overview = () => {
 /* ---- verification center ---- */
 function qRows(){
   const rows = DATA.queue.rows;
-  if(qFilter==="pending")   return rows.filter(r=>r.status==="pending" && !r.parked);
-  if(qFilter==="parked")    return rows.filter(r=>r.status==="pending" && r.parked);
-  if(qFilter==="confirmed") return rows.filter(r=>r.status==="confirmed");
-  if(qFilter==="exported")  return rows.filter(r=>r.status==="exported");
-  return rows;
+  let out;
+  if(qFilter==="pending")        out = rows.filter(r=>r.status==="pending" && !r.parked);
+  else if(qFilter==="parked")    out = rows.filter(r=>r.status==="pending" && r.parked);
+  else if(qFilter==="confirmed") out = rows.filter(r=>r.status==="confirmed");
+  else if(qFilter==="exported")  out = rows.filter(r=>r.status==="exported");
+  else out = rows.slice();       // "all" — copy so a sort can't mutate DATA.queue.rows
+  // QW8 — oldest-first: largest age first; untimed rows (null) sink to the end.
+  if(qSort==="age") out.sort((a,b)=>{ const x=ageSecOf(a.captured_at), y=ageSecOf(b.captured_at);
+    return (y==null?-1:y) - (x==null?-1:x); });
+  return out;
 }
 function stagedToday(){
   const midnight = new Date(); midnight.setHours(0,0,0,0);
@@ -383,8 +489,11 @@ V.verify = () => {
       `<button class="btn ${qFilter===k?"on":""}" onclick="setQ('${k}')">${k} ${counts[k]!=null?`(${counts[k]})`:""}</button>`).join("")}
     <span style="width:8px"></span>
     <button class="btn ${qFilter==="reports"?"on":""}" onclick="setQ('reports')">reports (no content)</button>
+    <button class="btn ${qSort==="age"?"on":""}" onclick="toggleSort()" title="sort by capture age, oldest first">oldest first</button>
     <span class="grow"></span><kbd>?</kbd><span class="dim" style="font-size:12px">keys</span>
   </div>`;
+
+  if(qFilter==="pending") html += backlogTiles();      // QW8 — backlog SLA strip
 
   if(counts.confirmed) html += `<div class="note"><b>${counts.confirmed} staged label${counts.confirmed>1?"s":""} waiting for export.</b>
     ${scams} scam · ${benign} benign${fps?` (${fps} false positive${fps>1?"s":""})`:""}. On the next local
@@ -392,6 +501,8 @@ V.verify = () => {
     <span class="mono">beta-confirmed</span> corpus rows: benigns join the FPR budget's denominator (≤ 4% in CI),
     scams join flag-recall — and a future rule change that re-breaks one FAILS the build. They do NOT move the
     holdout numbers (never fitted) and move NO adaptive weight.</div>`;
+
+  html += agreeLine();
 
   if(!rows.length)
     return html + `<div class="empty"><b>Nothing in “${qFilter}”.</b>
@@ -402,6 +513,7 @@ V.verify = () => {
     const isCur = i === cur, isOpen = r.seq === openSeq;
     const ua = r.user_assertion;
     const ev = evCache[r.seq];
+    const aged = ageSecOf(r.captured_at);           // QW8 — flag stale captures in the header
     return `<div class="rev ${isCur?"cur":""} ${isOpen?"open":""} ${r.status!=="pending"?"done":""}" id="rev-${r.seq}">
       <div class="rev-h" onclick="toggleOpen(${r.seq},${i})">
         <span class="chip c-acc">#${r.seq}</span>
@@ -413,6 +525,7 @@ V.verify = () => {
         ${r.label?`<span class="chip ${r.label.verdict==="scam"?"c-danger":"c-safe"}">${esc(r.label.verdict)}${r.label.fp?" · FP":""}</span>`:""}
         ${!isOpen?`<span class="rev-peek" ${rtl?'dir="rtl"':""}>${esc((r.content||"").slice(0,100))}${(r.content||"").length>100?"…":""}</span>`:""}
         <span class="grow"></span>
+        ${aged!=null && aged>72*3600 ? `<span class="chip ${aged>14*86400?"c-danger":aged>7*86400?"c-caution":"c-off"}">${ago(aged)} old</span>` : ""}
         <span class="dim mono" style="font-size:11px">${esc(r.reporter)} · ${when(r.captured_at)}</span>
       </div>
       <div class="rev-b">
@@ -433,11 +546,11 @@ V.verify = () => {
           <span class="dim" style="font-size:12px">recomputed with the CURRENT ruleset; may differ from the capture-time suggestion</span></div>`}
         ${r.status==="pending" ? `
         <div class="rev-act">
-          <select id="fam-${r.seq}" onclick="event.stopPropagation()">
+          <select id="fam-${r.seq}" onclick="event.stopPropagation()" onchange="this.blur()">
             <option value="">— family (required for scam) —</option>
             ${fams.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join("")}
           </select>
-          <select id="lang-${r.seq}" onclick="event.stopPropagation()">
+          <select id="lang-${r.seq}" onclick="event.stopPropagation()" onchange="this.blur()">
             <option value="en"${(r.lang||"en")==="en"?" selected":""}>en</option>
             <option value="he"${r.lang==="he"?" selected":""}>he</option>
           </select>
@@ -497,8 +610,10 @@ V.verdicts = () => {
   let rows = DATA.verdicts;
   if(f==="fp") rows = rows.filter(r=>r.action==="marked_safe");
   else if(f==="confirmed") rows = rows.filter(r=>r.action==="confirmed_scam");
+  else if(f==="alert") rows = rows.filter(r=>r.should_alert);           // QW7
   else if(f!=="all") rows = rows.filter(r=>r.risk===f);
   const fpCount = DATA.verdicts.filter(r=>r.action==="marked_safe").length;
+  const alertCount = DATA.verdicts.filter(r=>r.should_alert).length;   // QW7 — the trust metric
 
   return `<h1>Verdicts</h1><div class="sub">Every logged verdict, newest first — windowed to the log's last
     ${DATA.overview.activity.log_cap} rows. A <span class="chip c-vio">marked safe</span> on a danger verdict is
@@ -509,14 +624,16 @@ V.verdicts = () => {
     <span style="width:8px"></span>
     <button class="btn ${f==="fp"?"on":""}" onclick="setVF('fp')">false positives ${fpCount?`(${fpCount})`:""}</button>
     <button class="btn ${f==="confirmed"?"on":""}" onclick="setVF('confirmed')">confirmed scams</button>
+    <button class="btn ${f==="alert"?"on":""}" onclick="setVF('alert')">alerts pushed ${alertCount?`(${alertCount})`:""}</button>
     <span class="grow"></span><span class="dim">${rows.length} shown</span>
   </div>
   <div class="wrap"><table><thead><tr>
-    <th>When</th><th>Risk</th><th>Conf</th><th>Family</th><th>Ch</th><th>Message preview</th><th>User</th><th>Locus</th><th>Signals</th>
+    <th>When</th><th>Risk</th><th>Alert</th><th>Conf</th><th>Family</th><th>Ch</th><th>Message preview</th><th>User</th><th>Locus</th><th>Signals</th>
   </tr></thead><tbody>
   ${rows.length ? rows.map(r=>`<tr>
     <td class="mono dim" style="white-space:nowrap">${when(r.created_at)}</td>
     <td><span class="chip c-${esc(r.risk)}">${esc(r.risk)}</span></td>
+    <td>${r.should_alert?'<span class="chip c-danger">alert</span>':'<span class="dim">—</span>'}</td>
     <td class="mono">${r.confidence==null?"—":r.confidence.toFixed(2)}</td>
     <td class="mono mut">${esc(r.family||"—")}</td>
     <td class="mono dim">${esc(r.channel||"—")}</td>
@@ -526,9 +643,45 @@ V.verdicts = () => {
         : r.action ? `<span class="chip c-off">${esc(r.action)}</span>` : '<span class="dim">—</span>'}</td>
     <td class="mono dim" style="font-size:11px">${esc(r.decision_locus||"—")}</td>
     <td class="mono dim" style="font-size:11px">${esc((r.signals||[]).slice(0,3).join(", "))||"—"}</td>
-  </tr>`).join("") : `<tr><td colspan="9" class="dim" style="padding:30px;text-align:center">No rows match.</td></tr>`}
-  </tbody></table></div>`;
+  </tr>`).join("") : `<tr><td colspan="10" class="dim" style="padding:30px;text-align:center">No rows match.</td></tr>`}
+  </tbody></table></div>
+  ${vDistribution()}`;
 };
+
+function vDistribution(){          // QW11 — EN/HE + channel splits the data already carries
+  const rows = DATA.verdicts || [];
+  if(!rows.length) return "";
+  const cap = DATA.overview.activity.log_cap;
+  const rc = list => { const c={n:list.length,danger:0,caution:0,safe:0,alerts:0};
+    for(const r of list){ if(c[r.risk]!=null) c[r.risk]++; if(r.should_alert) c.alerts++; } return c; };
+  // By language — the launch market's documented top risk is Hebrew false positives. lang is now
+  // on the verdict (schema Verdict.lang, #49); rows persisted before it read null → an explicit
+  // "unknown" bucket, NEVER folded into en/he (honest-or-nothing).
+  const byLang = {en:[], he:[], unknown:[]};
+  for(const r of rows) byLang[r.lang==="en"?"en":r.lang==="he"?"he":"unknown"].push(r);
+  const langRows = ["en","he","unknown"].filter(k=>byLang[k].length).map(k=>{ const c=rc(byLang[k]);
+    return `<tr><td class="mono">${k==="unknown"?'<span class="dim">unknown</span>':k}</td>
+      <td class="mono">${c.n}</td><td class="mono" style="color:var(--danger)">${c.danger}</td>
+      <td class="mono">${c.caution}</td><td class="mono dim">${c.safe}</td>
+      <td class="mono">${c.alerts} <span class="dim">(${c.n?pct(c.alerts/c.n):"—"})</span></td></tr>`; }).join("");
+  // By channel — computable and previously absent; channel is on every verdict row.
+  const byCh = {};
+  for(const r of rows){ const k=r.channel||"—"; (byCh[k]=byCh[k]||[]).push(r); }
+  const chRows = Object.keys(byCh).sort((a,b)=>byCh[b].length-byCh[a].length).map(k=>{ const c=rc(byCh[k]);
+    return `<tr><td class="mono">${esc(k)}</td><td class="mono">${c.n}</td>
+      <td class="mono" style="color:var(--danger)">${c.danger}</td>
+      <td class="mono">${c.caution}</td><td class="mono dim">${c.safe}</td></tr>`; }).join("");
+  const unk = byLang.unknown.length;
+  return `<h2>By language <span class="chip c-off">live · last ${cap}</span></h2>
+  <div class="wrap"><table><thead><tr><th>Lang</th><th>Scans</th><th>Danger</th><th>Caution</th><th>Safe</th><th>Alerts</th></tr></thead>
+    <tbody>${langRows}</tbody></table></div>
+  ${unk?`<div class="note">${unk} verdict${unk>1?"s":""} predate language tagging and read
+    <span class="dim">unknown</span> — the verdict log only began recording <span class="mono">lang</span>
+    recently, and older rows are never folded into EN/HE. New verdicts carry it.</div>`:""}
+  <h2>By channel <span class="chip c-off">live · last ${cap}</span></h2>
+  <div class="wrap"><table><thead><tr><th>Channel</th><th>Scans</th><th>Danger</th><th>Caution</th><th>Safe</th></tr></thead>
+    <tbody>${chRows}</tbody></table></div>`;
+}
 
 V.devices = () => `<h1>Devices</h1><div class="sub">The fleet. Tokens are stored only as hashes and no admin route
   can reveal one. “Last seen” comes from the windowed log — a device whose entries aged out shows “—”, honestly.</div>
@@ -688,9 +841,10 @@ V.audit = () => {
 
 /* ============================ actions ============================ */
 function setVF(k){ DATA.vFilter = k; render(); }
-async function setQ(k){ qFilter = k; cur = 0; openSeq = null;
+async function setQ(k){ qFilter = k; cur = 0; openSeq = null; lastLabeledSeq = null;  // undo doesn't cross tabs
   if(k==="reports" && !DATA.reports) DATA.reports = await api("/reports");
   render(); }
+function toggleSort(){ qSort = qSort==="age" ? "seq" : "age"; cur = 0; openSeq = null; render(); }  // QW8
 
 function toggleOpen(seq, i){ cur = i; openSeq = openSeq===seq ? null : seq; render();
   const el = $("#rev-"+seq); if(el) el.scrollIntoView({block:"nearest"}); }
@@ -716,8 +870,13 @@ async function classify(seq, verdict){
   try{
     await post(`/queue/${seq}/label`, {verdict, family: verdict==="scam"?fam:null,
       channel: r.channel || "text", lang});
-    toast({scam:`#${seq} staged as ${fam}`, false_positive:`#${seq} staged: false positive`,
-           benign:`#${seq} staged: benign`, unsure:`#${seq} parked`, unlabel:`#${seq} back to pending`}[verdict]);
+    // QW13 — remember the staged seq so U can undo it after the cursor auto-advances; a park or
+    // an unlabel consumes it (there is nothing to undo).
+    const staged = verdict==="scam" || verdict==="false_positive" || verdict==="benign";
+    lastLabeledSeq = staged ? seq : null;
+    toast(({scam:`#${seq} staged as ${fam}`, false_positive:`#${seq} staged: false positive`,
+           benign:`#${seq} staged: benign`, unsure:`#${seq} parked`, unlabel:`#${seq} back to pending`}[verdict])
+          + (staged ? " · press U to undo" : ""));
     const wasCur = cur;
     await refresh();
     if(view==="verify" && verdict!=="unlabel"){    // auto-advance to the next pending case
@@ -772,6 +931,9 @@ document.addEventListener("keydown", e => {
   if(k === "Escape"){ $("#help").classList.remove("show"); return; }
   if(k.toLowerCase() === "g"){ refresh().then(()=>toast("Refreshed")).catch(()=>{}); return; }
   if(view !== "verify" || qFilter === "reports") return;
+  // QW13 — undo the label just staged, BEFORE the empty-list guard: after clearing the last
+  // pending case the filtered list is empty, but the undo target still exists by seq.
+  if(k === "U"){ if(lastLabeledSeq!==null){ const s = lastLabeledSeq; lastLabeledSeq = null; classify(s, "unlabel"); } return; }
   const rows = qRows(); if(!rows.length) return;
   const r = rows[cur];
   if(k === "j"){ cur = Math.min(cur+1, rows.length-1); openSeq = rows[cur].seq; render(); }
@@ -786,7 +948,7 @@ document.addEventListener("keydown", e => {
     const sel = $("#fam-"+r.seq); if(sel){ sel.focus(); e.preventDefault(); } }
   else if((k.toLowerCase() === "h" || k.toLowerCase() === "e") && r){
     const sel = $("#lang-"+r.seq); if(sel){ sel.value = k.toLowerCase()==="h" ? "he" : "en"; toast("lang: "+sel.value); } }
-  else if(k.toLowerCase() === "u" && r && r.status==="confirmed"){ classify(r.seq, "unlabel"); }
+  else if(k === "u" && r && r.status==="confirmed"){ classify(r.seq, "unlabel"); }   // lowercase u: unlabel the CONFIRMED case under the cursor (U handled above)
   const el = r ? $("#rev-"+r.seq) : null; if(el) el.scrollIntoView({block:"nearest"});
 });
 

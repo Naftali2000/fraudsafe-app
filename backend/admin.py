@@ -267,6 +267,10 @@ def verdicts(limit: int = 500, risk: str | None = None, action: str | None = Non
             "confidence": v.get("confidence"),
             "family": v.get("fraud_family"),
             "channel": v.get("channel"),
+            # Verdict.lang, stamped from AnalyzeRequest.lang (#49/L2). Additive allow-list field
+            # so a live EN/HE split is possible; null on rows persisted before it shipped, which
+            # the dashboard renders as an explicit "unknown" bucket rather than folding into en/he.
+            "lang": v.get("lang"),
             "should_alert": v.get("should_alert"),
             "decision_locus": v.get("decision_locus"),
             "preview": v.get("content_preview") or "",
