@@ -385,6 +385,8 @@ textarea{min-height:98px}
   font-size:.95rem;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:230px;overflow:auto}
 .scanmsg mark{background:rgba(251,113,133,.30);color:inherit;border-radius:3px;padding:0 2px}
 .logfrom{font-weight:700;font-size:.95rem;word-break:break-word}   /* history: origin/sender at the top of the card (#8) */
+.rpill{display:inline-flex;align-items:center;gap:4px;font-size:.8rem;font-weight:700}   /* risk by icon+word+colour, not colour alone (WCAG 1.4.1) */
+.rpill .i{width:.95rem;height:.95rem}
 .evbox{text-align:start;margin-top:14px}
 .evbox li{list-style:none;display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);line-height:1.45;font-size:.92rem}
 .evbox li .w{flex:none;margin-top:5px;width:9px;height:9px;border-radius:50%}
@@ -465,13 +467,13 @@ textarea{min-height:98px}
 .trend{color:var(--cyan);font-size:.8rem;font-weight:700;flex:none}
 .empty{text-align:center;color:var(--muted);padding:30px 0;line-height:1.6}
 .chch{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 10px;font-size:.8rem;
-  font-weight:700;border:1px solid}
+  font-weight:700;border:1px solid var(--line2);color:var(--muted)}   /* neutral: colour is reserved for risk, not channel */
 
 /* ---- family ---- */
 .codebox{background:var(--sunken);border:1px dashed var(--line2);border-radius:14px;padding:14px;text-align:center;margin:10px 0}
 .codebox b{font-size:1.7rem;letter-spacing:.4em;color:var(--accent)}
 .rolechip{border-radius:999px;padding:4px 11px;font-size:.8rem;font-weight:700;flex:none;align-self:center;white-space:nowrap}
-.rolechip.head{background:rgba(251,191,36,.14);color:var(--caution);border:1px solid rgba(251,191,36,.4)}
+.rolechip.head{background:var(--tint-2);color:var(--accent);border:1px solid var(--tint-3)}   /* guardian = accent, not amber (amber means caution) */
 .rolechip.member{background:var(--tint-1);color:var(--accent);border:1px solid var(--tint-3)}
 .alertcard{border:1px solid rgba(251,113,133,.5);background:rgba(251,113,133,.07);border-radius:14px;padding:13px;margin-bottom:10px}
 .alertcard .t{font-weight:700}
@@ -566,17 +568,38 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
    raised too: the verdict colour IS the message for someone who cannot read the body
    text comfortably. */
 @media (prefers-contrast:more){
-  /* :root[data-theme] rides along so an explicit theme choice cannot out-rank the
-     contrast boost — same win-by-order it already has over the OS themes above. */
-  :root,:root[data-theme]{
-    --panel:#0b1230; --panel2:#131c40;
-    --line:rgba(160,195,255,.55); --line2:rgba(160,195,255,.8);
-    --muted:#c8d6f5;
-    --safe:#5ef0b0; --caution:#ffd24a; --danger:#ff92a3;
-  }
+  /* Structural boosts apply to EVERY theme. The navy panel/text boost below must NOT: the old
+     rule forced dark navy panels onto the LIGHT theme too, leaving dark --text on a dark card —
+     illegible for exactly the low-vision users this mode exists for. So the dark boost is scoped
+     to dark contexts, and the light theme gets its own deepened ink/lines instead. */
   .card,.verdict,.opt{backdrop-filter:none}
   .card,.verdict{border-width:2px}
   *:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+  /* explicit dark choice — boosted regardless of OS scheme */
+  :root[data-theme="dark"]{
+    --panel:#0b1230; --panel2:#131c40;
+    --line:rgba(160,195,255,.55); --line2:rgba(160,195,255,.8);
+    --muted:#c8d6f5; --safe:#5ef0b0; --caution:#ffd24a; --danger:#ff92a3;
+  }
+  /* explicit light choice — keep the light ground, deepen ink/lines/risk */
+  :root[data-theme="light"]{
+    --line:rgba(20,42,84,.55); --line2:rgba(20,42,84,.85);
+    --muted:#33415c; --safe:#0a5c37; --caution:#7a4e00; --danger:#980f1d;
+  }
+}
+/* un-stamped root follows the OS scheme, so scope its boost by prefers-color-scheme */
+@media (prefers-contrast:more) and (prefers-color-scheme:dark){
+  :root:not([data-theme]){
+    --panel:#0b1230; --panel2:#131c40;
+    --line:rgba(160,195,255,.55); --line2:rgba(160,195,255,.8);
+    --muted:#c8d6f5; --safe:#5ef0b0; --caution:#ffd24a; --danger:#ff92a3;
+  }
+}
+@media (prefers-contrast:more) and (prefers-color-scheme:light){
+  :root:not([data-theme]){
+    --line:rgba(20,42,84,.55); --line2:rgba(20,42,84,.85);
+    --muted:#33415c; --safe:#0a5c37; --caution:#7a4e00; --danger:#980f1d;
+  }
 }
 /* paste / clear convenience row under the scan box */
 .inputbar{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}   /* wrap so 4 buttons survive a 320px screen */
@@ -736,7 +759,9 @@ const T={
   flt_danger:"Danger",flt_caution:"Caution",flt_safe:"Safe",
   filters:"Filters",fltAddAll:"Select all",fltClearAll:"Clear all",
   fltHint:"Tap any scan to see its full details.",
-  heroTitle:"Shield active",heroSub:"Calls, texts, emails, DMs — paste or speak anything suspicious.",
+  heroTitle:"Shield active",heroReady:"Ready to check",heroSub:"Calls, texts, emails, chat messages — paste or speak anything suspicious.",
+  heroSubLive:"Live protection is on — your messages are being watched. Paste anything else to check it.",
+  orbOn:"Ready",orbOff:"Offline",
   checked:"Scanned",threats:"Threats",blocked:"Blocked",
   scanTitle:"Threat scanner",
   phAny:"Paste a message, email or link — or anything that worries you. Or attach a screenshot, or tap Listen for a call.",
@@ -749,7 +774,7 @@ const T={
   listen:"Listen to a live call",stopListen:"Stop listening & scan",noMic:"Live listening isn't supported in this browser — type what the caller said.",
   initScan:"Check for scams",scanning:"Deep scan in progress",regSetup:"Setting up your protection…",
   dropzone:"Tap to add a screenshot or photo",
-  safe:"All clear",caution:"Be careful",danger:"Threat detected",risk:"risk",
+  safe:"All clear",caution:"Not sure — be careful",danger:"This looks like a scam",risk:"risk",
   actionT:"What to do now",trace:"Signal trace",indicators:"Signs of fraud",theMessage:"The message",block:"Block",report:"Report",fine:"It was fine",readAloud:"Read aloud",
   /* recovery-copy:start en — the ordered "I already fell for it" flow. This is the highest-stakes
      copy in the product: it is read by someone who has already lost money and is frightened, and
@@ -891,7 +916,9 @@ const T={
   flt_danger:"סכנה",flt_caution:"זהירות",flt_safe:"תקין",
   filters:"סינון",fltAddAll:"בחר הכול",fltClearAll:"נקה הכול",
   fltHint:"הקש על סריקה כדי לראות את כל הפרטים.",
-  heroTitle:"המגן פעיל",heroSub:"שיחות, הודעות, מיילים — הדבק או דבר כל דבר חשוד.",
+  heroTitle:"המגן פעיל",heroReady:"מוכן לבדיקה",heroSub:"שיחות, הודעות, מיילים והודעות צ'אט — הדביקו או הקריאו כל דבר חשוד.",
+  heroSubLive:"הגנה חיה פעילה — ההודעות שלכם במעקב. הדביקו כל דבר נוסף כדי לבדוק אותו.",
+  orbOn:"מוכן",orbOff:"לא מקוון",
   checked:"נסרקו",threats:"איומים",blocked:"נחסמו",
   scanTitle:"סורק איומים",
   phAny:"הדביקו הודעה, אימייל או קישור — או כל דבר שמדאיג אתכם. או צרפו צילום מסך, או הקישו האזנה לשיחה.",
@@ -904,7 +931,7 @@ const T={
   listen:"האזן לשיחה חיה",stopListen:"עצור האזנה וסרוק",noMic:"האזנה חיה לא נתמכת בדפדפן זה — הקלד את מה שהמתקשר אמר.",
   initScan:"בדוק אם זו הונאה",scanning:"סריקת עומק מתבצעת",regSetup:"מכינים את ההגנה שלך…",
   dropzone:"הקש כדי להוסיף צילום מסך או תמונה",
-  safe:"הכול נקי",caution:"היזהר",danger:"זוהה איום",risk:"סיכון",
+  safe:"הכול נקי",caution:"לא בטוח — היזהרו",danger:"זו כנראה הונאה",risk:"סיכון",
   actionT:"מה לעשות עכשיו",trace:"עקבות האיתות",indicators:"סימני הונאה",theMessage:"ההודעה",block:"חסום",report:"דווח",fine:"זה היה בסדר",readAloud:"הקרא בקול",
   /* recovery-copy:start he — see the English note above. The key set must match `en` exactly;
      the gate fails on a missing or extra key rather than letting a Hebrew reader fall back to
@@ -930,7 +957,7 @@ const T={
   paste:"הדבק",clear:"נקה",pasteFail:"לא ניתן לקרוא מהלוח — לחץ לחיצה ארוכה על התיבה ובחר הדבק.",
   shareWarn:"שתף את האזהרה",copied:"הועתק — אפשר להדביק בכל מקום ✓",
   shareCta:"נבדק עם FraudSafe — הגנו גם על המשפחה שלכם: https://fraudsafe.onrender.com",
-  voiceAuto:"הקראה אוטומטית",voiceAutoSub:"כל פסיקה מוקראת בקול ברגע שהיא מופיעה",
+  voiceAuto:"הקראה אוטומטית",voiceAutoSub:"כל הכרעה מוקראת בקול ברגע שהיא מופיעה",
   a11y_nav:"ניווט ראשי",a11y_alertsBadge:"התראות משפחה ממתינות",
   onDevice:"הכרעה: מנוע מקומי",cloud:"הכרעה: ניתוח AI מעמיק",
   famSince:"משפחת הונאה מוכרת מאז",novel:"דפוס חדשני",
@@ -964,18 +991,18 @@ const T={
   lsSafe:"לא נמצאו סימני הונאה ברורים בבדיקה המהירה. הישאר זהיר — התחבר מחדש לסריקה מלאה.",
   lsAction:"אל תלחץ על קישורים, אל תגיב ואל תשתף קודים או כסף עד שתאמת דרך מספר שאתה כבר סומך עליו.",
   /* Hebrew offline reasons likewise come from the SSOT (explainHe / he) now. */
-  famTitle:"קונסטלציה משפחתית",famNone:"חבר את מכשירי המשפחה למגן אחד. ראש המשפחה רואה כל איום שמכוון למשפחה ויכול לעצור מתקפות עבור כולם — בעוד ההודעות של כל חבר נשארות פרטיות (משותפים תקצירי איומים בלבד).",
+  famTitle:"המגן המשפחתי",famNone:"חבר את מכשירי המשפחה למגן אחד. ראש המשפחה רואה כל איום שמכוון למשפחה ויכול לעצור מתקפות עבור כולם — בעוד ההודעות של כל חבר נשארות פרטיות (משותפים תקצירי איומים בלבד).",
   yourName:"השם שלך (מוצג למשפחה)",famName:"שם המשפחה",createFam:"צור משפחה — אני המגן",
   orJoin:"— או הצטרף למשפחה קיימת —",joinCode:"קוד הצטרפות (6 תווים)",joinFam:"הצטרף למשפחה",
   guardian:"מגן",youTag:"אתה",members:"חברים",famShield:"מגן משפחתי",
   codeShare:"שתף את הקוד עם המשפחה כדי שיצטרפו:",
   famTally:"הונאות שנתפסו על ידי המשפחה",famChecked:"הודעות שנבדקו",
-  alerts:"התראות מתקפה חיות",alertsSub:"פסיקות סכנה במכשירי המשפחה. עצור את המתקפה כדי לחסום את השולח עבור כולם.",
+  alerts:"התראות מתקפה חיות",alertsSub:"הכרעות סכנה במכשירי המשפחה. עצרו את המתקפה כדי לחסום את השולח עבור כולם.",
   stopAtk:"עצור את המתקפה",dismiss:"סגור",stopped_ok:"המתקפה נעצרה — נחסם לכל המשפחה ✓",
   famThreats:"עדכון איומים משפחתי",famBlocklist:"רשימת חסימה משפחתית",blockedBy:"נחסם ע\"י",
   manualBlock:"חסום שולח / מספר / קישור עבור כולם…",blockFam:"חסום למשפחה",
   noticesT:"פעולות המגן",noticeTxt:"נחסם לכל המשפחה על ידי",
-  leaveFam:"עזוב משפחה",noAlerts:"אין התראות חיות — הקונסטלציה שלך שקטה.",
+  leaveFam:"עזוב משפחה",noAlerts:"אין התראות חיות — המגן המשפחתי שלך שקט.",
   privateNote:"🔒 ההודעות המלאות של החברים לעולם לא משותפות — המגן רואה תקצירי איומים בלבד.",
   sampleT:"נסה:",
   err_code:"הקוד לא תואם לאף משפחה.",err_generic:"זה לא עבד — נסה שוב.",
@@ -1252,18 +1279,18 @@ function initShieldEvents(){
 }
 
 /* ================= state ================= */
-let tab="scan",scanType="text",lastImage=null,lastVerdict=null,lastContent="",alertCount=0,lastScanId=null,micUsed=false;
+let tab="scan",scanType="text",lastImage=null,lastVerdict=null,lastContent="",alertCount=0,lastScanId=null,micUsed=false,liveOn=false;
 const CH={text:{ic:"message",c:"var(--ch-text)"},email:{ic:"mail",c:"var(--ch-email)"},url:{ic:"link",c:"var(--ch-url)"},
           call:{ic:"phone",c:"var(--ch-call)"},social:{ic:"at",c:"var(--ch-social)"},image:{ic:"camera",c:"var(--ch-image)"}};
 const chChip=ch=>{const m=CH[ch]||CH.text;
-  return `<span class="chch" style="color:${m.c};border-color:${m.c}">${ic(m.ic)} ${esc(t("ch_"+ch))}</span>`;};
+  return `<span class="chch">${ic(m.ic)} ${esc(t("ch_"+ch))}</span>`;};
 
 /* ================= screens ================= */
 function heroCard(st){return `
   <div class="card hero">
     <div class="halo" aria-hidden="true">${ic("shield","i-lg")}</div>
-    <h1>${t("heroTitle")}</h1>
-    <p class="muted">${t("heroSub")}</p>
+    <h1>${liveOn?t("heroTitle"):t("heroReady")}</h1>
+    <p class="muted">${liveOn?t("heroSubLive"):t("heroSub")}</p>
     <div class="statrow">
       <button class="stat c-scan" onclick="goStat('checked')" aria-label="${st?st.checked:"–"} ${t("checked")} — ${t("statOpen")}"><b>${st?st.checked:"–"}</b><span>${t("checked")}</span></button>
       <button class="stat c-threat" onclick="goStat('threats')" aria-label="${st?st.threats:"–"} ${t("threats")} — ${t("statOpen")}"><b>${st?st.threats:"–"}</b><span>${t("threats")}</span></button>
@@ -1453,7 +1480,9 @@ function logRows(){
       onclick="togLogOpen('${esc(v.id)}')" onkeydown="togKey(event,this)">
       <span class="sig ${esc(v.risk_level)}"></span><div class="g" style="min-width:0">
       <div class="logfrom">${esc(v.sender||t("exp_unknownFrom"))}</div>
-      <div style="display:flex;align-items:center;gap:8px;margin:2px 0 4px;flex-wrap:wrap">${chChip(v.channel)}
+      <div style="display:flex;align-items:center;gap:8px;margin:2px 0 4px;flex-wrap:wrap">
+        <span class="rpill" style="color:var(--${v.risk_level==='danger'?'danger':'caution'})">${ic(v.risk_level==='danger'?'warn':'caution')} ${esc(t(v.risk_level==='danger'?'flt_danger':'flt_caution'))}</span>
+        ${chChip(v.channel)}
         <span class="logtime">${fmtWhen(v.created_at)}</span>
         ${e.user_action?`<span class="trend">${esc(e.user_action)}</span>`:""}</div>
       <div class="t">${esc(v.plain_explanation)}</div></div></div>
@@ -1550,6 +1579,7 @@ async function liveCard(){
   if(!API){return `<div class="card"><h2>${ic("server")} ${t("liveTitle")}</h2><p class="muted tiny">${t("liveNeedConn")}</p></div>`;}
   await configureShield();
   const st=await shieldStatus()||{};
+  liveOn=!!(st.enabled&&st.notifAccess);   // keep the honest hero state fresh
   const master=!!st.enabled;
   const reachable=await api("/api/health");
   return `<div class="card" style="border-color:var(--tint-3)">
@@ -2331,7 +2361,7 @@ async function doConnect(){
   if(res!=="ok"){toast(t(res==="insecureHttp"?"insecureHttp":"connFail"));return;}
   toast(t("connOk"));
   const h=await api("/api/health");
-  document.getElementById("aiOrbTxt").textContent=h?(h.llm_enabled?"AI":"CORE"):"OFF";
+  document.getElementById("aiOrbTxt").textContent=h?t("orbOn"):t("orbOff");
   document.getElementById("aiOrb").classList.toggle("off",!h);
   if(pendingShare){const p=pendingShare;pendingShare=null;runShared(p);return;}
   go("scan");
@@ -2441,11 +2471,14 @@ function feedStaleHTML(){
 async function boot(){
   applyLang();renderTabs();
   await ensureDevice();
+  // Honest hero: only claim "Shield active" when live protection is actually granted (native).
+  // On the web / before the grant it reads "Ready to check", which is the truth (scan-on-demand).
+  if(NATIVE){try{const s=await shieldStatus();liveOn=!!(s&&s.enabled&&s.notifAccess);}catch(e){}}
   render();
   try{history.replaceState({fsTab:tab},"");}catch(e){}   // seed a base entry so Back walks the tabs
   const h=await api("/api/health");
   const orb=document.getElementById("aiOrb");
-  document.getElementById("aiOrbTxt").textContent=h?(h.llm_enabled?"AI":"CORE"):"OFF";
+  document.getElementById("aiOrbTxt").textContent=h?t("orbOn"):t("orbOff");
   if(!h)orb.classList.add("off");
   // Silently rotate the device token when it's getting old (before it expires).
   if(h&&h.token_should_refresh&&dev){
