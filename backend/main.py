@@ -383,6 +383,15 @@ def block(req: BlockRequest, request: Request,
     return {"ok": True, "blocklist": store.get_blocklist(dev["id"])}
 
 
+@app.post("/api/unblock")
+def unblock(req: BlockRequest, request: Request,
+            x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):
+    # Reverse a block (Undo, or the blocklist Remove control). Scoped to the device in the store.
+    dev = _auth(request, x_device_id, x_device_token)
+    store.remove_block(req.target, dev["id"])
+    return {"ok": True, "blocklist": store.get_blocklist(dev["id"])}
+
+
 @app.get("/api/blocklist")
 def blocklist(request: Request,
               x_device_id: str | None = Header(None), x_device_token: str | None = Header(None)):

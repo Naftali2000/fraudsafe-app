@@ -308,7 +308,7 @@ textarea{min-height:98px}
 .orbit{width:90px;height:90px;position:relative}
 .orbit i{position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:var(--cyan);animation:spin 1s linear infinite}
 .orbit i:nth-child(2){inset:12px;border-top-color:var(--violet);animation-duration:1.6s;animation-direction:reverse}
-.orbit i:nth-child(3){inset:24px;border-top-color:var(--safe);animation-duration:2.2s}
+.orbit i:nth-child(3){inset:24px;border-top-color:var(--accent);animation-duration:2.2s}
 .scanning p{font-size:.9rem;color:var(--muted);animation:pulse 1.4s infinite}
 
 /* ---- verdict (risk-tinted container) ---- */
@@ -533,7 +533,10 @@ nav{flex:0 0 auto;z-index:30;display:flex;justify-content:center;padding:0 16px}
 /* Clears the tab bar on real hardware too: the bare 100px ignored the gesture-area inset,
    so on a gesture-bar handset the toast landed on top of the navigation. */
 .toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);
-  color:var(--text);padding:12px 20px;border-radius:var(--r-md);z-index:60;box-shadow:var(--elev);animation:pop .25s;max-width:86%}
+  color:var(--text);padding:8px 12px 8px 20px;border-radius:var(--r-md);z-index:60;box-shadow:var(--elev);animation:pop .25s;max-width:90%;
+  display:flex;align-items:center;gap:6px}
+.toast .toastbtn{flex:none;min-height:48px;background:none;border:0;color:var(--accent);font-weight:700;font-size:inherit;cursor:pointer;padding:0 10px;border-radius:8px}
+.toast .toastbtn:active{background:var(--tint-2)}
 @keyframes pop{from{opacity:0;transform:translateX(-50%) translateY(10px)}}
 html[dir=rtl] .logo{letter-spacing:.06em}
 
@@ -585,14 +588,14 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 /* Unified scanner (#3/#4): attachment chip + detected-category corrector. Existing tokens only. */
 .attchip{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:10px}
 .attchip img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line2)}
-.attchip .ax{margin-inline-start:auto;width:44px;height:44px;min-height:44px;flex:none;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center}
-.catfix{margin-inline-start:auto;min-height:44px;background:none;border:0;color:var(--accent);font-size:.85rem;font-weight:600;cursor:pointer;padding:0 6px}
+.attchip .ax{margin-inline-start:auto;width:48px;height:48px;min-height:48px;flex:none;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.catfix{margin-inline-start:auto;min-height:48px;display:inline-flex;align-items:center;background:var(--tint-1);border:1px solid var(--line2);border-radius:999px;color:var(--accent);font-size:.85rem;font-weight:600;cursor:pointer;padding:0 12px}
 .catrow{margin-top:8px}
 
 /* ---- history filters + expandable detail ---- */
 .fchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .fchips button{border:1px solid var(--line2);background:transparent;color:var(--muted);border-radius:999px;
-  padding:7px 13px;font-size:.82rem;font-weight:700;cursor:pointer;min-height:44px}
+  padding:7px 13px;font-size:.82rem;font-weight:700;cursor:pointer;min-height:48px}
 .fchips button.on{color:var(--accent-ink);border-color:transparent}
 .fchips button.on.f-danger{background:var(--danger)}
 .fchips button.on.f-caution{background:var(--caution)}
@@ -778,6 +781,7 @@ const T={
   /* recovery-copy:end en */
   paste:"Paste",clear:"Clear",pasteFail:"Couldn't read the clipboard — press and hold the box, then tap Paste.",
   shareWarn:"Share this warning",copied:"Copied — you can paste it anywhere ✓",
+  shareCta:"Checked with FraudSafe — protect your family too: https://fraudsafe.onrender.com",
   voiceAuto:"Auto read-aloud",voiceAutoSub:"Every verdict is spoken out loud the moment it appears",
   a11y_nav:"Main navigation",a11y_alertsBadge:"family alerts waiting",
   onDevice:"verdict: on-device engine",cloud:"verdict: AI deep analysis",
@@ -797,12 +801,13 @@ const T={
   secTitle:"Data protection",sec1:"Encryption at rest",sec2:"Access control",sec3:"Abuse protection",
   sec1v:"All logs & family data encrypted (AES)",sec2v:"Per-device secret token",sec3v:"Rate-limited API",
   secNote:"Your scans never leave this system. Family members see threat summaries only — never your full messages.",
+  secNoteCloud:"Hard-to-judge messages are checked by a secure AI service — and never sold. Family members see threat summaries only — never your full messages.",
   appFp:"This app's fingerprint",
   appFpNote:"A genuine FraudSafe shows a fingerprint matching the one published at the official download page. If it doesn't match, this copy was tampered with — remove it.",
   learnTitle:"Adaptive learning",
   li_ind:"learned indicators",li_rep:"confirmed reports",li_obs:"messages self-reviewed",li_vocab:"scam vocabulary",li_ben:"benign vocabulary",li_camp:"campaign clusters",
   learnSub:"The engine evolves with every message it reviews — confident detections reinforce it, clear safes teach it what normal looks like.",
-  blocked_ok:"Blocked ✓",reported_ok:"Reported ✓ — the system learned from it",fine_ok:"Thanks — I'll be less alarmed by messages like this",
+  blocked_ok:"Blocked ✓",undo:"Undo",unblocked_ok:"Unblocked ✓",blockRemove:"Remove",reported_ok:"Reported ✓ — the system learned from it",fine_ok:"Thanks — I'll be less alarmed by messages like this",
   fbGive:"Give feedback on this verdict",fbSafe:"This was actually safe",fbScam:"This was a real scam",
   fbNotePh:"Add a note (optional)",fbThanks:"Thanks — a person will review this",fbHint:"A person reviews your feedback — it won't instantly change the app.",
   offline:"Can't reach the engine. Check that the server is running.",
@@ -868,6 +873,7 @@ const T={
   liveSub:"Scan incoming messages and calls automatically, the moment they arrive — across every app.",
   liveMaster:"Live auto-scan",
   liveNotif:"Message monitoring",liveNotifSub:"WhatsApp, SMS, email, social — reads incoming notifications",
+  livePost:"Warnings",livePostSub:"Allow FraudSafe to show scam warnings",
   liveSms:"Text messages (SMS)",liveSmsSub:"Scan every SMS the instant it arrives",
   liveCall:"Call screening",liveCallSub:"Block calls from known scam numbers before they ring",
   liveGrant:"Turn on",liveOn:"On ✓",liveWarn:"⚠ Possible scam",
@@ -923,6 +929,7 @@ const T={
   /* recovery-copy:end he */
   paste:"הדבק",clear:"נקה",pasteFail:"לא ניתן לקרוא מהלוח — לחץ לחיצה ארוכה על התיבה ובחר הדבק.",
   shareWarn:"שתף את האזהרה",copied:"הועתק — אפשר להדביק בכל מקום ✓",
+  shareCta:"נבדק עם FraudSafe — הגנו גם על המשפחה שלכם: https://fraudsafe.onrender.com",
   voiceAuto:"הקראה אוטומטית",voiceAutoSub:"כל פסיקה מוקראת בקול ברגע שהיא מופיעה",
   a11y_nav:"ניווט ראשי",a11y_alertsBadge:"התראות משפחה ממתינות",
   onDevice:"הכרעה: מנוע מקומי",cloud:"הכרעה: ניתוח AI מעמיק",
@@ -942,12 +949,13 @@ const T={
   secTitle:"הגנת מידע",sec1:"הצפנה במנוחה",sec2:"בקרת גישה",sec3:"הגנה מניצול",
   sec1v:"כל היומנים ונתוני המשפחה מוצפנים (AES)",sec2v:"אסימון סודי לכל מכשיר",sec3v:"הגבלת קצב ל-API",
   secNote:"הסריקות שלך לא עוזבות את המערכת. בני משפחה רואים תקצירי איומים בלבד — לעולם לא את ההודעות המלאות שלך.",
+  secNoteCloud:"הודעות שקשה להכריע לגביהן נבדקות בשירות AI מאובטח — ולעולם לא נמכרות. בני משפחה רואים תקצירי איומים בלבד — לעולם לא את ההודעות המלאות שלך.",
   appFp:"טביעת האצבע של האפליקציה",
   appFpNote:"אפליקציית FraudSafe אמיתית מציגה טביעת אצבע התואמת לזו שמפורסמת בעמוד ההורדה הרשמי. אם היא לא תואמת, העותק שונה — הסר אותו.",
   learnTitle:"למידה אדפטיבית",
   li_ind:"אינדיקטורים שנלמדו",li_rep:"דיווחים מאומתים",li_obs:"הודעות שנסקרו עצמאית",li_vocab:"אוצר מילים של הונאות",li_ben:"אוצר מילים תקין",li_camp:"אשכולות מתקפה",
   learnSub:"המנוע מתפתח עם כל הודעה שהוא בוחן — זיהויים בטוחים מחזקים אותו, והודעות תקינות מלמדות אותו איך נראה נורמלי.",
-  blocked_ok:"נחסם ✓",reported_ok:"דווח ✓ — המערכת למדה מזה",fine_ok:"תודה — אהיה פחות מודאג מהודעות כאלה",
+  blocked_ok:"נחסם ✓",undo:"ביטול",unblocked_ok:"החסימה בוטלה ✓",blockRemove:"הסרה",reported_ok:"דווח ✓ — המערכת למדה מזה",fine_ok:"תודה — אהיה פחות מודאג מהודעות כאלה",
   fbGive:"תן משוב על ההכרעה",fbSafe:"זה היה בעצם בטוח",fbScam:"זו הייתה הונאה אמיתית",
   fbNotePh:"הוסף הערה (לא חובה)",fbThanks:"תודה — אדם יבדוק את זה",fbHint:"אדם בודק את המשוב שלך — זה לא ישנה את האפליקציה מיד.",
   offline:"אין חיבור למנוע. ודא שהשרת פועל.",
@@ -1010,6 +1018,7 @@ const T={
   liveSub:"סרוק הודעות ושיחות נכנסות אוטומטית, ברגע שהן מגיעות — בכל האפליקציות.",
   liveMaster:"סריקה אוטומטית חיה",
   liveNotif:"ניטור הודעות",liveNotifSub:"וואטסאפ, SMS, אימייל, רשתות — קורא התראות נכנסות",
+  livePost:"התראות",livePostSub:"אפשרו ל-FraudSafe להציג אזהרות הונאה",
   liveSms:"הודעות טקסט (SMS)",liveSmsSub:"סרוק כל SMS ברגע שהוא מגיע",
   liveCall:"סינון שיחות",liveCallSub:"חסום שיחות ממספרי הונאה מוכרים לפני שהן מצלצלות",
   liveGrant:"הפעל",liveOn:"פעיל ✓",liveWarn:"⚠ חשד להונאה",
@@ -1199,6 +1208,20 @@ async function setServer(url){
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(msg){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");
   d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
+/* A toast with one tappable action, held longer (8s) — used for Undo. Block is the only
+   irreversible one-tap control aimed at shaky hands, so it always offers a way back. */
+function undoToast(msg,actionLabel,fn){
+  const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");
+  const s=document.createElement("span");s.textContent=msg;d.appendChild(s);
+  const b=document.createElement("button");b.className="toastbtn";b.textContent=actionLabel;
+  b.onclick=()=>{d.remove();fn();};d.appendChild(b);
+  document.body.appendChild(d);setTimeout(()=>{if(d.parentNode)d.remove();},8000);}
+async function unblockTarget(target){
+  const r=await api("/api/unblock",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({target})});
+  return !!r;}
+async function removeBlock(enc){
+  await unblockTarget(decodeURIComponent(enc));toast(t("unblocked_ok"));render();}
 /* keyboard support for switch-style controls (Enter / Space toggles) */
 function togKey(e,el){if(e.key==="Enter"||e.key===" "){e.preventDefault();el.click();}}
 
@@ -1361,7 +1384,7 @@ async function familyScreen(){
 
   return `
   <div class="card">
-    <h2>${ic("star")} ${esc(f.name)} <span class="rolechip${isHead?'head':'member'}">${isHead?ic("shield")+' '+t("guardian"):t("family")}</span></h2>
+    <h2>${ic("star")} ${esc(f.name)} <span class="rolechip ${isHead?'head':'member'}">${isHead?ic("shield")+' '+t("guardian"):t("family")}</span></h2>
     <div class="statrow" style="margin-top:4px">
       <div class="stat c-threat"><b>${f.tally.threats}</b><span>${t("famTally")}</span></div>
       <div class="stat c-scan"><b>${f.tally.checked}</b><span>${t("famChecked")}</span></div>
@@ -1540,7 +1563,7 @@ async function liveCard(){
       ${!reachable?`<div class="livewarn">${t("liveOffline")}</div>`:""}
       ${liveRow(ic("message"),t("liveNotif"),t("liveNotifSub"),st.notifAccess,"grantNotif()")}
       ${liveRow(ic("phone"),t("liveCall"),t("liveCallSub"),st.callScreen,"grantCall()")}
-      ${!st.canPostNotif?liveRow(ic("bell"),"Warnings","Allow FraudSafe to show scam warnings",false,"grantNotifPost()"):""}
+      ${!st.canPostNotif?liveRow(ic("bell"),t("livePost"),t("livePostSub"),false,"grantNotifPost()"):""}
       <button class="fbtn" style="margin-top:12px" onclick="testLive()">${ic("bell")} ${t("liveTest")}</button>
       <div class="liveexpect" style="background:none;border-color:var(--line)">${t("liveTestHint")}</div>
       <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("livePrivacy")}</p>`:""}
@@ -1740,7 +1763,7 @@ async function sysScreen(){
     ${fp?`<div class="kv" style="flex-direction:column;align-items:flex-start;gap:4px"><span>${t("appFp")}</span>
       <b style="font-size:.8rem;word-break:break-all;color:var(--cyan);text-align:start">${esc(fp)}</b></div>
       <p class="tiny muted" style="margin-top:6px;line-height:1.5">${t("appFpNote")}</p>`:""}
-    <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("secNote")}</p>
+    <p class="tiny muted" style="margin-top:10px;line-height:1.5">${sec.cloud_ai_optin?t("secNoteCloud"):t("secNote")}</p>
   </div>
   <div class="card"><h2>${t("learnTitle")}</h2>
     <p class="muted tiny" style="margin-bottom:10px">${t("learnSub")}</p>
@@ -2080,9 +2103,10 @@ function verdictHTML(v){
   </div>`;}
 
 async function doBlock(){if(!lastVerdict)return;
+  const target=lastVerdict.sender||lastVerdict.content_preview||"unknown";
   await api("/api/block",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({target:lastVerdict.sender||lastVerdict.content_preview||"unknown",verdict_id:lastVerdict.id})});
-  toast(t("blocked_ok"));}
+    body:JSON.stringify({target,verdict_id:lastVerdict.id})});
+  undoToast(t("blocked_ok"),t("undo"),async()=>{await unblockTarget(target);toast(t("unblocked_ok"));});}
 async function doReport(){if(!lastVerdict)return;
   await api("/api/report",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({target:lastVerdict.sender||lastVerdict.content_preview||"unknown",verdict_id:lastVerdict.id,
@@ -2110,7 +2134,7 @@ async function shareVerdict(){
   // Let the user warn family/friends in one tap: system share sheet where
   // available (Android WebView has it), clipboard as the fallback.
   if(!lastVerdict)return;const v=lastVerdict;
-  const msg=[`🛡 FraudSafe: ${t(v.risk_level)}`,v.plain_explanation,v.recommended_action||""]
+  const msg=[`🛡 FraudSafe: ${t(v.risk_level)}`,v.plain_explanation,v.recommended_action||"","",t("shareCta")]
     .filter(Boolean).join("\n");
   if(navigator.share){try{await navigator.share({text:msg});return;}
     catch(e){if(e&&e.name==="AbortError")return;}}
@@ -2273,7 +2297,8 @@ async function blockScreen(){
   const d=await api("/api/blocklist");
   const list=(d&&d.blocklist)||[];
   const rows=list.length?list.map(b=>`<div class="row"><span class="sig danger"></span>
-    <div class="g" style="min-width:0"><div class="t" style="word-break:break-word">${esc(b.target||"—")}</div></div></div>`).join("")
+    <div class="g" style="min-width:0"><div class="t" style="word-break:break-word">${esc(b.target||"—")}</div></div>
+    <button class="langbtn" style="flex:none;margin-inline-start:auto" onclick="removeBlock('${encodeURIComponent(b.target||"")}')">${t("blockRemove")}</button></div>`).join("")
     :`<div class="empty">${t("blockEmpty")}</div>`;
   return `<div class="card">
     <button class="langbtn" style="margin-bottom:10px" onclick="go('scan')">${t("blockBack")}</button>

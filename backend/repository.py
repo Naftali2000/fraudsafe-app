@@ -516,6 +516,23 @@ async def list_blocks(scope: Scope) -> list[dict]:
                 for r in (await s.execute(stmt.order_by(BlockItem.seq.desc()))).scalars().all()]
 
 
+async def delete_block(target: str, scope: Scope) -> bool:
+    """Remove a block by its (decrypted) target, SCOPED to the owner — a forged target from
+    another device removes nothing. The target lives inside the encrypted payload, so it can't be
+    filtered in SQL; decrypt this device's own rows and delete any that match. Returns True if a
+    row was removed. Powers the Block Undo and the blocklist Remove control (a mis-tapped block on
+    a caution verdict must be reversible — it silently gates call screening)."""
+    async with _session() as s:
+        async with s.begin():
+            stmt = _scoped(select(BlockItem), BlockItem.device_id, scope)
+            removed = False
+            for r in (await s.execute(stmt)).scalars().all():
+                if _dec(r.payload).get("target") == target:
+                    await s.delete(r)
+                    removed = True
+            return removed
+
+
 # ---- reports -----------------------------------------------------------------
 async def add_report(record: dict) -> None:
     async with _session() as s:
