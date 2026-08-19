@@ -199,7 +199,8 @@ kbd{font:600 10px var(--mono);background:var(--raised);border:1px solid var(--li
     <tr><td><kbd>s</kbd></td><td>adopt the engine's suggested family (deliberate act)</td></tr>
     <tr><td><kbd>f</kbd></td><td>focus the family select</td></tr>
     <tr><td><kbd>h</kbd>/<kbd>e</kbd></td><td>language he / en</td></tr>
-    <tr><td><kbd>u</kbd></td><td>unlabel a confirmed case</td></tr>
+    <tr><td><kbd>u</kbd></td><td>unlabel the confirmed case under the cursor</td></tr>
+    <tr><td><kbd>U</kbd></td><td>undo the label you just staged</td></tr>
     <tr><td><kbd>g</kbd></td><td>refresh</td></tr>
     <tr><td><kbd>?</kbd></td><td>this help</td></tr>
   </table>
@@ -253,6 +254,7 @@ function toast(msg, err){ const t=$("#toast"); t.textContent=msg; t.className = 
 let DATA = {}, view = "overview";
 let cur = 0;                 // verify cursor (index into the filtered list)
 let openSeq = null;          // expanded card seq
+let lastLabeledSeq = null;   // QW13 — the seq just staged, so U can undo after the cursor advances
 let qFilter = "pending";     // verify tab: pending | confirmed | all | reports
 let qSort = "seq";           // verify sort: seq (default) | age (oldest capture first — QW8)
 const evCache = {};          // seq -> evidence
@@ -544,11 +546,11 @@ V.verify = () => {
           <span class="dim" style="font-size:12px">recomputed with the CURRENT ruleset; may differ from the capture-time suggestion</span></div>`}
         ${r.status==="pending" ? `
         <div class="rev-act">
-          <select id="fam-${r.seq}" onclick="event.stopPropagation()">
+          <select id="fam-${r.seq}" onclick="event.stopPropagation()" onchange="this.blur()">
             <option value="">— family (required for scam) —</option>
             ${fams.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join("")}
           </select>
-          <select id="lang-${r.seq}" onclick="event.stopPropagation()">
+          <select id="lang-${r.seq}" onclick="event.stopPropagation()" onchange="this.blur()">
             <option value="en"${(r.lang||"en")==="en"?" selected":""}>en</option>
             <option value="he"${r.lang==="he"?" selected":""}>he</option>
           </select>
@@ -839,7 +841,7 @@ V.audit = () => {
 
 /* ============================ actions ============================ */
 function setVF(k){ DATA.vFilter = k; render(); }
-async function setQ(k){ qFilter = k; cur = 0; openSeq = null;
+async function setQ(k){ qFilter = k; cur = 0; openSeq = null; lastLabeledSeq = null;  // undo doesn't cross tabs
   if(k==="reports" && !DATA.reports) DATA.reports = await api("/reports");
   render(); }
 function toggleSort(){ qSort = qSort==="age" ? "seq" : "age"; cur = 0; openSeq = null; render(); }  // QW8
@@ -868,8 +870,13 @@ async function classify(seq, verdict){
   try{
     await post(`/queue/${seq}/label`, {verdict, family: verdict==="scam"?fam:null,
       channel: r.channel || "text", lang});
-    toast({scam:`#${seq} staged as ${fam}`, false_positive:`#${seq} staged: false positive`,
-           benign:`#${seq} staged: benign`, unsure:`#${seq} parked`, unlabel:`#${seq} back to pending`}[verdict]);
+    // QW13 — remember the staged seq so U can undo it after the cursor auto-advances; a park or
+    // an unlabel consumes it (there is nothing to undo).
+    const staged = verdict==="scam" || verdict==="false_positive" || verdict==="benign";
+    lastLabeledSeq = staged ? seq : null;
+    toast(({scam:`#${seq} staged as ${fam}`, false_positive:`#${seq} staged: false positive`,
+           benign:`#${seq} staged: benign`, unsure:`#${seq} parked`, unlabel:`#${seq} back to pending`}[verdict])
+          + (staged ? " · press U to undo" : ""));
     const wasCur = cur;
     await refresh();
     if(view==="verify" && verdict!=="unlabel"){    // auto-advance to the next pending case
@@ -924,6 +931,9 @@ document.addEventListener("keydown", e => {
   if(k === "Escape"){ $("#help").classList.remove("show"); return; }
   if(k.toLowerCase() === "g"){ refresh().then(()=>toast("Refreshed")).catch(()=>{}); return; }
   if(view !== "verify" || qFilter === "reports") return;
+  // QW13 — undo the label just staged, BEFORE the empty-list guard: after clearing the last
+  // pending case the filtered list is empty, but the undo target still exists by seq.
+  if(k === "U"){ if(lastLabeledSeq!==null){ const s = lastLabeledSeq; lastLabeledSeq = null; classify(s, "unlabel"); } return; }
   const rows = qRows(); if(!rows.length) return;
   const r = rows[cur];
   if(k === "j"){ cur = Math.min(cur+1, rows.length-1); openSeq = rows[cur].seq; render(); }
@@ -938,7 +948,7 @@ document.addEventListener("keydown", e => {
     const sel = $("#fam-"+r.seq); if(sel){ sel.focus(); e.preventDefault(); } }
   else if((k.toLowerCase() === "h" || k.toLowerCase() === "e") && r){
     const sel = $("#lang-"+r.seq); if(sel){ sel.value = k.toLowerCase()==="h" ? "he" : "en"; toast("lang: "+sel.value); } }
-  else if(k.toLowerCase() === "u" && r && r.status==="confirmed"){ classify(r.seq, "unlabel"); }
+  else if(k === "u" && r && r.status==="confirmed"){ classify(r.seq, "unlabel"); }   // lowercase u: unlabel the CONFIRMED case under the cursor (U handled above)
   const el = r ? $("#rev-"+r.seq) : null; if(el) el.scrollIntoView({block:"nearest"});
 });
 
