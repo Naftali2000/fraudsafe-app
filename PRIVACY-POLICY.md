@@ -1,6 +1,6 @@
 # FraudSafe — Privacy Policy
 
-_Last updated: 2026-07-08_
+_Last updated: 2026-08-19_
 
 FraudSafe helps protect you from scams across your messages, emails, links, and
 calls. This policy explains what it does and does not do with your information.
@@ -58,8 +58,9 @@ verdict.
 
 - Scan results are stored **only on your FraudSafe server**, **encrypted at
   rest** (AES). A short preview (max 140 characters) of a scanned message is
-  retained so verdicts remain reviewable; **full message bodies are never
-  kept**, and a message found to be safe keeps no text at all.
+  retained so verdicts remain reviewable; **the scan log never keeps the full
+  message body**, and a message found to be safe keeps no text at all. (One
+  exception applies only if you opt in — see **Help improve detection** below.)
 - **How FraudSafe learns.** When a message is judged a scam with high
   confidence, the server also keeps the details that make that scam
   recognisable next time: pairs of words, the website addresses, crypto wallet
@@ -78,12 +79,24 @@ verdict.
   preview) — never members' full messages. Joining a family is the consent to
   share these summaries.
 
+## Help improve detection (optional)
+
+You can turn on a setting that helps FraudSafe get better at spotting scams.
+**Only when you turn it on** — and only for messages you choose to **report**
+or **contribute** — the **full text of that message** is saved to your own
+FraudSafe server, encrypted, so a person on your team can review and label it.
+It is **never sent anywhere else**. This is separate from normal protection and
+is **off by default**. Turning it back off **deletes any saved items still
+waiting for review**, and deleting your account removes them all.
+
 ## Your control
 
 - Live protection is off until you enable it and grant each Android permission
   yourself. You can revoke any permission or disable protection at any time.
-- Removing the app deletes its local settings. Ask your family server operator
-  to delete server-side data on request.
+- You can **delete all your data from within the app**, which erases your
+  device's records on your server, or **export a copy** of it. Removing the app
+  also deletes its local settings; your family server operator can still delete
+  server-side data on request.
 
 ## Contact
 
@@ -94,9 +107,10 @@ Questions: naftaliatz@gmail.com
 ## Play Console "Data safety" cheat-sheet (for the developer)
 
 - **Does your app collect or share user data?** Yes (collect), No (share).
-- **Data types collected**: "Messages" (SMS/other in-app messages) and
-  "Phone number" — purpose: **App functionality / Fraud prevention, security,
-  and compliance**.
+- **Data types collected**: "Messages" (SMS/MMS, Emails, and other in-app
+  messages), "Photos and videos" (screenshots you submit for scanning),
+  "Phone number", and an app-generated "Device or other ID" — purpose: **App
+  functionality / Fraud prevention, security, and compliance**.
 - **Is data encrypted in transit?** Yes. **At rest?** Yes.
 - **Is data shared with third parties?** **No** — and here is the reasoning, so
   nobody has to re-derive it at review time.
@@ -131,5 +145,6 @@ Questions: naftaliatz@gmail.com
   *(History: this entry read a flat "No" while the policy text claimed data went
   only to your own server. Both predated the RDAP signal and neither was
   revisited. Answer re-derived and both corrected 2026-08-04.)*
-- **Can users request deletion?** Yes (via the server operator).
+- **Can users request deletion?** Yes — self-service in-app deletion and export
+  (`/api/delete-account`, `/api/export-data`), plus via the server operator.
 - **Is collection required?** Optional (live protection is user-enabled).
