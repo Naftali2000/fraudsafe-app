@@ -266,15 +266,42 @@ def export_device_data(device_id: str) -> dict:
             raise ValueError("unknown device")
         scope = _scope(device_id)
         fam = _family_of(device_id)
+        # A person's copy is THEIR data plus the plain verdicts we showed them — nothing about
+        # how the engine reached them. We deliberately project each stored log entry down to the
+        # user-facing fields only: the internal machinery (detection signals, confidence scores,
+        # decision locus, fraud-family ids, ruleset/model versions, should_alert, tactic) is our
+        # system's reasoning, not the person's record, and showing it was both confusing and a
+        # D-12 "no raw scores to users" smell. Trimmed HERE, server-side, so the raw route cannot
+        # leak internals to anyone who calls it directly.
+        raw_log = _run(lambda: repository.list_log(scope))
+        scans = []
+        for e in raw_log:
+            v = e.get("verdict") or {}
+            scans.append({
+                "date": v.get("created_at"),
+                "from": v.get("sender") or "",
+                "type": v.get("channel") or "text",
+                "message_you_received": v.get("content_preview") or "",
+                "our_verdict": v.get("risk_level") or "",
+                "why": v.get("plain_explanation") or "",
+                "what_we_advised": v.get("recommended_action") or "",
+                "what_you_did": e.get("user_action") or "",
+            })
+        blocks = _run(lambda: repository.list_blocks(scope))
+        reps = _run(lambda: repository.list_reports(scope))
         return {
             "exported_at": time.time(),
-            "device": {k: v for k, v in dev.items() if k != "token_hash"},
-            "history": _run(lambda: repository.list_log(scope)),
-            "blocklist": _run(lambda: repository.list_blocks(scope)),
-            "reports": _run(lambda: repository.list_reports(scope)),
-            "family": ({"id": fam["id"], "name": fam["name"], "role": dev.get("role"),
-                        "member_count": len(fam.get("members") or [])} if fam else None),
+            "you": {
+                "device_name": dev.get("name"),
+                "family": (fam["name"] if fam else None),
+            },
+            "your_scans": scans,
+            "senders_you_blocked": [b.get("target") for b in blocks],
+            "scams_you_reported": [r.get("target") for r in reps],
             "not_included": [
+                "How FraudSafe reaches a verdict — the detection signals, scores and model "
+                "details behind the scenes — is not part of your record. You get the same plain "
+                "verdict and advice the app showed you, and nothing about the machinery behind it.",
                 "Pooled anonymous learning. Once at least five different devices report the "
                 "same scam indicator, it becomes part of a shared anonymous total with no "
                 "record of who contributed. There is nothing left that identifies you, so "
