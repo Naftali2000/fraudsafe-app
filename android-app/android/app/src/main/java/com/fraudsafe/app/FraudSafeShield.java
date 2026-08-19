@@ -170,6 +170,51 @@ public class FraudSafeShield extends Plugin {
         }).start();
     }
 
+    /**
+     * Write a text file (the user's data export) to the phone's public Downloads folder.
+     *
+     * The web layer's <a download> blob click is silently dropped by the Android WebView, so
+     * "Get a copy" did nothing on the app. MediaStore.Downloads (API 29+) needs no storage
+     * permission under scoped storage and drops the file straight into Downloads where the user
+     * can find it. Resolves {saved:true, path:...} on success; {saved:false} otherwise, so the
+     * UI can tell the truth instead of a blind "saved" toast. Runs off the main thread.
+     */
+    @PluginMethod
+    public void saveFile(PluginCall call) {
+        final String filename = call.getString("filename", "fraudsafe-export.json");
+        final String mime = call.getString("mime", "application/json");
+        final String data = call.getString("data", "");
+        new Thread(() -> {
+            JSObject o = new JSObject();
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentResolver resolver = getContext().getContentResolver();
+                    android.content.ContentValues values = new android.content.ContentValues();
+                    values.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, filename);
+                    values.put(android.provider.MediaStore.Downloads.MIME_TYPE, mime);
+                    values.put(android.provider.MediaStore.Downloads.IS_PENDING, 1);
+                    android.net.Uri item = resolver.insert(
+                            android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (item == null) throw new java.io.IOException("MediaStore insert failed");
+                    try (java.io.OutputStream os = resolver.openOutputStream(item)) {
+                        if (os == null) throw new java.io.IOException("openOutputStream failed");
+                        os.write(data.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    }
+                    values.clear();
+                    values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0);
+                    resolver.update(item, values, null, null);
+                    o.put("saved", true);
+                    o.put("path", item.toString());
+                } else {
+                    o.put("saved", false);   // pre-scoped-storage: no permissionless Downloads write
+                }
+            } catch (Exception e) {
+                o.put("saved", false);
+            }
+            call.resolve(o);
+        }).start();
+    }
+
     @PluginMethod
     public void requestCallScreening(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 29 && getActivity() != null) {
