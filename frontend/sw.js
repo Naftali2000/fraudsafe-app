@@ -4,7 +4,7 @@
    the network so verdicts are never stale. */
 // The compiled taxonomy/calibration artifacts are precached, so a taxonomy change that
 // does not bump this string leaves an installed PWA scoring offline with the OLD rules.
-const CACHE = "fraudsafe-v41";   // v41: audit wave A — Block undo/unblock, tap-target/rolechip fixes, honest cloud-AI copy, OTP-redaction caution, manifest splash color. v40: responsive/landscape — manifest orientation "any" (precached; needs this bump to re-fetch), landscape + wide media queries. v39: training-capture consent toggle in Settings (LEARN-01 ingress). v38: user theme override — data-theme mirrors + Settings Appearance control. v37: Hebrew coverage for five critical families + FP-class tightening, recompiled taxonomy (FIX-9). v36: recovery moved off the tab bar onto the verdict + a Settings row (4 tabs, not 5). v35: a11y contrast + tap targets (FIX-12).
+const CACHE = "fraudsafe-v42";   // v42: new blue "shield-as-message" app icon (was the off-brand green shield-check); regenerated 192/512/maskable + monochrome. v41: audit wave A — Block undo/unblock, tap-target/rolechip fixes, honest cloud-AI copy, OTP-redaction caution, manifest splash color. v40: responsive/landscape — manifest orientation "any" (precached; needs this bump to re-fetch), landscape + wide media queries. v39: training-capture consent toggle in Settings (LEARN-01 ingress). v38: user theme override — data-theme mirrors + Settings Appearance control. v37: Hebrew coverage for five critical families + FP-class tightening, recompiled taxonomy (FIX-9). v36: recovery moved off the tab bar onto the verdict + a Settings row (4 tabs, not 5). v35: a11y contrast + tap targets (FIX-12).
 const SHELL = [
   "/",
   "/manifest.webmanifest",
