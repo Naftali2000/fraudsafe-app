@@ -380,6 +380,11 @@ textarea{min-height:98px}
 .fbtn.rescue{display:flex;align-items:center;justify-content:center;gap:8px;
   border-color:var(--accent);color:var(--accent);background:var(--panel2);margin-top:10px}
 .famchip{display:inline-flex;align-items:center;gap:7px;margin-top:12px;border:1px solid var(--line2);border-radius:999px;padding:7px 15px;font-size:.82rem;color:var(--muted)}
+/* The scanned message shown inside a Threat verdict, with fraud parts marked (#6). */
+.scanmsg{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;
+  font-size:.95rem;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:230px;overflow:auto}
+.scanmsg mark{background:rgba(251,113,133,.30);color:inherit;border-radius:3px;padding:0 2px}
+.logfrom{font-weight:700;font-size:.95rem;word-break:break-word}   /* history: origin/sender at the top of the card (#8) */
 .evbox{text-align:start;margin-top:14px}
 .evbox li{list-style:none;display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);line-height:1.45;font-size:.92rem}
 .evbox li .w{flex:none;margin-top:5px;width:9px;height:9px;border-radius:50%}
@@ -682,7 +687,7 @@ const T={
   initScan:"Check for scams",scanning:"Deep scan in progress",regSetup:"Setting up your protection…",
   dropzone:"Tap to add a screenshot or photo",
   safe:"All clear",caution:"Be careful",danger:"Threat detected",risk:"risk",
-  actionT:"What to do now",trace:"Signal trace",block:"Block",report:"Report",fine:"It was fine",readAloud:"Read aloud",
+  actionT:"What to do now",trace:"Signal trace",indicators:"Signs of fraud",theMessage:"The message",block:"Block",report:"Report",fine:"It was fine",readAloud:"Read aloud",
   /* recovery-copy:start en — the ordered "I already fell for it" flow. This is the highest-stakes
      copy in the product: it is read by someone who has already lost money and is frightened, and
      every line of it is an instruction they will act on. tests/test_verdict_quality.py reads
@@ -724,7 +729,8 @@ const T={
   logTitle:"Needs your attention",logEmpty:"Nothing needs your attention.\nOnly risky messages are kept here. Safe ones are not saved.",
   searchPh:"Search by sender, word, or type…",noMatches:"No matching scans.",
   sysTitle:"Settings",aiOn:"AI deep-scan online",aiOff:"AI offline — engine mode",
-  bigText:"Large text",theme:"Appearance",themeAuto:"Auto",themeLight:"Light",themeDark:"Dark",
+  bigText:"Large text",theme:"Appearance",themeAuto:"System",themeLight:"Light",themeDark:"Dark",
+  themeSub:"System follows your phone's own light or dark setting.",
   helpImprove:"Help improve scam detection",
   helpImproveSub:"When you report a scam, send the message for a human to review. Your name and your contacts' details are removed first. Off by default; turning it off deletes anything still waiting for review.",
   language:"Language: English",deviceName:"This device's name",save:"Save",
@@ -830,7 +836,7 @@ const T={
   initScan:"בדוק אם זו הונאה",scanning:"סריקת עומק מתבצעת",regSetup:"מכינים את ההגנה שלך…",
   dropzone:"הקש כדי להוסיף צילום מסך או תמונה",
   safe:"הכול נקי",caution:"היזהר",danger:"זוהה איום",risk:"סיכון",
-  actionT:"מה לעשות עכשיו",trace:"עקבות האיתות",block:"חסום",report:"דווח",fine:"זה היה בסדר",readAloud:"הקרא בקול",
+  actionT:"מה לעשות עכשיו",trace:"עקבות האיתות",indicators:"סימני הונאה",theMessage:"ההודעה",block:"חסום",report:"דווח",fine:"זה היה בסדר",readAloud:"הקרא בקול",
   /* recovery-copy:start he — see the English note above. The key set must match `en` exactly;
      the gate fails on a missing or extra key rather than letting a Hebrew reader fall back to
      English mid-emergency. 100 is the police number and is named because it is certain. */
@@ -865,7 +871,8 @@ const T={
   logTitle:"דורש תשומת לב",logEmpty:"אין מה שדורש תשומת לב.\nרק הודעות מסוכנות נשמרות כאן. הודעות בטוחות לא נשמרות.",
   searchPh:"חפש לפי שולח, מילה או סוג…",noMatches:"אין סריקות תואמות.",
   sysTitle:"הגדרות",aiOn:"סריקת AI מקוונת",aiOff:"AI כבוי — מצב מנוע",
-  bigText:"טקסט גדול",theme:"מראה",themeAuto:"אוטומטי",themeLight:"בהיר",themeDark:"כהה",
+  bigText:"טקסט גדול",theme:"מראה",themeAuto:"מערכת",themeLight:"בהיר",themeDark:"כהה",
+  themeSub:"מצב מערכת עוקב אחר הגדרת הבהיר/כהה של הטלפון שלך.",
   helpImprove:"עזרו לשפר את זיהוי ההונאות",
   helpImproveSub:"כשאתם מדווחים על הונאה, שלחו את ההודעה לבדיקה של אדם. השם שלכם ופרטי אנשי הקשר שלכם מוסרים קודם. כבוי כברירת מחדל; כיבוי מוחק כל מה שממתין לבדיקה.",
   language:"שפה: עברית",deviceName:"שם המכשיר הזה",save:"שמור",
@@ -1355,12 +1362,12 @@ function logRows(){
   return filtered.slice(0,60).map(e=>{const v=e.verdict;const open=logOpen===v.id;return `
     <div class="row logrow" role="button" tabindex="0" aria-expanded="${open}"
       onclick="togLogOpen('${esc(v.id)}')" onkeydown="togKey(event,this)">
-      <span class="sig ${esc(v.risk_level)}"></span><div class="g">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">${chChip(v.channel)}
+      <span class="sig ${esc(v.risk_level)}"></span><div class="g" style="min-width:0">
+      <div class="logfrom">${esc(v.sender||t("exp_unknownFrom"))}</div>
+      <div style="display:flex;align-items:center;gap:8px;margin:2px 0 4px;flex-wrap:wrap">${chChip(v.channel)}
         <span class="logtime">${fmtWhen(v.created_at)}</span>
         ${e.user_action?`<span class="trend">${esc(e.user_action)}</span>`:""}</div>
-      <div class="t">${esc(v.plain_explanation)}</div>
-      <div class="s">${esc(v.sender||v.content_preview||"")}</div></div></div>
+      <div class="t">${esc(v.plain_explanation)}</div></div></div>
     ${open?`<div class="logdetail">${verdictHTML(v)}</div>`:""}`;}).join("");
 }
 function logBodyHTML(){
@@ -1431,28 +1438,9 @@ async function liveCard(){
       <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("livePrivacy")}</p>`:""}
   </div>`;
 }
-/* Emergency contacts for the recovery flow. Stored ON THIS DEVICE ONLY (localStorage) — the
-   most private place for the user's own reference numbers; they never touch the server. The
-   recovery screen ("I already fell for it") turns whatever is filled in here into one-tap tel:
-   buttons. Nothing is invented: an empty field simply shows no button. */
-function contactsCard(){
-  const g=k=>esc(localStorage.getItem(k)||"");
-  return `<div class="card"><h2>${ic("phone")} ${t("ecTitle")}</h2>
-    <p class="muted tiny" style="margin-bottom:10px;line-height:1.5">${t("ecSub")}</p>
-    <div class="field"><input type="text" id="ec_bank_name" value="${g("fs_bank_name")}" placeholder="${t("ecBankName")}" aria-label="${t("ecBankName")}"></div>
-    <div class="field"><input type="tel" id="ec_bank_phone" value="${g("fs_bank_phone")}" placeholder="${t("ecBankPhone")}" aria-label="${t("ecBankPhone")}" inputmode="tel" autocomplete="tel"></div>
-    <div class="field"><input type="tel" id="ec_police_phone" value="${g("fs_police_phone")}" placeholder="${t("ecPolicePhone")}" aria-label="${t("ecPolicePhone")}" inputmode="tel"></div>
-    <div class="field"><input type="text" id="ec_ice_name" value="${g("fs_ice_name")}" placeholder="${t("ecIceName")}" aria-label="${t("ecIceName")}"></div>
-    <div class="field"><input type="tel" id="ec_ice_phone" value="${g("fs_ice_phone")}" placeholder="${t("ecIcePhone")}" aria-label="${t("ecIcePhone")}" inputmode="tel" autocomplete="tel"></div>
-    <button class="fbtn" onclick="saveContacts()">${ic("check")} ${t("save")}</button>
-    <p class="tiny muted" style="margin-top:10px;line-height:1.5">${t("ecNote")}</p></div>`;
-}
-function saveContacts(){
-  const set=(id,key)=>{const el=document.getElementById(id);if(el)localStorage.setItem(key,(el.value||"").trim());};
-  set("ec_bank_name","fs_bank_name");set("ec_bank_phone","fs_bank_phone");
-  set("ec_police_phone","fs_police_phone");set("ec_ice_name","fs_ice_name");set("ec_ice_phone","fs_ice_phone");
-  toast(t("ecSaved"));
-}
+/* Emergency-contacts editor removed for now (founder request). Any values a user already
+   saved stay in localStorage (the fs_bank, fs_police_phone and fs_ice keys) — hidden, not
+   destroyed — so re-enabling the feature later restores them. */
 
 // ---- your information: export + erasure (data-subject rights) ----
 // Two steps on purpose. The first tap only ASKS; nothing is sent until the second. This is
@@ -1617,6 +1605,7 @@ async function sysScreen(){
           return `<button class="langbtn${cur?" on":""}" role="radio" aria-checked="${cur}"
             onclick="setTheme('${v}')">${t("theme"+v[0].toUpperCase()+v.slice(1))}</button>`;}).join("")}
       </div></div>
+    ${(localStorage.getItem("fs_theme")||"auto")==="auto"?`<p class="tiny muted" style="margin:-4px 0 6px;line-height:1.5">${t("themeSub")}</p>`:""}
     <div class="opt" style="align-items:flex-start">${ic("volume")}
       <div class="sp"><div style="font-weight:600">${t("voiceAuto")}</div><div class="tiny muted">${t("voiceAutoSub")}</div></div>
       <div class="toggle ${voiceAuto?'on':''}" role="switch" tabindex="0" aria-checked="${voiceAuto}"
@@ -1635,7 +1624,6 @@ async function sysScreen(){
   </div>
   ${live}
   ${recoverRow()}
-  ${contactsCard()}
   ${dataCard()}
   <div class="card seccard"><h2 style="color:var(--safe)">${ic("lock")} ${t("secTitle")}</h2>
     <div class="kv"><span>${t("sec1")}</span><b>${sec.data_at_rest==="encrypted_at_rest"?ic("check")+" "+t("sec1v"):ic("warn")+" reduced"}</b></div>
@@ -1880,30 +1868,53 @@ function linkInspectorHTML(v){
     <div class="lidomain">${esc(dom)}</div>
     <div class="tiny" style="line-height:1.5;margin-top:6px">${t("liAdvice")}</div></div>`;
 }
+/* Conservative highlighter for the scanned message (#6): mark the parts a scam hangs on —
+   links, phone numbers, money amounts, code/OTP digits and a few urgency words — and NOTHING
+   speculative. It collects match ranges from every pattern, merges overlaps (so there are no
+   nested <mark>s), and escapes each segment. Highlights point AT the suspicious spans; the
+   indicator list below stays the explanation of record (a wrong highlight must not read as
+   the reason). */
+function highlightMessage(text){
+  const raw=String(text==null?"":text);
+  if(!raw)return "";
+  const pats=[/https?:\/\/[^\s]+/gi,/\+?\d[\d\s().\-]{6,}\d/g,/[$£€₪]\s?\d[\d,.]*/g,/\b\d{4,8}\b/g,
+    /\b(?:urgent|immediately|verify|suspended|locked|gift ?cards?|passwords?|one[-\s]?time|passcode|otp|wire transfer|bitcoin|crypto|refund)\b/gi];
+  const ranges=[];
+  for(const p of pats){let m;p.lastIndex=0;while((m=p.exec(raw))){if(m[0])ranges.push([m.index,m.index+m[0].length]);}}
+  ranges.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const merged=[];
+  for(const r of ranges){const last=merged[merged.length-1];
+    if(last&&r[0]<=last[1])last[1]=Math.max(last[1],r[1]);else merged.push(r.slice());}
+  let out="",i=0;
+  for(const[a,b]of merged){out+=esc(raw.slice(i,a))+"<mark>"+esc(raw.slice(a,b))+"</mark>";i=b;}
+  return out+esc(raw.slice(i));
+}
 function verdictHTML(v){
   const lvl=["safe","caution","danger"].includes(v.risk_level)?v.risk_level:"caution";
   const icon=lvl==="danger"?ic("warn"):lvl==="caution"?ic("caution"):ic("check");
   const ev=lvl!=="safe"?traceHTML(v):"";
-  const fam=v.fraud_family_name?`<span class="famchip">${ic("dna")} ${esc(v.fraud_family_name)}${v.family_since?` · ${t("famSince")} ${esc(v.family_since)}`:""}</span>`:"";
-  // role=alert + aria-atomic makes a screen reader announce the whole verdict
-  // (risk level, why, and what to do) the instant it appears.
+  // The scanned message itself, fraud parts highlighted. Full text for the just-scanned item;
+  // history keeps only a ~140-char preview, so older entries show that.
+  const msg=(v===lastVerdict&&lastContent)?lastContent:(v.content_preview||"");
+  const msgHtml=(lvl!=="safe"&&msg)?`<div class="scanmsg" aria-label="${esc(t("theMessage"))}">${highlightMessage(msg)}</div>`:"";
+  // role=alert + aria-atomic announces the whole verdict at once; the spoken summary leads with
+  // risk + action + why so a screen-reader user hears what to do first, regardless of visual order.
   const spoken=`${t(lvl)}. ${v.recommended_action||""} ${v.plain_explanation}`;
   return `<div class="verdict v-${lvl}" role="alert" aria-atomic="true" aria-label="${esc(spoken)}">
     <div class="vhead">
       <span class="vic" aria-hidden="true">${icon}</span>
       <span class="vlvl">${t(lvl)}</span></div>
-    ${v.recommended_action?`<div class="action a-${lvl}"><span class="ar">${ic("arrow")}</span><span><b>${t("actionT")}:</b> ${esc(v.recommended_action)}</span></div>`:""}
-    <p class="explain">${esc(v.plain_explanation)}</p>
+    ${msgHtml}
     ${lvl!=="safe"?linkInspectorHTML(v):""}
-    <button class="langbtn readbtn" onclick="speakVerdict()" aria-label="${t("readAloud")}">${ic("volume")} ${t("readAloud")}</button>
-    ${lvl!=="safe"?`<button class="fbtn rescue" onclick="goRecover()">${ic("life")} ${t("rcEntry")}</button>`:""}
-    ${fam}
-    ${ev?`<div class="evbox"><h2 style="font-size:.85rem;color:var(--muted);margin:6px 0">${t("trace")}</h2><ul>${ev}</ul></div>`:""}
+    ${ev?`<div class="evbox"><h2 style="font-size:.85rem;color:var(--muted);margin:6px 0">${t("indicators")}</h2><ul>${ev}</ul></div>`:""}
+    <p class="explain">${esc(v.plain_explanation)}</p>
+    ${v.recommended_action?`<div class="action a-${lvl}"><span class="ar">${ic("arrow")}</span><span><b>${t("actionT")}:</b> ${esc(v.recommended_action)}</span></div>`:""}
     ${lvl!=="safe"?`<div class="vbtns">
       <button class="warn" onclick="doBlock()">${ic("ban")} ${t("block")}</button>
       <button class="warn" onclick="doReport()">${ic("flag")} ${t("report")}</button>
       <button class="ok" onclick="doFine()">${ic("check")} ${t("fine")}</button></div>
-    <button class="fbtn" onclick="shareVerdict()">${ic("share")} ${t("shareWarn")}</button>`:""}
+    <button class="fbtn" onclick="shareVerdict()">${ic("share")} ${t("shareWarn")}</button>
+    <button class="fbtn rescue" onclick="goRecover()">${ic("life")} ${t("rcEntry")}</button>`:""}
     <div class="fbbox" data-vid="${esc(v.id)}"><details><summary class="fbsum">${ic("message")}${esc(t("fbGive"))}</summary>
       <div class="fbrow">
         <button class="ok" onclick="doAlertFeedback('safe',this)">${esc(t("fbSafe"))}</button>
@@ -1995,30 +2006,13 @@ function recoverRow(){
     <p class="muted tiny" style="margin-bottom:10px;line-height:1.5">${t("rcSub")}</p>
     <button class="fbtn" onclick="goRecover()">${t("rcEntry")}</button></div>`;
 }
-/* A one-tap call to the numbers that matter in the first hour, but ONLY the ones the user
-   saved themselves in Settings. FraudSafe never invents a bank/police number — a wrong number
-   handed to someone in this state is worse than none (same rule as the country-agnostic step
-   copy above). tel: is stripped to digits and '+' so a saved "+972 3-555" still dials. */
-function telHref(p){return "tel:"+String(p||"").replace(/[^\d+]/g,"");}
-function rcContactsCard(){
-  const bank=localStorage.getItem("fs_bank_name")||"",bankP=localStorage.getItem("fs_bank_phone")||"";
-  const policeP=localStorage.getItem("fs_police_phone")||"";
-  const iceN=localStorage.getItem("fs_ice_name")||"",iceP=localStorage.getItem("fs_ice_phone")||"";
-  const btn=(icon,label,phone)=>`<a class="fbtn" href="${telHref(phone)}" style="text-decoration:none">${icon} ${esc(label)}</a>`;
-  const rows=[bankP&&btn(ic("phone"),t("rcCallBank")+(bank?" — "+bank:""),bankP),
-             policeP&&btn(ic("shield"),t("rcCallPolice"),policeP),
-             iceP&&btn(ic("users"),t("rcCallIce")+(iceN?" — "+iceN:""),iceP)].filter(Boolean).join("");
-  if(!rows)return `<div class="card" style="margin-bottom:12px"><p class="tiny muted" style="line-height:1.5">${t("rcContactsHint")}</p></div>`;
-  return `<div class="card" style="margin-bottom:12px"><h2>${ic("phone")} ${t("rcContactsT")}</h2>
-    <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${rows}</div></div>`;
-}
 function recoverScreen(){
   const steps=RC_STEPS.map((k,i)=>{const on=rcDone.has(k);
     return `<li><button class="rcstep${on?" done":""}" role="checkbox" aria-checked="${on}"
       aria-label="${esc(t(k+"t"))}. ${esc(t(k))} — ${esc(t("rcMark"))}" onclick="toggleStep('${k}',this)">
       <span class="n" aria-hidden="true">${on?ic("check"):i+1}</span>
       <span class="rct"><b>${esc(t(k+"t"))}</b>${esc(t(k))}</span></button></li>`;}).join("");
-  return `${rcContactsCard()}<div class="card">
+  return `<div class="card">
     <div class="rchero"><span class="rcic" aria-hidden="true">${ic("life","i-lg")}</span>
       <h1>${esc(t("rcTitle"))}</h1></div>
     <p class="rclede">${esc(t("rcLede"))}</p>
