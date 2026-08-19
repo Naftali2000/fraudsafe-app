@@ -341,6 +341,9 @@ const V = {};
 V.overview = () => {
   const d = DATA.overview, h = d.holdout, fp = d.corrections.marked_safe;
   const qf = d.queue.fill_pct || 0;
+  // QW7 — should_alert: how often the engine INTERRUPTS someone (the trust metric). Same window
+  // as the Verdicts table (the log's last log_cap rows), so numerator and denominator agree.
+  const va = DATA.verdicts || [], alerts = va.filter(r => r.should_alert).length;
   return `<h1>Overview</h1><div class="sub">Everything the service knows, read across all tenants.
     Numbers that CANNOT be honestly computed are labeled, never faked.</div>
   ${d.unreadable_rows ? `<div class="note warn"><b>${d.unreadable_rows} row${d.unreadable_rows>1?"s":""} could not be decrypted and ${d.unreadable_rows>1?"are":"is"} skipped.</b>
@@ -360,6 +363,9 @@ V.overview = () => {
       <div class="foot">windowed — the log keeps ${d.activity.log_cap} rows</div></div>
     <div class="tile"><div class="k">Danger</div><div class="v" style="color:var(--danger)">${d.activity.danger}</div>
       <div class="foot">${d.activity.caution} caution · ${d.activity.safe} safe</div></div>
+    <div class="tile"><div class="k">Alerts pushed <span class="chip c-off">last ${d.activity.log_cap}</span></div>
+      <div class="v">${alerts}</div>
+      <div class="foot">${va.length?pct(alerts/va.length):"—"} of ${va.length} scans · interrupts sent (trust metric)</div></div>
     <div class="tile ${fp?"warn":""}"><div class="k">Called wolf</div><div class="v">${fp}</div>
       <div class="foot">users marked safe (live FP signal)</div></div>
     <div class="tile"><div class="k">Reports</div><div class="v">${d.activity.reports}</div>
@@ -558,8 +564,10 @@ V.verdicts = () => {
   let rows = DATA.verdicts;
   if(f==="fp") rows = rows.filter(r=>r.action==="marked_safe");
   else if(f==="confirmed") rows = rows.filter(r=>r.action==="confirmed_scam");
+  else if(f==="alert") rows = rows.filter(r=>r.should_alert);           // QW7
   else if(f!=="all") rows = rows.filter(r=>r.risk===f);
   const fpCount = DATA.verdicts.filter(r=>r.action==="marked_safe").length;
+  const alertCount = DATA.verdicts.filter(r=>r.should_alert).length;   // QW7 — the trust metric
 
   return `<h1>Verdicts</h1><div class="sub">Every logged verdict, newest first — windowed to the log's last
     ${DATA.overview.activity.log_cap} rows. A <span class="chip c-vio">marked safe</span> on a danger verdict is
@@ -570,14 +578,16 @@ V.verdicts = () => {
     <span style="width:8px"></span>
     <button class="btn ${f==="fp"?"on":""}" onclick="setVF('fp')">false positives ${fpCount?`(${fpCount})`:""}</button>
     <button class="btn ${f==="confirmed"?"on":""}" onclick="setVF('confirmed')">confirmed scams</button>
+    <button class="btn ${f==="alert"?"on":""}" onclick="setVF('alert')">alerts pushed ${alertCount?`(${alertCount})`:""}</button>
     <span class="grow"></span><span class="dim">${rows.length} shown</span>
   </div>
   <div class="wrap"><table><thead><tr>
-    <th>When</th><th>Risk</th><th>Conf</th><th>Family</th><th>Ch</th><th>Message preview</th><th>User</th><th>Locus</th><th>Signals</th>
+    <th>When</th><th>Risk</th><th>Alert</th><th>Conf</th><th>Family</th><th>Ch</th><th>Message preview</th><th>User</th><th>Locus</th><th>Signals</th>
   </tr></thead><tbody>
   ${rows.length ? rows.map(r=>`<tr>
     <td class="mono dim" style="white-space:nowrap">${when(r.created_at)}</td>
     <td><span class="chip c-${esc(r.risk)}">${esc(r.risk)}</span></td>
+    <td>${r.should_alert?'<span class="chip c-danger">alert</span>':'<span class="dim">—</span>'}</td>
     <td class="mono">${r.confidence==null?"—":r.confidence.toFixed(2)}</td>
     <td class="mono mut">${esc(r.family||"—")}</td>
     <td class="mono dim">${esc(r.channel||"—")}</td>
@@ -587,7 +597,7 @@ V.verdicts = () => {
         : r.action ? `<span class="chip c-off">${esc(r.action)}</span>` : '<span class="dim">—</span>'}</td>
     <td class="mono dim" style="font-size:11px">${esc(r.decision_locus||"—")}</td>
     <td class="mono dim" style="font-size:11px">${esc((r.signals||[]).slice(0,3).join(", "))||"—"}</td>
-  </tr>`).join("") : `<tr><td colspan="9" class="dim" style="padding:30px;text-align:center">No rows match.</td></tr>`}
+  </tr>`).join("") : `<tr><td colspan="10" class="dim" style="padding:30px;text-align:center">No rows match.</td></tr>`}
   </tbody></table></div>`;
 };
 
