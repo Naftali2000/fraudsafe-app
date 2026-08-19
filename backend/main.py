@@ -39,7 +39,7 @@ _load_dotenv()
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .schema import (
     AnalyzeRequest, BlockRequest, ReportRequest, FeedbackRequest,
@@ -159,6 +159,9 @@ class ImageRequest(BaseModel):
     image_b64: str
     media_type: str = "image/png"
     lang: str = "en"
+    # Category-correction re-run (unified-input flow): replace this history row, don't add a
+    # second one. None → existing callers unchanged. See AnalyzeRequest.replaces_verdict_id.
+    replaces_verdict_id: str | None = Field(None, max_length=64)
 
 
 # ---- identity ---------------------------------------------------------------
@@ -342,7 +345,7 @@ def analyze(req: AnalyzeRequest, request: Request,
     # identity (LLM-02): this is the ONE analyze() call that may bill a device. The
     # background review-suggestion calls below deliberately pass none (Pitfall 6).
     verdict = orchestrator.blocked_verdict(req, hit) if hit else orchestrator.analyze(req, device_id=dev["id"])
-    store.add_log(verdict, dev["id"])
+    store.add_log(verdict, dev["id"], replaces_verdict_id=req.replaces_verdict_id)
     return verdict.model_dump()
 
 
@@ -360,7 +363,7 @@ def analyze_image(req: ImageRequest, request: Request,
     # (LLM-02): this is the SECOND paid door that may bill a device, now under the same combined per-device
     # cap + circuit breaker + honest metrics as /api/analyze (Plan 06-06).
     verdict = orchestrator.analyze_image(req.image_b64, req.media_type, req.lang, device_id=dev["id"])
-    store.add_log(verdict, dev["id"])
+    store.add_log(verdict, dev["id"], replaces_verdict_id=req.replaces_verdict_id)
     return verdict.model_dump()
 
 

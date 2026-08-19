@@ -576,8 +576,18 @@ def blocked_match(device_id: str, sender: str | None, content: str) -> str | Non
 
 
 # ---- audit log --------------------------------------------------------------
-def add_log(verdict: Verdict, device_id: str | None = None) -> None:
+def add_log(verdict: Verdict, device_id: str | None = None,
+            replaces_verdict_id: str | None = None) -> None:
     with _lock:
+        # Category-correction re-run: delete the superseded row FIRST, scoped to this device
+        # (a forged id from another device deletes nothing — same ownership rule as
+        # set_user_action). delete_log_entry returns whether that row had ALREADY paged the
+        # guardian (its should_alert), so below we suppress the alert ONLY for a
+        # danger→danger correction (no double-page) while still paging on a safe→danger
+        # correction that newly warrants it — a correction must never HIDE a real escalation.
+        superseded_alert = None
+        if replaces_verdict_id:
+            superseded_alert = _run(lambda: repository.delete_log_entry(replaces_verdict_id, _scope(device_id)))
         # A safe verdict keeps NO message text. content_preview is ~140 characters of whatever
         # the person pasted, and for a benign message that is a fragment of ordinary private
         # correspondence with no protective value: the row is never shown in history (get_log
@@ -595,7 +605,7 @@ def add_log(verdict: Verdict, device_id: str | None = None) -> None:
         # is still logged for the member but does NOT push a guardian alert, while a
         # high-confidence non-spam danger and a blocked attacker (should_alert True)
         # still do. The guardian is never re-deriving the decision or seeing spam.
-        if device_id and verdict.should_alert:
+        if device_id and verdict.should_alert and superseded_alert is not True:
             _raise_family_alert(device_id, verdict)
 
 

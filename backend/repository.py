@@ -437,6 +437,28 @@ async def add_log_entry(entry: dict, device_id: str | None, verdict_id: str,
                     await s.execute(delete(LogEntryRow).where(LogEntryRow.seq <= cutoff))
 
 
+async def delete_log_entry(verdict_id: str, scope: Scope) -> bool | None:
+    """Delete a logged verdict, SCOPED to the owner (the same ownership rule set_user_action
+    relies on) — a forged verdict_id from another device deletes nothing. Used by the unified
+    scanner's category-correction re-run so a correction REPLACES the original history row
+    instead of adding a second one.
+
+    Returns the deleted row's `should_alert` (True/False) so the caller can tell whether the
+    superseded scan had ALREADY paged the guardian — a safe→danger correction (old row did NOT
+    alert) must still page, while a danger→danger correction (old row already alerted) must not
+    double-page. Returns None when no owned row matched (nothing deleted)."""
+    async with _session() as s:
+        async with s.begin():
+            stmt = _scoped(select(LogEntryRow).where(LogEntryRow.verdict_id == verdict_id),
+                           LogEntryRow.device_id, scope)
+            row = (await s.execute(stmt.order_by(LogEntryRow.seq.desc()).limit(1))).scalars().first()
+            if row is None:
+                return None
+            had_alert = bool((_dec(row.payload).get("verdict") or {}).get("should_alert"))
+            await s.delete(row)
+            return had_alert
+
+
 async def list_log(scope: Scope) -> list[dict]:
     """Newest-first, matching the JSON store's insert(0, ...) ordering.
 

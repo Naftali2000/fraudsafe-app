@@ -576,10 +576,18 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
   *:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 }
 /* paste / clear convenience row under the scan box */
-.inputbar{display:flex;gap:8px;margin-top:8px}
+.inputbar{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}   /* wrap so 4 buttons survive a 320px screen */
 .inputbar button{flex:1;border:1px solid var(--line2);background:var(--panel2);color:var(--text);
   border-radius:11px;padding:9px 12px;font-weight:700;cursor:pointer;font-size:.88rem}
 .inputbar button:active{background:var(--tint-1)}
+.inputbar button{min-width:84px}                                /* wrap point for the 4-button bar */
+.inputbar button.live{background:rgba(251,113,133,.15);border-color:var(--danger);color:var(--danger);animation:pulse 1.2s infinite}
+/* Unified scanner (#3/#4): attachment chip + detected-category corrector. Existing tokens only. */
+.attchip{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:10px}
+.attchip img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line2)}
+.attchip .ax{margin-inline-start:auto;width:44px;height:44px;min-height:44px;flex:none;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.catfix{margin-inline-start:auto;min-height:44px;background:none;border:0;color:var(--accent);font-size:.85rem;font-weight:600;cursor:pointer;padding:0 6px}
+.catrow{margin-top:8px}
 
 /* ---- history filters + expandable detail ---- */
 .fchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
@@ -590,6 +598,18 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 .fchips button.on.f-caution{background:var(--caution)}
 .fchips button.on.f-safe{background:var(--safe)}
 .fchips button.on.f-ch{background:var(--cyan)}
+/* History filter (#7): search row + square funnel button + toggle popover. Existing tokens only. */
+.srchrow{position:relative;display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.srchrow input{flex:1;min-width:0}
+.fltbtn{width:48px;height:48px;min-height:48px;flex:none;border:1px solid var(--line2);background:var(--panel2);
+  color:var(--text);border-radius:12px;display:grid;place-items:center;cursor:pointer;position:relative}
+.fltbtn.on{border-color:var(--accent);color:var(--accent);background:var(--tint-2)}
+.fltcnt{position:absolute;top:-6px;inset-inline-end:-6px;min-width:20px;height:20px;border-radius:999px;
+  background:var(--accent);color:var(--accent-ink);font-size:.8rem;font-weight:800;display:grid;place-items:center;padding:0 5px}
+.fltpop{position:absolute;top:calc(100% + 6px);inset-inline-end:0;z-index:40;width:min(320px,100%);
+  background:var(--panel);border:1px solid var(--line2);border-radius:var(--r-md);box-shadow:var(--elev);padding:12px}
+.fltpop .fchips:last-child{margin-bottom:0}
+.ftall{margin-bottom:10px}
 .logrow{cursor:pointer;border-radius:10px}
 .logrow[aria-expanded="true"]{background:var(--tint-1)}
 .logtime{color:var(--muted);font-size:.8rem;flex:none}
@@ -599,6 +619,42 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 .liveexpect b{color:var(--cyan)}
 .livewarn{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.4);
   border-radius:12px;padding:11px 14px;margin-top:10px;font-size:.85rem;line-height:1.5;color:var(--caution)}
+
+/* ============ responsive: landscape + wide screens (#1) ==================
+   ADDITIVE only — every rule is media-scoped, so the portrait phone (<=520px wide,
+   normal height) renders byte-identically to before. No color-mix, no container/range
+   queries, no posture APIs (Android 7-9 WebView floor). No font-size below .8rem; the
+   48px tap-target floor from the block above still applies (nothing re-declares it smaller).
+   The installed PWA also needs manifest orientation:"any" + the sw.js CACHE bump to rotate. */
+
+/* A — short viewport: landscape phones and split-screen halves. Height-based (not
+   orientation) so a split-screen portrait pane gets the compact layout too. */
+@media (max-height:520px){
+  header{padding:calc(6px + env(safe-area-inset-top,0px)) 2px 6px}
+  .hero{padding:10px 16px 10px}
+  .hero .halo{display:none}                 /* decorative, aria-hidden — safe to drop for room */
+  .hero h1{font-size:1.2rem}
+  textarea{min-height:64px}
+  .tabbar{padding:4px}
+  .tab{flex-direction:row;gap:6px;padding:6px 8px}   /* icon+label in a row halves nav height; min-height:48px still holds */
+  .verdict{margin-top:10px}
+}
+/* B — sideways notch safety (viewport-fit=cover is set): pad the physical left/right. */
+@media (orientation:landscape){
+  #app{padding:0 calc(16px + env(safe-area-inset-right,0px)) 0 calc(16px + env(safe-area-inset-left,0px))}
+}
+/* C — foldables unfolded / small tablets: a modest column widen, still single column. */
+@media (min-width:700px){
+  #app{max-width:640px}
+}
+/* D — tablets landscape / desktop: two-column card grid. #screen is <main>, a flat list of
+   .cards, so scan|verdict and settings/family flow two-up for free; single-card screens span. */
+@media (min-width:960px){
+  #app{max-width:920px}
+  #screen{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:start}
+  #screen>*:only-child{grid-column:1/-1}    /* History/Recover/Blocks/Connect: one wide column */
+  #screen>p{grid-column:1/-1}               /* stray text rows (e.g. Leave family) span, never strand */
+}
 </style>
 </head>
 <body>
@@ -643,6 +699,7 @@ button,.tab,summary,label{touch-action:manipulation}   /* no 300ms double-tap de
 <symbol id="i-chip" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></symbol>
 <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5 15 9l7 1-5 4.9 1.2 7L12 18.6 5.8 21.9 7 14.9 2 10l7-1z"/></symbol>
 <symbol id="i-life" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/></symbol>
 </defs></svg>
 <div id="app">
   <header>
@@ -674,10 +731,13 @@ let lang=localStorage.getItem("fs_lang")||"en";
 const T={
  en:{scan:"Scan",family:"Family",radar:"Radar",log:"History",sys:"Settings",
   flt_danger:"Danger",flt_caution:"Caution",flt_safe:"Safe",
+  filters:"Filters",fltAddAll:"Select all",fltClearAll:"Clear all",
   fltHint:"Tap any scan to see its full details.",
   heroTitle:"Shield active",heroSub:"Calls, texts, emails, DMs — paste or speak anything suspicious.",
   checked:"Scanned",threats:"Threats",blocked:"Blocked",
   scanTitle:"Threat scanner",
+  phAny:"Paste a message, email or link — or anything that worries you. Or attach a screenshot, or tap Listen for a call.",
+  attach:"Attach",attached:"Screenshot attached",removeAttach:"Remove attachment",changeCat:"Change type",
   ch_text:"Message",ch_email:"Email",ch_url:"Link",ch_call:"Call",ch_social:"Social",ch_image:"Image",
   phMsg:"Paste the text or message here…",phUrl:"Paste the link here…",
   phEmail:"Paste the email body here…",phCall:"What did the caller say? Type it, or press Listen during the call…",
@@ -823,10 +883,13 @@ const T={
   liveTestUnreach:"✗ Can't reach your server right now. Make sure it's running and you're on the same network."},
  he:{scan:"סריקה",family:"משפחה",radar:"מכ\"ם",log:"היסטוריה",sys:"הגדרות",
   flt_danger:"סכנה",flt_caution:"זהירות",flt_safe:"תקין",
+  filters:"סינון",fltAddAll:"בחר הכול",fltClearAll:"נקה הכול",
   fltHint:"הקש על סריקה כדי לראות את כל הפרטים.",
   heroTitle:"המגן פעיל",heroSub:"שיחות, הודעות, מיילים — הדבק או דבר כל דבר חשוד.",
   checked:"נסרקו",threats:"איומים",blocked:"נחסמו",
   scanTitle:"סורק איומים",
+  phAny:"הדביקו הודעה, אימייל או קישור — או כל דבר שמדאיג אתכם. או צרפו צילום מסך, או הקישו האזנה לשיחה.",
+  attach:"צירוף",attached:"צילום מסך צורף",removeAttach:"הסרת הצירוף",changeCat:"שינוי סוג",
   ch_text:"הודעה",ch_email:"אימייל",ch_url:"קישור",ch_call:"שיחה",ch_social:"רשת חברתית",ch_image:"תמונה",
   phMsg:"הדבק כאן את הטקסט או ההודעה…",phUrl:"הדבק כאן את הקישור…",
   phEmail:"הדבק כאן את גוף האימייל…",phCall:"מה אמר המתקשר? הקלד, או לחץ על האזנה בזמן השיחה…",
@@ -1166,7 +1229,7 @@ function initShieldEvents(){
 }
 
 /* ================= state ================= */
-let tab="scan",scanType="text",lastImage=null,lastVerdict=null,lastContent="",alertCount=0;
+let tab="scan",scanType="text",lastImage=null,lastVerdict=null,lastContent="",alertCount=0,lastScanId=null,micUsed=false;
 const CH={text:{ic:"message",c:"var(--ch-text)"},email:{ic:"mail",c:"var(--ch-email)"},url:{ic:"link",c:"var(--ch-url)"},
           call:{ic:"phone",c:"var(--ch-call)"},social:{ic:"at",c:"var(--ch-social)"},image:{ic:"camera",c:"var(--ch-image)"}};
 const chChip=ch=>{const m=CH[ch]||CH.text;
@@ -1187,33 +1250,36 @@ function heroCard(st){return `
 
 const PH={text:"phMsg",email:"phEmail",url:"phUrl",call:"phCall",social:"phSocial"};
 
+/* Unified scanner (#3/#4): ONE box for everything. No channel picker — the user pastes text,
+   attaches a file, or speaks; the app detects the category itself (detectChannel, at submit) and
+   shows it on the verdict with a quiet "change type" control (the safety valve). Channel stays an
+   explicit wire field so detection and the FP budget are unchanged. */
+function attachChipHTML(){return lastImage?`<div class="attchip">
+  <img src="${lastImage}" alt="">
+  <span class="tiny">${t("attached")}</span>
+  <button class="ax" aria-label="${t("removeAttach")}" onclick="clearAttach()">${ic("x")}</button></div>`:"";}
 async function scanScreen(){
   const st=await api("/api/stats");
-  const segs=Object.keys(CH).map(k=>{const m=CH[k];const on=k===scanType;
-    return `<button class="${on?'on':''}" aria-pressed="${on}" aria-label="${t("ch_"+k)}"
-      style="${on?`border-color:${m.c};color:${m.c};background:rgba(120,160,255,.10)`:""}"
-      onclick="setType('${k}')">${ic(m.ic,"ci")}<span class="cl">${t("ch_"+k)}</span></button>`;}).join("");
-  const samples=(SAMPLES[lang][scanType]||[]);
+  const samples=(SAMPLES[lang].text||[]);
   const chips=samples.length?`<div class="chips">${samples.map((s,i)=>
     `<button onclick="fillSample(${i})">${esc(s[0])}</button>`).join("")}<span class="tiny muted" style="align-self:center">${t("sampleT")}</span></div>`:"";
+  const restore=(lastVerdict&&lastContent&&lastContent!=="[image]")?esc(lastContent):"";
   return `${heroCard(st)}
   <div class="card">
     <h2>${t("scanTitle")}</h2>
-    <div class="chan">${segs}</div>
-    ${scanType==="image"?`
-      <div class="dropzone" role="button" tabindex="0" aria-label="${t("dropzone")}"
-        onclick="document.getElementById('file').click()" onkeydown="togKey(event,this)"><div id="dz">${ic("camera")} ${t("dropzone")}</div></div>
-      <input type="file" id="file" accept="image/*" hidden onchange="pickImage(this)">`:`
-      ${scanType==="call"?`<button class="micbtn" id="mic" onclick="toggleListen()">${ic("mic")} ${t("listen")}</button>`:""}
-      <div class="field"><textarea id="content" placeholder="${t(PH[scanType])}" aria-label="${t(PH[scanType])}"
-        onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runScan()">${(lastVerdict&&scanType!=="image")?esc(lastContent||""):""}</textarea>
-      <div class="inputbar">
-        <button onclick="pasteContent()">${ic("clipboard")} ${t("paste")}</button>
-        <button onclick="clearContent()">${ic("x")} ${t("clear")}</button>
-      </div></div>
-      <div class="field"><input type="text" id="sender" placeholder="${scanType==='call'?t('phCaller'):t('phSender')}"
-        aria-label="${scanType==='call'?t('phCaller'):t('phSender')}" onkeydown="if(event.key==='Enter')runScan()"></div>
-      ${chips}`}
+    <div class="field"><textarea id="content" placeholder="${t("phAny")}" aria-label="${t("phAny")}"
+      oninput="micUsed=false" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runScan()">${restore}</textarea>
+    <div class="inputbar">
+      <button onclick="pasteContent()">${ic("clipboard")} ${t("paste")}</button>
+      <button onclick="document.getElementById('file').click()">${ic("camera")} ${t("attach")}</button>
+      <button id="mic" onclick="toggleListen()">${ic("mic")} ${t("listen")}</button>
+      <button onclick="clearContent()">${ic("x")} ${t("clear")}</button>
+    </div></div>
+    <input type="file" id="file" accept="image/*" hidden onchange="pickImage(this)">
+    <div id="attachSlot">${attachChipHTML()}</div>
+    <div class="field"><input type="text" id="sender" placeholder="${t("phSender")}"
+      aria-label="${t("phSender")}" onkeydown="if(event.key==='Enter')runScan()"></div>
+    ${chips}
     <button class="scanbtn" id="go" onclick="runScan()">${ic("scan","i-lg")} ${t("initScan")}</button>
     <div id="result">${lastVerdict?verdictHTML(lastVerdict):""}</div>
   </div>`;}
@@ -1344,7 +1410,7 @@ async function engineSection(cov){
 
 /* ---- history: multi-filter (risk + channel + search) with tap-to-open
    full verdict details. Filters combine: within a group = OR, across = AND. */
-let logCache=[],logQuery="",logRisk=new Set(),logCh=new Set(),logOpen=null;
+let logCache=[],logQuery="",logRisk=new Set(),logCh=new Set(),logOpen=null,fltOpen=false;
 function fmtWhen(iso){try{return new Date(iso).toLocaleString(lang==="he"?"he-IL":"en-GB",
   {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});}catch(e){return "";}}
 function logFiltered(){
@@ -1370,41 +1436,83 @@ function logRows(){
       <div class="t">${esc(v.plain_explanation)}</div></div></div>
     ${open?`<div class="logdetail">${verdictHTML(v)}</div>`:""}`;}).join("");
 }
-function logBodyHTML(){
-  const counts={},chCounts={};
+/* History filter (#7): the two inline chip rows became a funnel button + a toggle popover.
+   Rows live in #logBody; the search box + funnel live in the fixed .srchrow above it, so
+   filtering (which redraws only #logRows) never disturbs the search value or the popover. */
+function logCounts(){const counts={},chCounts={};
   for(const e of logCache){const v=e.verdict;
-    counts[v.risk_level]=(counts[v.risk_level]||0)+1;
-    chCounts[v.channel]=(chCounts[v.channel]||0)+1;}
-  const rchip=k=>`<button class="${logRisk.has(k)?'on f-'+k:''}" aria-pressed="${logRisk.has(k)}"
+    counts[v.risk_level]=(counts[v.risk_level]||0)+1;chCounts[v.channel]=(chCounts[v.channel]||0)+1;}
+  return {counts,chCounts};}
+/* No "safe" risk key: the server never logs safe verdicts to history. Channels: only those
+   actually present in the log get a toggle. */
+function fltKeys(){const {chCounts}=logCounts();
+  return {risks:["danger","caution"],chans:Object.keys(CH).filter(k=>chCounts[k])};}
+function fltBadge(){return logRisk.size+logCh.size;}
+function fltAllOn(){const {risks,chans}=fltKeys();const total=risks.length+chans.length;
+  return total>0&&(logRisk.size+logCh.size)>=total;}
+function fltPopHTML(){
+  const {counts,chCounts}=logCounts();const {risks,chans}=fltKeys();
+  const rchip=k=>`<button id="flt-r-${k}" class="${logRisk.has(k)?'on f-'+k:''}" aria-pressed="${logRisk.has(k)}"
     onclick="togRiskF('${k}')">${t("flt_"+k)} (${counts[k]||0})</button>`;
-  const cchip=k=>chCounts[k]?`<button class="${logCh.has(k)?'on f-ch':''}" aria-pressed="${logCh.has(k)}"
-    onclick="togChF('${k}')">${ic(CH[k].ic)} ${t("ch_"+k)} (${chCounts[k]})</button>`:"";
-  /* No "safe" chip: the server no longer returns safe verdicts here, so it would always read
-     "Safe (0)" and filter to an empty list — a control that can only disappoint. */
-  return `<div class="fchips">${["danger","caution"].map(rchip).join("")}</div>
-    <div class="fchips">${Object.keys(CH).map(cchip).join("")}</div>
-    <p class="tiny muted" style="margin-bottom:6px">${t("fltHint")}</p>
-    <div id="logRows">${logRows()}</div>`;
+  const cchip=k=>`<button id="flt-c-${k}" class="${logCh.has(k)?'on f-ch':''}" aria-pressed="${logCh.has(k)}"
+    onclick="togChF('${k}')">${ic(CH[k].ic)} ${t("ch_"+k)} (${chCounts[k]})</button>`;
+  return `<button id="flt-all" class="fbtn ftall" aria-pressed="${fltAllOn()}" onclick="togFltAll()">${fltAllOn()?t("fltClearAll"):t("fltAddAll")}</button>
+    <div class="fchips">${risks.map(rchip).join("")}</div>
+    <div class="fchips">${chans.map(cchip).join("")}</div>`;
 }
+function logBodyHTML(){return `<div id="logRows">${logRows()}</div>`;}
+function _fltClose(refocus){fltOpen=false;const p=document.getElementById("fltPop");
+  if(p){p.hidden=true;p.innerHTML="";}
+  const b=document.getElementById("fltBtn");if(b){b.setAttribute("aria-expanded","false");if(refocus)b.focus();}}
+let _fltDismissWired=false;
+function togFltPop(){
+  fltOpen=!fltOpen;const p=document.getElementById("fltPop"),b=document.getElementById("fltBtn");
+  if(p){p.hidden=!fltOpen;p.innerHTML=fltOpen?fltPopHTML():"";}
+  if(b)b.setAttribute("aria-expanded",String(fltOpen));
+  if(fltOpen&&!_fltDismissWired){_fltDismissWired=true;
+    document.addEventListener("pointerdown",e=>{if(fltOpen&&!e.target.closest(".srchrow"))_fltClose(false);});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&fltOpen)_fltClose(true);});}
+}
+/* Toggle a filter, then refresh the popover contents, the badge, the funnel state and the rows —
+   WITHOUT closing the popover (open state lives in fltOpen, not the DOM). Refocus the tapped
+   control so keyboard/switch users keep their place. */
+function redrawFilters(focusId){
+  const p=document.getElementById("fltPop");if(p&&fltOpen)p.innerHTML=fltPopHTML();
+  const c=document.getElementById("fltCnt");if(c){const n=fltBadge();c.textContent=n||"";c.hidden=!n;}
+  const b=document.getElementById("fltBtn");if(b)b.classList.toggle("on",fltBadge()>0);
+  const r=document.getElementById("logRows");if(r)r.innerHTML=logRows();
+  if(focusId){const el=document.getElementById(focusId);if(el)el.focus();}
+}
+function togFltAll(){const {risks,chans}=fltKeys();const on=fltAllOn();
+  logRisk.clear();logCh.clear();
+  if(!on){risks.forEach(k=>logRisk.add(k));chans.forEach(k=>logCh.add(k));}
+  redrawFilters("flt-all");}
 function togLogOpen(id){
   logOpen=logOpen===id?null:id;
   if(logOpen){const e=logCache.find(x=>x.verdict.id===logOpen);
     if(e){lastVerdict=e.verdict;lastContent=e.verdict.content_preview||"";}}
   const el=document.getElementById("logRows");if(el)el.innerHTML=logRows();
 }
-function togRiskF(k){logRisk.has(k)?logRisk.delete(k):logRisk.add(k);redrawLogBody();}
-function togChF(k){logCh.has(k)?logCh.delete(k):logCh.add(k);redrawLogBody();}
-function redrawLogBody(){const el=document.getElementById("logBody");if(el)el.innerHTML=logBodyHTML();}
+function togRiskF(k){logRisk.has(k)?logRisk.delete(k):logRisk.add(k);redrawFilters("flt-r-"+k);}
+function togChF(k){logCh.has(k)?logCh.delete(k):logCh.add(k);redrawFilters("flt-c-"+k);}
+function redrawLogBody(){const r=document.getElementById("logRows");if(r)r.innerHTML=logRows();}
 function filterLog(){logQuery=document.getElementById("logSearch").value;
   const el=document.getElementById("logRows");if(el)el.innerHTML=logRows();}
 async function logScreen(){
   const d=await api("/api/log");
   logCache=(d&&d.entries)||[];
+  fltOpen=false;lastScanId=null;   // leaving Scan drops the "fresh scan" flag so the corrector can't render on a history row
   if(!logCache.length) return `<div class="card"><h2>${t("logTitle")}</h2>
     <div class="empty">${esc(t("logEmpty")).replace("\n","<br>")}</div></div>`;
+  const n=fltBadge();
   return `<div class="card"><h2>${t("logTitle")}</h2>
-    <div class="field"><input type="text" id="logSearch" placeholder="${t("searchPh")}" aria-label="${t("searchPh")}"
-      oninput="filterLog()" value="${esc(logQuery)}" autocapitalize="off"></div>
+    <div class="srchrow">
+      <input type="text" id="logSearch" placeholder="${t("searchPh")}" aria-label="${t("searchPh")}"
+        oninput="filterLog()" value="${esc(logQuery)}" autocapitalize="off">
+      <button id="fltBtn" class="fltbtn${n?' on':''}" aria-label="${t("filters")}" aria-expanded="false" aria-controls="fltPop" onclick="togFltPop()">
+        ${ic("filter")}<span id="fltCnt" class="fltcnt"${n?"":" hidden"}>${n||""}</span></button>
+      <div id="fltPop" class="fltpop" role="group" aria-label="${t("filters")}" hidden></div>
+    </div>
     <div id="logBody">${logBodyHTML()}</div></div>`;}
 
 function liveRow(icon,title,sub,on,fn){
@@ -1646,8 +1754,19 @@ async function sysScreen(){
   ${await engineSection(cov)}`;}
 
 /* ================= scan logic ================= */
-function setType(k){scanType=k;stopListening();render();}
-function fillSample(i){const s=SAMPLES[lang][scanType][i];const c=document.getElementById("content");if(c&&s){c.value=s[1];c.focus();}}
+function fillSample(i){const s=(SAMPLES[lang].text||[])[i];const c=document.getElementById("content");if(c&&s){c.value=s[1];c.focus();}}
+/* Client channel auto-detection (#3/#4). Priority: mic transcript → call; a bare URL → url
+   (verbatim the rule that was already live); email-shaped sender OR header-like lines → email;
+   otherwise text. Conservative on purpose — misdetection defaults toward MORE warning, never
+   less (see the FP-safety argument), and the "change type" corrector is the safety valve.
+   The image path is chosen separately in runScan when an attachment is present. */
+function detectChannel(c,sender){
+  if(micUsed&&c)return "call";
+  if(/^(https?:\/\/|www\.)\S+$/i.test(c))return "url";
+  if((sender&&sender.includes("@"))||/^(from|subject|מאת|נושא)\s*:/im.test(c))return "email";  // strong headers only — "To:"/"Date:" appear in casual text
+  return "text";
+}
+function clearAttach(){lastImage=null;const s=document.getElementById("attachSlot");if(s)s.innerHTML="";}
 function toggleBig(el){const on=el.classList.toggle("on");document.documentElement.style.setProperty("--fs",on?"19px":"16px");
   localStorage.setItem("fs_big",on?"1":"0");el.setAttribute("aria-checked",on);}
 /* Training-capture consent (LEARN-01). The server is the source of truth — this only
@@ -1666,12 +1785,11 @@ function toggleVoice(el){voiceAuto=el.classList.toggle("on");localStorage.setIte
   if(voiceAuto&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(t("voiceAuto"));
     u.lang=lang==="he"?"he-IL":"en-US";window.speechSynthesis.speak(u);}}
 async function pasteContent(){const c=document.getElementById("content");if(!c)return;
-  try{const txt=await navigator.clipboard.readText();if(txt){c.value=txt;c.focus();return;}}catch(e){}
+  try{const txt=await navigator.clipboard.readText();if(txt){c.value=txt;micUsed=false;c.focus();return;}}catch(e){}
   c.focus();toast(t("pasteFail"));}
-function clearContent(){const c=document.getElementById("content");if(c){c.value="";c.focus();}}
+function clearContent(){const c=document.getElementById("content");if(c){c.value="";c.focus();}micUsed=false;}
 function pickImage(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();
-  rd.onload=()=>{lastImage=rd.result;const dz=document.getElementById("dz");
-    dz.innerHTML=ic("camera");const img=document.createElement("img");img.src=rd.result;dz.appendChild(img);};
+  rd.onload=()=>{lastImage=rd.result;const s=document.getElementById("attachSlot");if(s)s.innerHTML=attachChipHTML();};
   rd.readAsDataURL(f);}
 
 /* live call listening (Web Speech API) */
@@ -1688,7 +1806,7 @@ function toggleListen(){
   rec.onresult=e=>{let inter="";finals="";
     for(let i=0;i<e.results.length;i++){const r=e.results[i];
       if(r.isFinal)finals+=r[0].transcript+" ";else inter+=r[0].transcript;}
-    ta.value=(base+finals+inter).trim();};
+    ta.value=(base+finals+inter).trim();micUsed=true;};   // a transcript is a call → detectChannel picks "call"
   rec.onend=()=>{listening=false;const b=document.getElementById("mic");
     if(b){b.classList.remove("live");b.innerHTML=ic("mic")+" "+t("listen");}};
   rec.onerror=()=>{listening=false;};
@@ -1768,21 +1886,22 @@ function localScan(channel,content,sender){
 async function runScan(){
   const res=document.getElementById("result"),btn=document.getElementById("go");
   if(!res)return;
+  const c=(document.getElementById("content")?.value||"").trim();
+  const sender=(document.getElementById("sender")?.value||"").trim()||null;
+  if(!c&&!lastImage)return;
   let v=null;
-  if(scanType==="image"){
-    if(!lastImage)return;
+  // An attachment routes to the image pipeline (a separate endpoint); otherwise the text engine
+  // with the auto-detected channel. Channel is still explicit on the wire — the engine is unchanged.
+  // The attachment WINS when present: the screenshot is usually the actual scam, and silently
+  // analysing leftover text in the box instead would hand back a verdict for the wrong input.
+  if(lastImage){
     res.innerHTML=scanningHTML();btn.disabled=true;
     v=await api("/api/analyze-image",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({image_b64:lastImage,lang})});
     lastContent="[image]";
   }else{
-    const c=(document.getElementById("content").value||"").trim();
-    if(!c)return;
     lastContent=c;
-    const sender=(document.getElementById("sender").value||"").trim()||null;
-    // A bare link pasted into Message mode is really a Link scan — the URL
-    // channel runs the deeper address checks, so upgrade it silently.
-    const channel=(scanType!=="url"&&/^(https?:\/\/|www\.)\S+$/i.test(c))?"url":scanType;
+    const channel=detectChannel(c,sender);
     res.innerHTML=scanningHTML();btn.disabled=true;
     v=await api("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({channel,content:c,sender,lang})});
@@ -1791,7 +1910,7 @@ async function runScan(){
   }
   btn.disabled=false;
   if(!v||!v.risk_level){res.innerHTML=`<div class="empty">${t("offline")}</div>`;return;}
-  lastVerdict=v;
+  lastVerdict=v;lastScanId=v.id;micUsed=false;   // lastScanId gates the "change type" corrector to fresh scans only
   const offline=v.decision_locus==="on_device_offline";
   // OFFLINE-03: when the device answered alone, say how old its threat list is. A stale list is
   // still useful, but presenting it with full confidence is the dishonest option — and silence
@@ -1815,6 +1934,41 @@ async function runScan(){
   maybeNotify(v);
 }
 
+/* Detected-category correction (#4): the chips row under the verdict's provenance line. Shown
+   ONLY on a fresh scan (v.id===lastScanId) — never on a history row or an Android deep-linked
+   verdict. Re-runs with the chosen channel + replaces_verdict_id so the correction REPLACES the
+   history row (no duplicate row, no second guardian alert). Image needs an attachment; text
+   channels need text (an image-only scan can't be re-read as text). */
+function catChipsHTML(cur){
+  const noText=(!lastContent||lastContent==="[image]");
+  return Object.keys(CH).map(k=>{const dis=(k==="image")?!lastImage:noText;
+    return `<button class="${k===cur?'on f-ch':''}" aria-pressed="${k===cur}"${dis?" disabled":""}
+      onclick="correctChannel('${k}')">${ic(CH[k].ic)} ${t("ch_"+k)}</button>`;}).join("");
+}
+function toggleCatFix(btn){const row=document.getElementById("catrow");if(!row)return;
+  const open=row.hidden;row.hidden=!open;btn.setAttribute("aria-expanded",String(open));}
+async function correctChannel(k){
+  if(!lastVerdict||k===lastVerdict.channel)return;
+  const res=document.getElementById("result");if(!res)return;
+  const prev=lastVerdict.id,sender=lastVerdict.sender||null;
+  res.innerHTML=scanningHTML();
+  let v=null;
+  if(k==="image"){
+    if(!lastImage){render();return;}
+    v=await api("/api/analyze-image",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({image_b64:lastImage,lang,replaces_verdict_id:prev})});
+  }else{
+    v=await api("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({channel:k,content:lastContent,sender,lang,replaces_verdict_id:prev})});
+    if(!v||!v.risk_level)v=localScan(k,lastContent,sender);
+  }
+  if(!v||!v.risk_level){res.innerHTML=`<div class="empty">${t("offline")}</div>`;return;}
+  lastVerdict=v;lastScanId=v.id;
+  const offline=v.decision_locus==="on_device_offline";
+  res.innerHTML=verdictHTML(v)+(offline?`<div class="livewarn">${t("lsNote")}</div>`+feedStaleHTML():"");
+  revealInPane(res);
+  if(voiceAuto)speakVerdict();
+}
 function traceHTML(v){
   const items=[];const seen=new Set();
   for(const s of (v.signals||[]).slice().sort((a,b)=>b.weight-a.weight)){
@@ -1921,7 +2075,8 @@ function verdictHTML(v){
         <button class="warn" onclick="doAlertFeedback('scam',this)">${esc(t("fbScam"))}</button></div>
       <input class="fbnote" type="text" maxlength="2000" placeholder="${esc(t("fbNotePh"))}" aria-label="${esc(t("fbNotePh"))}">
       <p class="fbhint tiny muted">${esc(t("fbHint"))}</p></details></div>
-    <div class="locus">${chChip(v.channel)}<span>${v.decision_locus==="cloud_escalated"?ic("cloud")+" "+t("cloud"):ic("chip")+" "+t("onDevice")}</span></div>
+    <div class="locus">${chChip(v.channel)}<span>${v.decision_locus==="cloud_escalated"?ic("cloud")+" "+t("cloud"):ic("chip")+" "+t("onDevice")}</span>${v.id===lastScanId?`<button class="catfix" onclick="toggleCatFix(this)" aria-expanded="false" aria-controls="catrow">${t("changeCat")}</button>`:""}</div>
+    ${v.id===lastScanId?`<div class="fchips catrow" id="catrow" hidden>${catChipsHTML(v.channel)}</div>`:""}
   </div>`;}
 
 async function doBlock(){if(!lastVerdict)return;
