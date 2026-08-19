@@ -642,8 +642,44 @@ V.verdicts = () => {
     <td class="mono dim" style="font-size:11px">${esc(r.decision_locus||"—")}</td>
     <td class="mono dim" style="font-size:11px">${esc((r.signals||[]).slice(0,3).join(", "))||"—"}</td>
   </tr>`).join("") : `<tr><td colspan="10" class="dim" style="padding:30px;text-align:center">No rows match.</td></tr>`}
-  </tbody></table></div>`;
+  </tbody></table></div>
+  ${vDistribution()}`;
 };
+
+function vDistribution(){          // QW11 — EN/HE + channel splits the data already carries
+  const rows = DATA.verdicts || [];
+  if(!rows.length) return "";
+  const cap = DATA.overview.activity.log_cap;
+  const rc = list => { const c={n:list.length,danger:0,caution:0,safe:0,alerts:0};
+    for(const r of list){ if(c[r.risk]!=null) c[r.risk]++; if(r.should_alert) c.alerts++; } return c; };
+  // By language — the launch market's documented top risk is Hebrew false positives. lang is now
+  // on the verdict (schema Verdict.lang, #49); rows persisted before it read null → an explicit
+  // "unknown" bucket, NEVER folded into en/he (honest-or-nothing).
+  const byLang = {en:[], he:[], unknown:[]};
+  for(const r of rows) byLang[r.lang==="en"?"en":r.lang==="he"?"he":"unknown"].push(r);
+  const langRows = ["en","he","unknown"].filter(k=>byLang[k].length).map(k=>{ const c=rc(byLang[k]);
+    return `<tr><td class="mono">${k==="unknown"?'<span class="dim">unknown</span>':k}</td>
+      <td class="mono">${c.n}</td><td class="mono" style="color:var(--danger)">${c.danger}</td>
+      <td class="mono">${c.caution}</td><td class="mono dim">${c.safe}</td>
+      <td class="mono">${c.alerts} <span class="dim">(${c.n?pct(c.alerts/c.n):"—"})</span></td></tr>`; }).join("");
+  // By channel — computable and previously absent; channel is on every verdict row.
+  const byCh = {};
+  for(const r of rows){ const k=r.channel||"—"; (byCh[k]=byCh[k]||[]).push(r); }
+  const chRows = Object.keys(byCh).sort((a,b)=>byCh[b].length-byCh[a].length).map(k=>{ const c=rc(byCh[k]);
+    return `<tr><td class="mono">${esc(k)}</td><td class="mono">${c.n}</td>
+      <td class="mono" style="color:var(--danger)">${c.danger}</td>
+      <td class="mono">${c.caution}</td><td class="mono dim">${c.safe}</td></tr>`; }).join("");
+  const unk = byLang.unknown.length;
+  return `<h2>By language <span class="chip c-off">live · last ${cap}</span></h2>
+  <div class="wrap"><table><thead><tr><th>Lang</th><th>Scans</th><th>Danger</th><th>Caution</th><th>Safe</th><th>Alerts</th></tr></thead>
+    <tbody>${langRows}</tbody></table></div>
+  ${unk?`<div class="note">${unk} verdict${unk>1?"s":""} predate language tagging and read
+    <span class="dim">unknown</span> — the verdict log only began recording <span class="mono">lang</span>
+    recently, and older rows are never folded into EN/HE. New verdicts carry it.</div>`:""}
+  <h2>By channel <span class="chip c-off">live · last ${cap}</span></h2>
+  <div class="wrap"><table><thead><tr><th>Channel</th><th>Scans</th><th>Danger</th><th>Caution</th><th>Safe</th></tr></thead>
+    <tbody>${chRows}</tbody></table></div>`;
+}
 
 V.devices = () => `<h1>Devices</h1><div class="sub">The fleet. Tokens are stored only as hashes and no admin route
   can reveal one. “Last seen” comes from the windowed log — a device whose entries aged out shows “—”, honestly.</div>
