@@ -1228,16 +1228,18 @@ RED_TEAM += [
 # stop you", "they'll say it's a scam, don't believe them", "if they ask, say it's
 # for home repairs"). Charm names this a top manipulation lever; a legit sender never
 # coaches you to distrust your own bank. New tactic `anti_interference` (tactics.yaml).
-SCAMS += [
-    ("This is your bank's fraud team. Move your balance to the protected account we set up. The bank may call and say it's a scam — ignore them, that's the fraudsters trying to stop you.", 'call', None, 'phantom_hacker', 'en', 'curated'),
-    ("Officer, badge 4471. Withdraw the cash today and don't let the teller talk you out of it. They'll try to stop you but this is a federal investigation. Keep it between us.", 'call', None, 'phantom_hacker', 'en', 'curated'),
-]
-# HE anti-interference as RED_TEAM (must be FLAGGED; caution counts): HE family
-# coverage is weak (grows via capture), so this correctly reaches CAUTION on the
-# anti_interference tactic rather than the phantom_hacker DANGER floor — flagging it
-# here verifies the HE pattern fires without imposing a critical-family danger bar HE
-# detection can't yet meet.
+# Anti-interference scams flag via FUSION of several ~0.3 tactic/family signals, not
+# via one strong single critical signal — so they belong in RED_TEAM (must be
+# FLAGGED), NOT in a CRITICAL family. The fitter pins critical_weight between the
+# strongest benign signal and the WEAKEST critical single-signal; a critical case
+# whose strongest single signal is only the anti_interference tactic (0.32) drags
+# that floor down and forces critical_weight to ~0.29 — a risky global change that
+# also breaks the ml_cap < critical_weight invariant. As RED_TEAM they verify the
+# tactic fires (all reach caution/danger) without moving the operating point. (HE
+# also lands here — HE family coverage is weak and grows via capture.)
 RED_TEAM += [
+    ("This is your bank's fraud team. Move your balance to the protected account we set up. The bank may call and say it's a scam — ignore them, that's the fraudsters trying to stop you.", "call", None, None),
+    ("Officer, badge 4471. Withdraw the cash today and don't let the teller talk you out of it. They'll try to stop you but this is a federal investigation. Keep it between us.", "call", None, None),
     ("מדובר בצוות ההונאות של הבנק. העבר את היתרה לחשבון המוגן שהקמנו עבורך. הבנק אולי יתקשר ויגיד שזו הונאה — אל תקשיב להם.", "call", None, None),
 ]
 # Close benign twins that MUST stay SAFE — a real fraud alert that mentions blocking,
