@@ -1178,3 +1178,19 @@ BENIGN += [
     ("תודה שהגשת מועמדות למשרה. נעדכן אותך לאחר הראיון בשבוע הבא. בהצלחה!", 'email', None, None, 'he', 'curated'),  # real job reply
     ("חברת החשמל: חשבון החשמל שלך לחודש אוגוסט בסך ₪240 מוכן לתשלום באזור האישי באתר.", 'text', None, None, 'he', 'curated'),  # real electricity bill, no cut-off threat
 ]
+
+# P3b (2026-08 · EN recall tail). BEC realized as a VERB phrase ("our bank details have
+# changed") and colloquial utility-disconnection ("your power will be shut off") were
+# uncaught by the noun-phrase-only patterns. Widened bec_invoice + utility_impersonation
+# (detection-data/taxonomy.yaml). Fresh EN cases + close benign twins (HR direct-deposit
+# review, a real electricity bill) that MUST stay SAFE.
+SCAMS += [
+    ("Hi, heads up — our bank details have changed. Please remit the outstanding invoice to the new account: IBAN GB29 1234 5678. Thanks.", 'email', None, 'bec_invoice', 'en', 'curated'),
+    ("We have recently updated our banking information. Process this invoice to the new account going forward.", 'email', None, 'bec_invoice', 'en', 'curated'),
+    ("URGENT: your power will be shut off today unless payment is received. Pay now to avoid disconnection.", 'text', None, 'utility_impersonation', 'en', 'curated'),
+]
+BENIGN += [
+    ("Please review your direct deposit details in the HR portal before Friday.", 'email', None, None, 'en', 'curated'),  # legit HR "review YOUR direct deposit"
+    ("Thanks — we've updated your account details on our portal. No further action needed.", 'email', None, None, 'en', 'curated'),  # legit account-update confirmation
+    ("Reminder: your electricity bill of $85 is due on the 15th. Pay online or at any branch.", 'text', None, None, 'en', 'curated'),  # real bill, no shut-off threat
+]

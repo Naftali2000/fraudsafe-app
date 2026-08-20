@@ -172,7 +172,8 @@ FAMILIES = [
         'patterns': [
             r"\b(change (of )?bank (details|account)|updated (banking|payment) (details|information)|new (account|beneficiary) details|remit(tance)? to|kindly (process|arrange) (the )?payment|outstanding invoice|wire the (funds|payment)|are you (at your desk|available)\?)\b",
             r"\b(ceo|cfo|director|managing director)\b.{0,40}(urgent|confidential|payment|transfer|gift ?card)",
-            r"\b(update|change) my direct deposit\b"
+            r"\b(update|change) my direct deposit\b",
+            r"\b((bank|banking|account|payment|beneficiary) (details|account|info(rmation)?) (have|has) (been )?(changed|updated|amended)|we (have )?(recently )?(changed|updated|amended) (our |the )?(bank|banking|payment|account) (details|information|account)|(please )?(use|note|remit to) (the |our )?(new|updated|amended) (bank|account|banking|payment|iban)|(pay|process|settle) (this |the )?invoice to (the )?(new|updated) (account|bank|details|iban))\b"
         ],
         'match': [
             {
@@ -187,6 +188,11 @@ FAMILIES = [
             },
             {
                 'pattern': r"\b(update|change) my direct deposit\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b((bank|banking|account|payment|beneficiary) (details|account|info(rmation)?) (have|has) (been )?(changed|updated|amended)|we (have )?(recently )?(changed|updated|amended) (our |the )?(bank|banking|payment|account) (details|information|account)|(please )?(use|note|remit to) (the |our )?(new|updated|amended) (bank|account|banking|payment|iban)|(pay|process|settle) (this |the )?invoice to (the )?(new|updated) (account|bank|details|iban))\b",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -2210,11 +2216,17 @@ FAMILIES = [
         'base_weight': 0.36,
         'patterns': [
             r"\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\b",
+            r"\b(your (power|electric(ity)?|gas|water|utility) (service |supply )?(will (be|get)|is (going|about) to be|is being|may be) (shut ?off|cut ?off|turned ?off|disconnected|suspended)|(shut ?off|disconnect(ion)?|cut ?off) (of )?your (power|electric(ity)?|gas|water))\b",
             r"(ניתוק (החשמל|המים|הגז)|החשמל\S*.{0,15}(ינותק|יינותק)|למניעת ניתוק|חשבון ה(חשמל|מים|גז)\S*.{0,25}(ינותק|יינותק|ניתוק|באיחור חמור)|חברת החשמל\S*.{0,25}(ניתוק|יינותק|חוב דחוף|לנתק))"
         ],
         'match': [
             {
                 'pattern': r"\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"\b(your (power|electric(ity)?|gas|water|utility) (service |supply )?(will (be|get)|is (going|about) to be|is being|may be) (shut ?off|cut ?off|turned ?off|disconnected|suspended)|(shut ?off|disconnect(ion)?|cut ?off) (of )?your (power|electric(ity)?|gas|water))\b",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             },
