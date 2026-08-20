@@ -251,9 +251,15 @@ def devices(token_fp: str = Depends(_admin)) -> list[dict]:
 
 class PruneIn(BaseModel):
     """Prune registration-ORPHAN devices. dry_run defaults TRUE — deletion is opt-in per
-    call. min_age_hours protects a device still mid-onboarding from being swept."""
+    call. min_age_hours protects a device still mid-onboarding from being swept.
+
+    include_family_members (default FALSE) also sweeps 0-scan devices that joined a family
+    — for the churn case where the same phone re-registered and re-joined a family many
+    times. A family HEAD is NEVER pruned regardless, and an active (>=1 scan) member is
+    never pruned, so a real family keeps its head and everyone who has actually used it."""
     dry_run: bool = True
     min_age_hours: float = Field(24.0, ge=0.0, le=8760.0)
+    include_family_members: bool = False
 
 
 @router.post("/devices/prune")
@@ -266,8 +272,10 @@ def prune_devices(body: PruneIn, request: Request, token_fp: str = Depends(_admi
     loss. Nothing deletes the old rows, so the fleet fills with never-used orphans.
 
     A device is prunable ONLY when ALL hold: it never appears in the verdict log (0 scans),
-    it belongs to no family (family_id null — heads AND members are always kept), and it was
-    created more than min_age_hours ago (a just-registered device is never touched).
+    it is not a family HEAD, it was created more than min_age_hours ago (a just-registered
+    device is never touched), and — unless include_family_members is set — it belongs to no
+    family. With include_family_members=True, a 0-scan family MEMBER is also swept (the
+    re-register-and-re-join churn case); the head and any active member always survive.
 
     dry_run=True (the default) reports what WOULD be deleted and deletes nothing. Each real
     deletion goes through repository.purge_device — the same all-tables transaction the
@@ -277,13 +285,19 @@ def prune_devices(body: PruneIn, request: Request, token_fp: str = Depends(_admi
     """
     devs, _ = _run(lambda: repository.list_devices_operator())
     log, _ = _run(lambda: repository.list_log_operator())
+    fams, _ = _run(lambda: repository.list_families_operator())
     active = {e.get("device_id") for e in log if e.get("device_id")}
+    heads = {f.get("head_id") for f in fams if f.get("head_id")}   # NEVER prune a family head
     cutoff = time.time() - body.min_age_hours * 3600.0
 
-    orphans = [d for d in devs
-               if d["id"] not in active
-               and not d.get("family_id")
-               and float(d.get("created_at") or 0.0) < cutoff]
+    def _prunable(d: dict) -> bool:
+        if d["id"] in active:                       return False   # has scanned — real
+        if d["id"] in heads:                        return False   # a family's guardian
+        if float(d.get("created_at") or 0.0) >= cutoff: return False   # too fresh
+        if d.get("family_id") and not body.include_family_members:  return False
+        return True
+
+    orphans = [d for d in devs if _prunable(d)]
     listing = [{"id": d["id"], "name": d.get("name") or "",
                 "created_at": d.get("created_at")} for d in orphans]
 
