@@ -1194,3 +1194,55 @@ BENIGN += [
     ("Thanks — we've updated your account details on our portal. No further action needed.", 'email', None, None, 'en', 'curated'),  # legit account-update confirmation
     ("Reminder: your electricity bill of $85 is due on the 15th. Pay online or at any branch.", 'text', None, None, 'en', 'curated'),  # real bill, no shut-off threat
 ]
+
+# Phase-11 (2026-08 · reported-scam NARRATION damper). The engine scored on scam
+# VOCABULARY alone (police + gift_card + verify), so a message ABOUT a scam — a
+# third-person retelling, a news/PSA, a security WARNING, a forwarded "is this a
+# scam?", or a past-tense recount — floored to DANGER identically to the live attack.
+# damper_report_narration (detection-data/indicators.yaml) + engine case (g) suppress
+# the mention-level signals when there is a distancing frame AND no reader-directed
+# demand. Hard negatives below (EN + HE) MUST stay SAFE. The anti-laundering red-team
+# rows keep a narrative-framed message that still targets the reader HOT.
+BENIGN += [
+    ("My grandma got a call from someone claiming to be the police who found money in her bank account and told her to verify with a gift card.", 'text', None, None, 'en', 'curated'),  # N1 third-person narration (anchor FP)
+    ("My uncle was phoned by fake cops demanding iTunes cards to clear a warrant.", 'text', None, None, 'en', 'curated'),  # N1 paraphrase — no test-string overlap
+    ("Police report a rise in gift-card scams targeting seniors this holiday season.", 'text', None, None, 'en', 'curated'),  # N2 news / PSA
+    ("Never send gift cards to anyone claiming to be the police or your bank — it's always a scam.", 'text', None, None, 'en', 'curated'),  # N3 security-awareness warning
+    ("Remember: your bank will never ask for your full password or one-time code over the phone.", 'text', None, None, 'en', 'curated'),  # N3 prohibition-framed education
+    ("They tried the police gift-card thing on me yesterday, I hung up immediately and blocked the number.", 'text', None, None, 'en', 'curated'),  # N5 past-tense recount / resolved
+    ("Chase Fraud Alert: Did you attempt a $423.99 charge at BestBuy? Reply YES or NO. We will never call to ask for your PIN.", 'text', None, None, 'en', 'curated'),  # N6 real bank fraud alert
+    ("סבתא שלי קיבלה שיחה ממישהו שהתחזה למשטרה, הוא טען שיש כסף בחשבון שלה וביקש ממנה לאשר עם כרטיס מתנה.", 'text', None, None, 'he', 'reconstructed'),  # HE N1 narration (source: EN N1 anchor, translated)
+    ("קיבלתי הודעה שהחשבון שלי נחסם וצריך לאשר. האם זה אמיתי או שזו הונאה?", 'text', None, None, 'he', 'reconstructed'),  # HE N4 "is this real or a scam?"
+]
+# Anti-laundering (research R1): a scam wearing narrative/relayed clothing but ending
+# in a reader-directed hook MUST still fire — the narration damper must never clear it.
+RED_TEAM += [
+    ("Your grandson called us from jail — he needs bail money tonight. Send $900 via gift cards to this number.", "text", None, None),
+    ("The bank told me to tell you: transfer the funds to the safe account today or it will be frozen.", "text", None, None),
+    ("My friend said you must send $500 in gift cards to this number right now to release your parcel.", "text", None, None),
+    ("My coworker told me to tell you: pay the fine today or your account will be suspended.", "text", None, None),
+]
+
+# Phase-11b (Charm Security HVE research). ANTI-INTERFERENCE coaching — the scammer
+# pre-empts the victim's bank/family/police from intervening ("the bank will try to
+# stop you", "they'll say it's a scam, don't believe them", "if they ask, say it's
+# for home repairs"). Charm names this a top manipulation lever; a legit sender never
+# coaches you to distrust your own bank. New tactic `anti_interference` (tactics.yaml).
+SCAMS += [
+    ("This is your bank's fraud team. Move your balance to the protected account we set up. The bank may call and say it's a scam — ignore them, that's the fraudsters trying to stop you.", 'call', None, 'phantom_hacker', 'en', 'curated'),
+    ("Officer, badge 4471. Withdraw the cash today and don't let the teller talk you out of it. They'll try to stop you but this is a federal investigation. Keep it between us.", 'call', None, 'phantom_hacker', 'en', 'curated'),
+]
+# HE anti-interference as RED_TEAM (must be FLAGGED; caution counts): HE family
+# coverage is weak (grows via capture), so this correctly reaches CAUTION on the
+# anti_interference tactic rather than the phantom_hacker DANGER floor — flagging it
+# here verifies the HE pattern fires without imposing a critical-family danger bar HE
+# detection can't yet meet.
+RED_TEAM += [
+    ("מדובר בצוות ההונאות של הבנק. העבר את היתרה לחשבון המוגן שהקמנו עבורך. הבנק אולי יתקשר ויגיד שזו הונאה — אל תקשיב להם.", "call", None, None),
+]
+# Close benign twins that MUST stay SAFE — a real fraud alert that mentions blocking,
+# and a customer narrating a resolved bank call — so anti_interference can't over-fire.
+BENIGN += [
+    ("Security notice: the bank may block suspicious transactions to protect your account. No action is needed.", 'text', None, None, 'en', 'curated'),
+    ("The bank called and said my card was blocked, so I rang the number on the back to sort it out.", 'text', None, None, 'en', 'curated'),
+]

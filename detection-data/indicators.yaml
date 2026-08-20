@@ -392,6 +392,73 @@ indicators:
     evidence:
       en: 'Internal damper - never shown to a user.'
       he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+
+  - id: damper_report_narration
+    kind: damper
+    weight: 0.0
+    # DISTANCING FRAME (Phase-11 narration damper). The message is ABOUT a scam —
+    # a third-person narration ("my grandma got a call ... they told HER to ..."),
+    # a news/PSA report, a security-awareness WARNING ("never send gift cards to
+    # anyone claiming to be police"), a forwarded specimen with "is this a scam?",
+    # or a past-tense recount — rather than a live solicitation aimed at the reader.
+    # Research basis: reported-speech / speech-act theory (a report ASSERTS a
+    # directive aimed at a third party; an attack PERFORMS one at you). This is a
+    # DISTANCING signal only: engine case (g) fires it as a benign guard ONLY when
+    # there is no reader-directed hook (_ASK_HOOK / URL) AND no reader directive
+    # (damper_reader_directive) AND no critical taxonomy/URL/sender corroboration —
+    # so "the bank told me to tell YOU to pay" (a laundered demand) is NOT damped.
+    # HARDENED (review round): bare topic words (scam/phishing/fake/beware) and
+    # collision-prone bare Hebrew (אמר⊂מאמר/נאמר, טען⊂מטען, טענה, bare הונאה/פישינג)
+    # were removed — a scammer prefixing "this is not a scam" must NOT arm the damper.
+    # The news/PSA case now requires an AUTHORITY subject next to a fraud noun, not a
+    # bare "scam" mention. All demand detection lives in damper_reader_directive.
+    regex: '\b(?:said|told|claimed|claiming|pretended|pretending|impersonated|impersonating|posed as|posing as|warned (?:me|us|her|him|them)|reported that)\b|\b(?:got|getting|received|had|answered)\b[^.]{0,12}\b(?:call|text|message|e-?mail|voicemail|dm)\b|\b(?:someone|somebody|a (?:guy|man|woman|caller|person|number)|this (?:guy|caller|person)|scammers?)\b[^.]{0,20}\b(?:call(?:ed|ing)?|text(?:ed|ing)?|phoned|messag(?:ed|ing)|claim(?:ed|ing)|pretend(?:ed|ing))\b|\bfake (?:cop|cops|police|policeman|officer|bank|caller|agent|number|text|message|e-?mail|website|link|site|rep|representative)\b|\bwas (?:called|phoned|texted|contacted|targeted|scammed|approached|messaged|e-?mailed)\b|\b(?:hung up|blocked (?:the|that|his|her|their) number|almost (?:got|been) scammed|nearly fell for|fell for (?:it|the)|lost \$?\d|reported (?:it|them|the (?:call|number|scam)))\b|\b(?:police|the ftc|the fbi|the irs|authorities|officials|watchdog|regulators?)\b[^.]{0,30}\b(?:scams?|frauds?|fraudsters?|impost[eo]rs?|phishing)\b|\b(?:rise|surge|increase|spike|wave|epidemic) (?:in|of) [^.]{0,20}?\b(?:scams?|frauds?|phishing)\b|\bnever (?:send|share|give|pay|provide|reveal|disclose|click|wire|transfer)\b|\b(?:do ?n''?t|do not|dont) (?:click|share|send|pay|wire|transfer|fall for)\b|\bwill never (?:ask|call|request|e-?mail|text|contact|phone)\b|\bis (?:this|that|it) (?:a |an )?(?:scam|real|legit|legitimate|fake|phishing|fraud|genuine|for real)\b|\bdoes (?:this|it) (?:look|seem|sound) (?:legit|real|fake|genuine|like a scam)\b|\bi think (?:this|it|that)\b[^.]{0,14}\b(?:scam|fake|phishing|fraud|phoney|phony)\b|\bshould i (?:worry|be worried|trust|be concerned)\b|סיפר|סיפרה|סיפרו|הזהיר|הזהירו|התחזה|התחזו|התחזתה|התקשר אלי|התקשרו אל|קיבלתי (?:שיחה|הודעה|מסרון|מייל)|קיבלה (?:שיחה|הודעה)|מישהו (?:התקשר|שלח|התחזה)|זו הונאה|זה הונאה|האם זה אמיתי|זה מכם\?|האם זה מכם|נראה לכם אמיתי|האם זו הונאה|אל תמסור|אל תלחץ|לעולם לא נבקש|היזהרו מ|תיזהרו מ'
+    flags: [i]
+    evidence:
+      en: 'Internal damper - never shown to a user.'
+      he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+
+  - id: damper_reader_directive
+    kind: damper
+    weight: 0.0
+    # A directive aimed at THE READER that _ASK_HOOK may not catch on its own —
+    # a soft "you need to pay/verify" command, a "verify your account" instruction,
+    # and (critically) the HEBREW 2nd-person FUTURE form that colloquial Hebrew uses
+    # as its primary imperative (תעביר / תתקשר / תאשר — "you-will-transfer/call/
+    # confirm"). Research: a Hebrew command detector keyed only on the classical
+    # imperative misses most real commands. NEGATIVE guard for case (g): when this
+    # fires, the narration damper must NOT clear the message (anti-laundering).
+    # HARDENED (review round): the demand lexicon was incomplete, so real asks the
+    # veto missed let the narration damper clear real scams. Added: loose-window
+    # gift-card PURCHASE (buy/get/purchase … $N in gift cards — the amount pushed the
+    # old _ASK_HOOK window past the card word), code/PIN/passcode/CVV THEFT
+    # (read/forward/text me the code, reply with your card number), money-app/amount
+    # TRANSFERS (Zelle/Western Union/wire $N, move funds/everything to a wallet), and
+    # the CLASSICAL Hebrew imperatives (שלח/קנה/תן/העבר) alongside the future forms.
+    regex: '\byou (?:need|have|must|should|gotta|are required|will need)(?: to)?\b[^.]{0,22}\b(?:pay|send|buy|purchase|verify|confirm|transfer|wire|deposit|call|dial|click|tap|install|share|provide|update|log ?in|sign ?in|activate)\b|\b(?:verify|confirm|update|activate|re-?activate|unlock|restore|validate|secure) your (?:account|identity|card|details|payment|bank|profile|wallet|info(?:rmation)?|billing|subscription|membership|plan)\b|\b(?:claim|collect|receive|redeem) your (?:refund|prize|reward|payment|package|parcel|delivery|money|compensation|winnings|inheritance|subsidy|grant)\b|\btell (?:you|u|them|him|her)\b[^.]{0,20}(?:to )?(?:pay|send|transfer|wire|deposit|buy|verify|confirm|call|click|install|share|move|give)\b|\b(?:pay|send|transfer|wire|deposit|verify|confirm|move|buy|call|click|re-?activate|unlock)\b[^.]{0,40}\bor (?:it|your|the|you|we|els)\b[^.]{0,25}\b(?:frozen|freeze|closed?|suspend|block|delet|lock|lose|charg|arrest|cancel|terminat|deactivat|expire)|\b(?:buy|buying|purchase|purchasing|get|grab|pick up|load|reload|obtain)\b[^.]{0,30}\b(?:gift ?cards?|vouchers?|prepaid|itunes|google ?play|steam cards?|amazon cards?|apple cards?|redeem codes?|redemption codes?)\b|\b(?:read|send|text|forward|give|share|tell|provide|repeat|confirm|enter|type)\b[^.]{0,20}(?:me |us |back |the |your |a |those )*(?:codes?|otps?|passcodes?|pins?|verification (?:code|number|passcode)|redemption codes?|one[- ]?time (?:code|password|passcode|pin))\b|\b(?:reply|send|share|give|provide|confirm|verify|enter|text|read)\b[^.]{0,25}\b(?:card number|cvv|card details|full card|account number|routing number|sort code|expiry|expiration|social security|ssn|pin number)\b|\b(?:zelle|venmo|cash ?app|paypal|western union|moneygram|wire|remit|transfer|send|deposit|move)\b[^.]{0,30}\b(?:\$|£|€|₪|\d+|dollars?|money|funds|cash|everything|balance|savings|shekels?)\b|\bmove\b[^.]{0,25}\bto (?:the |a |your |our )?(?:new |safe |secure |protected )?(?:wallet|account|address)\b|תעביר|תשלח|תאשר|תתקשר|תמסור|תלחץ|תשלם|תיכנס|תעדכן|תמלא|תספק|עליך ל|את צריכה ל|אתה צריך ל|תצטרך|(?<![א-ת])(?:שלח|קנה|תן|העבר|הזן|הורד|רשום|שלם|היכנס|הקלד)(?![א-ת])'
+    flags: [i]
+    evidence:
+      en: 'Internal damper - never shown to a user.'
+      he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
+
+  - id: damper_strong_distance
+    kind: damper
+    weight: 0.0
+    # A protective PROHIBITION frame ONLY — "never send gift cards", "your bank will
+    # never ask", "don't click", HE "אל תמסור". Here a scam-action verb that _ASK_HOOK
+    # matches ("send" in "never send gift cards") is being PROHIBITED, not performed,
+    # so engine case (g) treats that _ASK_HOOK match as NOT a live demand.
+    #
+    # HARDENED (review round 2): the META-QUESTION alternatives ("is this a scam?")
+    # were REMOVED. They must NOT cancel _ASK_HOOK — a real callback/pay scam with
+    # "is this a scam?" appended ("Call 1-800 to claim your refund. Is this real?")
+    # was de-escalating to safe. The meta-question still TRIGGERS the narration frame
+    # (it lives in damper_report_narration), but it no longer neutralizes a live hook.
+    regex: '\bnever (?:send|share|give|pay|provide|reveal|disclose|click|wire|transfer)\b|\b(?:do ?n''?t|do not|dont) (?:click|share|send|pay|wire|transfer|give)\b|\bwill never (?:ask|call|request|e-?mail|text|contact|phone)\b|אל תמסור|אל תלחץ|לעולם לא נבקש'
+    flags: [i]
+    evidence:
+      en: 'Internal damper - never shown to a user.'
+      he: 'מנגנון פנימי - לעולם לא מוצג למשתמש.'
 brands:
   # engine._BRANDS - matched as a SUBSTRING of an email sender's local part.
   # Only names of 5+ characters are listed: short ones (ups, irs, dhl) appear

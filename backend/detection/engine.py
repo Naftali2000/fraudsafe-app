@@ -440,6 +440,47 @@ _OTP_THEFT_ASK = _damper("damper_otp_theft_ask")
 _CONFIRM_NOTICE = _damper("damper_confirm_notice")
 # An ACTIONABLE hook — what a real scam must contain to actually defraud you.
 _ASK_HOOK = _damper("damper_ask_hook")
+# A DISTANCING FRAME — the message NARRATES/REPORTS/WARNS ABOUT a scam rather than
+# being one (third-person narration, news/PSA, warning, "is this a scam?", recount).
+_REPORT_NARRATION = _damper("damper_report_narration")
+# A reader-directed directive (incl. the Hebrew 2nd-person FUTURE imperative form).
+# NEGATIVE guard: its presence disables the narration damper (anti-laundering).
+_READER_DIRECTIVE = _damper("damper_reader_directive")
+# A STRONG exculpatory frame (protective prohibition / meta-question). When present,
+# an _ASK_HOOK match is a PROHIBITED or QUOTED verb, not a live demand.
+_STRONG_DISTANCE = _damper("damper_strong_distance")
+
+# Mention-level detectors dropped when a message is a reported-scam NARRATION (case
+# (g)): they carry the scam's topic vocabulary but no reader-directed demand.
+_NARRATION_DROP_TACTICS = {"tactic:authority", "tactic:fear", "tactic:reward",
+                           "tactic:urgency", "adaptive:emerging"}
+
+
+def _reported_narration_benign(low: str, signals, has_url: bool) -> bool:
+    """True when the message is ABOUT a scam (narration / news / warning / "is this
+    a scam?" / recount) rather than a live attack aimed at the reader. The triad is
+    the research's anti-laundering clamp: a distancing frame, AND no reader-directed
+    demand, AND no URL/sender corroboration. A scam-action verb that is PROHIBITED
+    ("never send gift cards") or QUOTED ("… to buy a gift card. is this a scam?")
+    does not count as a demand — but a hard reader directive (incl. Hebrew future
+    imperatives) or a live/flagged URL always does, so laundered demands stay hot."""
+    if not _REPORT_NARRATION.search(low):
+        return False
+    strong = _STRONG_DISTANCE.search(low)
+    reader_demand = (has_url
+                     or _READER_DIRECTIVE.search(low)
+                     or (_ASK_HOOK.search(low) and not strong))
+    if reader_demand:
+        return False
+    # A flagged URL or a spoofed-sender signal is real actionable/impersonation
+    # evidence and hard-blocks the damper. A taxonomy family is NOT — a topic/family
+    # regex is tripped by the very narration being exculpated (e.g. a grandparent-
+    # scam RETELLING trips family_emergency), so it is dropped, not treated as proof.
+    crit_w = CALIBRATION["critical_weight"]
+    if any(s.weight >= crit_w and s.detector.startswith(("url_intel", "sender:"))
+           for s in signals):
+        return False
+    return True
 
 
 def _has_hook(text: str, has_url: bool) -> bool:
@@ -604,6 +645,37 @@ def _damp_false_positives(signals, text, rails, top_family, has_url,
                    if s.weight >= crit_w
                    or s.detector.startswith("url_intel")
                    or s.detector.startswith("sender:")]
+
+    # (g) REPORTED-SCAM NARRATION (Phase-11). The message is ABOUT a scam, not a
+    #     live attack: a third-person narration ("my grandma got a call ... they
+    #     told HER to verify with a gift card"), a news/PSA report, a security
+    #     WARNING ("never send gift cards to anyone claiming to be police"), a
+    #     forwarded specimen with "is this a scam?", or a past-tense recount. These
+    #     carry the scam's OWN vocabulary (police + gift_card + verify), so the
+    #     mention-level rails/tactics fire and a lone gift_card mention (0.42 >=
+    #     critical floor) floors the report to DANGER — the reproduced FP class.
+    #
+    #     A report describes a directive aimed at a THIRD PARTY; an attack performs
+    #     one at YOU. So this fires ONLY when the message has a distancing frame AND
+    #     no reader-directed evidence: no actionable hook (_has_hook: pay/code/call/
+    #     install/URL), no reader directive (_READER_DIRECTIVE: "you need to pay",
+    #     "verify your account", or the Hebrew 2nd-person FUTURE imperative תעביר/
+    #     תאשר), and nothing corroborating at the critical floor (a matched family,
+    #     flagged URL, or spoofed-sender signal). That triad is the anti-laundering
+    #     clamp from the research: "the bank told me to tell you to pay" keeps its
+    #     hook, "your grandson called — send gift cards now" keeps its hook, and a
+    #     real family/URL scam keeps its critical signal — so none are damped. Only
+    #     the MENTION-level signals (payment rails, bare authority/fear/reward/
+    #     urgency tactics, adaptive:emerging) are dropped; taxonomy/url_intel/sender
+    #     survive untouched, so a quoted-specimen "is this a scam? <bit.ly link>"
+    #     still reads CAUTION on its URL rather than SAFE. The gating triad lives in
+    #     _reported_narration_benign (shared with the ml/adaptive gate in analyze, so
+    #     the same bag-of-words blindness is not re-introduced one layer down).
+    if _reported_narration_benign(low, signals, has_url):
+        signals = [s for s in signals
+                   if not s.detector.startswith("payment:")
+                   and not s.detector.startswith("taxonomy:")
+                   and s.detector not in _NARRATION_DROP_TACTICS]
     return signals
 
 
@@ -703,13 +775,20 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
     signals = _damp_false_positives(signals, text, rails, top_family, has_url,
                                     channel=channel, sender=sender)
 
+    # A reported-scam narration (case (g) fired) must also skip the ml/adaptive
+    # layers below: those are the SAME lexical bag-of-words scorers, so a retelling
+    # ("my grandma got a call … told her to buy a gift card") lights ml:scam_prob up
+    # exactly as the rules did. Recomputed on the post-damper signals (its guard
+    # reads only url_intel/sender, which the damper never drops, so this is stable).
+    report_benign = _reported_narration_benign(text, signals, has_url)
+
     # 6c. Compact-ML signal (Phase 4, CALIB-03/04) — a bounded, empty-evidence ml:scam_prob fused
     # AFTER the benign dampers, on the SAME ENGINE_MAX_CONTENT-truncated `text` the rules scanned
     # (truncation-chain parity). ml_signal.signal() is TOTAL — it returns [] on any load/inference
     # failure or an absent onnxruntime (its imports are guarded), so this cannot make analyze()
     # raise (D-04, never block). Cost-skip: if a rule already floors DANGER (>= critical_weight),
     # the ML can neither raise the verdict nor add evidence, so running it is wasted latency.
-    if not any(s.weight >= CALIBRATION["critical_weight"] for s in signals):
+    if not report_benign and not any(s.weight >= CALIBRATION["critical_weight"] for s in signals):
         signals += ml_signal.signal(text)
 
     # 6d. Threat-feed + RDAP domain-age fusion (Phase 5, URL-03/URL-04) — the live
@@ -734,7 +813,12 @@ def analyze(text: str, channel: str = "text", sender: str | None = None,
         signals += rdap_intel.cached_signal(host)
         rdap_intel.maybe_warm(host)
 
-    # 7. Adaptive learned indicators + novelty
+    # 7. Adaptive learned indicators + novelty. Deliberately NOT gated on
+    # report_benign: the adaptive/novelty net is the layer that catches EMERGING
+    # campaigns the taxonomy hasn't learned, so a narration frame must not blind it
+    # (its own corroboration gate + the mention-rail survivability check below already
+    # bound it). Only the lexical ml:scam_prob is gated — it is the same bag-of-words
+    # scorer the rule damper just neutralized, so on a retelling it double-counts.
     novelty = 0.0
     if adaptive is not None:
         try:
