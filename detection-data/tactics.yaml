@@ -164,6 +164,25 @@ tactics:
       en: 'It tells you to keep it secret and stay isolated — so no one warns you.'
       he: 'זה אומר לך לשמור בסוד ולהישאר מבודד — כדי שאף אחד לא יזהיר אותך.'
 
+  - id: anti_interference
+    names: { en: 'blocking anyone who could warn you', he: 'חסימת מי שיכול להזהיר' }
+    weight: 0.32
+    # Charm Security's HVE research names this a top manipulation lever: the scammer
+    # PRE-EMPTS the victim's bank/family/police from intervening — "the bank will try
+    # to stop you", "they'll say it's a scam, don't believe them", "if they ask, say
+    # it's for home repairs". A legitimate sender NEVER coaches you to distrust or
+    # deceive your own bank, so this is a high-precision scam tell. Deliberately
+    # narrowed to the anti-VICTIM framing (stop/talk YOU out, don't believe the bank,
+    # they'll call it a scam) so a real fraud alert ("the bank may block suspicious
+    # transactions") does NOT match. Distinct from `secrecy` (don't-tell/isolation),
+    # so the two can co-occur without either superseding the other.
+    match:
+      - pattern: '\b(?:the )?(?:bank|police|they|we)[^.]{0,25}\b(?:will|''?ll|may|might|gonna|going to|are going to)\b[^.]{0,20}\b(?:try(?:ing)? to )?(?:stop|talk|convince|discourage|dissuade|question)\b[^.]{0,10}\byou\b|\btalk(?:ing)? you out of\b|\bdon''?t let (?:the bank|them|anyone|the teller)[^.]{0,15}\b(?:stop|talk you out|convince|discourage|change your mind|interfere)\b|\b(?:they|the bank|police|staff|teller)\b[^.]{0,18}(?:''?ll| will| may| might| are going to| gonna)?[^.]{0,15}\b(?:say|tell you|claim|pretend|call it)\b[^.]{0,15}\b(?:scam|fraud|fake|not real)\b|\bdon''?t (?:believe|trust|listen to)\b[^.]{0,20}\b(?:the bank|your bank|the police|them if)\b|\bignore\b[^.]{0,20}\b(?:warnings?|alerts?|messages?|calls?)\b[^.]{0,15}\bfrom (?:the |your )?bank\b|\bif (?:the bank|they|anyone|the teller) (?:asks?|calls?)[^.]{0,20}\b(?:say|tell them|just say)\b|הבנק (?:ינסה|עלול|עשוי)[^.]{0,20}(?:לעצור|לחסום|לבטל|למנוע|לשכנע) אותך|(?:הם|הבנק|המשטרה)[^.]{0,18}(?:יגיד|יגידו|יטענו|יאמרו)[^.]{0,15}(?:שזו|שזאת|שזה) (?:הונאה|תרמית)|אל תקשיב (?:לבנק|למשטרה|להם)|אל תיתן ל(?:בנק|הם|אף אחד)[^.]{0,15}(?:לעצור|לשכנע)'
+        flags: [i]
+    evidence:
+      en: 'It coaches you to distrust or hide this from your own bank — a scam trying to stop anyone from warning you.'
+      he: 'זה מנחה אותך לא לבטוח בבנק שלך או להסתיר ממנו — הונאה שמנסה למנוע מכל אחד להזהיר אותך.'
+
   - id: social_proof
     names: { en: 'everyone else is already winning', he: 'הוכחה חברתית' }
     weight: 0.16

@@ -126,6 +126,28 @@
     return matches(ask, hay);
   }
 
+  // (g) A reported-scam NARRATION — a message ABOUT a scam (third-person retelling,
+  //     news/PSA, warning, "is this a scam?", past recount) rather than a live attack.
+  //     Mirrors backend/detection/engine.py's _reported_narration_benign: a distancing
+  //     frame, AND no reader-directed demand, AND no url/sender corroboration. A scam-
+  //     action verb that is PROHIBITED ("never send gift cards") or QUOTED does not
+  //     count as a demand, but a hard reader directive (incl. Hebrew future/classical
+  //     imperatives) or a live URL always does — so laundered demands stay hot. (No ml
+  //     gate here: the compact-ML signal is server-only.)
+  function reportedNarrationBenign(hay, signals, hasUrl) {
+    if (!matches(damper("damper_report_narration"), hay)) return false;
+    const strong = matches(damper("damper_strong_distance"), hay);
+    const readerDemand = hasUrl ||
+      matches(damper("damper_reader_directive"), hay) ||
+      (matches(damper("damper_ask_hook"), hay) && !strong);
+    if (readerDemand) return false;
+    const critW = Number(CAL.critical_weight);
+    if (signals.some((s) => s.weight >= critW && /^(url:|sender:)/.test(s.detector))) {
+      return false;
+    }
+    return true;
+  }
+
   function applyDampers(hay, signals, topFamily, hasUrl) {
     const hook = hasUrl || hasHook(hay);
 
@@ -193,6 +215,19 @@
         }
         return acc;
       }, []);
+    }
+
+    // (g) Reported-scam narration: drop the mention-level signals it trips (payment
+    //     rails, taxonomy families, and the bare authority/fear/reward/urgency tactics)
+    //     so a retelling / warning / "is this a scam?" reads SAFE rather than DANGER.
+    //     url:/sender: survive, so a quoted specimen with a flagged link stays CAUTION.
+    if (reportedNarrationBenign(hay, signals, hasUrl)) {
+      const dropTactics = new Set(["tactic:authority", "tactic:fear",
+                                   "tactic:reward", "tactic:urgency"]);
+      signals = signals.filter((s) =>
+        !s.detector.startsWith("rail:") &&
+        !s.detector.startsWith("family:") &&
+        !dropTactics.has(s.detector));
     }
     return signals;
   }
