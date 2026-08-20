@@ -98,7 +98,7 @@ provenance:
   seed: 20260720
   method: "grouped-kfold leakage-safe split + constrained max-margin operating-point selection; caution_t and critical_weight fitted to the corpus, danger_t and alert_floor retained (both non-identifiable — danger_t under the critical-weight floor, alert_floor under the danger-confidence floor, bounded <= danger_t); the six Phase-5 feed/rdap params are PRINCIPLED BOUNDS (feed/rdap weights < critical_weight), non-identifiable from the static corpus (no live-cache membership) and additivity-verified only — the empty-cache eval is byte-identical — explicitly NOT corpus-budget-verified under live feed hits (no labeled feed-hit corpus; the danger_t/alert_floor precedent)"
   fit_date: "2026-07-21"
-  model_sha256: "6a3da561aa009be074d452872b8e66a940173e2d061abafd43780d82762e811e"
+  model_sha256: "16b9b70bb0271e713e7df8907c540002076f1947dcb63ceb8b5371358c925051"
 
 # INTERNAL ONLY — never user-facing (D-12). Measured on the reserved time+novelty
 # holdout (REPORTED, not gated — per-family recall at n=560 is too coarse to gate).
