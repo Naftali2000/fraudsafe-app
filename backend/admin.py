@@ -240,7 +240,7 @@ def devices(token_fp: str = Depends(_admin)) -> list[dict]:
             "created_at": d.get("created_at"),
             "training_consent": bool(d.get("training_capture_consent")),
             "family": (fam or {}).get("name"),
-            "is_head": bool(fam and fam.get("head_id") == d["id"]),
+            "is_head": bool(fam and fam.get("head") == d["id"]),
             "scans": s.get("scans", 0),
             "danger": s.get("danger", 0),
             "last_seen": s.get("last"),        # None when entries aged past LOG_CAP — honest "—"
@@ -287,7 +287,7 @@ def prune_devices(body: PruneIn, request: Request, token_fp: str = Depends(_admi
     log, _ = _run(lambda: repository.list_log_operator())
     fams, _ = _run(lambda: repository.list_families_operator())
     active = {e.get("device_id") for e in log if e.get("device_id")}
-    heads = {f.get("head_id") for f in fams if f.get("head_id")}   # NEVER prune a family head
+    heads = {f.get("head") for f in fams if f.get("head")}         # NEVER prune a family head
     cutoff = time.time() - body.min_age_hours * 3600.0
 
     def _prunable(d: dict) -> bool:
