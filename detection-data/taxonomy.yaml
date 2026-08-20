@@ -167,7 +167,7 @@ families:
       - pattern: '\b(parcel|package|shipment|delivery|courier)\b.{0,45}(fee|pay\b|charge|customs|held|re[- ]?deliver|re[- ]?schedul|verify|confirm|incomplete|invalid|https?://|bit\.ly|update your)'
         flags: [i]
         target: [raw, normalized]
-      - pattern: '\b(re[- ]?schedule delivery|redelivery|held at (our )?(depot|warehouse|customs)|address (is )?(incomplete|invalid)|(customs|shipping|redelivery|service) (fee|charge))\b'
+      - pattern: '\b(re[- ]?schedule delivery|redelivery|held at (our )?(depot|warehouse|customs)|address (is )?(incomplete|invalid)|(customs|shipping|redelivery) (fee|charge))\b'
         flags: [i]
         target: [raw, normalized]
       - pattern: '\b(royal mail|usps|fedex|ups|dhl|an post|evri|hermes|dpd)\b.{0,40}(fee|pay|link|track|deliver)'
@@ -227,6 +227,15 @@ families:
       # The enforcement threat on its own, which is a scam frame regardless of which
       # body is claimed: an arrest warrant is never announced by SMS.
       - pattern: '(צו מעצר|צו הבאה|הליך פלילי נגדך|תביעה פלילית נגדך)'
+        flags: [i]
+        target: [raw, normalized]
+      # Refund-LURE frame (not a threat): a tax/benefits body + a refund/credit/grant +
+      # an approve/receive/click/enter-details ASK. Real refunds are deposited
+      # automatically and are never announced by SMS with a "click to receive" step, so
+      # the action term is REQUIRED — a bare "your refund was deposited" stays SAFE. This
+      # covers the HE tax-refund phishing shape that was previously caught only by a
+      # spurious il_bituach_leumi cross-match (removed when that family was corroboration-gated).
+      - pattern: '(רשות המסים|מס הכנסה|רשות המיסים|מס ערך מוסף)\S*(\s+\S+){0,10}?\s?(החזר|זיכוי|מענק)\S*(\s+\S+){0,10}?\s?(לאישור|לקבלת|למשיכ|לחצ|לחץ|קישור|להזנת|הזן|עדכן פרטי|אמת פרטי)'
         flags: [i]
         target: [raw, normalized]
     action: 'impersonation:government'
@@ -939,7 +948,7 @@ families:
     indicators:
       rails: [gift_card, wire, prepaid, p2p_app]
     match:
-      - pattern: '\b(outstanding debt|you owe|final demand|debt collector|legal action will be taken|pay (now|today) to avoid (court|bailiff|marshals)|settle (the|your) (account|balance) (immediately|today))\b'
+      - pattern: '\b(outstanding debt|you owe|final demand|legal action will be taken|pay (now|today) to avoid (court|bailiff|marshals)|settle (the|your) (account|balance) (immediately|today))\b'
         flags: [i]
         target: [raw, normalized]
     action: 'impersonation:government'
@@ -1207,7 +1216,7 @@ families:
     indicators:
       rails: [bank_details]
     match:
-      - pattern: 'ביטוח לאומי|בטוח לאומי|מענק|החזר.{0,10}(מס|כספי)|זכאות.{0,10}(מענק|תשלום)|עדכן.{0,10}פרטי.{0,10}חשבון'
+      - pattern: '(ביטוח לאומי|בטוח לאומי|מענק|זכאות|החזר (מס|כספי)).{0,45}(עדכן|לעדכן|אמת|לאמת|לאימות|לחץ|קישור|הזן|למלא|פרטי (חשבון|בנק|אשראי|כרטיס)|כדי לקבל|כדי לממש|למימוש|תוך \d+ שעות|יבוטל|http)|עדכן.{0,12}פרטי.{0,12}(חשבון|בנק)'
         flags: [i]
         target: [raw, normalized]
       - pattern: '\b(bituach leumi|national insurance)\b.{0,30}(grant|refund|update|claim|link)'
@@ -1417,7 +1426,7 @@ families:
       - pattern: '\b(medicare|medicaid|health insurance|new (medicare|health) card|your (coverage|benefits) (will|has) (lapse|expire|been updated)|confirm your (medicare|insurance|policy) number)\b'
         flags: [i]
         target: [raw, normalized]
-      - pattern: 'קופת חולים|כרטיס.{0,10}(מגן|בריאות)|עדכון.{0,10}ביטוח.{0,10}בריאות'
+      - pattern: '(קופת חולים|כרטיס מגן|כרטיס בריאות|ביטוח בריאות).{0,45}(עדכן|עדכון|אמת|לאמת|לאימות|לחץ|קישור|הזן|פרטי|מספר (זהות|חבר|פוליסה)|כדי לשמור|יבוטל|יפוג|http)'
         flags: [i]
         target: [raw, normalized]
     action: 'impersonation:government'

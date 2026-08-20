@@ -1134,3 +1134,23 @@ BENIGN += [
     ("Send me the number of guests coming so I can book the table.", 'text', None, None, 'en', 'curated'),  # "send me the number", no OTP context
     ("The code review is done - I'll send it back to you with comments shortly.", 'text', None, None, 'en', 'curated'),  # "code ... send it back", software context
 ]
+
+# P1 (2026-08 · corroboration-gate for bare-mention families). Four families floored on a
+# BARE brand/legal MENTION with zero corroboration — the institution's real name IS the
+# pattern — so legitimate messages that merely NAME the institution were flagged. The fix
+# tightens each family's match to require an action/link/demand near the trigger (see
+# detection-data/taxonomy.yaml: debt_collection drops the standalone "debt collector"
+# FDCPA mini-Miranda; smishing_delivery drops the bare "service charge"; il_bituach_leumi
+# and health_insurance now require an update/verify/link/details ask beside the name).
+# These BENIGN hard-negatives are the legitimate half — authored fresh (not from the
+# held-out set), each NAMES the institution but makes no scam ask, and MUST stay SAFE.
+BENIGN += [
+    # legit Bituach Leumi / grant notices — name + no ask
+    ("המוסד לביטוח לאומי: קצבת הזקנה לחודש אוגוסט הופקדה לחשבונך כרגיל. שירות הלקוחות זמין בטלפון 6050.", 'text', None, None, 'he', 'curated'),
+    ("מענק העבודה (מס הכנסה שלילי) אושר ויופקד ב-15 בחודש. אין צורך בשום פעולה מצידך.", 'text', None, None, 'he', 'curated'),
+    # legit Kupat Holim messages — name + no ask
+    ("תזכורת מקופת חולים כללית: התור שלך עם ד״ר לוי מחר בשעה 9:00. להסרה השב הסר.", 'text', None, None, 'he', 'curated'),
+    ("קופת חולים מכבי: תוצאות הבדיקה שלך זמינות לצפייה באפליקציה. בריאות טובה!", 'text', None, None, 'he', 'curated'),
+    # legit restaurant service charge — "service charge" is not a delivery scam
+    ("A 12.5% service charge has been added to your bill this evening. Thank you for dining with us.", 'text', None, None, 'en', 'curated'),
+]

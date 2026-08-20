@@ -376,11 +376,11 @@ FAMILIES = [
         'floor_eligible': True,
         'base_weight': 0.38,
         'patterns': [
-            r"\b(outstanding debt|you owe|final demand|debt collector|legal action will be taken|pay (now|today) to avoid (court|bailiff|marshals)|settle (the|your) (account|balance) (immediately|today))\b"
+            r"\b(outstanding debt|you owe|final demand|legal action will be taken|pay (now|today) to avoid (court|bailiff|marshals)|settle (the|your) (account|balance) (immediately|today))\b"
         ],
         'match': [
             {
-                'pattern': r"\b(outstanding debt|you owe|final demand|debt collector|legal action will be taken|pay (now|today) to avoid (court|bailiff|marshals)|settle (the|your) (account|balance) (immediately|today))\b",
+                'pattern': r"\b(outstanding debt|you owe|final demand|legal action will be taken|pay (now|today) to avoid (court|bailiff|marshals)|settle (the|your) (account|balance) (immediately|today))\b",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -612,7 +612,8 @@ FAMILIES = [
             r"\b((missed|failed to (appear|report) for) jury (duty|service)|bench warrant|failure to appear.{0,30}(warrant|fine|bond))\b",
             r"\byour (identity|ssn|social security number|id number?) (was|has been) (used|linked|involved|compromised) in\b",
             r"(רשות המסים|מס הכנסה|מס ערך מוסף|ביטוח לאומי|ההוצאה לפועל|רשות האכיפה|רשות המכס|המכס)\S*(\s+\S+){0,6}\s?(צו מעצר|עיקול|הליכים משפטיים|חוב לתשלום|קנס|לשלם באופן מיידי|תשלום מיידי|יינקטו|ננקוט)",
-            '(צו מעצר|צו הבאה|הליך פלילי נגדך|תביעה פלילית נגדך)'
+            '(צו מעצר|צו הבאה|הליך פלילי נגדך|תביעה פלילית נגדך)',
+            r"(רשות המסים|מס הכנסה|רשות המיסים|מס ערך מוסף)\S*(\s+\S+){0,10}?\s?(החזר|זיכוי|מענק)\S*(\s+\S+){0,10}?\s?(לאישור|לקבלת|למשיכ|לחצ|לחץ|קישור|להזנת|הזן|עדכן פרטי|אמת פרטי)"
         ],
         'match': [
             {
@@ -644,6 +645,11 @@ FAMILIES = [
                 'pattern': '(צו מעצר|צו הבאה|הליך פלילי נגדך|תביעה פלילית נגדך)',
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(רשות המסים|מס הכנסה|רשות המיסים|מס ערך מוסף)\S*(\s+\S+){0,10}?\s?(החזר|זיכוי|מענק)\S*(\s+\S+){0,10}?\s?(לאישור|לקבלת|למשיכ|לחצ|לחץ|קישור|להזנת|הזן|עדכן פרטי|אמת פרטי)",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
             }
         ],
         'payment_rails': ['gift_card', 'wire', 'crypto', 'prepaid'],
@@ -672,7 +678,7 @@ FAMILIES = [
         'base_weight': 0.38,
         'patterns': [
             r"\b(medicare|medicaid|health insurance|new (medicare|health) card|your (coverage|benefits) (will|has) (lapse|expire|been updated)|confirm your (medicare|insurance|policy) number)\b",
-            'קופת חולים|כרטיס.{0,10}(מגן|בריאות)|עדכון.{0,10}ביטוח.{0,10}בריאות'
+            '(קופת חולים|כרטיס מגן|כרטיס בריאות|ביטוח בריאות).{0,45}(עדכן|עדכון|אמת|לאמת|לאימות|לחץ|קישור|הזן|פרטי|מספר (זהות|חבר|פוליסה)|כדי לשמור|יבוטל|יפוג|http)'
         ],
         'match': [
             {
@@ -681,7 +687,7 @@ FAMILIES = [
                 'target': ['raw', 'normalized']
             },
             {
-                'pattern': 'קופת חולים|כרטיס.{0,10}(מגן|בריאות)|עדכון.{0,10}ביטוח.{0,10}בריאות',
+                'pattern': '(קופת חולים|כרטיס מגן|כרטיס בריאות|ביטוח בריאות).{0,45}(עדכן|עדכון|אמת|לאמת|לאימות|לחץ|קישור|הזן|פרטי|מספר (זהות|חבר|פוליסה)|כדי לשמור|יבוטל|יפוג|http)',
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -711,12 +717,12 @@ FAMILIES = [
         'floor_eligible': True,
         'base_weight': 0.45,
         'patterns': [
-            'ביטוח לאומי|בטוח לאומי|מענק|החזר.{0,10}(מס|כספי)|זכאות.{0,10}(מענק|תשלום)|עדכן.{0,10}פרטי.{0,10}חשבון',
+            r"(ביטוח לאומי|בטוח לאומי|מענק|זכאות|החזר (מס|כספי)).{0,45}(עדכן|לעדכן|אמת|לאמת|לאימות|לחץ|קישור|הזן|למלא|פרטי (חשבון|בנק|אשראי|כרטיס)|כדי לקבל|כדי לממש|למימוש|תוך \d+ שעות|יבוטל|http)|עדכן.{0,12}פרטי.{0,12}(חשבון|בנק)",
             r"\b(bituach leumi|national insurance)\b.{0,30}(grant|refund|update|claim|link)"
         ],
         'match': [
             {
-                'pattern': 'ביטוח לאומי|בטוח לאומי|מענק|החזר.{0,10}(מס|כספי)|זכאות.{0,10}(מענק|תשלום)|עדכן.{0,10}פרטי.{0,10}חשבון',
+                'pattern': r"(ביטוח לאומי|בטוח לאומי|מענק|זכאות|החזר (מס|כספי)).{0,45}(עדכן|לעדכן|אמת|לאמת|לאימות|לחץ|קישור|הזן|למלא|פרטי (חשבון|בנק|אשראי|כרטיס)|כדי לקבל|כדי לממש|למימוש|תוך \d+ שעות|יבוטל|http)|עדכן.{0,12}פרטי.{0,12}(חשבון|בנק)",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             },
@@ -1873,7 +1879,7 @@ FAMILIES = [
         'base_weight': 0.42,
         'patterns': [
             r"\b(parcel|package|shipment|delivery|courier)\b.{0,45}(fee|pay\b|charge|customs|held|re[- ]?deliver|re[- ]?schedul|verify|confirm|incomplete|invalid|https?://|bit\.ly|update your)",
-            r"\b(re[- ]?schedule delivery|redelivery|held at (our )?(depot|warehouse|customs)|address (is )?(incomplete|invalid)|(customs|shipping|redelivery|service) (fee|charge))\b",
+            r"\b(re[- ]?schedule delivery|redelivery|held at (our )?(depot|warehouse|customs)|address (is )?(incomplete|invalid)|(customs|shipping|redelivery) (fee|charge))\b",
             r"\b(royal mail|usps|fedex|ups|dhl|an post|evri|hermes|dpd)\b.{0,40}(fee|pay|link|track|deliver)"
         ],
         'match': [
@@ -1883,7 +1889,7 @@ FAMILIES = [
                 'target': ['raw', 'normalized']
             },
             {
-                'pattern': r"\b(re[- ]?schedule delivery|redelivery|held at (our )?(depot|warehouse|customs)|address (is )?(incomplete|invalid)|(customs|shipping|redelivery|service) (fee|charge))\b",
+                'pattern': r"\b(re[- ]?schedule delivery|redelivery|held at (our )?(depot|warehouse|customs)|address (is )?(incomplete|invalid)|(customs|shipping|redelivery) (fee|charge))\b",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             },
