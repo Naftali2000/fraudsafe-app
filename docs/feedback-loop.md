@@ -52,6 +52,34 @@ export where the key already lives.
 - `FEEDBACK_PR_TOKEN` *(optional)* — a PAT so the auto-opened corpus PR triggers the
   required CI checks; without it the PR is still created but CI must be re-triggered.
 
+## Secure production runner — keep the key in Render (recommended)
+
+The Fernet key (`FRAUDSAFE_SECRET`) decrypts every stored message, so it should
+live in as few places as possible. Instead of pulling encrypted data OUT to
+decrypt it in CI or on a laptop, run the whole harvest+export **inside Render,
+where the key already is**, and let only the PII-scrubbed corpus PR leave.
+
+`tools/feedback_cron.py` is that runner: it prints the harvest report to the cron
+logs, exports human-confirmed cases, and opens the corpus PR via a **repo-scoped
+GitHub PAT** — the master key never reaches GitHub or a developer machine, and the
+run uses Render's fast, reliable **internal** database URL.
+
+Set it up as a **Render Cron Job** (dashboard → New → Cron Job), created in the
+**same Render environment as the web service** so it shares `FRAUDSAFE_SECRET` and
+the internal `FRAUDSAFE_DATABASE_URL`:
+
+- **Repo / branch**: this repo, `master`
+- **Schedule**: e.g. `0 7 * * 1` (weekly)
+- **Command**: `python tools/feedback_cron.py`
+- **Extra env var**: `FEEDBACK_PR_TOKEN` — a fine-grained PAT limited to THIS repo
+  with `contents: write` + `pull requests: write`. It can open a PR; it cannot
+  decrypt anything, and it is one-click revocable.
+
+Do **not** put `FRAUDSAFE_SECRET` in GitHub Actions secrets — a workflow or a
+compromised third-party action there could exfiltrate the master key. The cron
+keeps it inside Render. (The GitHub `feedback-harvest.yml` workflow stays useful
+for the *no-key* half: it gates the resulting PR against the budgets.)
+
 ## The trust guarantees (why this is safe to automate)
 
 - **No auto-labeling.** `export` refuses any case whose `review_status` is not
