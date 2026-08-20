@@ -124,6 +124,24 @@ def test_prune_keeps_family_and_recent_devices():
         "a device created seconds ago must be protected by the age floor"
 
 
+def test_prune_family_members_opt_in_keeps_head_and_active():
+    # Churn case: a family HEAD plus a 0-scan MEMBER that re-joined. Dry-run only.
+    head = store.register_device("prune-fam-head")
+    fam = store.create_family(head["device_id"], "Prune Test Fam")
+    member = store.register_device("prune-fam-orphan")           # 0 scans, a member
+    store.join_family(member["device_id"], fam["code"])
+    # Default: a family member is protected, and a head is never prunable.
+    ids = [d["id"] for d in client.post("/api/admin/devices/prune", headers=GOOD,
+           json={"dry_run": True, "min_age_hours": 0}).json()["devices"]]
+    assert member["device_id"] not in ids, "family member protected without the opt-in"
+    assert head["device_id"] not in ids, "a family head is never prunable"
+    # Opt-in: the 0-scan member IS swept; the head still survives.
+    ids2 = [d["id"] for d in client.post("/api/admin/devices/prune", headers=GOOD,
+            json={"dry_run": True, "min_age_hours": 0, "include_family_members": True}).json()["devices"]]
+    assert member["device_id"] in ids2, "a 0-scan member is swept with include_family_members"
+    assert head["device_id"] not in ids2, "the head is protected even with the opt-in"
+
+
 # ---- label lifecycle --------------------------------------------------------
 def test_label_by_seq_stages_and_audits():
     seq = _seed_queue_row()
