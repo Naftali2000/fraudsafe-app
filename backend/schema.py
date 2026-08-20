@@ -228,6 +228,11 @@ class RegisterRequest(BaseModel):
     challenge: Optional[str] = Field(None, max_length=64)
     sig: Optional[str] = Field(None, max_length=64)
     pow: Optional[str] = Field(None, max_length=32)
+    # Optional stable device fingerprint (the Android shell's one-way hash of ANDROID_ID).
+    # When present, the server reuses this phone's existing device row instead of creating a
+    # duplicate on reinstall/update/clear-data. The PWA and older clients omit it. It is a
+    # hex digest, never the raw OS id; length-capped and only ever hashed, never rendered.
+    fingerprint: Optional[str] = Field(None, max_length=128)
 
 
 class RenameRequest(BaseModel):

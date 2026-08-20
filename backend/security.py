@@ -228,6 +228,21 @@ def hash_token(token: str) -> str:
     return hashlib.sha256((token or "").encode()).hexdigest()
 
 
+def fingerprint_hash(raw: str) -> str:
+    """One-way, server-peppered hash of a client-supplied device fingerprint.
+
+    The Android shell derives `raw` from Settings.Secure.ANDROID_ID (a stable per-device,
+    per-signing-key id that survives reinstall / update / clear-data) and already one-way
+    hashes it, so the raw OS id never reaches the server. We hash again with secret_salt()
+    as pepper so a leaked store dump cannot be reversed to a device and two deployments never
+    share fingerprint space. Empty in -> empty out: a missing/blank fingerprint means "cannot
+    dedup", never a shared bucket that would collapse distinct devices into one."""
+    raw = (raw or "").strip()
+    if not raw:
+        return ""
+    return hashlib.sha256((secret_salt() + ":fp:" + raw).encode()).hexdigest()
+
+
 def token_matches(token: str, token_hash: str) -> bool:
     return hmac.compare_digest(hash_token(token), token_hash or "")
 
