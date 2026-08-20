@@ -51,6 +51,7 @@ from fastapi.testclient import TestClient                # noqa: E402
 from backend import admin, repository, store             # noqa: E402
 from backend.detection import adaptive, review_capture   # noqa: E402
 from backend.main import app                             # noqa: E402
+from backend.schema import Verdict                       # noqa: E402
 
 client = TestClient(app)
 GOOD = {"X-Admin-Token": "test-admin-token"}
@@ -124,22 +125,33 @@ def test_prune_keeps_family_and_recent_devices():
         "a device created seconds ago must be protected by the age floor"
 
 
-def test_prune_family_members_opt_in_keeps_head_and_active():
-    # Churn case: a family HEAD plus a 0-scan MEMBER that re-joined. Dry-run only.
-    head = store.register_device("prune-fam-head")
-    fam = store.create_family(head["device_id"], "Prune Test Fam")
-    member = store.register_device("prune-fam-orphan")           # 0 scans, a member
-    store.join_family(member["device_id"], fam["code"])
-    # Default: a family member is protected, and a head is never prunable.
+def test_prune_opt_in_sweeps_dead_family_keeps_live():
+    # DEAD family: head + member, nobody ever scanned — pure churn. With the opt-in, BOTH go.
+    dead_head = store.register_device("dead-head")
+    dead_fam = store.create_family(dead_head["device_id"], "Dead Fam")
+    dead_member = store.register_device("dead-member")
+    store.join_family(dead_member["device_id"], dead_fam["code"])
+    # LIVE family: 0-scan guardian, but a member HAS scanned — a real, used family.
+    live_head = store.register_device("live-head")
+    live_fam = store.create_family(live_head["device_id"], "Live Fam")
+    live_member = store.register_device("live-member")
+    store.join_family(live_member["device_id"], live_fam["code"])
+    store.add_log(Verdict(channel="text", risk_level="danger", confidence=0.9),
+                  live_member["device_id"])                       # marks the family live
+
+    # Default: NO family device is prunable.
     ids = [d["id"] for d in client.post("/api/admin/devices/prune", headers=GOOD,
            json={"dry_run": True, "min_age_hours": 0}).json()["devices"]]
-    assert member["device_id"] not in ids, "family member protected without the opt-in"
-    assert head["device_id"] not in ids, "a family head is never prunable"
-    # Opt-in: the 0-scan member IS swept; the head still survives.
+    for did in (dead_head["device_id"], dead_member["device_id"], live_head["device_id"]):
+        assert did not in ids, "family devices are protected without the opt-in"
+
+    # Opt-in: the DEAD family is swept entirely; the LIVE family survives in full.
     ids2 = [d["id"] for d in client.post("/api/admin/devices/prune", headers=GOOD,
             json={"dry_run": True, "min_age_hours": 0, "include_family_members": True}).json()["devices"]]
-    assert member["device_id"] in ids2, "a 0-scan member is swept with include_family_members"
-    assert head["device_id"] not in ids2, "the head is protected even with the opt-in"
+    assert dead_head["device_id"] in ids2, "0-scan head of a dead family is swept"
+    assert dead_member["device_id"] in ids2, "0-scan member of a dead family is swept"
+    assert live_head["device_id"] not in ids2, "a family with an active member keeps its 0-scan head"
+    assert live_member["device_id"] not in ids2, "an active member is never pruned"
 
 
 # ---- label lifecycle --------------------------------------------------------
