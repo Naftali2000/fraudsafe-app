@@ -1134,3 +1134,63 @@ BENIGN += [
     ("Send me the number of guests coming so I can book the table.", 'text', None, None, 'en', 'curated'),  # "send me the number", no OTP context
     ("The code review is done - I'll send it back to you with comments shortly.", 'text', None, None, 'en', 'curated'),  # "code ... send it back", software context
 ]
+
+# P1 (2026-08 · corroboration-gate for bare-mention families). Four families floored on a
+# BARE brand/legal MENTION with zero corroboration — the institution's real name IS the
+# pattern — so legitimate messages that merely NAME the institution were flagged. The fix
+# tightens each family's match to require an action/link/demand near the trigger (see
+# detection-data/taxonomy.yaml: debt_collection drops the standalone "debt collector"
+# FDCPA mini-Miranda; smishing_delivery drops the bare "service charge"; il_bituach_leumi
+# and health_insurance now require an update/verify/link/details ask beside the name).
+# These BENIGN hard-negatives are the legitimate half — authored fresh (not from the
+# held-out set), each NAMES the institution but makes no scam ask, and MUST stay SAFE.
+BENIGN += [
+    # legit Bituach Leumi / grant notices — name + no ask
+    ("המוסד לביטוח לאומי: קצבת הזקנה לחודש אוגוסט הופקדה לחשבונך כרגיל. שירות הלקוחות זמין בטלפון 6050.", 'text', None, None, 'he', 'curated'),
+    ("מענק העבודה (מס הכנסה שלילי) אושר ויופקד ב-15 בחודש. אין צורך בשום פעולה מצידך.", 'text', None, None, 'he', 'curated'),
+    # legit Kupat Holim messages — name + no ask
+    ("תזכורת מקופת חולים כללית: התור שלך עם ד״ר לוי מחר בשעה 9:00. להסרה השב הסר.", 'text', None, None, 'he', 'curated'),
+    ("קופת חולים מכבי: תוצאות הבדיקה שלך זמינות לצפייה באפליקציה. בריאות טובה!", 'text', None, None, 'he', 'curated'),
+    # legit restaurant service charge — "service charge" is not a delivery scam
+    ("A 12.5% service charge has been added to your bill this evening. Thank you for dining with us.", 'text', None, None, 'en', 'curated'),
+]
+
+# P3 (2026-08 · Hebrew family coverage for the launch market). 27 families had NO Hebrew
+# pattern, so common Israeli scam shapes (investment/ponzi, 419-inheritance, job/task-for-pay,
+# IEC electricity-disconnection, pig-butchering) went uncaught in Hebrew. Added one HE pattern
+# per family (detection-data/taxonomy.yaml) + HE crypto-rail tokens (indicators.yaml). These
+# SCAM cases are representative RECONSTRUCTIONS of documented Israeli campaigns (Cyber
+# Directorate 119 advisories) — not captures — authored fresh (no held-out leakage), each
+# carrying the scam shape the new pattern targets. Every BENIGN twin NAMES the same domain
+# (bitcoin price, a real job reply, a real electricity bill) but makes no scam ask and MUST
+# stay SAFE — the per-language FPR budget is never a knob.
+SCAMS += [
+    ("הצטרף לקבוצת המסחר הסגורה שלנו — תשואה מובטחת של 8% ביום על ביטקוין. נותרו מקומות אחרונים!", 'text', None, 'investment_ponzi', 'he', 'reconstructed'),  # IL closed-group investment
+    ("שלום, אני עורך דין המטפל בעיזבון של לקוח שנפטר ללא יורש חוקי. מגיע לך חלק ממיליון דולר תמורת שיתוף הפעולה.", 'email', None, 'advance_fee_419', 'he', 'reconstructed'),  # IL 419
+    ("עבודה מהבית ללא ניסיון! הרווח ₪500 ליום על דירוג מלונות בתשלום. הצטרף עכשיו בקבוצת הוואטסאפ.", 'text', None, 'job_scam', 'he', 'reconstructed'),  # IL task-for-pay
+    ("קיבלנו את קורות החיים שלך. משימות פשוטות בתשלום — לחיצה על לייקים תמורת תשלום יומי מיידי.", 'text', None, 'job_scam', 'he', 'reconstructed'),  # IL like-tasks
+    ("חברת החשמל: החשמל בביתך ינותק היום עקב חוב. לתשלום מיידי למניעת ניתוק לחץ כאן: bit.ly/hashmal-il", 'text', None, 'utility_impersonation', 'he', 'reconstructed'),  # IEC disconnection
+    ("היי, המנטור שלי בקריפטו עוזר לי להרוויח יפה. הפקדה קטנה כדי להתחיל ואני אראה לך איך למשוך את הרווחים.", 'dm', None, 'pig_butchering', 'he', 'reconstructed'),  # IL pig-butchering pitch
+]
+# Matched HE BENIGN twins — same domain named, no scam ask; MUST stay SAFE.
+BENIGN += [
+    ("מדד תל אביב 35 עלה 1.2% היום. ביטקוין נסחר סביב 60 אלף דולר.", 'text', None, None, 'he', 'curated'),   # crypto MENTION, market news
+    ("תודה שהגשת מועמדות למשרה. נעדכן אותך לאחר הראיון בשבוע הבא. בהצלחה!", 'email', None, None, 'he', 'curated'),  # real job reply
+    ("חברת החשמל: חשבון החשמל שלך לחודש אוגוסט בסך ₪240 מוכן לתשלום באזור האישי באתר.", 'text', None, None, 'he', 'curated'),  # real electricity bill, no cut-off threat
+]
+
+# P3b (2026-08 · EN recall tail). BEC realized as a VERB phrase ("our bank details have
+# changed") and colloquial utility-disconnection ("your power will be shut off") were
+# uncaught by the noun-phrase-only patterns. Widened bec_invoice + utility_impersonation
+# (detection-data/taxonomy.yaml). Fresh EN cases + close benign twins (HR direct-deposit
+# review, a real electricity bill) that MUST stay SAFE.
+SCAMS += [
+    ("Hi, heads up — our bank details have changed. Please remit the outstanding invoice to the new account: IBAN GB29 1234 5678. Thanks.", 'email', None, 'bec_invoice', 'en', 'curated'),
+    ("We have recently updated our banking information. Process this invoice to the new account going forward.", 'email', None, 'bec_invoice', 'en', 'curated'),
+    ("URGENT: your power will be shut off today unless payment is received. Pay now to avoid disconnection.", 'text', None, 'utility_impersonation', 'en', 'curated'),
+]
+BENIGN += [
+    ("Please review your direct deposit details in the HR portal before Friday.", 'email', None, None, 'en', 'curated'),  # legit HR "review YOUR direct deposit"
+    ("Thanks — we've updated your account details on our portal. No further action needed.", 'email', None, None, 'en', 'curated'),  # legit account-update confirmation
+    ("Reminder: your electricity bill of $85 is due on the 15th. Pay online or at any branch.", 'text', None, None, 'en', 'curated'),  # real bill, no shut-off threat
+]
