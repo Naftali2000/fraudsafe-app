@@ -154,6 +154,19 @@ def test_prune_opt_in_sweeps_dead_family_keeps_live():
     assert live_member["device_id"] not in ids2, "an active member is never pruned"
 
 
+def test_prune_max_scans_threshold():
+    # A device with ONE scan (the "re-registered, did a scan, re-registered again" churn):
+    # kept at the default max_scans=0, swept at max_scans=1.
+    reg = store.register_device("one-scan-churn")
+    store.add_log(Verdict(channel="text", risk_level="danger", confidence=0.9), reg["device_id"])
+    ids0 = [d["id"] for d in client.post("/api/admin/devices/prune", headers=GOOD,
+            json={"dry_run": True, "min_age_hours": 0}).json()["devices"]]
+    assert reg["device_id"] not in ids0, "a scanned device is kept at the default max_scans=0"
+    ids1 = [d["id"] for d in client.post("/api/admin/devices/prune", headers=GOOD,
+            json={"dry_run": True, "min_age_hours": 0, "max_scans": 1}).json()["devices"]]
+    assert reg["device_id"] in ids1, "a 1-scan device is swept at max_scans=1"
+
+
 # ---- label lifecycle --------------------------------------------------------
 def test_label_by_seq_stages_and_audits():
     seq = _seed_queue_row()
