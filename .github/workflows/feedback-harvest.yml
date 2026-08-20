@@ -1,0 +1,109 @@
+name: Feedback harvest
+
+# The self-improvement heartbeat (LEARN-01). Two modes, one file:
+#
+#   • SCHEDULED (weekly): a READ-ONLY harvest report — how many captures await
+#     review, and where the CURRENT engine now disagrees with a human label
+#     (false positives / misses). It writes nothing; it just surfaces what needs
+#     attention to the run summary. This is the cheap heartbeat.
+#   • DISPATCH with export_and_pr=true: after a human has confirmed labels with
+#     `py tools/review_queue.py confirm`, this exports those CONFIRMED cases into
+#     tests/corpus.py (append-only, PII re-scrubbed), runs the offline budget gate,
+#     and opens a PR. The human-confirmation gate in review_queue.py is NEVER
+#     bypassed — this only moves already-confirmed labels, and the full required CI
+#     re-validates the PR before it can merge.
+#
+# COST: the weekly report is a single short job. The export path only runs when a
+# human dispatches it. Neither touches the metered five-job CI unless a PR is opened.
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"          # Mondays 07:00 UTC — weekly report
+  workflow_dispatch:
+    inputs:
+      export_and_pr:
+        description: "Export human-CONFIRMED cases to the corpus and open a PR"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: "Harvest report (read-only)"
+    runs-on: ubuntu-latest
+    env:
+      FRAUDSAFE_DATABASE_URL: ${{ secrets.FRAUDSAFE_DATABASE_URL }}
+      FRAUDSAFE_SECRET: ${{ secrets.FRAUDSAFE_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Harvest report
+        run: |
+          if [ -z "$FRAUDSAFE_DATABASE_URL" ]; then
+            echo "FRAUDSAFE_DATABASE_URL secret is not set — skipping harvest." >> "$GITHUB_STEP_SUMMARY"
+            echo "Add repo secrets FRAUDSAFE_DATABASE_URL (+ FRAUDSAFE_SECRET to decrypt) to enable it." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          python tools/harvest_feedback.py >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  export-pr:
+    name: "Export confirmed → corpus PR"
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.export_and_pr }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      FRAUDSAFE_DATABASE_URL: ${{ secrets.FRAUDSAFE_DATABASE_URL }}
+      FRAUDSAFE_SECRET: ${{ secrets.FRAUDSAFE_SECRET }}
+      # A PAT (secret FEEDBACK_PR_TOKEN) lets the opened PR trigger the required CI
+      # checks; without it the PR is still created with GITHUB_TOKEN but a human must
+      # re-trigger CI (push an empty commit) before it can merge.
+      GH_TOKEN: ${{ secrets.FEEDBACK_PR_TOKEN || secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Export human-confirmed cases
+        run: python tools/review_queue.py export
+      - name: Stop if the corpus did not change
+        id: diff
+        run: |
+          if git diff --quiet -- tests/corpus.py; then
+            echo "No confirmed cases to export — nothing to open." >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Budget gate (offline eval + compiler parity)
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          python tests/eval_harness.py
+          python tests/test_compiler.py
+      - name: Open corpus PR
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          BRANCH="feedback/corpus-$(date -u +%Y%m%d-%H%M%S)"
+          git config user.name "fraudsafe-feedback-bot"
+          git config user.email "noreply@github.com"
+          git checkout -b "$BRANCH"
+          git add tests/corpus.py
+          git commit -m "Promote human-confirmed review-queue cases to the corpus (append-only, PII re-scrubbed; offline eval + compiler parity passed; required CI re-validates)."
+          git push -u origin "$BRANCH"
+          gh pr create --base master --head "$BRANCH" \
+            --title "Feedback: promote confirmed review-queue cases to corpus" \
+            --body "Automated corpus promotion of **human-confirmed** review-queue cases (the human-confirmation gate in \`review_queue.py\` was applied before this ran). Append-only, PII re-scrubbed. Offline eval + compiler parity passed in the harvest run; required CI must pass here before merge."
