@@ -253,10 +253,11 @@ class PruneIn(BaseModel):
     """Prune registration-ORPHAN devices. dry_run defaults TRUE — deletion is opt-in per
     call. min_age_hours protects a device still mid-onboarding from being swept.
 
-    include_family_members (default FALSE) also sweeps 0-scan devices that joined a family
-    — for the churn case where the same phone re-registered and re-joined a family many
-    times. A family HEAD is NEVER pruned regardless, and an active (>=1 scan) member is
-    never pruned, so a real family keeps its head and everyone who has actually used it."""
+    include_family_members (default FALSE) also sweeps 0-scan devices in a DEAD family — one
+    where NO device has ever scanned — for the churn case where the same phone re-registered
+    and recreated a family many times. A family with ANY active (>=1 scan) member is kept in
+    full (head included); an active device is never pruned. So a real, used family survives
+    intact and only never-used churn families are swept."""
     dry_run: bool = True
     min_age_hours: float = Field(24.0, ge=0.0, le=8760.0)
     include_family_members: bool = False
@@ -272,10 +273,11 @@ def prune_devices(body: PruneIn, request: Request, token_fp: str = Depends(_admi
     loss. Nothing deletes the old rows, so the fleet fills with never-used orphans.
 
     A device is prunable ONLY when ALL hold: it never appears in the verdict log (0 scans),
-    it is not a family HEAD, it was created more than min_age_hours ago (a just-registered
-    device is never touched), and — unless include_family_members is set — it belongs to no
-    family. With include_family_members=True, a 0-scan family MEMBER is also swept (the
-    re-register-and-re-join churn case); the head and any active member always survive.
+    it was created more than min_age_hours ago (a just-registered device is never touched),
+    it is NOT in a family that has any active member, and — unless include_family_members is
+    set — it belongs to no family at all. With include_family_members=True, a 0-scan device
+    in a DEAD family (no device ever scanned, head included) is also swept; a family with any
+    active member survives in full.
 
     dry_run=True (the default) reports what WOULD be deleted and deletes nothing. Each real
     deletion goes through repository.purge_device — the same all-tables transaction the
@@ -285,16 +287,22 @@ def prune_devices(body: PruneIn, request: Request, token_fp: str = Depends(_admi
     """
     devs, _ = _run(lambda: repository.list_devices_operator())
     log, _ = _run(lambda: repository.list_log_operator())
-    fams, _ = _run(lambda: repository.list_families_operator())
     active = {e.get("device_id") for e in log if e.get("device_id")}
-    heads = {f.get("head") for f in fams if f.get("head")}         # NEVER prune a family head
+    # A family is "live" if ANY of its devices has scanned. Every device in a live family
+    # (its head included) is then kept — a real guardian who has not scanned still belongs
+    # to a family that is in use. A "dead" family (no device ever scanned) is pure churn:
+    # the re-register-and-recreate-a-family loop leaves single-device families behind.
+    live_families = {d.get("family_id") for d in devs
+                     if d.get("family_id") and d["id"] in active}
     cutoff = time.time() - body.min_age_hours * 3600.0
 
     def _prunable(d: dict) -> bool:
-        if d["id"] in active:                       return False   # has scanned — real
-        if d["id"] in heads:                        return False   # a family's guardian
-        if float(d.get("created_at") or 0.0) >= cutoff: return False   # too fresh
-        if d.get("family_id") and not body.include_family_members:  return False
+        if d["id"] in active:                            return False   # has scanned — real
+        if float(d.get("created_at") or 0.0) >= cutoff:  return False   # too fresh
+        fid = d.get("family_id")
+        if fid:
+            if fid in live_families:                     return False   # a used family — keep all
+            if not body.include_family_members:          return False   # dead family — opt-in only
         return True
 
     orphans = [d for d in devs if _prunable(d)]
