@@ -39,6 +39,10 @@ families:
       - pattern: '\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\b'
         flags: [i]
         target: [raw, normalized]
+      # Hebrew 419 / inheritance-transfer wording (launch market).
+      - pattern: '(יורש חוקי|בעל הזכות החוקי|חשבון רדום|לקוח שנפטר|העברת (כספים|סכום|קרן).{0,20}(מיליון|חשבונך)|מיליון (דולר|יורו|שקל|ליש)|עורך דין\S*.{0,25}(ירושה|נפטר|עיזבון)|אלמנ(ה|ת)\S*.{0,20}(עשיר|נפטר|מיליונר)|אחוזים (עבור|תמורת) (עזרתך|שיתוף הפעולה)|הצעה עסקית (סודית|חסויה))'
+        flags: [i]
+        target: [raw, normalized]
     action: 'payment_redirection'
     evidence:
       en: 'A stranger offers you a share of a huge sum if you help move money — the classic advance-fee scam. There is no money.'
@@ -328,6 +332,10 @@ families:
       - pattern: '\b(guaranteed (returns?|profit)|\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\b'
         flags: [i]
         target: [raw, normalized]
+      # Hebrew pig-butchering investment-pitch wording (the pitch, not the generic opener).
+      - pattern: '((הדוד|הדודה|המנטור|המורה|החבר|החברה) שלי\S*.{0,20}(קריפטו|מסחר|השקעות|ביטקוין)|קבוצת (מסחר|השקעות) (בלעדית|סגורה|פרטית)|רווחים? (מובטח|יומי|יומיים)|למשוך את הרווחים|הפקד(ה)? (ראשונית |קטנה )?כדי (למשוך|לפתוח|להתחיל))'
+        flags: [i]
+        target: [raw, normalized]
     action: 'payment_redirection'
     evidence:
       en: 'A friendly ''wrong number'' chat slowly leads you to a fake crypto app. It shows fake profits you can never take out.'
@@ -353,6 +361,10 @@ families:
         flags: [i]
         target: [raw, normalized]
       - pattern: '\b(professor|mentor|analyst)''?s? [^.]{0,15}assistant\b'
+        flags: [i]
+        target: [raw, normalized]
+      # Hebrew guaranteed-return / trading-group investment wording (launch market).
+      - pattern: '(תשוא(ה|ות) מובטח(ת|ות)|רווח(ים)? מובטח(ים)?|הכפל\S*.{0,8}(את )?(ה)?כסף|\d+% (ביום|בשבוע|בחודש)|קבוצת (מסחר|השקעות)\S*.{0,10}(סגורה|בלעדית|פרטית|VIP)|אותות מסחר|השקעה ללא סיכון|רווח יומי מובטח)'
         flags: [i]
         target: [raw, normalized]
     action: 'payment_redirection'
@@ -657,6 +669,10 @@ families:
       rails: [crypto, wire, gift_card, bank_details]
     match:
       - pattern: '\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\$\d+/(hour|hr|day))|earn \$?\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\b'
+        flags: [i]
+        target: [raw, normalized]
+      # Hebrew job / task-payment scam wording (like/rate-products-for-pay, work-from-home).
+      - pattern: '(עבודה מה?בית\S*.{0,25}(ללא ניסיון|ללא ראיון|₪?\d+ ל(שעה|יום))|הרווח\S*.{0,12}₪?\d+.{0,12}(ליום|בשבוע|מהבית)|משרה\S*.{0,20}(ללא ניסיון|בשכר גבוה)\S*.{0,15}מהבית|דירוג (מוצרים|מלונות|אפליקציות)\S*.{0,15}(בתשלום|תמורת)|לחיצה על לייקים\S*.{0,10}תשלום|משימות (פשוטות )?בתשלום|קיבלנו את (קורות החיים|הקו"ח) שלך)'
         flags: [i]
         target: [raw, normalized]
     action: 'payment_redirection'
@@ -967,6 +983,11 @@ families:
       rails: [bank_details, gift_card, p2p_app]
     match:
       - pattern: '\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\b'
+        flags: [i]
+        target: [raw, normalized]
+      # Hebrew utility-disconnection scam wording — the disconnect THREAT is required so a
+      # legitimate bill ("חשבון החשמל לתשלום") without a cut-off threat stays SAFE.
+      - pattern: '(ניתוק (החשמל|המים|הגז)|החשמל\S*.{0,15}(ינותק|יינותק)|למניעת ניתוק|חשבון ה(חשמל|מים|גז)\S*.{0,25}(ינותק|יינותק|ניתוק|באיחור חמור)|חברת החשמל\S*.{0,25}(ניתוק|יינותק|חוב דחוף|לנתק))'
         flags: [i]
         target: [raw, normalized]
     action: 'impersonation:government'

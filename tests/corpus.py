@@ -1154,3 +1154,27 @@ BENIGN += [
     # legit restaurant service charge — "service charge" is not a delivery scam
     ("A 12.5% service charge has been added to your bill this evening. Thank you for dining with us.", 'text', None, None, 'en', 'curated'),
 ]
+
+# P3 (2026-08 · Hebrew family coverage for the launch market). 27 families had NO Hebrew
+# pattern, so common Israeli scam shapes (investment/ponzi, 419-inheritance, job/task-for-pay,
+# IEC electricity-disconnection, pig-butchering) went uncaught in Hebrew. Added one HE pattern
+# per family (detection-data/taxonomy.yaml) + HE crypto-rail tokens (indicators.yaml). These
+# SCAM cases are representative RECONSTRUCTIONS of documented Israeli campaigns (Cyber
+# Directorate 119 advisories) — not captures — authored fresh (no held-out leakage), each
+# carrying the scam shape the new pattern targets. Every BENIGN twin NAMES the same domain
+# (bitcoin price, a real job reply, a real electricity bill) but makes no scam ask and MUST
+# stay SAFE — the per-language FPR budget is never a knob.
+SCAMS += [
+    ("הצטרף לקבוצת המסחר הסגורה שלנו — תשואה מובטחת של 8% ביום על ביטקוין. נותרו מקומות אחרונים!", 'text', None, 'investment_ponzi', 'he', 'reconstructed'),  # IL closed-group investment
+    ("שלום, אני עורך דין המטפל בעיזבון של לקוח שנפטר ללא יורש חוקי. מגיע לך חלק ממיליון דולר תמורת שיתוף הפעולה.", 'email', None, 'advance_fee_419', 'he', 'reconstructed'),  # IL 419
+    ("עבודה מהבית ללא ניסיון! הרווח ₪500 ליום על דירוג מלונות בתשלום. הצטרף עכשיו בקבוצת הוואטסאפ.", 'text', None, 'job_scam', 'he', 'reconstructed'),  # IL task-for-pay
+    ("קיבלנו את קורות החיים שלך. משימות פשוטות בתשלום — לחיצה על לייקים תמורת תשלום יומי מיידי.", 'text', None, 'job_scam', 'he', 'reconstructed'),  # IL like-tasks
+    ("חברת החשמל: החשמל בביתך ינותק היום עקב חוב. לתשלום מיידי למניעת ניתוק לחץ כאן: bit.ly/hashmal-il", 'text', None, 'utility_impersonation', 'he', 'reconstructed'),  # IEC disconnection
+    ("היי, המנטור שלי בקריפטו עוזר לי להרוויח יפה. הפקדה קטנה כדי להתחיל ואני אראה לך איך למשוך את הרווחים.", 'dm', None, 'pig_butchering', 'he', 'reconstructed'),  # IL pig-butchering pitch
+]
+# Matched HE BENIGN twins — same domain named, no scam ask; MUST stay SAFE.
+BENIGN += [
+    ("מדד תל אביב 35 עלה 1.2% היום. ביטקוין נסחר סביב 60 אלף דולר.", 'text', None, None, 'he', 'curated'),   # crypto MENTION, market news
+    ("תודה שהגשת מועמדות למשרה. נעדכן אותך לאחר הראיון בשבוע הבא. בהצלחה!", 'email', None, None, 'he', 'curated'),  # real job reply
+    ("חברת החשמל: חשבון החשמל שלך לחודש אוגוסט בסך ₪240 מוכן לתשלום באזור האישי באתר.", 'text', None, None, 'he', 'curated'),  # real electricity bill, no cut-off threat
+]

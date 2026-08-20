@@ -38,7 +38,7 @@ indicators:
   - id: crypto
     kind: rail
     weight: 0.38
-    regex: '\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\b'
+    regex: '\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\b|(קריפטו|ביטקוין|ביטקויין|את''ריום|מטבע דיגיטלי|מטבעות דיגיטליים|מטבע קריפטו|ארנק קריפטו|ארנק דיגיטלי|בינאנס|קוינבייס)'
     flags: [i]
     evidence:
       en: 'Wants payment in cryptocurrency, which is fast and irreversible — a scammer favourite.'

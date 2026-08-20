@@ -125,7 +125,8 @@ FAMILIES = [
         'base_weight': 0.55,
         'patterns': [
             r"\b(next of kin|beneficiary|dormant account|late (mr|mrs|dr)|deceased client|transfer.{0,20}(fund|sum)|million (usd|dollars|pounds)|barrister|attorney to the late|business proposal|100%\s*(risk[- ]?free|confidential)|reconfirm your)\b",
-            r"\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\b"
+            r"\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\b",
+            r"(יורש חוקי|בעל הזכות החוקי|חשבון רדום|לקוח שנפטר|העברת (כספים|סכום|קרן).{0,20}(מיליון|חשבונך)|מיליון (דולר|יורו|שקל|ליש)|עורך דין\S*.{0,25}(ירושה|נפטר|עיזבון)|אלמנ(ה|ת)\S*.{0,20}(עשיר|נפטר|מיליונר)|אחוזים (עבור|תמורת) (עזרתך|שיתוף הפעולה)|הצעה עסקית (סודית|חסויה))"
         ],
         'match': [
             {
@@ -135,6 +136,11 @@ FAMILIES = [
             },
             {
                 'pattern': r"\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(יורש חוקי|בעל הזכות החוקי|חשבון רדום|לקוח שנפטר|העברת (כספים|סכום|קרן).{0,20}(מיליון|חשבונך)|מיליון (דולר|יורו|שקל|ליש)|עורך דין\S*.{0,25}(ירושה|נפטר|עיזבון)|אלמנ(ה|ת)\S*.{0,20}(עשיר|נפטר|מיליונר)|אחוזים (עבור|תמורת) (עזרתך|שיתוף הפעולה)|הצעה עסקית (סודית|חסויה))",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -953,7 +959,8 @@ FAMILIES = [
         'patterns': [
             r"\b(high[- ]?yield|guaranteed (returns?|income|profit)|risk[- ]?free (investment|profit)|double your (money|investment)|\d+% (guaranteed|per (day|week|month)|daily|weekly|monthly)|passive income|forex signals?|binary options|get rich|financial freedom)\b",
             r"\b(vip|exclusive|private) (stock|share|trading|investment|crypto|wealth|signal)s?[^.]{0,20}(group|channel|community|class)\b",
-            r"\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\b"
+            r"\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\b",
+            r"(תשוא(ה|ות) מובטח(ת|ות)|רווח(ים)? מובטח(ים)?|הכפל\S*.{0,8}(את )?(ה)?כסף|\d+% (ביום|בשבוע|בחודש)|קבוצת (מסחר|השקעות)\S*.{0,10}(סגורה|בלעדית|פרטית|VIP)|אותות מסחר|השקעה ללא סיכון|רווח יומי מובטח)"
         ],
         'match': [
             {
@@ -968,6 +975,11 @@ FAMILIES = [
             },
             {
                 'pattern': r"\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(תשוא(ה|ות) מובטח(ת|ות)|רווח(ים)? מובטח(ים)?|הכפל\S*.{0,8}(את )?(ה)?כסף|\d+% (ביום|בשבוע|בחודש)|קבוצת (מסחר|השקעות)\S*.{0,10}(סגורה|בלעדית|פרטית|VIP)|אותות מסחר|השקעה ללא סיכון|רווח יומי מובטח)",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -997,11 +1009,17 @@ FAMILIES = [
         'floor_eligible': True,
         'base_weight': 0.42,
         'patterns': [
-            r"\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\$\d+/(hour|hr|day))|earn \$?\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\b"
+            r"\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\$\d+/(hour|hr|day))|earn \$?\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\b",
+            '(עבודה מה?בית\\S*.{0,25}(ללא ניסיון|ללא ראיון|₪?\\d+ ל(שעה|יום))|הרווח\\S*.{0,12}₪?\\d+.{0,12}(ליום|בשבוע|מהבית)|משרה\\S*.{0,20}(ללא ניסיון|בשכר גבוה)\\S*.{0,15}מהבית|דירוג (מוצרים|מלונות|אפליקציות)\\S*.{0,15}(בתשלום|תמורת)|לחיצה על לייקים\\S*.{0,10}תשלום|משימות (פשוטות )?בתשלום|קיבלנו את (קורות החיים|הקו"ח) שלך)'
         ],
         'match': [
             {
                 'pattern': r"\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\$\d+/(hour|hr|day))|earn \$?\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': '(עבודה מה?בית\\S*.{0,25}(ללא ניסיון|ללא ראיון|₪?\\d+ ל(שעה|יום))|הרווח\\S*.{0,12}₪?\\d+.{0,12}(ליום|בשבוע|מהבית)|משרה\\S*.{0,20}(ללא ניסיון|בשכר גבוה)\\S*.{0,15}מהבית|דירוג (מוצרים|מלונות|אפליקציות)\\S*.{0,15}(בתשלום|תמורת)|לחיצה על לייקים\\S*.{0,10}תשלום|משימות (פשוטות )?בתשלום|קיבלנו את (קורות החיים|הקו"ח) שלך)',
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -1328,7 +1346,8 @@ FAMILIES = [
         'base_weight': 0.5,
         'patterns': [
             r"\b(wrong number|is this (still )?\w+\?|sorry to bother)\b",
-            r"\b(guaranteed (returns?|profit)|\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\b"
+            r"\b(guaranteed (returns?|profit)|\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\b",
+            r"((הדוד|הדודה|המנטור|המורה|החבר|החברה) שלי\S*.{0,20}(קריפטו|מסחר|השקעות|ביטקוין)|קבוצת (מסחר|השקעות) (בלעדית|סגורה|פרטית)|רווחים? (מובטח|יומי|יומיים)|למשוך את הרווחים|הפקד(ה)? (ראשונית |קטנה )?כדי (למשוך|לפתוח|להתחיל))"
         ],
         'match': [
             {
@@ -1338,6 +1357,11 @@ FAMILIES = [
             },
             {
                 'pattern': r"\b(guaranteed (returns?|profit)|\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"((הדוד|הדודה|המנטור|המורה|החבר|החברה) שלי\S*.{0,20}(קריפטו|מסחר|השקעות|ביטקוין)|קבוצת (מסחר|השקעות) (בלעדית|סגורה|פרטית)|רווחים? (מובטח|יומי|יומיים)|למשוך את הרווחים|הפקד(ה)? (ראשונית |קטנה )?כדי (למשוך|לפתוח|להתחיל))",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -2185,11 +2209,17 @@ FAMILIES = [
         'floor_eligible': True,
         'base_weight': 0.36,
         'patterns': [
-            r"\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\b"
+            r"\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\b",
+            r"(ניתוק (החשמל|המים|הגז)|החשמל\S*.{0,15}(ינותק|יינותק)|למניעת ניתוק|חשבון ה(חשמל|מים|גז)\S*.{0,25}(ינותק|יינותק|ניתוק|באיחור חמור)|חברת החשמל\S*.{0,25}(ניתוק|יינותק|חוב דחוף|לנתק))"
         ],
         'match': [
             {
                 'pattern': r"\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\b",
+                'flags': ['i'],
+                'target': ['raw', 'normalized']
+            },
+            {
+                'pattern': r"(ניתוק (החשמל|המים|הגז)|החשמל\S*.{0,15}(ינותק|יינותק)|למניעת ניתוק|חשבון ה(חשמל|מים|גז)\S*.{0,25}(ינותק|יינותק|ניתוק|באיחור חמור)|חברת החשמל\S*.{0,25}(ניתוק|יינותק|חוב דחוף|לנתק))",
                 'flags': ['i'],
                 'target': ['raw', 'normalized']
             }
@@ -2333,7 +2363,7 @@ FAMILIES = [
 PAYMENT_RAILS = {
     'bank_details': r"\b(account number|card number|cvv|full card details|card details|expiry date|online banking (password|login|credentials|details)|banking (password|credentials))\b",
     'credential_harvest': r"\b(send|share|give|tell|forward|provide|read)(\s+me|\s+us)?(\s+your|\s+the)?(\s+[\w-]+){0,2}?\s+(passwords?|logins?|usernames?|passphrases?|credentials?)\b|מסור.{0,12}(סיסמה|שם משתמש|פרטי התחברות)|שלח.{0,12}(סיסמה|פרטי התחברות)",
-    'crypto': r"\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\b",
+    'crypto': r"\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\b|(קריפטו|ביטקוין|ביטקויין|את'ריום|מטבע דיגיטלי|מטבעות דיגיטליים|מטבע קריפטו|ארנק קריפטו|ארנק דיגיטלי|בינאנס|קוינבייס)",
     'gift_card': r"\b(gift ?cards?|itunes|google play|steam cards?|amazon cards?|voucher codes?|redeem codes?)\b|כרטיס(י|ים)?\s?(מתנה|גוגל|אמזון|נטענ)|גוגל\s?פליי|קוד\s?מימוש",
     'otp': r"\b(?:read|tell|give|send|text|repeat|confirm|share|provide|enter|forward|verify|need|reply(?:\s+with)?)(?:\s+(?:me|us|back|to me|to us))?(?:\s+(?:the|your|a|that|those))?(?:\s+[\w-]+){0,3}?\s+(?:(?:(?:verification|security|login|access|one[- ]?time|2fa|two[- ]?factor|auth(?:entication)?|otp)[- ]?)?(?:codes?|otps?|passcodes?)|(?:verification|security|login|one[- ]?time|2fa|two[- ]?factor)[- ]?pins?|one[- ]?time (?:code|pin|password|passcode)|verification (?:code|pin|number|text)|(?:\d|two|three|four|five|six|seven|eight|nine|ten)[\s-]?digit(?:s)?(?:\s+(?:code|otp|pin|passcode|number))?)\b|\b(?:one[- ]?time (?:code|passcode|pin)|verification (?:code|text)|2fa code|authenticat(?:ion|or) code|security code|otps?|passcodes?)(?:\s+[\w-]+){0,4}?\s+(?:send|read|give|text|forward|repeat|share)(?:\s+(?:it|them|that))(?:\s+back)?(?:\s+(?:to me|to us))?\b|\b(?:one[- ]?time (?:code|passcode|pin)|verification (?:code|text)|2fa code|authenticat(?:ion|or) code|security code|otps?|passcodes?)(?:\s+[\w-]+){0,5}?\s+(?:read|tell|give|send|text|repeat|confirm|share)(?:\s+(?:me|us))?(?:\s+(?:the|those|that))?\s+(?:numbers?|digits)\b|מסור.{0,12}(קוד|סיסמה)|שלח.{0,12}(קוד|סיסמה)|הזן.{0,12}(קוד|סיסמה)|תגיד.{0,12}הקוד",
     'p2p_app': r"\b(zelle|venmo|cash ?app|paypal friends|revolut|paybox|bit app|e[- ]?transfers?|interac|email money transfer)\b|(?<![א-ת])[בלמ]?ביט(?![א-ת])",
@@ -2511,7 +2541,7 @@ INDICATORS = {
     'crypto': {
         'kind': 'rail',
         'weight': 0.38,
-        'regex': r"\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\b",
+        'regex': r"\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\b|(קריפטו|ביטקוין|ביטקויין|את'ריום|מטבע דיגיטלי|מטבעות דיגיטליים|מטבע קריפטו|ארנק קריפטו|ארנק דיגיטלי|בינאנס|קוינבייס)",
         'flags': ['i'],
         'target': 'raw',
         'heuristic': None,

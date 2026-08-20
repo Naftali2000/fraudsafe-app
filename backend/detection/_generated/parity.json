@@ -50,13 +50,16 @@
       "action": "payment_redirection",
       "patterns_py": [
         "\\b(next of kin|beneficiary|dormant account|late (mr|mrs|dr)|deceased client|transfer.{0,20}(fund|sum)|million (usd|dollars|pounds)|barrister|attorney to the late|business proposal|100%\\s*(risk[- ]?free|confidential)|reconfirm your)\\b",
-        "\\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\\b"
+        "\\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\\b",
+        "(יורש חוקי|בעל הזכות החוקי|חשבון רדום|לקוח שנפטר|העברת (כספים|סכום|קרן).{0,20}(מיליון|חשבונך)|מיליון (דולר|יורו|שקל|ליש)|עורך דין\\S*.{0,25}(ירושה|נפטר|עיזבון)|אלמנ(ה|ת)\\S*.{0,20}(עשיר|נפטר|מיליונר)|אחוזים (עבור|תמורת) (עזרתך|שיתוף הפעולה)|הצעה עסקית (סודית|חסויה))"
       ],
       "patterns_js": [
         "\\b(next of kin|beneficiary|dormant account|late (mr|mrs|dr)|deceased client|transfer.{0,20}(fund|sum)|million (usd|dollars|pounds)|barrister|attorney to the late|business proposal|100%\\s*(risk[- ]?free|confidential)|reconfirm your)\\b",
-        "\\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\\b"
+        "\\b(honou?rable|God[- ]fearing|assist me to (transfer|move)|percentage for your assistance)\\b",
+        "(יורש חוקי|בעל הזכות החוקי|חשבון רדום|לקוח שנפטר|העברת (כספים|סכום|קרן).{0,20}(מיליון|חשבונך)|מיליון (דולר|יורו|שקל|ליש)|עורך דין\\S*.{0,25}(ירושה|נפטר|עיזבון)|אלמנ(ה|ת)\\S*.{0,20}(עשיר|נפטר|מיליונר)|אחוזים (עבור|תמורת) (עזרתך|שיתוף הפעולה)|הצעה עסקית (סודית|חסויה))"
       ],
       "flags_js": [
+        "i",
         "i",
         "i"
       ]
@@ -422,14 +425,17 @@
       "patterns_py": [
         "\\b(high[- ]?yield|guaranteed (returns?|income|profit)|risk[- ]?free (investment|profit)|double your (money|investment)|\\d+% (guaranteed|per (day|week|month)|daily|weekly|monthly)|passive income|forex signals?|binary options|get rich|financial freedom)\\b",
         "\\b(vip|exclusive|private) (stock|share|trading|investment|crypto|wealth|signal)s?[^.]{0,20}(group|channel|community|class)\\b",
-        "\\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\\b"
+        "\\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\\b",
+        "(תשוא(ה|ות) מובטח(ת|ות)|רווח(ים)? מובטח(ים)?|הכפל\\S*.{0,8}(את )?(ה)?כסף|\\d+% (ביום|בשבוע|בחודש)|קבוצת (מסחר|השקעות)\\S*.{0,10}(סגורה|בלעדית|פרטית|VIP)|אותות מסחר|השקעה ללא סיכון|רווח יומי מובטח)"
       ],
       "patterns_js": [
         "\\b(high[- ]?yield|guaranteed (returns?|income|profit)|risk[- ]?free (investment|profit)|double your (money|investment)|\\d+% (guaranteed|per (day|week|month)|daily|weekly|monthly)|passive income|forex signals?|binary options|get rich|financial freedom)\\b",
         "\\b(vip|exclusive|private) (stock|share|trading|investment|crypto|wealth|signal)s?[^.]{0,20}(group|channel|community|class)\\b",
-        "\\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\\b"
+        "\\b(professor|mentor|analyst)'?s? [^.]{0,15}assistant\\b",
+        "(תשוא(ה|ות) מובטח(ת|ות)|רווח(ים)? מובטח(ים)?|הכפל\\S*.{0,8}(את )?(ה)?כסף|\\d+% (ביום|בשבוע|בחודש)|קבוצת (מסחר|השקעות)\\S*.{0,10}(סגורה|בלעדית|פרטית|VIP)|אותות מסחר|השקעה ללא סיכון|רווח יומי מובטח)"
       ],
       "flags_js": [
+        "i",
         "i",
         "i",
         "i"
@@ -440,12 +446,15 @@
       "base_weight": 0.42,
       "action": "payment_redirection",
       "patterns_py": [
-        "\\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\\$\\d+/(hour|hr|day))|earn \\$?\\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\\b"
+        "\\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\\$\\d+/(hour|hr|day))|earn \\$?\\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\\b",
+        "(עבודה מה?בית\\S*.{0,25}(ללא ניסיון|ללא ראיון|₪?\\d+ ל(שעה|יום))|הרווח\\S*.{0,12}₪?\\d+.{0,12}(ליום|בשבוע|מהבית)|משרה\\S*.{0,20}(ללא ניסיון|בשכר גבוה)\\S*.{0,15}מהבית|דירוג (מוצרים|מלונות|אפליקציות)\\S*.{0,15}(בתשלום|תמורת)|לחיצה על לייקים\\S*.{0,10}תשלום|משימות (פשוטות )?בתשלום|קיבלנו את (קורות החיים|הקו\"ח) שלך)"
       ],
       "patterns_js": [
-        "\\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\\$\\d+/(hour|hr|day))|earn \\$?\\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\\b"
+        "\\b(work from home|remote (job|position|role|work) .{0,25}(no experience|no interview|\\$\\d+/(hour|hr|day))|earn \\$?\\d+ .{0,10}(per day|weekly|from home)|part[- ]?time (job|task)s?|we (found|reviewed|received) your (resume|cv|application)|job offer|(complete|do) simple tasks|rate (products|apps|hotels)|reshipping|process payments on our behalf|mystery shopper|pay .{0,10}(a |an )?(onboarding|registration|training|starter) fee)\\b",
+        "(עבודה מה?בית\\S*.{0,25}(ללא ניסיון|ללא ראיון|₪?\\d+ ל(שעה|יום))|הרווח\\S*.{0,12}₪?\\d+.{0,12}(ליום|בשבוע|מהבית)|משרה\\S*.{0,20}(ללא ניסיון|בשכר גבוה)\\S*.{0,15}מהבית|דירוג (מוצרים|מלונות|אפליקציות)\\S*.{0,15}(בתשלום|תמורת)|לחיצה על לייקים\\S*.{0,10}תשלום|משימות (פשוטות )?בתשלום|קיבלנו את (קורות החיים|הקו\"ח) שלך)"
       ],
       "flags_js": [
+        "i",
         "i"
       ]
     },
@@ -572,13 +581,16 @@
       "action": "payment_redirection",
       "patterns_py": [
         "\\b(wrong number|is this (still )?\\w+\\?|sorry to bother)\\b",
-        "\\b(guaranteed (returns?|profit)|\\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\\b"
+        "\\b(guaranteed (returns?|profit)|\\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\\b",
+        "((הדוד|הדודה|המנטור|המורה|החבר|החברה) שלי\\S*.{0,20}(קריפטו|מסחר|השקעות|ביטקוין)|קבוצת (מסחר|השקעות) (בלעדית|סגורה|פרטית)|רווחים? (מובטח|יומי|יומיים)|למשוך את הרווחים|הפקד(ה)? (ראשונית |קטנה )?כדי (למשוך|לפתוח|להתחיל))"
       ],
       "patterns_js": [
         "\\b(wrong number|is this (still )?\\w+\\?|sorry to bother)\\b",
-        "\\b(guaranteed (returns?|profit)|\\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\\b"
+        "\\b(guaranteed (returns?|profit)|\\d+% (daily|weekly|monthly|return)|my (uncle|mentor|teacher) (in|is a) (crypto|trading|finance)|exclusive (trading|investment) (platform|signal|group)|withdraw your profit|small (deposit|fee) to (unlock|withdraw))\\b",
+        "((הדוד|הדודה|המנטור|המורה|החבר|החברה) שלי\\S*.{0,20}(קריפטו|מסחר|השקעות|ביטקוין)|קבוצת (מסחר|השקעות) (בלעדית|סגורה|פרטית)|רווחים? (מובטח|יומי|יומיים)|למשוך את הרווחים|הפקד(ה)? (ראשונית |קטנה )?כדי (למשוך|לפתוח|להתחיל))"
       ],
       "flags_js": [
+        "i",
         "i",
         "i"
       ]
@@ -930,12 +942,15 @@
       "base_weight": 0.36,
       "action": "impersonation:government",
       "patterns_py": [
-        "\\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\\b"
+        "\\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\\b",
+        "(ניתוק (החשמל|המים|הגז)|החשמל\\S*.{0,15}(ינותק|יינותק)|למניעת ניתוק|חשבון ה(חשמל|מים|גז)\\S*.{0,25}(ינותק|יינותק|ניתוק|באיחור חמור)|חברת החשמל\\S*.{0,25}(ניתוק|יינותק|חוב דחוף|לנתק))"
       ],
       "patterns_js": [
-        "\\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\\b"
+        "\\b(your (electricity|gas|water|energy|utility) .{0,20}(overdue|disconnect|cut off)|pay .{0,15}to avoid disconnection|meter (upgrade|reading) required|energy (rebate|grant|refund) .{0,15}(claim|apply))\\b",
+        "(ניתוק (החשמל|המים|הגז)|החשמל\\S*.{0,15}(ינותק|יינותק)|למניעת ניתוק|חשבון ה(חשמל|מים|גז)\\S*.{0,25}(ינותק|יינותק|ניתוק|באיחור חמור)|חברת החשמל\\S*.{0,25}(ניתוק|יינותק|חוב דחוף|לנתק))"
       ],
       "flags_js": [
+        "i",
         "i"
       ]
     },
@@ -1013,8 +1028,8 @@
     {
       "id": "crypto",
       "weight": 0.38,
-      "pattern_py": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b",
-      "pattern_js": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b",
+      "pattern_py": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b|(קריפטו|ביטקוין|ביטקויין|את'ריום|מטבע דיגיטלי|מטבעות דיגיטליים|מטבע קריפטו|ארנק קריפטו|ארנק דיגיטלי|בינאנס|קוינבייס)",
+      "pattern_js": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b|(קריפטו|ביטקוין|ביטקויין|את'ריום|מטבע דיגיטלי|מטבעות דיגיטליים|מטבע קריפטו|ארנק קריפטו|ארנק דיגיטלי|בינאנס|קוינבייס)",
       "flags_js": "i"
     },
     {
@@ -1261,8 +1276,8 @@
       "weight": 0.38,
       "heuristic": null,
       "params": null,
-      "pattern_py": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b",
-      "pattern_js": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b",
+      "pattern_py": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b|(קריפטו|ביטקוין|ביטקויין|את'ריום|מטבע דיגיטלי|מטבעות דיגיטליים|מטבע קריפטו|ארנק קריפטו|ארנק דיגיטלי|בינאנס|קוינבייס)",
+      "pattern_js": "\\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto|wallet address|binance|coinbase|metamask|seed phrase)\\b|(קריפטו|ביטקוין|ביטקויין|את'ריום|מטבע דיגיטלי|מטבעות דיגיטליים|מטבע קריפטו|ארנק קריפטו|ארנק דיגיטלי|בינאנס|קוינבייס)",
       "flags_js": "i"
     },
     {

@@ -93,8 +93,8 @@ constraints:
 # Honesty + reproducibility (D-09, D-12). corpus_sha256 pins the exact corpus the
 # values were derived from; a re-fit on a changed corpus changes this hash.
 provenance:
-  corpus_sha256: "4f6dbbb4d8a9a6409294ba16b666e1a5c68568121c2180a748005f36e7360aa2"
-  corpus_n: 613
+  corpus_sha256: "3e19b96abf4cd0ddedac6433a2286c349b3b5a4df3529248c24856a0485cbe79"
+  corpus_n: 622
   seed: 20260720
   method: "grouped-kfold leakage-safe split + constrained max-margin operating-point selection; caution_t and critical_weight fitted to the corpus, danger_t and alert_floor retained (both non-identifiable — danger_t under the critical-weight floor, alert_floor under the danger-confidence floor, bounded <= danger_t); the six Phase-5 feed/rdap params are PRINCIPLED BOUNDS (feed/rdap weights < critical_weight), non-identifiable from the static corpus (no live-cache membership) and additivity-verified only — the empty-cache eval is byte-identical — explicitly NOT corpus-budget-verified under live feed hits (no labeled feed-hit corpus; the danger_t/alert_floor precedent)"
   fit_date: "2026-07-21"
