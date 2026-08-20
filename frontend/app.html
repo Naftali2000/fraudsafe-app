@@ -1176,9 +1176,14 @@ async function ensureDevice(){
       }
     }
   }catch(e){proof=null;}
+  // Stable device fingerprint (native only): lets the server reuse THIS phone's existing
+  // device row instead of creating a duplicate on reinstall/update/clear-data. Best-effort —
+  // the PWA and any error just register without it (server then creates a fresh device).
+  let fp="";
+  if(NATIVE){try{const g=await(Shield()&&Shield().getDeviceId());if(g&&g.fingerprint)fp=g.fingerprint;}catch(e){}}
   try{
     const r=await fetch(apiUrl("/api/register"),{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify(Object.assign({name:NATIVE?"My Android":"My phone"},proof||{}))});
+      body:JSON.stringify(Object.assign({name:NATIVE?"My Android":"My phone"},proof||{},fp?{fingerprint:fp}:{}))});
     if(!r.ok)throw 0;
     const d=await r.json();
     dev={id:d.device_id,token:d.token,name:d.name};

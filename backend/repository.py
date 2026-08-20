@@ -126,6 +126,12 @@ class Device(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     # Indexed so a lookup is O(log n) instead of the JSON store's full-list linear scan (P1-10).
     token_hash: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
+    # Peppered hash of a stable Android device fingerprint (ANDROID_ID-derived). Indexed for
+    # the register-time dedup lookup, nullable because the PWA and pre-fingerprint installs
+    # have none. NOT unique at the DB level: a null fingerprint must be allowed on many rows,
+    # and dedup is enforced in store.register_device, which treats only a NON-empty match as
+    # the same device (see security.fingerprint_hash).
+    fp_hash: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     family_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     role: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_at: Mapped[float] = mapped_column(Float, default=0.0)
@@ -308,12 +314,27 @@ async def add_device(dev: dict) -> None:
     async with _session() as s:
         async with s.begin():
             s.add(Device(id=dev["id"], token_hash=dev.get("token_hash"),
+                         fp_hash=(dev.get("fp_hash") or None),
                          family_id=dev.get("family_id"), role=dev.get("role"),
                          created_at=dev.get("created_at") or time.time(),
                          token_issued_at=dev.get("token_issued_at"),
                          training_capture_consent=bool(dev.get("training_capture_consent", False)),
                          consent_ts=dev.get("consent_ts"),
                          payload=_enc({"name": dev.get("name") or "My device"})))
+
+
+async def find_device_by_fp(fp_hash: str) -> dict | None:
+    """The register-time dedup lookup: return the existing device carrying this fingerprint
+    hash, or None. A blank fp_hash never matches (returns None) so a device with no
+    fingerprint can never collide with another. Newest row wins if duplicates predate the
+    fingerprint rollout (deterministic, and the caller rotates its token either way)."""
+    if not fp_hash:
+        return None
+    async with _session() as s:
+        row = (await s.execute(
+            select(Device).where(Device.fp_hash == fp_hash)
+            .order_by(Device.created_at.desc()).limit(1))).scalars().first()
+        return _device_dict(row) if row else None
 
 
 async def get_device(device_id: str) -> dict | None:

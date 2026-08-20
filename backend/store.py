@@ -90,12 +90,30 @@ def _scope(device_id: str | None) -> repository.Scope:
 
 
 # ---- devices ---------------------------------------------------------------
-def register_device(name: str) -> dict:
-    """Create a device identity. The bearer token is returned ONCE; only its
-    hash is persisted."""
+def register_device(name: str, fingerprint: str | None = None) -> dict:
+    """Create OR reuse a device identity. The bearer token is returned ONCE; only its hash
+    is persisted.
+
+    Dedup: if the caller presents a stable device `fingerprint` (the Android shell derives it
+    from Settings.Secure.ANDROID_ID, which survives reinstall / update / clear-data) and a
+    device already carries its peppered hash, that SAME device is reused — its token is
+    rotated and returned — instead of a second row being inserted. This is what stops the
+    "same phone shown many times" duplicate pile-up. A blank/absent fingerprint (the PWA and
+    older clients) falls back to always-create, exactly as before."""
     with _lock:
+        fp = security.fingerprint_hash(fingerprint or "")
+        if fp:
+            existing = _run(lambda: repository.find_device_by_fp(fp))
+            if existing:
+                token = security.new_token()
+                _run(lambda: repository.update_device(
+                    existing["id"], token_hash=security.hash_token(token),
+                    token_issued_at=time.time()))
+                nm = existing.get("name") or (name or "My device")[:40]
+                return {"device_id": existing["id"], "token": token, "name": nm}
         token = security.new_token()
         dev = {"id": security.new_device_id(), "token_hash": security.hash_token(token),
+               "fp_hash": fp or None,
                "name": (name or "My device")[:40], "family_id": None, "role": None,
                "created_at": time.time(), "token_issued_at": time.time()}
         _run(lambda: repository.add_device(dev))

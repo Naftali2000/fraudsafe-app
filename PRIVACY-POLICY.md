@@ -74,6 +74,13 @@ verdict.
   reconstructed from them. But they are kept, in your own database, encrypted,
   and they are more than the short preview above. They never leave your server.
 - All communication with the server uses your device's private access token.
+- **Keeping your phone as one device.** On Android, a **one-way hash** of your
+  phone's built-in device identifier (Android ID) is sent to your server when the
+  app registers, so the **same phone keeps a single record** instead of creating
+  a new one every time you reinstall, update, or clear the app's data. Only the
+  hash is stored — **never the raw identifier** — it is used solely to recognise
+  your own device and prevent duplicates, is never shared with anyone, and the
+  web version does not use it. A factory reset starts a fresh device, as expected.
 - **Family sharing**: if you join a family, the family guardian sees **threat
   summaries** from members' devices (sender, channel, risk level, short
   preview) — never members' full messages. Joining a family is the consent to
@@ -109,8 +116,11 @@ Questions: naftaliatz@gmail.com
 - **Does your app collect or share user data?** Yes (collect), No (share).
 - **Data types collected**: "Messages" (SMS/MMS, Emails, and other in-app
   messages), "Photos and videos" (screenshots you submit for scanning),
-  "Phone number", and an app-generated "Device or other ID" — purpose: **App
-  functionality / Fraud prevention, security, and compliance**.
+  "Phone number", and a "Device or other ID" (an app-generated access token,
+  and on Android a one-way **hash** of the device's Android ID — never the raw
+  ID — used only to keep one phone as one device and prevent duplicate
+  registrations) — purpose: **App functionality / Fraud prevention, security,
+  and compliance**.
 - **Is data encrypted in transit?** Yes. **At rest?** Yes.
 - **Is data shared with third parties?** **No** — and here is the reasoning, so
   nobody has to re-derive it at review time.

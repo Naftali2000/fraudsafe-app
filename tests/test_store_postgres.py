@@ -286,8 +286,34 @@ def test_alembic_upgrade_and_downgrade(fails: list[str]) -> None:
             return
 
 
+def test_register_dedup_by_fingerprint(fails: list[str]) -> None:
+    """A phone that re-registers with the SAME stable fingerprint reuses its device row
+    (its token rotates); a different fingerprint is a distinct device; no fingerprint falls
+    back to always-create so the PWA never accidentally merges two people."""
+    from backend import store
+    dbtest.reset_schema()
+    a = store.register_device("My Android", fingerprint="android-abc123")
+    b = store.register_device("My Android", fingerprint="android-abc123")   # same phone, reinstall
+    if a["device_id"] != b["device_id"]:
+        fails.append("same fingerprint must REUSE the device row — no duplicate created")
+    if b["token"] == a["token"]:
+        fails.append("a reused device must be handed a freshly rotated token")
+    if store.verify_device(a["device_id"], a["token"]) is not None:
+        fails.append("the old token must stop working after a fingerprint re-register")
+    if store.verify_device(b["device_id"], b["token"]) is None:
+        fails.append("the rotated token must authenticate the reused device")
+    c = store.register_device("My Android", fingerprint="android-different")
+    if c["device_id"] == a["device_id"]:
+        fails.append("a different fingerprint must create a distinct device")
+    d = store.register_device("My phone")                                   # no fingerprint (PWA)
+    e = store.register_device("My phone")
+    if d["device_id"] == e["device_id"]:
+        fails.append("a blank fingerprint must fall back to always-create, never merge devices")
+
+
 CHECKS = [
     ("device round-trip + token rules", test_device_roundtrip_and_token_rules),
+    ("register dedup by fingerprint", test_register_dedup_by_fingerprint),
     ("records are ciphertext at rest", test_records_are_ciphertext_at_rest),
     ("family roles + guardian view", test_family_roles_and_guardian_view),
     ("should_alert gates guardian alert", test_should_alert_gates_the_guardian_alert),

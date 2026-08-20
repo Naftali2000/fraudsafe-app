@@ -162,6 +162,34 @@ public class FraudSafeShield extends Plugin {
     }
 
     @PluginMethod
+    public void getDeviceId(PluginCall call) {
+        // A STABLE per-device id from Settings.Secure.ANDROID_ID: it survives reinstall,
+        // update and "clear data" (the OS keeps it, not the app), and changes only on a
+        // factory reset or a signing-key change. Used solely so the server can recognise a
+        // returning phone and reuse its existing device row instead of creating a duplicate.
+        // We return a ONE-WAY SHA-256 (salted with the package name) so the raw OS id never
+        // leaves the device. Empty on any error / a known-bad shared value -> the server then
+        // registers normally (no dedup), never collapsing distinct phones together.
+        JSObject o = new JSObject();
+        try {
+            String aid = Settings.Secure.getString(
+                    getContext().getContentResolver(), Settings.Secure.ANDROID_ID);
+            if (aid == null || aid.isEmpty() || "9774d56d682e549c".equals(aid)) {
+                o.put("fingerprint", "");
+            } else {
+                byte[] d = java.security.MessageDigest.getInstance("SHA-256")
+                        .digest((getContext().getPackageName() + ":" + aid).getBytes("UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                for (byte b : d) sb.append(String.format("%02x", b));
+                o.put("fingerprint", sb.toString());
+            }
+        } catch (Exception e) {
+            o.put("fingerprint", "");
+        }
+        call.resolve(o);
+    }
+
+    @PluginMethod
     public void runSelfTest(PluginCall call) {
         new Thread(() -> {
             String result = Scanner.selfTest(getContext());

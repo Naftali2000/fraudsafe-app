@@ -201,7 +201,7 @@ def register(req: RegisterRequest, request: Request):
                   if reason == "missing"
                   else "Registration proof invalid — please try again.")
         raise HTTPException(status_code=400, detail=detail)
-    return store.register_device(req.name)
+    return store.register_device(req.name, req.fingerprint)
 
 
 @app.post("/api/rename")
