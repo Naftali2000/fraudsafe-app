@@ -76,3 +76,20 @@ tests/_parity_cases.json
 # Operator-console connection settings — holds the database URL and therefore its
 # password. console.bat sources it; it must never reach the repo.
 console.env.bat
+
+# graphify knowledge-graph output — rebuilt locally and by the post-commit hook, so it
+# churns on every code change. Kept OUT of git on purpose: committing it would add graph
+# diffs to every PR and collide across the concurrent sessions that share this worktree.
+# The map is a local, always-current index, not a source artifact — rebuild it any time
+# with `graphify . --update`. (`.graphifyignore` IS tracked — it is shared corpus config.)
+graphify-out/
+
+# Vercel CLI's local link file for the ops dashboard — holds project/org ids, machine-local.
+ops/.vercel/
+
+# Machine-local agent + graphify hook config: these hardcode absolute Windows paths to this
+# machine's Python/graphify, so they are NOT portable and must not be committed. (The shared
+# graphify config lives in .graphifyignore + the CLAUDE.md graphify section, which ARE tracked.)
+.claude/settings.json
+tools/hooks/post-commit
+tools/hooks/post-checkout

@@ -18,12 +18,15 @@ prepared: `render.yaml` describes the whole deployment.
 
 1. Create a free account at https://render.com — sign up **with GitHub**.
 2. Click **New + → Blueprint**, pick your `fraudsafe-app` repository.
-3. Render reads `render.yaml` and shows the "fraudsafe" service. Click **Apply**.
-   - The config uses the **starter** plan (~$7/mo): truly 24/7 with a persistent
-     disk, so family data survives restarts and deploys.
-   - To test free first: in `render.yaml` change `plan: starter` → `plan: free`
-     and delete the `disk:` block (free tier sleeps after 15 min idle and its
-     data resets on each deploy — fine for a quick trial, not for real use).
+3. Render reads `render.yaml` and provisions the **Key Value + Postgres** resources.
+   Click **Apply**. (The blueprint no longer declares the web service — see the note at
+   the top of `render.yaml`; production `fraudsafe-app` is a standalone Web Service.)
+   - Everything runs on the **free** plan: **no persistent disk**, and the Postgres
+     free tier **expires ~90 days after it is created** — upgrade the database plan
+     before then for real use. Durable data lives in Postgres (encrypted at rest), so
+     nothing depends on a disk; `FRAUDSAFE_SECRET` comes from the environment.
+   - The web service itself is created separately (**New + → Web Service**, same repo,
+     `uvicorn backend.main:app`); it is not managed by this blueprint.
 4. Optional: in the service's **Environment** tab, add `ANTHROPIC_API_KEY` to turn
    on the AI deep-scan layer.
 5. Wait for the first deploy (a few minutes). You get a stable address built from the

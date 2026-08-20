@@ -60,13 +60,13 @@ FraudSafe is a consumer-grade, AI-powered fraud-protection guardian for phones. 
 - `ANTHROPIC_API_KEY` — optional; enables cloud AI tiers.
 - `FRAUDSAFE_CLOUD_AI` — `1` to opt in to sending message text/images to Anthropic (default off for privacy).
 - `FRAUDSAFE_SECRET` — string used to derive the Fernet encryption key; falls back to a generated key file.
-- `FRAUDSAFE_DATA_DIR` — data directory (Render mounts persistent disk at `/var/data`).
+- `FRAUDSAFE_DATA_DIR` — data directory (`/var/data` on Render). NOTE: the free tier has NO persistent disk; durable data lives in Postgres and `FRAUDSAFE_SECRET` comes from the env, not a disk key file.
 - `FRAUDSAFE_MODEL` (default `claude-haiku-4-5-20251001`), `FRAUDSAFE_MODEL_HARD` (default `claude-sonnet-4-6`), `FRAUDSAFE_VISION_MODEL` — model selection.
 - `PORT` — server port (Render injects it; `Procfile`/local default 8000).
 
 ## Deployment & CI
 
-- **Render** — `render.yaml`: python web service, `uvicorn backend.main:app`, health check `/api/health`, 1 GB persistent disk at `/var/data`, generated `FRAUDSAFE_SECRET`.
+- **Render** — `render.yaml`: python web service, `uvicorn backend.main:app`, health check `/api/health`, **no persistent disk** (free tier; durable data lives in Postgres), generated `FRAUDSAFE_SECRET`.
 - **Docker** — REMOVED 2026-08-04. `render.yaml` deploys with `runtime: python`, and neither CI nor `Procfile` ever referenced Docker; the only service built from the `Dockerfile` was the hand-built `fraudsafe-app` instance, now suspended.
 - **Heroku-style** — `Procfile` with the same uvicorn command.
 - **Local launchers** — `start.bat` (Windows), `start.command` (macOS).
@@ -86,7 +86,7 @@ FraudSafe is a consumer-grade, AI-powered fraud-protection guardian for phones. 
 ## Languages & Layout
 
 - **Backend:** Python 3.12+ (CI) / 3.14 locally. FastAPI + Pydantic v2, no ORM. Lives in `backend/` with detection logic in `backend/detection/`.
-- **Frontend:** A single self-contained vanilla-JS/CSS file, `frontend/app.html` (~1,200 lines) — no framework, no build step, PWA (`frontend/sw.js`, `frontend/manifest.webmanifest`), wrapped by Capacitor for Android (`android-app/`).
+- **Frontend:** A single self-contained vanilla-JS/CSS file, `frontend/app.html` (~2,100 lines) — no framework, no build step, PWA (`frontend/sw.js`, `frontend/manifest.webmanifest`), wrapped by Capacitor for Android (`android-app/`).
 - **Tests:** `tests/` — plain-Python test files runnable standalone or via pytest.
 - Dependencies pinned exactly in `requirements.txt` (fastapi, uvicorn, pydantic, anthropic, cryptography) with a comment explaining why (reproducible, auditable builds).
 
@@ -183,7 +183,7 @@ FraudSafe is a consumer-grade, AI-powered fraud-protection guardian for phones. 
 ### Persistence — `backend/store.py` + `backend/security.py`
 
 - JSON-file store (`backend/data/*.json`), all files Fernet-encrypted at rest via `security.py`; key from `FRAUDSAFE_SECRET` or auto-generated `.fraudsafe.key`. Single process-wide `threading.RLock`.
-- Data dir overridable via `FRAUDSAFE_DATA_DIR` (Render mounts `/var/data`).
+- Data dir overridable via `FRAUDSAFE_DATA_DIR` (`/var/data` on Render; the free tier has no persistent disk).
 - Device identity: bearer tokens issued at registration, only SHA-256 hashes stored; token refresh rotation.
 - `security.py` also holds rate limiters (general / register / family-join) and security headers.
 - Family model: one head (guardian), join code, family-wide blocklist, alerts raised by member `danger` verdicts, guardian "stop the attack" blocks for the whole family.
@@ -228,7 +228,7 @@ FraudSafe is a consumer-grade, AI-powered fraud-protection guardian for phones. 
 
 ## Deployment
 
-- Render (`render.yaml`): uvicorn web service, persistent disk at `/var/data`, generated `FRAUDSAFE_SECRET`, cloud AI off by default.
+- Render (`render.yaml`): uvicorn web service, no persistent disk (free tier; durable data in Postgres), generated `FRAUDSAFE_SECRET`, cloud AI off by default.
 - Heroku-style `Procfile` also present. (The `Dockerfile` was removed 2026-08-04 — unused by CI, `render.yaml` and `Procfile` alike.)
 - Android APK: `android-app/package.json` scripts (`npm run apk`) → copy-www → cap sync → gradle assemble; signing keystore in repo.
 
@@ -265,3 +265,13 @@ Do not make direct repo edits outside a GSD workflow unless the user explicitly 
 > Profile not yet configured. Run `/gsd:profile-user` to generate your developer profile.
 > This section is managed by `generate-claude-profile` -- do not edit manually.
 <!-- GSD:profile-end -->
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).

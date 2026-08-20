@@ -1,0 +1,19 @@
+# graphify corpus exclusions — keep the knowledge graph focused on the product,
+# not on process scaffolding or binary assets. Same syntax as .gitignore;
+# graphify merges this with .gitignore (graphifyignore wins on conflicts).
+
+# GSD planning churn: plans, states, reviews, research. Process artifacts that
+# change every session — not product architecture. Remove this line to index them.
+.planning/
+
+# Image assets: PWA launcher icons + android mipmap densities. No semantic value,
+# and vision extraction is the most expensive path. Remove to index diagrams/screens.
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.ico
+*.svg
+
+# graphify's own output
+graphify-out/
