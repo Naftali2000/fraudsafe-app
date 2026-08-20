@@ -249,6 +249,61 @@ def devices(token_fp: str = Depends(_admin)) -> list[dict]:
     return out
 
 
+class PruneIn(BaseModel):
+    """Prune registration-ORPHAN devices. dry_run defaults TRUE — deletion is opt-in per
+    call. min_age_hours protects a device still mid-onboarding from being swept."""
+    dry_run: bool = True
+    min_age_hours: float = Field(24.0, ge=0.0, le=8760.0)
+
+
+@router.post("/devices/prune")
+def prune_devices(body: PruneIn, request: Request, token_fp: str = Depends(_admin)) -> dict:
+    """Delete registration-ORPHAN devices — rows that registered but were never used.
+
+    WHY they accumulate: register_device() always INSERTs a new row (store.py) and the
+    client re-registers whenever it lacks valid local credentials — on every server-URL
+    change (app.html setServer), 'delete my data', reinstall, 'clear data', or localStorage
+    loss. Nothing deletes the old rows, so the fleet fills with never-used orphans.
+
+    A device is prunable ONLY when ALL hold: it never appears in the verdict log (0 scans),
+    it belongs to no family (family_id null — heads AND members are always kept), and it was
+    created more than min_age_hours ago (a just-registered device is never touched).
+
+    dry_run=True (the default) reports what WOULD be deleted and deletes nothing. Each real
+    deletion goes through repository.purge_device — the same all-tables transaction the
+    'delete my data' flow uses — and is logged. CAVEAT: 'scans' is read from the LOG_CAP-
+    windowed log, so on a busy long-lived fleet a device whose activity aged out of the
+    window could read as 0-scan; review the dry-run listing before confirming.
+    """
+    devs, _ = _run(lambda: repository.list_devices_operator())
+    log, _ = _run(lambda: repository.list_log_operator())
+    active = {e.get("device_id") for e in log if e.get("device_id")}
+    cutoff = time.time() - body.min_age_hours * 3600.0
+
+    orphans = [d for d in devs
+               if d["id"] not in active
+               and not d.get("family_id")
+               and float(d.get("created_at") or 0.0) < cutoff]
+    listing = [{"id": d["id"], "name": d.get("name") or "",
+                "created_at": d.get("created_at")} for d in orphans]
+
+    if body.dry_run:
+        _log.info("admin prune DRY-RUN would_delete=%d of=%d token_fp=%s",
+                  len(orphans), len(devs), token_fp)
+        return {"dry_run": True, "total_devices": len(devs),
+                "would_delete": len(orphans), "kept": len(devs) - len(orphans),
+                "criteria": {"scans": 0, "family": None, "min_age_hours": body.min_age_hours},
+                "devices": listing[:500]}
+
+    deleted = 0
+    for d in orphans:
+        counts = _run(lambda did=d["id"]: repository.purge_device(did))
+        deleted += int(counts.get("devices", 0))
+    _log.info("admin prune DELETED=%d of=%d token_fp=%s", deleted, len(devs), token_fp)
+    return {"dry_run": False, "total_devices": len(devs), "deleted": deleted,
+            "remaining": len(devs) - deleted, "device_ids": [d["id"] for d in orphans]}
+
+
 # ---- verdicts (the false-positive hunting ground) ---------------------------
 @router.get("/verdicts")
 def verdicts(limit: int = 500, risk: str | None = None, action: str | None = None,

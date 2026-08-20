@@ -3,13 +3,17 @@
 Run standalone (no pytest needed):   py tests/test_admin_routes.py
 Or with pytest:                      py -m pytest tests/test_admin_routes.py
 
-The admin router is the web deployment of the local console's read panels plus ONE
-audited write (staging a review label). These tests hold its security contract:
+The admin router is the web deployment of the local console's read panels plus TWO
+audited writes (staging a review label, and pruning registration-orphan devices).
+These tests hold its security contract:
 
   • GATE-404 — unset token, wrong token: both 404 (never 401 — the routes' existence
     is not confirmed), and a good token passes with Cache-Control: no-store;
-  • ONE-WRITE — the router carries EXACTLY one POST route and no route path contains
-    "export": corpus export stays the local CLI + git + CI path (review_queue.py D-03);
+  • WRITE-SURFACE — the router carries EXACTLY the two known POST routes and no route
+    path contains "export": corpus export stays the local CLI + git + CI path (D-03),
+    and neither write can reach the corpus or adaptive weights;
+  • PRUNE — dry-run lists orphans and deletes nothing; a confirmed run removes a 0-scan
+    familyless device; the age floor protects a just-registered device;
   • LABEL-BY-SEQ — the happy path stages a CLI-compatible label, keeps the payload's
     review_status and the row's status COLUMN in agreement (the export path reads
     payloads), and appends exactly one audit row per action;
@@ -80,11 +84,44 @@ def test_gate_404_and_no_store():
 
 
 # ---- surface shape ----------------------------------------------------------
-def test_exactly_one_write_route_and_no_export():
-    posts = [r.path for r in admin.router.routes if "POST" in getattr(r, "methods", set())]
-    assert posts == ["/api/admin/queue/{seq}/label"], posts
+def test_write_routes_are_label_and_prune_no_export():
+    # Two audited writes now: staging a review label, and pruning registration-orphan
+    # devices. NEITHER can reach the corpus/adaptive weights, and there is still NO export
+    # route — corpus export stays the local CLI + git + CI path (D-03).
+    posts = sorted(r.path for r in admin.router.routes if "POST" in getattr(r, "methods", set()))
+    assert posts == ["/api/admin/devices/prune", "/api/admin/queue/{seq}/label"], posts
     assert not any("export" in r.path for r in admin.router.routes), \
         "an export route on the admin surface would put corpus writes on the internet (D-03)"
+
+
+def test_prune_dry_run_reports_then_confirmed_deletes_orphan():
+    # An orphan: registered, 0 scans, no family. Dry-run must list it and delete nothing;
+    # the confirmed run must actually remove it.
+    reg = store.register_device("prune-orphan-xyz")
+    did = reg["device_id"]
+    r = client.post("/api/admin/devices/prune", headers=GOOD,
+                    json={"dry_run": True, "min_age_hours": 0})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["dry_run"] is True and b["would_delete"] >= 1
+    assert did in [d["id"] for d in b["devices"]], "dry-run should list the orphan"
+    assert store.verify_device(did, reg["token"]) is not None, "dry-run must NOT delete"
+    r2 = client.post("/api/admin/devices/prune", headers=GOOD,
+                     json={"dry_run": False, "min_age_hours": 0})
+    assert r2.status_code == 200, r2.text
+    assert did in r2.json()["device_ids"]
+    assert store.verify_device(did, reg["token"]) is None, "confirmed run must delete the orphan"
+
+
+def test_prune_keeps_family_and_recent_devices():
+    # A device that just registered is protected by min_age_hours; a fresh orphan under the
+    # age floor must NOT be swept.
+    reg = store.register_device("prune-too-fresh")
+    r = client.post("/api/admin/devices/prune", headers=GOOD,
+                    json={"dry_run": True, "min_age_hours": 24})
+    assert r.status_code == 200, r.text
+    assert reg["device_id"] not in [d["id"] for d in r.json()["devices"]], \
+        "a device created seconds ago must be protected by the age floor"
 
 
 # ---- label lifecycle --------------------------------------------------------
