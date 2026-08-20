@@ -1226,9 +1226,14 @@ async function setServer(url){
   url=norm.url;
   try{const r=await fetch(url+"/api/health");if(!r.ok)throw 0;}
   catch(e){return "connFail";}
+  const prevApi=API;
   API=url;localStorage.setItem("fs_api",API);
-  dev=null;localStorage.removeItem("fs_dev");   // register freshly against this server
-  await ensureDevice();
+  // Only a REAL server change invalidates the device: its token was issued by the old
+  // server's DB and can't authenticate against a different one. Re-connecting to the SAME
+  // server must NOT wipe the credential — doing so forced a brand-new registration on every
+  // "Connect" tap and was the main avoidable source of duplicate device rows in the fleet.
+  if(url!==prevApi){dev=null;localStorage.removeItem("fs_dev");}
+  await ensureDevice();                            // registers only if the credential is now gone
   configureShield();initShieldEvents();          // give the live services the new server+token
   return "ok";
 }
