@@ -253,14 +253,21 @@ class PruneIn(BaseModel):
     """Prune registration-ORPHAN devices. dry_run defaults TRUE — deletion is opt-in per
     call. min_age_hours protects a device still mid-onboarding from being swept.
 
-    include_family_members (default FALSE) also sweeps 0-scan devices in a DEAD family — one
-    where NO device has ever scanned — for the churn case where the same phone re-registered
-    and recreated a family many times. A family with ANY active (>=1 scan) member is kept in
-    full (head included); an active device is never pruned. So a real, used family survives
-    intact and only never-used churn families are swept."""
+    include_family_members (default FALSE) also sweeps low-scan devices in a DEAD family — one
+    where NO device is above the scan threshold — for the churn case where the same phone
+    re-registered and recreated a family many times. A family with ANY device above the
+    threshold is kept in full (head included). So a real, used family survives intact and only
+    never-used churn families are swept.
+
+    max_scans (default 0) raises the "never used" bar: a device is prunable when its scan
+    count is <= max_scans. 0 = only never-scanned orphans (the safe default). Set to 1-2 to
+    also clear the leftover test churn where the same phone re-registered and did a scan or
+    two on each copy before re-registering again. WARNING: any value > 0 deletes devices that
+    DO have real (if minimal) scan history — always dry-run and review first."""
     dry_run: bool = True
     min_age_hours: float = Field(24.0, ge=0.0, le=8760.0)
     include_family_members: bool = False
+    max_scans: int = Field(0, ge=0, le=1_000_000)
 
 
 @router.post("/devices/prune")
@@ -272,12 +279,14 @@ def prune_devices(body: PruneIn, request: Request, token_fp: str = Depends(_admi
     change (app.html setServer), 'delete my data', reinstall, 'clear data', or localStorage
     loss. Nothing deletes the old rows, so the fleet fills with never-used orphans.
 
-    A device is prunable ONLY when ALL hold: it never appears in the verdict log (0 scans),
-    it was created more than min_age_hours ago (a just-registered device is never touched),
-    it is NOT in a family that has any active member, and — unless include_family_members is
-    set — it belongs to no family at all. With include_family_members=True, a 0-scan device
-    in a DEAD family (no device ever scanned, head included) is also swept; a family with any
-    active member survives in full.
+    A device is prunable ONLY when ALL hold: its scan count is <= max_scans (default 0, i.e.
+    never scanned), it was created more than min_age_hours ago (a just-registered device is
+    never touched), it is NOT in a family that has any device above max_scans, and — unless
+    include_family_members is set — it belongs to no family at all. With
+    include_family_members=True, a low-scan device in a DEAD family (nobody above max_scans,
+    head included) is also swept; a family with any device above the threshold survives in full.
+    Raising max_scans above 0 deletes devices that DO carry some scan history — the leftover
+    "same phone re-registered and did a scan or two" test churn — so always dry-run first.
 
     dry_run=True (the default) reports what WOULD be deleted and deletes nothing. Each real
     deletion goes through repository.purge_device — the same all-tables transaction the
@@ -287,17 +296,25 @@ def prune_devices(body: PruneIn, request: Request, token_fp: str = Depends(_admi
     """
     devs, _ = _run(lambda: repository.list_devices_operator())
     log, _ = _run(lambda: repository.list_log_operator())
-    active = {e.get("device_id") for e in log if e.get("device_id")}
-    # A family is "live" if ANY of its devices has scanned. Every device in a live family
-    # (its head included) is then kept — a real guardian who has not scanned still belongs
-    # to a family that is in use. A "dead" family (no device ever scanned) is pure churn:
-    # the re-register-and-recreate-a-family loop leaves single-device families behind.
+    counts: dict[str, int] = {}
+    for e in log:
+        did = e.get("device_id")
+        if did:
+            counts[did] = counts.get(did, 0) + 1
+
+    def _scans(d: dict) -> int:
+        return counts.get(d["id"], 0)
+
+    # A family is "live" if ANY of its devices is ABOVE the scan threshold. Every device in a
+    # live family (its head included) is then kept — a real guardian at or below the threshold
+    # still belongs to a family that is in use. A "dead" family (nobody above the threshold) is
+    # churn: the re-register-and-recreate-a-family loop leaves single-device families behind.
     live_families = {d.get("family_id") for d in devs
-                     if d.get("family_id") and d["id"] in active}
+                     if d.get("family_id") and _scans(d) > body.max_scans}
     cutoff = time.time() - body.min_age_hours * 3600.0
 
     def _prunable(d: dict) -> bool:
-        if d["id"] in active:                            return False   # has scanned — real
+        if _scans(d) > body.max_scans:                   return False   # used more than allowed
         if float(d.get("created_at") or 0.0) >= cutoff:  return False   # too fresh
         fid = d.get("family_id")
         if fid:
@@ -306,7 +323,7 @@ def prune_devices(body: PruneIn, request: Request, token_fp: str = Depends(_admi
         return True
 
     orphans = [d for d in devs if _prunable(d)]
-    listing = [{"id": d["id"], "name": d.get("name") or "",
+    listing = [{"id": d["id"], "name": d.get("name") or "", "scans": _scans(d),
                 "created_at": d.get("created_at")} for d in orphans]
 
     if body.dry_run:
@@ -314,7 +331,8 @@ def prune_devices(body: PruneIn, request: Request, token_fp: str = Depends(_admi
                   len(orphans), len(devs), token_fp)
         return {"dry_run": True, "total_devices": len(devs),
                 "would_delete": len(orphans), "kept": len(devs) - len(orphans),
-                "criteria": {"scans": 0, "family": None, "min_age_hours": body.min_age_hours},
+                "criteria": {"max_scans": body.max_scans, "min_age_hours": body.min_age_hours,
+                             "include_family_members": body.include_family_members},
                 "devices": listing[:500]}
 
     deleted = 0
